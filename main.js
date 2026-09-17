@@ -2657,6 +2657,34 @@ function openGallery() {
   });
 }
 
+function buildImageLoader() {
+  return `
+    <div class="gen-image gen-image-loading">
+      <div class="gen-image-head">
+        <span class="gen-image-title">${ICON_IMAGE}Generating image</span>
+      </div>
+      <div class="gen-image-thumb gen-loader">
+        <div class="gen-loader-glow"></div>
+        <div class="gen-loader-scrim"></div>
+        <span class="gen-loader-label">Creating your image</span>
+      </div>
+    </div>`;
+}
+
+/* Swap the temporary in-memory data URL for the persisted signed URL in the
+   saved chat, even if the user has since navigated to another conversation. */
+function patchStoredImageMessage(genChatId, ts, msg) {
+  if (chatId === genChatId) { saveChat().catch(() => {}); return; }
+  try {
+    const d = store();
+    const ci = d.chats.findIndex(c => c.id === genChatId);
+    if (ci === -1) return;
+    const list = d.chats[ci].msgs || [];
+    const mi = list.findIndex(m => m.ts === ts);
+    if (mi !== -1) { list[mi] = msg; d.chats[ci].msgs = list; d.chats[ci].updatedAt = Date.now(); save(d); syncUp(); }
+  } catch { /* non-fatal */ }
+}
+
 async function generateImage(prompt) {
   if (window.__aiRunning) return;
   window.__aiRunning = true;
@@ -2665,26 +2693,35 @@ async function generateImage(prompt) {
 
   const pending = document.createElement('div');
   pending.className = 'msg ai';
-  pending.innerHTML = `<div class="msg-inner"><div class="ai-av"><svg viewBox="0 0 44 44"><path d="M22 2L38.17 11.5L38.17 30.5L22 40L5.83 30.5L5.83 11.5Z"/><path d="M14 29L14 17L22 25.5L30 17L30 29" stroke="var(--bg-0)" stroke-width="3" fill="none"/></svg></div><div class="msg-body"><div class="msg-meta"><span class="msg-name">Musa AI</span></div><div class="msg-prose" style="display:flex;align-items:center;gap:8px;color:var(--text-2);font-size:13px;"><span class="spin"></span>Generating image…</div></div></div>`;
+  pending.innerHTML = `<div class="msg-inner"><div class="ai-av"><svg viewBox="0 0 44 44"><path d="M22 2L38.17 11.5L38.17 30.5L22 40L5.83 30.5L5.83 11.5Z"/><path d="M14 29L14 17L22 25.5L30 17L30 29" stroke="var(--bg-0)" stroke-width="3" fill="none"/></svg></div><div class="msg-body"><div class="msg-meta"><span class="msg-name">Musa AI</span></div>${buildImageLoader()}</div></div>`;
   $('chat').appendChild(pending); scrollBot(true);
 
   try {
     const imgEl = await puter.ai.txt2img(prompt, { model: IMAGE_MODEL, quality: 'low' });
     const dataUrl = imgEl?.src;
     if (!dataUrl) throw new Error('no image was returned');
-    const { id, url } = await persistGeneratedImage(dataUrl);
-    addToGallery({ id, prompt, url, ts: Date.now() });
-    pending.remove();
 
+    /* Paint instantly from the in-memory data URL, then persist to cloud in
+       the background and swap the stored reference to a lightweight signed
+       URL. This removes the long wait before the image appears. */
     const alt = String(prompt).replace(/[[\]()]/g, ' ').trim().slice(0, 80) || 'Generated image';
-    const md = `![${alt}](${url})\n\n*"${prompt}"*`;
-    const image = { url, prompt, alt };
+    const image = { url: dataUrl, prompt, alt, pending: true };
     const ts = new Date().toISOString();
-    chatMsgs.push({ role:'ai', text: md, image, tone:'default', ts, model: selectedModel });
-    renderMsg(md, 'ai', false, null, null, chatMsgs.length - 1, false, ts, selectedModel, image);
+    const msg = { role:'ai', text: `![${alt}](${dataUrl})\n\n*"${prompt}"*`, image, tone:'default', ts, model: selectedModel };
+    const genChatId = chatId;
+    chatMsgs.push(msg);
+    pending.remove();
+    renderMsg(msg.text, 'ai', false, null, null, chatMsgs.length - 1, false, ts, selectedModel, image);
     trackUsage(prompt.length, 0);
-    saveChat().catch(() => {});
     toast('Image ready!', 'ok');
+
+    persistGeneratedImage(dataUrl).then(({ id, url }) => {
+      image.url = url;
+      image.pending = false;
+      msg.text = `![${alt}](${url})\n\n*"${prompt}"*`;
+      addToGallery({ id, prompt, url, ts: Date.now() });
+      patchStoredImageMessage(genChatId, ts, msg);
+    }).catch(() => { patchStoredImageMessage(genChatId, ts, msg); });
   } catch (e) {
     pending.remove();
     const msg = (e && e.message) || 'unknown error';

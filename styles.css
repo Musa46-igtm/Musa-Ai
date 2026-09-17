@@ -1137,6 +1137,30 @@ body.ai-busy .reaction-tray { opacity:0 !important; pointer-events:none !importa
 .gen-image-acts svg { width:14px; height:14px; flex:none; }
 @media (max-width:560px) { .gen-image { max-width:100%; } .gen-image-hint { display:none; } }
 
+/* ── Glowing loading placeholder ── */
+.gen-image-loading { pointer-events:none; }
+.gen-loader { position:relative; display:flex; align-items:center; justify-content:center; }
+.gen-loader-glow {
+  position:absolute; inset:-30%;
+  background:conic-gradient(from 0deg, #6366f1, #a5b4fc, #22d3ee, #818cf8, #6366f1);
+  filter:blur(30px);
+  animation:genGlowSpin 5s linear infinite, genGlowPulse 2.6s ease-in-out infinite;
+}
+.gen-loader-scrim {
+  position:absolute; inset:0;
+  background:radial-gradient(circle at 50% 50%, rgba(11,13,23,0.25), rgba(11,13,23,0.7));
+}
+.gen-loader-label {
+  position:relative; z-index:1; font-size:13px; font-weight:600; letter-spacing:.01em;
+  color:rgba(255,255,255,0.92); animation:genGlowPulse 2.6s ease-in-out infinite;
+}
+@keyframes genGlowSpin { to { transform:rotate(360deg); } }
+@keyframes genGlowPulse { 0%,100% { opacity:.5; } 50% { opacity:.92; } }
+@media (prefers-reduced-motion: reduce) {
+  .gen-loader-glow, .gen-loader-label { animation:none; }
+  .gen-loader-glow { opacity:.7; }
+}
+
 .gallery-intro { font-size:13px; color:var(--text-2); margin-bottom:14px; }
 .gallery-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(150px, 1fr)); gap:12px; }
 .gallery-item { border:1px solid var(--border); border-radius:var(--r-md); overflow:hidden; background:var(--bg-1); }
