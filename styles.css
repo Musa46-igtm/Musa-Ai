@@ -1097,7 +1097,7 @@ body.ai-busy .reaction-tray { opacity:0 !important; pointer-events:none !importa
 
 /* ── In-chat generated image card ── */
 .gen-image {
-  width:100%; max-width:460px; margin:4px 0 4px;
+  width:100%; max-width:340px; margin:4px 0 4px;
   border:1px solid var(--border); border-radius:16px; overflow:hidden; background:var(--bg-1);
 }
 .gen-image-head {
@@ -1108,12 +1108,11 @@ body.ai-busy .reaction-tray { opacity:0 !important; pointer-events:none !importa
 .gen-image-title svg { width:14px; height:14px; color:var(--accent); flex:none; }
 .gen-image-hint { font-size:11px; color:var(--text-3); }
 .gen-image-thumb {
-  position:relative; display:block; width:100%; padding:0; border:none; cursor:zoom-in;
-  background:var(--bg-2); line-height:0;
+  position:relative; display:block; width:100%; aspect-ratio:1 / 1;
+  padding:0; border:none; cursor:zoom-in; background:var(--bg-2); overflow:hidden;
 }
 .gen-image-thumb img {
-  width:100%; height:auto; max-height:620px; object-fit:contain; display:block;
-  margin:0; border-radius:0; background:var(--bg-2);
+  width:100%; height:100%; object-fit:cover; display:block; margin:0; border-radius:0;
   transition:transform .4s var(--ease);
 }
 .gen-image-thumb:hover img { transform:scale(1.015); }
