@@ -2047,7 +2047,12 @@ function renderMsg(text, role, animate=true, imgDataUrl=null, msgTone=null, msgI
         chatMsgs = chatMsgs.slice(0, idx);
         row.remove();
         saveChat().catch(() => {});
-        generateImage(msgImage.prompt);
+        generateImage(msgImage.prompt, {
+          inputImage: msgImage.input,
+          quality: msgImage.quality,
+          kind: msgImage.kind,
+          label: msgImage.label,
+        });
         return;
       }
       const lastUserIdx = chatMsgs.findLastIndex(m => m.role === 'user');
@@ -2086,6 +2091,7 @@ function renderMsg(text, role, animate=true, imgDataUrl=null, msgTone=null, msgI
         </div>
       </div>`;
     chat.appendChild(row);
+    typesetMath(row.querySelector('.msg-prose'));
     /* Reaction tray on user messages too */
     if (msgIndex !== null && chatId) {
       attachReactionTray(row, reactionKey(chatId, msgIndex));
@@ -2491,17 +2497,21 @@ const ICON_COPY = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" st
 const ICON_EXPAND = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>';
 const ICON_CLOSE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>';
 const ICON_IMAGE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>';
+const ICON_VARY = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 4.6L18.5 9l-4.6 1.9L12 15.5l-1.9-4.6L5.5 9l4.6-1.4z"/><path d="M18.5 15l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z"/></svg>';
+const ICON_UPSCALE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21V7"/><polyline points="7 12 12 7 17 12"/><path d="M5 3h14"/></svg>';
 
 function buildImageCard(img) {
-  const prompt = esc(img.prompt || 'Generated image');
+  const label = img.label || img.prompt || 'Generated image';
+  const prompt = esc(label);
+  const title = img.kind === 'variation' ? 'Variation' : img.kind === 'upscale' ? 'Enhanced image' : 'Generated image';
   return `
     <div class="gen-image">
       <div class="gen-image-head">
-        <span class="gen-image-title">${ICON_IMAGE}Generated image</span>
+        <span class="gen-image-title">${ICON_IMAGE}${title}</span>
         <span class="gen-image-hint">Click to expand</span>
       </div>
       <button type="button" class="gen-image-thumb" title="Open full size">
-        <img src="${esc(img.url)}" alt="${esc(img.alt || img.prompt || 'Generated image')}" loading="lazy" decoding="async" />
+        <img src="${esc(img.url)}" alt="${esc(img.alt || label)}" loading="lazy" decoding="async" />
         <span class="gen-image-expand">${ICON_EXPAND}Open full size</span>
       </button>
       <div class="gen-image-foot">
@@ -2510,6 +2520,8 @@ function buildImageCard(img) {
           <button type="button" data-act="save" title="Save image">${ICON_DOWNLOAD}Save</button>
           <button type="button" data-act="share" title="Share image">${ICON_SHARE}Share</button>
           <button type="button" data-act="copy" title="Copy image">${ICON_COPY}Copy</button>
+          <button type="button" data-act="vary" title="Create a variation">${ICON_VARY}Vary</button>
+          <button type="button" data-act="upscale" title="Upscale and enhance">${ICON_UPSCALE}Upscale</button>
         </div>
       </div>
     </div>`;
@@ -2518,18 +2530,41 @@ function buildImageCard(img) {
 function wireImageCard(scope, img) {
   const thumb = scope.querySelector('.gen-image-thumb');
   const thumbImg = thumb ? thumb.querySelector('img') : null;
+  const label = img.label || img.prompt;
   if (thumb) thumb.onclick = () => {
     /* Show the already-decoded preview for an instant full view, but keep the
        persisted URL for save/share/copy. */
     const display = (thumbImg && (thumbImg.currentSrc || thumbImg.src)) || img.url;
-    openImageViewer(display, img.prompt, img.url);
+    openImageViewer(display, label, img.url, img);
   };
   const acts = {
     save: () => downloadImage(img.url),
-    share: () => shareImage(img.url, img.prompt),
+    share: () => shareImage(img.url, label),
     copy: () => copyImage(img.url),
+    vary: () => createImageVariation(img),
+    upscale: () => upscaleImage(img),
   };
   scope.querySelectorAll('.gen-image-acts [data-act]').forEach(b => { b.onclick = acts[b.dataset.act]; });
+}
+
+/* Image-to-image: ask the model for a fresh take or a higher-detail version
+   of an existing image, using it as the input reference. */
+function createImageVariation(img) {
+  if (busy || window.__aiRunning) return;
+  const base = img.label || img.prompt || 'this image';
+  generateImage(
+    `Create a fresh variation of the attached image. Keep the same subject and overall style, but change the composition, camera angle, pose, lighting, and finer details. Original description: ${img.prompt || base}`,
+    { inputImage: img.url, quality: 'medium', kind: 'variation', label: `Variation of: ${base}` }
+  );
+}
+
+function upscaleImage(img) {
+  if (busy || window.__aiRunning) return;
+  const base = img.label || img.prompt || 'this image';
+  generateImage(
+    `Upscale and enhance the attached image. Increase resolution, sharpness, and fine detail while preserving the exact composition, subject, and content. Original description: ${img.prompt || base}`,
+    { inputImage: img.url, quality: 'high', kind: 'upscale', label: `Upscale of: ${base}` }
+  );
 }
 
 async function fetchImageBlob(url) {
@@ -2598,9 +2633,10 @@ async function shareImage(url, prompt) {
   }
 }
 
-function openImageViewer(url, prompt, actionUrl) {
+function openImageViewer(url, prompt, actionUrl, source) {
   document.querySelectorAll('.img-viewer').forEach(el => el.remove());
   const acts = actionUrl || url;
+  const canEdit = !!source;
   const el = document.createElement('div');
   el.className = 'img-viewer';
   el.innerHTML = `
@@ -2610,6 +2646,8 @@ function openImageViewer(url, prompt, actionUrl) {
         <button type="button" data-act="save" title="Save">${ICON_DOWNLOAD}<span>Save</span></button>
         <button type="button" data-act="share" title="Share">${ICON_SHARE}<span>Share</span></button>
         <button type="button" data-act="copy" title="Copy">${ICON_COPY}<span>Copy</span></button>
+        ${canEdit ? `<button type="button" data-act="vary" title="Create a variation">${ICON_VARY}<span>Vary</span></button>
+        <button type="button" data-act="upscale" title="Upscale and enhance">${ICON_UPSCALE}<span>Upscale</span></button>` : ''}
         <button type="button" data-act="close" class="iv-close" title="Close">${ICON_CLOSE}</button>
       </div>
     </div>
@@ -2631,6 +2669,10 @@ function openImageViewer(url, prompt, actionUrl) {
   el.querySelector('[data-act="save"]').onclick = () => downloadImage(acts);
   el.querySelector('[data-act="share"]').onclick = () => shareImage(acts, prompt);
   el.querySelector('[data-act="copy"]').onclick = () => copyImage(acts);
+  if (canEdit) {
+    el.querySelector('[data-act="vary"]').onclick = () => { close(); createImageVariation(source); };
+    el.querySelector('[data-act="upscale"]').onclick = () => { close(); upscaleImage(source); };
+  }
   el.querySelector('[data-act="close"]').onclick = close;
   const onKey = e => { if (e.key === 'Escape') close(); };
   document.addEventListener('keydown', onKey);
@@ -2668,7 +2710,7 @@ function openGallery() {
   body.querySelectorAll('.gallery-item').forEach(item => {
     const img = item.querySelector('img');
     const prompt = item.dataset.prompt || 'Generated image';
-    if (img) img.onclick = () => openImageViewer(img.src, prompt);
+    if (img) img.onclick = () => openImageViewer(img.src, prompt, img.src, { url: img.src, prompt });
   });
 }
 
@@ -2700,11 +2742,14 @@ function patchStoredImageMessage(genChatId, ts, msg) {
   } catch { /* non-fatal */ }
 }
 
-async function generateImage(prompt) {
+async function generateImage(prompt, opts = {}) {
   if (window.__aiRunning) return;
   window.__aiRunning = true;
   setBusy(true);
   _userScrolled = false;
+
+  const quality = opts.quality || 'low';
+  const label = opts.label || prompt;
 
   const pending = document.createElement('div');
   pending.className = 'msg ai';
@@ -2712,17 +2757,21 @@ async function generateImage(prompt) {
   $('chat').appendChild(pending); scrollBot(true);
 
   try {
-    const imgEl = await puter.ai.txt2img(prompt, { model: IMAGE_MODEL, quality: 'low' });
+    const req = { model: IMAGE_MODEL, quality };
+    if (opts.inputImage) req.input_image = opts.inputImage;
+    const imgEl = await puter.ai.txt2img(prompt, req);
     const dataUrl = imgEl?.src;
     if (!dataUrl) throw new Error('no image was returned');
 
     /* Paint instantly from the in-memory data URL, then persist to cloud in
        the background and swap the stored reference to a lightweight signed
        URL. This removes the long wait before the image appears. */
-    const alt = String(prompt).replace(/[[\]()]/g, ' ').trim().slice(0, 80) || 'Generated image';
-    const image = { url: dataUrl, prompt, alt, pending: true };
+    const alt = String(label).replace(/[[\]()]/g, ' ').trim().slice(0, 80) || 'Generated image';
+    const image = { url: dataUrl, prompt, label, alt, pending: true };
+    if (opts.kind) image.kind = opts.kind;
+    if (opts.inputImage) { image.input = opts.inputImage; image.quality = quality; }
     const ts = new Date().toISOString();
-    const msg = { role:'ai', text: `![${alt}](${dataUrl})\n\n*"${prompt}"*`, image, tone:'default', ts, model: selectedModel };
+    const msg = { role:'ai', text: `![${alt}](${dataUrl})\n\n*"${label}"*`, image, tone:'default', ts, model: selectedModel };
     const genChatId = chatId;
     chatMsgs.push(msg);
     pending.remove();
@@ -2738,8 +2787,8 @@ async function generateImage(prompt) {
     persistGeneratedImage(dataUrl).then(({ id, url }) => {
       image.url = url;
       image.pending = false;
-      msg.text = `![${alt}](${url})\n\n*"${prompt}"*`;
-      addToGallery({ id, prompt, url, ts: Date.now() });
+      msg.text = `![${alt}](${url})\n\n*"${label}"*`;
+      addToGallery({ id, prompt: label, url, ts: Date.now() });
       patchStoredImageMessage(genChatId, ts, msg);
     }).catch(() => { patchStoredImageMessage(genChatId, ts, msg); });
   } catch (e) {
@@ -2786,6 +2835,22 @@ $('sbInstallBtn').onclick = async () => {
 /* ════════════════════════════════════════
    CODE BLOCKS
    ════════════════════════════════════════ */
+function typesetMath(container) {
+  if (!container || typeof window.renderMathInElement !== 'function') return;
+  try {
+    renderMathInElement(container, {
+      delimiters: [
+        { left: '$$', right: '$$', display: true },
+        { left: '\\[', right: '\\]', display: true },
+        { left: '$', right: '$', display: false },
+        { left: '\\(', right: '\\)', display: false },
+      ],
+      ignoredTags: ['script', 'noscript', 'style', 'textarea', 'pre', 'code', 'option'],
+      throwOnError: false,
+    });
+  } catch { /* leave raw text if KaTeX fails */ }
+}
+
 function applyCode(container) {
   container.querySelectorAll('pre').forEach(pre => {
     if (pre.querySelector('.code-hdr')) return;
@@ -2829,6 +2894,7 @@ function applyCode(container) {
     };
   });
   renderMermaid(container);
+  typesetMath(container);
 }
 
 /* ════════════════════════════════════════

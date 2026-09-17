@@ -454,6 +454,12 @@ header {
 .msg-prose li { margin-bottom:.35em; }
 .msg-prose a { color:var(--accent); text-decoration:none; }
 .msg-prose a:hover { text-decoration:underline; }
+.msg-prose .katex { font-size:1.05em; }
+.msg-prose .katex-display {
+  overflow-x:auto; overflow-y:hidden; padding:2px 0; margin:.7em 0;
+}
+.msg-prose .katex-display:last-child { margin-bottom:0; }
+.msg-prose .katex-error { color:var(--text-2); }
 .msg-prose strong { font-weight:600; }
 .msg-prose em { color:var(--text-1); }
 .msg-prose blockquote {
