@@ -1462,7 +1462,7 @@ function rebuildChatForBranch(br) {
 
   // Render shared messages (dimmed to show they are the common root)
   sharedMsgs.forEach((m, i) => {
-    renderMsg(m.text, m.role, false, m.img || null, m.tone || null, i, true, m.ts || null, m.model || null);
+    renderMsg(m.text, m.role, false, m.img || null, m.tone || null, i, true, m.ts || null, m.model || null, m.image || null);
   });
 
   // Fork point marker
@@ -1481,7 +1481,7 @@ function rebuildChatForBranch(br) {
   const startIdx = sharedMsgs.length;
   chatMsgs = [...br.msgs];
   br.msgs.forEach((m, i) => {
-    renderMsg(m.text, m.role, false, m.img || null, m.tone || null, startIdx + i, false, m.ts || null, m.model || null);
+    renderMsg(m.text, m.role, false, m.img || null, m.tone || null, startIdx + i, false, m.ts || null, m.model || null, m.image || null);
   });
 
   scrollBot(false);
@@ -1492,7 +1492,7 @@ function rebuildChatFromMsgs(msgs, brId) {
   const chat = $('chat');
   chat.innerHTML = '';
   msgs.forEach((m, i) => {
-    renderMsg(m.text, m.role, false, m.img || null, m.tone || null, i, false, m.ts || null, m.model || null);
+    renderMsg(m.text, m.role, false, m.img || null, m.tone || null, i, false, m.ts || null, m.model || null, m.image || null);
   });
   scrollBot(false);
 }
@@ -1628,7 +1628,7 @@ function renderHistory(filter='') {
         updateModeUI(currentMode);
       }
       $('chat').innerHTML = '';
-      c.msgs.forEach((m, i) => renderMsg(m.text, m.role, false, m.img, m.tone, i, false, m.ts || null, m.model || null));
+      c.msgs.forEach((m, i) => renderMsg(m.text, m.role, false, m.img, m.tone, i, false, m.ts || null, m.model || null, m.image || null));
       requestAnimationFrame(() => { $('chat').scrollTop = $('chat').scrollHeight; });
       showChat(false);
       document.querySelectorAll('.sb-item').forEach(x => x.classList.remove('active'));
@@ -1676,7 +1676,7 @@ function renderActiveChat() {
   if (sameCount && lastSame && !stillGenerating) return; // nothing new for this open chat
   chatMsgs = [...msgs];
   $('chat').innerHTML = '';
-  msgs.forEach((m, i) => renderMsg(m.text, m.role, false, m.img, m.tone, i, false, m.ts || null, m.model || null));
+  msgs.forEach((m, i) => renderMsg(m.text, m.role, false, m.img, m.tone, i, false, m.ts || null, m.model || null, m.image || null));
   requestAnimationFrame(() => { $('chat').scrollTop = $('chat').scrollHeight; });
   if (typeof loadBranchesFromStore === 'function') loadBranchesFromStore();
 }
@@ -1977,7 +1977,7 @@ async function saveChat() {
    ════════════════════════════════════════ */
 /* msgIndex: the index of this message in the effective list (used for branch fork point)
    isShared: true when rendering a shared-root message in a branch view (dimmed, no retry/branch) */
-function renderMsg(text, role, animate=true, imgDataUrl=null, msgTone=null, msgIndex=null, isShared=false, msgTs=null, msgModel=null) {
+function renderMsg(text, role, animate=true, imgDataUrl=null, msgTone=null, msgIndex=null, isShared=false, msgTs=null, msgModel=null, msgImage=null) {
   const activeTone = msgTone || (role === 'ai' ? currentTone : null);
   const chat = $('chat');
   const row = document.createElement('div');
@@ -2000,25 +2000,27 @@ function renderMsg(text, role, animate=true, imgDataUrl=null, msgTone=null, msgI
     : '';
 
   if (role === 'ai') {
+    const isImage = !!(msgImage && msgImage.url);
     row.innerHTML = `
       <div class="msg-inner">
         <div class="ai-av"><svg viewBox="0 0 44 44"><path d="M22 2L38.17 11.5L38.17 30.5L22 40L5.83 30.5L5.83 11.5Z"/><path d="M14 29L14 17L22 25.5L30 17L30 29" stroke="var(--bg-0)" stroke-width="3" fill="none"/></svg></div>
         <div class="msg-body">
           <div class="msg-meta"><span class="msg-name">Musa AI</span>${modelTag}${toneTag}<span class="msg-time">${timeStr}</span></div>
-          <div class="msg-prose target"></div>
+          <div class="msg-prose target${isImage ? ' is-image' : ''}"></div>
           <div class="mind-map-wrap"><canvas class="mm-canvas"></canvas></div>
           <div class="msg-actions">
             <button class="msg-act act-copy"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>Copy</button>
             ${isShared ? '' : `<button class="msg-act act-regen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>Retry</button>`}
-            <button class="msg-act act-speak"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>Speak</button>
-            <button class="msg-act mm-btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 9V3M12 21v-6M9 12H3M21 12h-6M18.36 5.64l-4.24 4.24M9.88 14.12l-4.24 4.24M18.36 18.36l-4.24-4.24M9.88 9.88l-4.24-4.24"/></svg>Mind Map</button>
+            ${isImage ? '' : `<button class="msg-act act-speak"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>Speak</button>
+            <button class="msg-act mm-btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 9V3M12 21v-6M9 12H3M21 12h-6M18.36 5.64l-4.24 4.24M9.88 14.12l-4.24 4.24M18.36 18.36l-4.24-4.24M9.88 9.88l-4.24-4.24"/></svg>Mind Map</button>`}
             ${branchBtn}
           </div>
         </div>
       </div>`;
     const target = row.querySelector('.target');
     chat.appendChild(row);
-    if (animate) { typeText(target, text); } else { target.innerHTML = marked.parse(text); applyCode(target); }
+    if (isImage) { target.innerHTML = buildImageCard(msgImage); wireImageCard(target, msgImage); }
+    else if (animate) { typeText(target, text); } else { target.innerHTML = marked.parse(text); applyCode(target); }
     const q = s => row.querySelector(s);
     const btnCopy = q('.act-copy'), btnSpeak = q('.act-speak'), btnMM = q('.mm-btn');
     const btnRegen = isShared ? null : q('.act-regen');
@@ -2039,6 +2041,15 @@ function renderMsg(text, role, animate=true, imgDataUrl=null, msgTone=null, msgI
     };
     if (btnRegen) btnRegen.onclick = () => {
       if (busy) return;
+      /* Image messages retry the image, not a text reply. */
+      if (isImage && msgImage) {
+        const idx = msgIndex !== null ? msgIndex : chatMsgs.length - 1;
+        chatMsgs = chatMsgs.slice(0, idx);
+        row.remove();
+        saveChat().catch(() => {});
+        generateImage(msgImage.prompt);
+        return;
+      }
       const lastUserIdx = chatMsgs.findLastIndex(m => m.role === 'user');
       if (lastUserIdx === -1) return;
       const lastUser = chatMsgs[lastUserIdx];
@@ -2121,7 +2132,7 @@ function openEditMessage(index) {
 function applyEditAndResend(index, text, img) {
   chatMsgs = chatMsgs.slice(0, index);
   $('chat').innerHTML = '';
-  chatMsgs.forEach((m, i) => renderMsg(m.text, m.role, false, m.img, m.tone, i, false, m.ts || null, m.model || null));
+  chatMsgs.forEach((m, i) => renderMsg(m.text, m.role, false, m.img, m.tone, i, false, m.ts || null, m.model || null, m.image || null));
   if (typeof loadBranchesFromStore === 'function') loadBranchesFromStore();
   attachments = img ? [{ file: null, dataUrl: img, name: 'image.png' }] : [];
   renderAttachPreview();
@@ -2469,12 +2480,145 @@ function addToGallery(entry) {
   setGallery(list.slice(0, 60));
 }
 
-function showImageViewer(url) {
-  const ov = document.createElement('div');
-  ov.className = 'img-viewer';
-  ov.innerHTML = `<img src="${esc(url)}" alt="Generated image" />`;
-  ov.onclick = () => ov.remove();
-  document.body.appendChild(ov);
+/* ════════════════════════════════════════
+   IMAGE CARD + ACTIONS (save / share / copy)
+   Generated images render as a compact card (like a chat image attachment).
+   Tapping it opens a full-screen viewer that keeps the same three actions.
+   ════════════════════════════════════════ */
+const ICON_DOWNLOAD = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>';
+const ICON_SHARE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.6" y1="10.6" x2="15.4" y2="6.4"/><line x1="8.6" y1="13.4" x2="15.4" y2="17.6"/></svg>';
+const ICON_COPY = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>';
+const ICON_EXPAND = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>';
+const ICON_CLOSE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>';
+const ICON_IMAGE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>';
+
+function buildImageCard(img) {
+  const prompt = esc(img.prompt || 'Generated image');
+  return `
+    <div class="gen-image">
+      <div class="gen-image-head">
+        <span class="gen-image-title">${ICON_IMAGE}Generated image</span>
+        <span class="gen-image-hint">Click to expand</span>
+      </div>
+      <button type="button" class="gen-image-thumb" title="Open full size">
+        <img src="${esc(img.url)}" alt="${esc(img.alt || img.prompt || 'Generated image')}" loading="lazy" />
+        <span class="gen-image-expand">${ICON_EXPAND}Open full size</span>
+      </button>
+      <div class="gen-image-foot">
+        <p class="gen-image-prompt">${prompt}</p>
+        <div class="gen-image-acts">
+          <button type="button" data-act="save" title="Save image">${ICON_DOWNLOAD}Save</button>
+          <button type="button" data-act="share" title="Share image">${ICON_SHARE}Share</button>
+          <button type="button" data-act="copy" title="Copy image">${ICON_COPY}Copy</button>
+        </div>
+      </div>
+    </div>`;
+}
+
+function wireImageCard(scope, img) {
+  const thumb = scope.querySelector('.gen-image-thumb');
+  if (thumb) thumb.onclick = () => openImageViewer(img.url, img.prompt);
+  const acts = {
+    save: () => downloadImage(img.url),
+    share: () => shareImage(img.url, img.prompt),
+    copy: () => copyImage(img.url),
+  };
+  scope.querySelectorAll('.gen-image-acts [data-act]').forEach(b => { b.onclick = acts[b.dataset.act]; });
+}
+
+async function fetchImageBlob(url) {
+  const res = await fetch(url, { mode: 'cors' });
+  if (!res.ok) throw new Error('fetch failed');
+  return await res.blob();
+}
+
+function blobToPng(blob) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    const objUrl = URL.createObjectURL(blob);
+    img.onload = () => {
+      try {
+        const c = document.createElement('canvas');
+        c.width = img.naturalWidth; c.height = img.naturalHeight;
+        c.getContext('2d').drawImage(img, 0, 0);
+        c.toBlob(b => { URL.revokeObjectURL(objUrl); b ? resolve(b) : reject(new Error('convert failed')); }, 'image/png');
+      } catch (e) { URL.revokeObjectURL(objUrl); reject(e); }
+    };
+    img.onerror = () => { URL.revokeObjectURL(objUrl); reject(new Error('load failed')); };
+    img.src = objUrl;
+  });
+}
+
+async function downloadImage(url, name = 'musa-ai-image.png') {
+  try {
+    const blob = await fetchImageBlob(url);
+    const ext = (blob.type.split('/')[1] || 'png').replace('jpeg', 'jpg');
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = name.replace(/\.png$/, '.' + ext);
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    toast('Image saved', 'ok');
+  } catch { window.open(url, '_blank', 'noopener'); }
+}
+
+async function copyImage(url) {
+  try {
+    if (!navigator.clipboard || !window.ClipboardItem) throw new Error('unsupported');
+    let blob = await fetchImageBlob(url);
+    if (blob.type !== 'image/png') blob = await blobToPng(blob);
+    await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+    toast('Image copied', 'ok');
+  } catch {
+    try { await navigator.clipboard.writeText(url); toast('Image link copied', 'ok'); }
+    catch { toast('Could not copy image', 'err'); }
+  }
+}
+
+async function shareImage(url, prompt) {
+  try {
+    const blob = await fetchImageBlob(url);
+    const file = new File([blob], 'musa-ai-image.png', { type: blob.type || 'image/png' });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      await navigator.share({ files: [file], title: 'Musa AI image', text: prompt || '' });
+      return;
+    }
+    if (navigator.share) { await navigator.share({ title: 'Musa AI image', text: prompt || '', url }); return; }
+    throw new Error('share unsupported');
+  } catch (e) {
+    if (e && e.name === 'AbortError') return;
+    try { await navigator.clipboard.writeText(url); toast('Link copied — share it anywhere', 'ok'); }
+    catch { toast('Sharing not supported on this device', 'err'); }
+  }
+}
+
+function openImageViewer(url, prompt) {
+  document.querySelectorAll('.img-viewer').forEach(el => el.remove());
+  const el = document.createElement('div');
+  el.className = 'img-viewer';
+  el.innerHTML = `
+    <div class="img-viewer-bar">
+      <span class="img-viewer-title">${esc((prompt || 'Generated image').slice(0, 90))}</span>
+      <div class="img-viewer-acts">
+        <button type="button" data-act="save" title="Save">${ICON_DOWNLOAD}<span>Save</span></button>
+        <button type="button" data-act="share" title="Share">${ICON_SHARE}<span>Share</span></button>
+        <button type="button" data-act="copy" title="Copy">${ICON_COPY}<span>Copy</span></button>
+        <button type="button" data-act="close" class="iv-close" title="Close">${ICON_CLOSE}</button>
+      </div>
+    </div>
+    <div class="img-viewer-stage"><img src="${esc(url)}" alt="${esc(prompt || 'Generated image')}" /></div>`;
+  document.body.appendChild(el);
+  requestAnimationFrame(() => el.classList.add('on'));
+  const close = () => { el.classList.remove('on'); setTimeout(() => el.remove(), 180); document.removeEventListener('keydown', onKey); };
+  el.addEventListener('click', e => {
+    if (e.target === el || e.target.classList.contains('img-viewer-stage')) close();
+  });
+  el.querySelector('[data-act="save"]').onclick = () => downloadImage(url);
+  el.querySelector('[data-act="share"]').onclick = () => shareImage(url, prompt);
+  el.querySelector('[data-act="copy"]').onclick = () => copyImage(url);
+  el.querySelector('[data-act="close"]').onclick = close;
+  const onKey = e => { if (e.key === 'Escape') close(); };
+  document.addEventListener('keydown', onKey);
 }
 
 function openGallery() {
@@ -2482,12 +2626,12 @@ function openGallery() {
   const list = getGallery();
   const grid = list.length
     ? `<div class="gallery-grid">${list.map((g, i) => `
-        <div class="gallery-item">
+        <div class="gallery-item" data-prompt="${esc(g.prompt || '')}">
           <img src="${esc(g.url)}" alt="${esc(g.prompt || 'Generated image')}" loading="lazy" />
           <div class="gallery-meta">
             <span class="gallery-prompt" title="${esc(g.prompt || '')}">${esc(g.prompt || 'Untitled')}</span>
             <div class="gallery-acts">
-              <a href="${esc(g.url)}" download="musa-ai-${esc(g.id)}.png" title="Download"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg></a>
+              <button data-dl="${i}" title="Download"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg></button>
               <button data-del="${i}" title="Delete"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
             </div>
           </div>
@@ -2495,12 +2639,22 @@ function openGallery() {
     : `<div class="gallery-empty">No images yet. Turn on <b>Image Mode</b> and describe something to create.</div>`;
   openModal('Image Gallery', `<div class="gallery-intro">Everything you've generated, synced across devices.</div>${grid}`);
   const body = $('modalBody');
+  body.querySelectorAll('[data-dl]').forEach(btn => {
+    btn.onclick = () => {
+      const g = getGallery()[+btn.dataset.dl];
+      if (g) downloadImage(g.url, `musa-ai-${g.id}.png`);
+    };
+  });
   body.querySelectorAll('[data-del]').forEach(btn => {
     btn.onclick = () => {
       const l = getGallery(); l.splice(+btn.dataset.del, 1); setGallery(l); openGallery();
     };
   });
-  body.querySelectorAll('.gallery-item img').forEach(img => { img.onclick = () => showImageViewer(img.src); });
+  body.querySelectorAll('.gallery-item').forEach(item => {
+    const img = item.querySelector('img');
+    const prompt = item.dataset.prompt || 'Generated image';
+    if (img) img.onclick = () => openImageViewer(img.src, prompt);
+  });
 }
 
 async function generateImage(prompt) {
@@ -2524,9 +2678,10 @@ async function generateImage(prompt) {
 
     const alt = String(prompt).replace(/[[\]()]/g, ' ').trim().slice(0, 80) || 'Generated image';
     const md = `![${alt}](${url})\n\n*"${prompt}"*`;
+    const image = { url, prompt, alt };
     const ts = new Date().toISOString();
-    chatMsgs.push({ role:'ai', text: md, tone:'default', ts, model: selectedModel });
-    renderMsg(md, 'ai', false, null, null, chatMsgs.length - 1, false, ts, selectedModel);
+    chatMsgs.push({ role:'ai', text: md, image, tone:'default', ts, model: selectedModel });
+    renderMsg(md, 'ai', false, null, null, chatMsgs.length - 1, false, ts, selectedModel, image);
     trackUsage(prompt.length, 0);
     saveChat().catch(() => {});
     toast('Image ready!', 'ok');
