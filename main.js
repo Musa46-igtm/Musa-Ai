@@ -40,6 +40,7 @@ let imageMode = false;
 let ctxTarget = null;
 let attachments = [];
 let currentMode = 'norm';
+let activeFolder = null;
 
 /* Usage Limit Cache */
 let _limitCache = null, _limitCacheTs = 0;
@@ -546,7 +547,9 @@ function mergeStore(local, remote) {
     if (!byId[c.id] || ru > lu) { byId[c.id] = c; }
   });
   const chats = Object.values(byId).filter(c => !deleted.has(c.id));
-  return { chats, deleted: [...deleted] };
+  const folders = {};
+  [...(remote.folders || []), ...(local.folders || [])].forEach(f => { if (f && f.id) folders[f.id] = f; });
+  return { chats, deleted: [...deleted], folders: Object.values(folders) };
 }
 /* Cheap "did anything change?" probe: a tiny version counter in KV.
    Polling this (instead of pulling the whole store) keeps cross-device
@@ -577,7 +580,8 @@ async function cloudSyncUser(isLive) {
     const changed = merged.chats.length !== local.chats.length ||
                     [...merged.deleted].some(id => !(local.deleted || []).includes(id)) ||
                     merged.chats.some(c => !localIds.has(c.id)) ||
-                    remoteIds.size > localIds.size;
+                    remoteIds.size > localIds.size ||
+                    (merged.folders || []).length !== (local.folders || []).length;
     localStorage.setItem('musa2_' + user, JSON.stringify(merged));
     if (isLive) {
       renderHistory();
@@ -1016,9 +1020,25 @@ async function callAI(userMsg, imgDataUrl, isRegen = false) {
       }
     } catch { /* keep current-thread context only */ }
   }
+  /* Indices of prior user-image messages to include as vision context.
+     Exclude the final message (it's handled below via imgDataUrl). */
+  const MAX_HISTORY_IMAGES = 2;
+  const _priorImgIdx = contextMsgs
+    .map((m, i) => (m.role === 'user' && m.img && i !== contextMsgs.length - 1 ? i : -1))
+    .filter(i => i >= 0);
+  const _visionKeep = new Set(_priorImgIdx.slice(-MAX_HISTORY_IMAGES));
   const messages = [
     { role: 'system', content: sysPrompt },
-    ...contextMsgs.map(m => ({ role: m.role === 'user' ? 'user' : 'assistant', content: m.text })),
+    ...contextMsgs.map((m, i) => {
+      const role = m.role === 'user' ? 'user' : 'assistant';
+      /* Give the model vision over recent images in the thread, not just the
+         one attached to the current message. Cap to the last few so the
+         request payload stays small. */
+      if (role === 'user' && m.img && _visionKeep.has(i)) {
+        return { role, content: [{ type: 'text', text: m.text || ' ' }, { type: 'image_url', image_url: { url: m.img } }] };
+      }
+      return { role, content: m.text };
+    }),
   ];
 
   /* Add image + effective user prompt if present. The real user text is
@@ -1544,6 +1564,8 @@ function showWelcome() {
   if (c) c.classList.remove('in');
   setTimeout(() => { if ($('chatWrap')) $('chatWrap').classList.add('gone'); }, 300);
   resetBranches();
+  const pb = $('pinnedBar');
+  if (pb) { pb.classList.remove('on'); pb.innerHTML = ''; }
   setGreeting();
   renderHistory();
   renderGreetingChips();
@@ -1573,10 +1595,234 @@ $('newChatBtn').onclick = () => {
 /* ════════════════════════════════════════
    HISTORY RENDER
    ════════════════════════════════════════ */
+/* ════════════════════════════════════════
+   CHAT FOLDERS
+   ════════════════════════════════════════ */
+function getFolders() { const d = store(); if (!Array.isArray(d.folders)) d.folders = []; return d.folders; }
+function folderName(id) { return (getFolders().find(f => f.id === id) || {}).name || ''; }
+
+function renderFolderBar() {
+  const bar = $('folderBar');
+  if (!bar) return;
+  const folders = getFolders();
+  bar.innerHTML = '';
+  const add = (label, id, del) => {
+    const chip = document.createElement('button');
+    chip.className = 'sb-folder-chip' + (activeFolder === id ? ' active' : '');
+    chip.innerHTML = `<span>${esc(label)}</span>` + (del ? '<svg class="fsd" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>' : '');
+    chip.onclick = e => { if (e.target.closest('.fsd')) return; setActiveFolder(id); };
+    if (del) chip.querySelector('.fsd').onclick = e => { e.stopPropagation(); deleteFolder(id); };
+    bar.appendChild(chip);
+  };
+  add('All', null, false);
+  folders.forEach(f => add(f.name, f.id, true));
+  const nb = document.createElement('button');
+  nb.className = 'sb-folder-new';
+  nb.title = 'New folder';
+  nb.innerHTML = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>';
+  nb.onclick = () => createFolderPrompt();
+  bar.appendChild(nb);
+}
+
+function setActiveFolder(id) {
+  activeFolder = id;
+  const lbl = $('histSectionLabel');
+  if (lbl) lbl.textContent = id === null ? 'Recents' : ('Folder · ' + folderName(id));
+  renderHistory($('sbSearchInput') ? $('sbSearchInput').value.trim().toLowerCase() : '');
+}
+
+function createFolder(name) {
+  name = (name || '').trim();
+  if (!name) return null;
+  const d = store();
+  if (!Array.isArray(d.folders)) d.folders = [];
+  const exists = d.folders.find(f => f.name.toLowerCase() === name.toLowerCase());
+  if (exists) return exists.id;
+  const f = { id: 'f' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), name };
+  d.folders.push(f);
+  save(d); syncUp();
+  return f.id;
+}
+
+function createFolderPrompt() {
+  openModal('New folder', `<div class="fld-form"><input type="text" id="fldNameInput" placeholder="Folder name" maxlength="40"></div>`);
+  const inp = $('fldNameInput');
+  setTimeout(() => inp && inp.focus(), 30);
+  inp.onkeydown = e => {
+    if (e.key === 'Enter') {
+      const id = createFolder(inp.value);
+      if (id) { closeModal(); setActiveFolder(id); }
+    }
+  };
+}
+
+function deleteFolder(id) {
+  const f = getFolders().find(x => x.id === id);
+  if (!f) return;
+  if (!confirm(`Delete folder "${f.name}"? Chats inside are kept.`)) return;
+  const d = store();
+  d.folders = d.folders.filter(x => x.id !== id);
+  d.chats.forEach(c => { if (c.folder === id) delete c.folder; });
+  save(d); syncUp();
+  if (activeFolder === id) activeFolder = null;
+  renderHistory();
+  toast('Folder deleted', 'ok');
+}
+
+function moveChatToFolder(chatId, folderId) {
+  const d = store();
+  const c = d.chats.find(x => x.id === chatId);
+  if (!c) return;
+  if (folderId) c.folder = folderId; else delete c.folder;
+  c.updatedAt = Date.now();
+  save(d); syncUp();
+  renderHistory();
+  toast(folderId ? 'Moved to ' + folderName(folderId) : 'Removed from folder', 'ok');
+}
+
+function openFolderPicker(chatId) {
+  const c = store().chats.find(x => x.id === chatId);
+  if (!c) return;
+  const folders = getFolders();
+  const rows = folders.map(f => `
+    <div class="fld-item${c.folder === f.id ? ' active' : ''}" data-fid="${f.id}">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+      <span>${esc(f.name)}</span>
+    </div>`).join('');
+  openModal('Move to folder', `
+    <div class="fld-list">
+      ${rows || '<div class="sb-empty" style="padding:8px 0">No folders yet — create one below.</div>'}
+      <div class="fld-item" data-fid=""><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg><span>No folder</span></div>
+    </div>
+    <div class="fld-form" style="margin-top:10px"><input type="text" id="fldNameInput" placeholder="New folder name…" maxlength="40"></div>`);
+  $('modalBody').querySelectorAll('.fld-item').forEach(el => {
+    el.onclick = () => { closeModal(); moveChatToFolder(chatId, el.dataset.fid || null); };
+  });
+  const inp = $('fldNameInput');
+  setTimeout(() => inp && inp.focus(), 30);
+  inp.onkeydown = e => {
+    if (e.key === 'Enter') {
+      const id = createFolder(inp.value);
+      if (id) { closeModal(); moveChatToFolder(chatId, id); }
+    }
+  };
+}
+
+
+/* ════════════════════════════════════════
+   VISION — OCR (read text from an image)
+   ════════════════════════════════════════ */
+async function runOcr(imgDataUrl, sourceMessageText) {
+  if (!imgDataUrl) { toast('No image to read.'); return; }
+  if (!window.puter || typeof puter.ai?.img2txt !== 'function') { toast('OCR is unavailable right now.'); return; }
+  openModal('Read image text', '<div class="ocr-loading"><div class="spin"></div>Reading the image…</div>');
+  try {
+    const out = await puter.ai.img2txt(imgDataUrl);
+    const txt = (typeof out === 'string' ? out : (out && (out.text || out.message || out.toString()))) || '';
+    openModal('Extracted text', `
+      <div class="ocr-box">
+        <textarea id="ocrText" class="ocr-text" readonly spellcheck="false"></textarea>
+        <div class="share-actions"><button class="share-btn" id="ocrCopyBtn">Copy text</button></div>
+      </div>`);
+    const ta = $('ocrText');
+    if (ta) ta.value = txt.trim() || '(no readable text found)';
+    const btn = $('ocrCopyBtn');
+    if (btn) btn.onclick = async () => { await navigator.clipboard.writeText(txt.trim()).catch(() => {}); toast('Copied!', 'ok'); };
+  } catch (e) {
+    devLog('OCR failed: ' + e.message, 'err');
+    openModal('Read image text', `<p class="share-note">Couldn't read that image: ${esc(e.message)}</p>`);
+  }
+}
+
+/* ════════════════════════════════════════
+   SHARE CHAT VIA LINK
+   Builds a static, read-only HTML snapshot, stores it in the user's
+   Puter drive and hands back a long-lived signed URL.
+   ════════════════════════════════════════ */
+async function shareChat(id) {
+  const chat = store().chats.find(c => c.id === id);
+  if (!chat) return;
+  if (!window.puter || typeof puter.fs?.write !== 'function') { toast('Sharing needs Puter — sign in again.'); return; }
+  toast('Creating share link…');
+  const mdToHtml = t => {
+    const safe = esc(String(t || ''));
+    try { return window.marked ? marked.parse(safe) : safe.replace(/\n/g, '<br>'); }
+    catch { return safe.replace(/\n/g, '<br>'); }
+  };
+  const msgs = (chat.msgs || []).map(m => {
+    const who = m.role === 'user' ? 'You' : 'Musa AI';
+    let body = mdToHtml(m.text);
+    if (m.image && m.image.url && /^https?:/i.test(m.image.url)) {
+      body += `<img class="sh-img" src="${esc(m.image.url)}" alt="">`;
+    }
+    return `<div class="sh-msg ${m.role}"><div class="sh-who">${who}</div><div class="sh-body">${body}</div></div>`;
+  }).join('');
+  const html = `<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>${esc(chat.title)}</title>
+<style>
+:root{color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:#0b0d10;color:#e6e8eb;font:15px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;backdrop-filter:blur(8px);background:rgba(11,13,16,.82);border-bottom:1px solid #23272e;padding:16px 20px}
+header h1{margin:0;font-size:17px;font-weight:700}
+header .sub{color:#8b929c;font-size:12px;margin-top:2px}
+main{max-width:760px;margin:0 auto;padding:24px 20px 64px}
+.sh-msg{margin:0 0 18px;display:flex;flex-direction:column;gap:6px}
+.sh-msg.user{align-items:flex-end}
+.sh-who{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:#8b929c;font-weight:700}
+.sh-msg.user .sh-who{color:#7aa2ff}
+.sh-body{background:#15181d;border:1px solid #23272e;border-radius:12px;padding:12px 15px;max-width:100%;overflow-wrap:anywhere}
+.sh-msg.user .sh-body{background:#1b2130;border-color:#2b3550}
+.sh-body pre{background:#0b0d10;padding:12px;border-radius:8px;overflow:auto}
+.sh-body code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:13px}
+.sh-body img,.sh-img{max-width:100%;border-radius:10px;margin-top:8px}
+.sh-body a{color:#7aa2ff}
+footer{text-align:center;color:#6b727c;font-size:12px;padding:28px 20px;border-top:1px solid #23272e}
+</style></head>
+<body>
+<header><h1>${esc(chat.title)}</h1><div class="sub">Shared from Musa AI · read-only</div></header>
+<main>${msgs || '<p style="color:#8b929c">This conversation is empty.</p>'}</main>
+<footer>Musa AI</footer>
+</body></html>`;
+  try {
+    const blob = new Blob([html], { type: 'text/html' });
+    const key = 'share_' + String(id).slice(0, 12) + '_' + Date.now().toString(36);
+    const path = `musa-ai/shares/${key}.html`;
+    await puter.fs.write(path, blob, { createMissingParents: true });
+    let url = await puter.fs.getReadURL(path, '365d');
+    if (!url) url = path;
+    const dd = store();
+    const cc = dd.chats.find(x => x.id === id);
+    if (cc) { cc.shareUrl = url; cc.updatedAt = Date.now(); save(dd); syncUp(); }
+    openShareModal(chat.title, url);
+  } catch (e) {
+    devLog('Share failed: ' + e.message, 'err');
+    toast('Share failed: ' + e.message);
+  }
+}
+
+function openShareModal(title, url) {
+  openModal('Share chat', `
+    <div class="share-box">
+      <p class="share-note">Anyone with this link can view a read-only copy of “${esc(title)}”. The link stays valid for 365 days.</p>
+      <input type="text" id="shareUrlInput" readonly value="${esc(url)}">
+      <div class="share-actions">
+        <button class="share-btn" id="shareCopyBtn">Copy link</button>
+        <button class="share-btn ghost" id="shareOpenBtn">Open</button>
+      </div>
+    </div>`);
+  $('shareCopyBtn').onclick = async () => { await navigator.clipboard.writeText(url).catch(() => {}); toast('Link copied!', 'ok'); };
+  $('shareOpenBtn').onclick = () => window.open(url, '_blank', 'noopener');
+}
+
+
 function renderHistory(filter='') {
   if (!user) return;
   const d = store();
   const list = $('histList');
+  renderFolderBar();
   if (!d.chats.length) {
     list.innerHTML = '<div class="sb-empty">No conversations yet.<br>Start a new chat above.</div>';
     return;
@@ -1586,12 +1832,15 @@ function renderHistory(filter='') {
     if (!a.pinned && b.pinned) return 1;
     return new Date(b.ts) - new Date(a.ts);
   });
+  if (activeFolder !== null) sorted = sorted.filter(c => (c.folder || null) === activeFolder);
   if (filter) sorted = sorted.filter(c =>
     c.title.toLowerCase().includes(filter) ||
     (c.msgs && c.msgs.some(m => m.text && m.text.toLowerCase().includes(filter)))
   );
   if (!sorted.length) {
-    list.innerHTML = '<div class="sb-empty">No results found.</div>';
+    list.innerHTML = filter
+      ? '<div class="sb-empty">No results found.</div>'
+      : '<div class="sb-empty">Nothing in this folder yet.</div>';
     return;
   }
   list.innerHTML = '';
@@ -1688,7 +1937,7 @@ const ctx = $('ctxMenu');
 function openCtx(e, id) {
   e.stopPropagation(); ctxTarget = id;
   const r = e.currentTarget.getBoundingClientRect();
-  const mw = 178, mh = 145;
+  const mw = 178, mh = 225;
   let left = r.right + 6, top = r.top;
   if (left + mw > window.innerWidth - 8) left = r.left - mw - 6;
   if (top + mh > window.innerHeight - 8) top = window.innerHeight - mh - 8;
@@ -1725,6 +1974,16 @@ $('ctxRename').onclick = () => {
     if (e.key === 'Enter') { e.preventDefault(); inp.blur(); }
     if (e.key === 'Escape') { inp.value = old; inp.blur(); }
   };
+};
+
+$('ctxMove').onclick = () => {
+  const id = ctxTarget; closeCtx(); if (!id) return;
+  openFolderPicker(id);
+};
+
+$('ctxShare').onclick = () => {
+  const id = ctxTarget; closeCtx(); if (!id) return;
+  shareChat(id);
 };
 
 $('ctxExport').onclick = () => {
@@ -2006,6 +2265,10 @@ function renderMsg(text, role, animate=true, imgDataUrl=null, msgTone=null, msgI
   const chat = $('chat');
   const row = document.createElement('div');
   row.className = 'msg ' + role + (isShared ? ' shared-root' : '');
+  row.dataset.ts = msgTs || '';
+  row.dataset.role = role;
+  const isPinned = msgIndex !== null && !!(chatMsgs[msgIndex] && chatMsgs[msgIndex].pinned);
+  if (isPinned) row.classList.add('pinned');
   /* Use the message's STORED timestamp when available so reloaded/re-rendered
      messages keep the time they were actually sent (not "now" on every refresh).
      Fall back to current time only for messages that have no stored ts. */
@@ -2037,6 +2300,7 @@ function renderMsg(text, role, animate=true, imgDataUrl=null, msgTone=null, msgI
             ${isShared ? '' : `<button class="msg-act act-regen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>Retry</button>`}
             ${isImage ? '' : `<button class="msg-act act-speak"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>Speak</button>
             <button class="msg-act mm-btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 9V3M12 21v-6M9 12H3M21 12h-6M18.36 5.64l-4.24 4.24M9.88 14.12l-4.24 4.24M18.36 18.36l-4.24-4.24M9.88 9.88l-4.24-4.24"/></svg>Mind Map</button>`}
+            ${!isShared && msgIndex !== null ? `<button class="msg-act act-pin${isPinned ? ' active' : ''}">${ICON_PIN}${isPinned ? 'Unpin' : 'Pin'}</button>` : ''}
             ${branchBtn}
           </div>
         </div>
@@ -2046,10 +2310,11 @@ function renderMsg(text, role, animate=true, imgDataUrl=null, msgTone=null, msgI
     if (isImage) { target.innerHTML = buildImageCard(msgImage); wireImageCard(target, msgImage); }
     else if (animate) { typeText(target, text); } else { target.innerHTML = marked.parse(text); applyCode(target); }
     const q = s => row.querySelector(s);
-    const btnCopy = q('.act-copy'), btnSpeak = q('.act-speak'), btnMM = q('.mm-btn');
+    const btnCopy = q('.act-copy'), btnSpeak = q('.act-speak'), btnMM = q('.mm-btn'), btnPin = q('.act-pin');
     const btnRegen = isShared ? null : q('.act-regen');
     const btnBranch = canBranch ? q('.act-branch') : null;
     if (btnCopy) btnCopy.onclick = async () => { await navigator.clipboard.writeText(text).catch(() => {}); toast('Copied!', 'ok'); };
+    if (btnPin) btnPin.onclick = () => togglePin(msgIndex);
     if (btnSpeak) btnSpeak.onclick = () => speakText(text);
     if (btnMM) btnMM.onclick = async () => {
       const wrap = row.querySelector('.mind-map-wrap');
@@ -2101,10 +2366,13 @@ function renderMsg(text, role, animate=true, imgDataUrl=null, msgTone=null, msgI
     let imgHtml = '';
     if (imgDataUrl) imgHtml = `<img src="${imgDataUrl}" style="max-width:240px;border-radius:10px;margin-bottom:8px;display:block;" alt="Attached image" />`;
     const canEdit = msgIndex !== null && activeBranch === null;
-    const userActs = canEdit
+    const canOcr = !!imgDataUrl;
+    const userActs = (canEdit || canOcr || msgIndex !== null)
       ? `<div class="msg-actions">
-          <button class="msg-act act-edit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>Edit</button>
-          <button class="msg-act act-copy-u"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>Copy</button>
+          ${canEdit ? `<button class="msg-act act-edit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>Edit</button>
+          <button class="msg-act act-copy-u"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>Copy</button>` : ''}
+          ${canOcr ? `<button class="msg-act act-ocr"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><line x1="7" y1="12" x2="17" y2="12"/></svg>Read text</button>` : ''}
+          ${msgIndex !== null ? `<button class="msg-act act-pin-u${isPinned ? ' active' : ''}">${ICON_PIN}${isPinned ? 'Unpin' : 'Pin'}</button>` : ''}
         </div>`
       : '';
     row.innerHTML = `
@@ -2124,8 +2392,75 @@ function renderMsg(text, role, animate=true, imgDataUrl=null, msgTone=null, msgI
     if (editEl) editEl.onclick = () => openEditMessage(msgIndex);
     const copyEl = row.querySelector('.act-copy-u');
     if (copyEl) copyEl.onclick = async () => { await navigator.clipboard.writeText(text).catch(() => {}); toast('Copied!', 'ok'); };
+    const pinEl = row.querySelector('.act-pin-u');
+    if (pinEl) pinEl.onclick = () => togglePin(msgIndex);
+    const ocrEl = row.querySelector('.act-ocr');
+    if (ocrEl) ocrEl.onclick = () => runOcr(imgDataUrl);
     scrollBot();
   }
+  updatePinnedBar();
+}
+
+/* ════════════════════════════════════════
+   PINNED MESSAGES
+   ════════════════════════════════════════ */
+function updatePinnedBar() {
+  const bar = $('pinnedBar');
+  if (!bar) return;
+  const pins = chatMsgs.filter(m => m && m.pinned);
+  if (!pins.length) { bar.classList.remove('on'); bar.innerHTML = ''; return; }
+  bar.classList.add('on');
+  bar.innerHTML = `<span class="branch-label">${ICON_PIN} Pinned</span>`;
+  const pill = document.createElement('div');
+  pill.className = 'branch-pill';
+  pill.innerHTML = `${ICON_PIN} ${pins.length} message${pins.length > 1 ? 's' : ''}`;
+  pill.onclick = openPinnedModal;
+  bar.appendChild(pill);
+}
+
+function togglePin(index) {
+  const m = chatMsgs[index];
+  if (!m) return;
+  m.pinned = !m.pinned;
+  document.querySelectorAll(`.msg[data-ts="${CSS.escape(m.ts || '')}"]`).forEach(r => {
+    r.classList.toggle('pinned', !!m.pinned);
+    const b = r.querySelector('.act-pin, .act-pin-u');
+    if (b) { b.classList.toggle('active', !!m.pinned); b.lastChild.nodeValue = m.pinned ? 'Unpin' : 'Pin'; }
+  });
+  updatePinnedBar();
+  saveChat().catch(() => {});
+  toast(m.pinned ? 'Pinned' : 'Unpinned', m.pinned ? 'ok' : undefined);
+}
+
+function snippetOf(text) {
+  return String(text || '')
+    .replace(/```[\s\S]*?```/g, ' [code] ')
+    .replace(/!\[[^\]]*\]\([^)]*\)/g, ' [image] ')
+    .replace(/[#*_>`~]/g, '')
+    .replace(/\s+/g, ' ').trim().slice(0, 150) || '(no text)';
+}
+
+function openPinnedModal() {
+  const pins = chatMsgs.map((m, i) => ({ m, i })).filter(x => x.m && x.m.pinned);
+  if (!pins.length) { toast('No pinned messages'); return; }
+  const rows = pins.map(({ m, i }) => `
+    <div class="pin-item" data-ts="${esc(m.ts || '')}" data-idx="${i}">
+      <span class="pin-role ${m.role}">${m.role === 'user' ? 'You' : 'Musa AI'}</span>
+      <span class="pin-snippet">${esc(snippetOf(m.text))}</span>
+    </div>`).join('');
+  openModal('Pinned messages', `<div class="pin-list">${rows}</div>`);
+  $('modalBody').querySelectorAll('.pin-item').forEach(el => {
+    el.onclick = () => { closeModal(); scrollToPinned(el.dataset.ts, +el.dataset.idx); };
+  });
+}
+
+function scrollToPinned(ts, idx) {
+  let row = ts ? $('chat').querySelector(`.msg[data-ts="${CSS.escape(ts)}"]`) : null;
+  if (!row) row = $('chat').querySelectorAll('.msg')[idx];
+  if (!row) return;
+  row.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  row.classList.add('pin-flash');
+  setTimeout(() => row.classList.remove('pin-flash'), 1600);
 }
 
 /* ════════════════════════════════════════
@@ -2523,6 +2858,7 @@ const ICON_CLOSE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" s
 const ICON_IMAGE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>';
 const ICON_VARY = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 4.6L18.5 9l-4.6 1.9L12 15.5l-1.9-4.6L5.5 9l4.6-1.4z"/><path d="M18.5 15l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z"/></svg>';
 const ICON_UPSCALE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21V7"/><polyline points="7 12 12 7 17 12"/><path d="M5 3h14"/></svg>';
+const ICON_PIN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V6h1a2 2 0 0 0 0-4H8a2 2 0 0 0 0 4h1z"/></svg>';
 
 function buildImageCard(img) {
   const label = img.label || img.prompt || 'Generated image';
@@ -2887,14 +3223,18 @@ function applyCode(container) {
     if (window.hljs) hljs.highlightElement(code);
     const hdr = document.createElement('div'); hdr.className = 'code-hdr';
     const runnable = ['javascript','js','html'].includes(lang.toLowerCase());
+    const previewable = ['javascript','js','html','css'].includes(lang.toLowerCase());
     hdr.innerHTML = `
       <span class="code-hdr-lang">${esc(lang)}</span>
       <div class="code-acts">
+        ${previewable ? `<button class="code-act cb-preview"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg> Preview</button>` : ''}
         ${runnable ? `<button class="code-act cb-run"><svg viewBox="0 0 24 24" fill="currentColor" stroke="none"><polygon points="7 5 19 12 7 19"/></svg> Run</button>` : ''}
         <button class="code-act cb-copy">Copy</button>
         <button class="code-act cb-dl"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg> Save</button>
       </div>`;
     pre.insertBefore(hdr, pre.firstChild);
+    const prevBtn = hdr.querySelector('.cb-preview');
+    if (prevBtn) prevBtn.onclick = () => openArtifact(raw, lang);
     hdr.querySelector('.cb-copy').onclick = async () => { await navigator.clipboard.writeText(raw).catch(() => {}); toast('Copied!', 'ok'); };
     hdr.querySelector('.cb-dl').onclick = () => {
       const extMap = { javascript:'js', js:'js', html:'html', python:'py', css:'css', typescript:'ts', ts:'ts', rust:'rs', go:'go', c:'c', cpp:'cpp', bash:'sh', shell:'sh' };
@@ -2920,6 +3260,42 @@ function applyCode(container) {
   renderMermaid(container);
   typesetMath(container);
 }
+
+/* ════════════════════════════════════════
+   ARTIFACT PREVIEW PANEL
+   Renders a code block (HTML/CSS/JS) live in a sandboxed side panel.
+   ════════════════════════════════════════ */
+let _artifactDoc = '';
+function artifactDocument(code, lang) {
+  const l = String(lang || '').toLowerCase();
+  if (l === 'html') return code;
+  if (l === 'css') {
+    return `<!DOCTYPE html><html><head><meta charset="utf-8"><style>${code}</style></head><body><h1>Heading</h1><p>Paragraph text with a <a href="#">link</a> and <strong>bold</strong>.</p><button>Button</button><ul><li>Item one</li><li>Item two</li></ul></body></html>`;
+  }
+  const safe = String(code).replace(/<\/script>/gi, '<\\/script>');
+  return `<!DOCTYPE html><html><head><meta charset="utf-8"><style>body{font-family:system-ui,-apple-system,sans-serif;padding:16px;color:#111}</style></head><body><div id="app"></div><script>${safe}<\/script></body></html>`;
+}
+function openArtifact(code, lang) {
+  _artifactDoc = artifactDocument(code, lang);
+  $('artifactFrame').srcdoc = _artifactDoc;
+  $('artifactPanel').classList.add('on');
+}
+function closeArtifact() { $('artifactPanel').classList.remove('on'); }
+$('artifactClose').onclick = closeArtifact;
+$('artifactRefresh').onclick = () => {
+  const f = $('artifactFrame');
+  f.srcdoc = '';
+  requestAnimationFrame(() => { f.srcdoc = _artifactDoc; });
+};
+$('artifactOpen').onclick = () => {
+  if (!_artifactDoc) return;
+  const url = URL.createObjectURL(new Blob([_artifactDoc], { type: 'text/html' }));
+  window.open(url, '_blank');
+  setTimeout(() => URL.revokeObjectURL(url), 5000);
+};
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && $('artifactPanel').classList.contains('on')) closeArtifact();
+});
 
 /* ════════════════════════════════════════
    MERMAID DIAGRAMS
