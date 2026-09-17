@@ -2501,7 +2501,7 @@ function buildImageCard(img) {
         <span class="gen-image-hint">Click to expand</span>
       </div>
       <button type="button" class="gen-image-thumb" title="Open full size">
-        <img src="${esc(img.url)}" alt="${esc(img.alt || img.prompt || 'Generated image')}" loading="lazy" />
+        <img src="${esc(img.url)}" alt="${esc(img.alt || img.prompt || 'Generated image')}" loading="lazy" decoding="async" />
         <span class="gen-image-expand">${ICON_EXPAND}Open full size</span>
       </button>
       <div class="gen-image-foot">
@@ -2517,7 +2517,13 @@ function buildImageCard(img) {
 
 function wireImageCard(scope, img) {
   const thumb = scope.querySelector('.gen-image-thumb');
-  if (thumb) thumb.onclick = () => openImageViewer(img.url, img.prompt);
+  const thumbImg = thumb ? thumb.querySelector('img') : null;
+  if (thumb) thumb.onclick = () => {
+    /* Show the already-decoded preview for an instant full view, but keep the
+       persisted URL for save/share/copy. */
+    const display = (thumbImg && (thumbImg.currentSrc || thumbImg.src)) || img.url;
+    openImageViewer(display, img.prompt, img.url);
+  };
   const acts = {
     save: () => downloadImage(img.url),
     share: () => shareImage(img.url, img.prompt),
@@ -2592,8 +2598,9 @@ async function shareImage(url, prompt) {
   }
 }
 
-function openImageViewer(url, prompt) {
+function openImageViewer(url, prompt, actionUrl) {
   document.querySelectorAll('.img-viewer').forEach(el => el.remove());
+  const acts = actionUrl || url;
   const el = document.createElement('div');
   el.className = 'img-viewer';
   el.innerHTML = `
@@ -2606,16 +2613,24 @@ function openImageViewer(url, prompt) {
         <button type="button" data-act="close" class="iv-close" title="Close">${ICON_CLOSE}</button>
       </div>
     </div>
-    <div class="img-viewer-stage"><img src="${esc(url)}" alt="${esc(prompt || 'Generated image')}" /></div>`;
+    <div class="img-viewer-stage">
+      <div class="img-viewer-spinner"></div>
+      <img class="iv-img" src="${esc(url)}" alt="${esc(prompt || 'Generated image')}" decoding="async" />
+    </div>`;
   document.body.appendChild(el);
+  const stage = el.querySelector('.img-viewer-stage');
+  const img = el.querySelector('.iv-img');
+  const reveal = () => stage.classList.add('loaded');
+  if (img.complete && img.naturalWidth) reveal();
+  else { img.addEventListener('load', reveal, { once: true }); img.addEventListener('error', reveal, { once: true }); }
   requestAnimationFrame(() => el.classList.add('on'));
   const close = () => { el.classList.remove('on'); setTimeout(() => el.remove(), 180); document.removeEventListener('keydown', onKey); };
   el.addEventListener('click', e => {
-    if (e.target === el || e.target.classList.contains('img-viewer-stage')) close();
+    if (e.target === el || e.target === stage) close();
   });
-  el.querySelector('[data-act="save"]').onclick = () => downloadImage(url);
-  el.querySelector('[data-act="share"]').onclick = () => shareImage(url, prompt);
-  el.querySelector('[data-act="copy"]').onclick = () => copyImage(url);
+  el.querySelector('[data-act="save"]').onclick = () => downloadImage(acts);
+  el.querySelector('[data-act="share"]').onclick = () => shareImage(acts, prompt);
+  el.querySelector('[data-act="copy"]').onclick = () => copyImage(acts);
   el.querySelector('[data-act="close"]').onclick = close;
   const onKey = e => { if (e.key === 'Escape') close(); };
   document.addEventListener('keydown', onKey);
@@ -2712,6 +2727,11 @@ async function generateImage(prompt) {
     chatMsgs.push(msg);
     pending.remove();
     renderMsg(msg.text, 'ai', false, null, null, chatMsgs.length - 1, false, ts, selectedModel, image);
+    /* Smooth reveal: blur/scale the freshly generated card into place. */
+    requestAnimationFrame(() => {
+      const card = $('chat').querySelector('.msg.ai:last-child .gen-image');
+      if (card) card.classList.add('gen-reveal');
+    });
     trackUsage(prompt.length, 0);
     toast('Image ready!', 'ok');
 
