@@ -2009,13 +2009,74 @@ function renderMindMap(canvas, concepts) {
 
     const accentRaw = isDark ? '#e6e0d3' : '#2e2c29';
 
+    /* Build node geometry first — labels wrap into up to 3 lines so long
+       text is never truncated to a flat 20 chars, and node boxes size
+       themselves to their content. */
+    ctx2d.font = '500 12px Inter, system-ui';
+    const compact = width < 460;
+    const MAX_W = compact ? 94 : 130, LINE_H = compact ? 13 : 14, MAX_LINES = 3;
+    if (compact) ctx2d.font = '500 11px Inter, system-ui';
+    const wrapText = (text) => {
+      const words = String(text).trim().split(/\s+/);
+      const lines = [];
+      let cur = '';
+      while (words.length && lines.length < MAX_LINES) {
+        const w = words.shift();
+        if (!w) continue;
+        if (ctx2d.measureText((cur ? cur + ' ' : '') + w).width > MAX_W) {
+          if (!cur) {
+            /* single word longer than a line — hard-break it with an ellipsis */
+            let cut = w.length;
+            while (cut > 1 && ctx2d.measureText(w.slice(0, cut) + '…').width > MAX_W) cut--;
+            lines.push(w.slice(0, cut) + '…');
+            const rest = w.slice(cut);
+            if (rest) words.unshift(rest);
+          } else {
+            lines.push(cur);
+            cur = w;
+          }
+        } else {
+          cur = cur ? cur + ' ' + w : w;
+        }
+      }
+      if (cur && lines.length < MAX_LINES) lines.push(cur);
+      if ((cur && lines.length >= MAX_LINES) || words.length) {
+        lines[lines.length - 1] = (lines[lines.length - 1] || '') + '…';
+      }
+      return lines.filter(Boolean);
+    };
+    const nodes = concepts.map(c => {
+      const lines = wrapText(c);
+      const tw = Math.max(1, ...lines.map(l => ctx2d.measureText(l).width));
+      return { lines, w: Math.ceil(tw) + 22, h: lines.length * LINE_H + 12 };
+    });
+    const maxWid = Math.max(...nodes.map(n => n.w));
+    const maxHgt = Math.max(...nodes.map(n => n.h));
+
+    /* Pick a radius that keeps neighbouring nodes from touching each other,
+       while always keeping every node fully inside the canvas. */
+    let radius = Math.min(width, height) * 0.3;
+    if (nodes.length > 1) {
+      const sinT = Math.sin(Math.PI / nodes.length);
+      if (sinT > 1e-6) {
+        let radReq = 0;
+        for (let i = 0; i < nodes.length; i++) {
+          const j = (i + 1) % nodes.length;
+          radReq = Math.max(radReq,
+            (Math.hypot(nodes[i].w, nodes[i].h) + Math.hypot(nodes[j].w, nodes[j].h)) / (4 * sinT));
+        }
+        radius = Math.max(radius, radReq);
+      }
+    }
+    const limit = Math.max(40, Math.min(width / 2 - maxWid / 2, height / 2 - maxHgt / 2) - 8);
+    radius = Math.min(radius, limit);
+
     // Lines
     ctx2d.beginPath();
-    concepts.forEach((c, i) => {
-      const angle = (i / concepts.length) * Math.PI * 2 - Math.PI / 2;
-      const dist = Math.min(width, height) * 0.35;
+    nodes.forEach((nd, i) => {
+      const angle = (i / nodes.length) * Math.PI * 2 - Math.PI / 2;
       ctx2d.moveTo(0, 0);
-      ctx2d.lineTo(Math.cos(angle) * dist, Math.sin(angle) * dist);
+      ctx2d.lineTo(Math.cos(angle) * radius, Math.sin(angle) * radius);
     });
     ctx2d.strokeStyle = isDark ? 'rgba(255,255,255,0.15)' : 'rgba(0,0,0,0.1)';
     ctx2d.lineWidth = 1.5;
@@ -2028,20 +2089,15 @@ function renderMindMap(canvas, concepts) {
     ctx2d.fill();
 
     // Concept nodes
-    ctx2d.font = '500 12px Inter, system-ui';
-    concepts.forEach((c, i) => {
-      const angle = (i / concepts.length) * Math.PI * 2 - Math.PI / 2;
-      const dist = Math.min(width, height) * 0.35;
-      const x = Math.cos(angle) * dist;
-      const y = Math.sin(angle) * dist;
-      const label = String(c).substring(0, 20);
-      const tw = ctx2d.measureText(label).width + 24;
-      const th = 32;
+    nodes.forEach((nd, i) => {
+      const angle = (i / nodes.length) * Math.PI * 2 - Math.PI / 2;
+      const x = Math.cos(angle) * radius;
+      const y = Math.sin(angle) * radius;
 
       ctx2d.fillStyle = isDark ? '#2e2e2e' : '#ffffff';
       ctx2d.shadowBlur = 8; ctx2d.shadowColor = 'rgba(0,0,0,0.2)';
       ctx2d.beginPath();
-      ctx2d.roundRect(x - tw / 2, y - th / 2, tw, th, 8);
+      ctx2d.roundRect(x - nd.w / 2, y - nd.h / 2, nd.w, nd.h, 8);
       ctx2d.fill();
       ctx2d.shadowBlur = 0;
 
@@ -2052,7 +2108,8 @@ function renderMindMap(canvas, concepts) {
       ctx2d.fillStyle = textColor;
       ctx2d.textAlign = 'center';
       ctx2d.textBaseline = 'middle';
-      ctx2d.fillText(label, x, y);
+      const startY = y - (nd.lines.length - 1) * LINE_H / 2;
+      nd.lines.forEach((ln, li) => ctx2d.fillText(ln, x, startY + li * LINE_H));
     });
     ctx2d.restore();
   };
