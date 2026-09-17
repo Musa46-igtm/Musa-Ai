@@ -266,6 +266,27 @@ button,input,textarea,select { font-family:var(--font); }
 .mode-dot.dev  { background:var(--cyan); }
 .mode-dot.root { background:var(--red); }
 
+/* Tools dropdown (keeps the recent-chats list roomy) */
+.sb-tools { position:relative; flex-shrink:0; padding:0 8px 8px; }
+.sb-tools-btn {
+  width:100%; display:flex; align-items:center; gap:10px; cursor:pointer;
+  background:var(--bg-2); border:1px solid var(--border); color:var(--text-1);
+  border-radius:var(--r-sm); padding:9px 12px; font-size:13.5px; font-weight:600;
+  transition:background var(--dur), color var(--dur), border-color var(--dur);
+}
+.sb-tools-btn:hover { background:var(--bg-hover); color:var(--text-0); border-color:var(--border-md); }
+.sb-tools-btn > svg:first-child { width:15px; height:15px; flex-shrink:0; }
+.sb-tools-chev { margin-left:auto; width:15px; height:15px; flex-shrink:0; transition:transform .2s var(--ease); }
+.sb-tools-btn.open .sb-tools-chev { transform:rotate(180deg); }
+.sb-tools-menu {
+  position:absolute; bottom:calc(100% + 6px); left:8px; right:8px;
+  background:var(--bg-3); border:1px solid var(--border-md); border-radius:var(--r-md);
+  padding:6px; box-shadow:0 16px 48px rgba(0,0,0,0.5), 0 0 0 1px var(--border);
+  display:none; flex-direction:column; gap:2px; backdrop-filter:blur(12px);
+  -webkit-backdrop-filter:blur(12px); max-height:min(60vh, 420px); overflow-y:auto; z-index:50;
+}
+.sb-tools-menu.on { display:flex; animation:popIn 0.14s var(--ease) both; }
+
 /* Tone Selector */
 .tone-drop {
   position:absolute; bottom:calc(100% + 12px); left:0;

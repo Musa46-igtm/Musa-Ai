@@ -1757,6 +1757,30 @@ document.addEventListener('click', e => {
   if (!$('profileRow').contains(e.target) && !$('pmenu').contains(e.target)) $('pmenu').classList.remove('on');
 });
 
+/* ════════════════════════════════════════
+   TOOLS DROPDOWN
+   ════════════════════════════════════════ */
+function closeToolsMenu() {
+  const menu = $('toolsSection'), btn = $('sbToolsBtn');
+  if (!menu || !btn) return;
+  menu.classList.remove('on');
+  btn.classList.remove('open');
+  btn.setAttribute('aria-expanded', 'false');
+}
+$('sbToolsBtn').onclick = e => {
+  e.stopPropagation();
+  const menu = $('toolsSection'), btn = $('sbToolsBtn');
+  const on = menu.classList.toggle('on');
+  btn.classList.toggle('open', on);
+  btn.setAttribute('aria-expanded', on ? 'true' : 'false');
+};
+$('toolsSection').addEventListener('click', e => { if (e.target.closest('.pm-item')) closeToolsMenu(); });
+document.addEventListener('click', e => {
+  const menu = $('toolsSection'), btn = $('sbToolsBtn');
+  if (!menu || !btn || !menu.classList.contains('on')) return;
+  if (!btn.contains(e.target) && !menu.contains(e.target)) closeToolsMenu();
+});
+
 $('pmLogout').onclick = async () => {
   stopLiveSync(); // halt the live-sync loop on sign-out
   try { await puter.auth.signOut(); } catch {}
