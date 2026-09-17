@@ -64,19 +64,37 @@ function usageKey() {
    countdown. (Local midnight would split devices across timezones.) */
 function nextMidnight() { const n = new Date(); n.setUTCHours(24, 0, 0, 0); return n.getTime(); }
 
-/* One-time migration: before the UTC-key change, each device stored daily
-   usage under a LOCAL-date key (musa_usage_v2_<user>_<localdate>). After
-   switching to a UTC key those old records stop merging across devices.
-   Fold the max of any old local-keyed record for this user into the new
-   UTC key so today's already-logged usage isn't lost on first boot. */
+/* One-time migration (guarded PER USER) from the old LOCAL-date usage keys,
+   plus permanent housekeeping: any stored usage entry from a PAST UTC day is
+   deleted so yesterday's counter can never leak into today's key.
+   (Old behaviour re-merged the MAX of every previous day into today's key on
+   each boot — that's why the counter appeared to never reset: yesterday's 70
+   showed up even after 2 new messages.) */
 function migrateLocalUsage() {
   if (!user) return;
   const prefix = 'musa_usage_v2_' + user + '_';
   const utcKey = usageKey();
+  const today = utcKey.slice(prefix.length);
+
+  /* Always prune past-day keys for this user (walk backwards because we
+     remove items while iterating localStorage). */
+  let staleRemoved = false;
+  for (let i = localStorage.length - 1; i >= 0; i--) {
+    const k = localStorage.key(i);
+    if (!k || !k.startsWith(prefix) || k === utcKey) continue;
+    if (k.slice(prefix.length) !== today) { localStorage.removeItem(k); staleRemoved = true; }
+  }
+
+  /* Run the legacy fold only ONCE per user — never again after the first fix. */
+  const flagKey = 'musa_usage_migrated_v2_' + user;
+  if (localStorage.getItem(flagKey)) return;
+  localStorage.setItem(flagKey, '1');
+
   let best = null;
   for (let i = 0; i < localStorage.length; i++) {
     const k = localStorage.key(i);
     if (!k || !k.startsWith(prefix) || k === utcKey) continue;
+    if (k.slice(prefix.length) !== today) continue; // never reuse another day
     try {
       const rec = JSON.parse(localStorage.getItem(k) || '{}');
       if (!rec || typeof rec !== 'object') continue;
@@ -86,15 +104,38 @@ function migrateLocalUsage() {
       best.resetAt = Math.max(best.resetAt, rec.resetAt || 0);
     } catch {}
   }
+  /* Replace today's entry with the SAME-DAY leftover instead of merging on
+     top of the old bug's inflated number. If there's no same-day record,
+     drop today's key entirely so the counter starts fresh — its value was
+     inflated by the old bug. */
   if (best) {
-    const cur = getUsage();
-    const merged = {
-      calls: Math.max(cur.calls, best.calls),
-      tokens: Math.max(cur.tokens, best.tokens),
-      resetAt: Math.max(cur.resetAt, best.resetAt) || nextMidnight()
-    };
-    localStorage.setItem(utcKey, JSON.stringify(merged));
+    localStorage.setItem(utcKey, JSON.stringify({
+      calls: best.calls,
+      tokens: best.tokens,
+      resetAt: best.resetAt || nextMidnight()
+    }));
+    window.__usageNeedsCloudFix = true;
+  } else if (staleRemoved) {
+    localStorage.removeItem(utcKey);
+    window.__usageNeedsCloudFix = true;
   }
+}
+
+/* One-time cloud fix: the bug's inflated number was also mirrored to the
+   cloud for today. Overwrite today's cloud record with the corrected value
+   once (runs only after the local migration above flagged it). */
+async function pushUsageCorrection() {
+  if (!user || !window.__usageNeedsCloudFix) return;
+  window.__usageNeedsCloudFix = false;
+  try {
+    const k = usageKey();
+    if (!k) return;
+    const local = getUsage();
+    const val = { calls: local.calls, tokens: local.tokens, resetAt: local.resetAt || nextMidnight() };
+    await cloudPush(k, val);
+    bumpCloudVersion();
+    renderUsageMeter(true);
+  } catch { /* cloud unavailable — local fix still applies */ }
 }
 
 function getUsage() {
@@ -795,6 +836,10 @@ async function authOK(id) {
      everything changed on the first tick (and doesn't miss anything either). */
   const r0 = await cloudRev();
   if (r0 !== null) _localRev = r0;
+  /* One-time correction: overwrite today's cloud usage if the old bug had
+     inflated it. MUST run BEFORE syncUsageFromCloud, otherwise that pull's
+     max-merge resurrects the polluted cloud value into our corrected local. */
+  await pushUsageCorrection();
   /* Pull this device's daily usage mirror so the counter reflects other devices too */
   await syncUsageFromCloud();
   /* Migrate old global memory/system-prompt keys, then pull memory +
