@@ -1,0 +1,8 @@
+# Musa AI — Security
+# Report vulnerabilities responsibly. Do not
+# disclose them publicly before they are fixed.
+
+Contact: https://github.com/Musa46-igtm/Musa-Ai/issues/new
+Expires: 2027-10-01T00:00:00.000Z
+Preferred-Languages: en
+Canonical: https://github.com/Musa46-igtm/Musa-Ai/.well-known/security.txt

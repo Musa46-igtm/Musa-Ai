@@ -1,0 +1,13 @@
+# Musa AI — Humans
+# Built by a 14-year-old software, web and game developer,
+# and penetration tester.
+
+TEAM
+  Developer: Musa
+  Role: Creator & Engineer
+
+THANKS
+  Puter.js — backend, auth & AI
+  marked — markdown rendering
+
+URL: https://github.com/Musa46-igtm/Musa-Ai

@@ -1,0 +1,6 @@
+# Musa AI — robots.txt
+# This is a private web app. Block all search-engine and crawler robots.
+# Contact: https://github.com/Musa46-igtm/Musa-Ai
+
+User-agent: *
+Disallow: /

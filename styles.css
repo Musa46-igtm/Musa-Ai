@@ -301,9 +301,9 @@ button,input,textarea,select { font-family:var(--font); }
 #chaosBanner.on { display: flex; }
 
 /* Mind Map */
-.mind-map-wrap { margin-top: 12px; border: 1px solid var(--border); border-radius: var(--r-md); overflow: hidden; background: var(--bg-1); display: none; }
+.mind-map-wrap { margin: 12px 0 16px; border: 1px solid var(--border); border-radius: var(--r-md); overflow: hidden; background: var(--bg-1); display: none; }
 .mind-map-wrap.on { display: block; }
-.mm-canvas { width: 100%; height: 300px; cursor: grab; background: transparent; }
+.mm-canvas { width: 100%; height: 420px; min-height: 420px; cursor: grab; background: transparent; display: block; }
 .mm-canvas:active { cursor: grabbing; }
 
 /* ══════ HEADER ══════ */
