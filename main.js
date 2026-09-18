@@ -963,20 +963,30 @@ $('menuBtn').onclick = openSb;
 $('sbClose').onclick = closeSb;
 $('sbOverlay').onclick = closeSb;
 
-/* Mobile edge-swipe: drag in from the left edge to open the sidebar, swipe
-   left to dismiss it — like a native drawer. */
+/* Mobile swipe-to-open: a rightward swipe from anywhere opens the sidebar,
+   a leftward swipe closes it. We deliberately avoid the screen edges so we
+   never fight Android's system back gesture. Swipes inside horizontally
+   scrollable content (code blocks, tables) are ignored. */
 (function sidebarSwipe() {
-  const EDGE = 30;      /* start zone, px from the left edge */
-  const TRIGGER = 52;   /* horizontal travel needed to commit */
+  const TRIGGER = 56;   /* horizontal travel needed to commit */
   let active = false, horizontal = false, sx = 0, sy = 0;
   const isMobile = () => window.matchMedia('(max-width: 767px)').matches;
   const reset = () => { active = false; horizontal = false; };
+  const inHScroll = node => {
+    for (let n = node; n && n !== document.body; n = n.parentElement) {
+      const ov = getComputedStyle(n).overflowX;
+      if ((ov === 'auto' || ov === 'scroll') && n.scrollWidth > n.clientWidth + 4) return true;
+    }
+    return false;
+  };
 
   document.addEventListener('touchstart', e => {
     if (!isMobile() || e.touches.length !== 1) return;
+    if (!$('sidebar')) return;
     const t = e.touches[0];
     const sbOpen = $('sidebar').classList.contains('open');
-    if (sbOpen || t.clientX <= EDGE) { active = true; horizontal = false; sx = t.clientX; sy = t.clientY; }
+    if (!sbOpen && inHScroll(e.target)) return;
+    active = true; horizontal = false; sx = t.clientX; sy = t.clientY;
   }, { passive: true });
 
   document.addEventListener('touchmove', e => {
@@ -1010,6 +1020,10 @@ $('sbRailBtn').onclick = () => {
   applySbRail(on);
   try { localStorage.setItem(SB_RAIL_KEY, on ? '1' : '0'); } catch (e) {}
 };
+/* In the rail the tool buttons show icons only — give each a native tooltip. */
+document.querySelectorAll('#toolsSection .pm-item').forEach(it => {
+  if (!it.title) it.title = (it.textContent || '').trim();
+});
 
 /* Sidebar search — filters the list live; Enter opens the full message search. */
 $('sbSearchInput').addEventListener('input', function() {
@@ -2096,7 +2110,6 @@ function renderHistory(filter='') {
     el.title = c.title;
     el.style.animationDelay = (i * 20) + 'ms';
     const msgCount = c.msgs ? c.msgs.length : 0;
-    const initial = esc((c.title || '?').trim().charAt(0).toUpperCase() || '?');
     /* A chat's mode is stamped at creation; untagged/legacy chats count as norm. */
     const chatMode = ['norm','dev','root'].includes(c.mode) ? c.mode : 'norm';
     el.innerHTML = `
@@ -2106,7 +2119,6 @@ function renderHistory(filter='') {
           : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>'
         }
       </span>
-      <span class="sb-badge" aria-hidden="true">${initial}</span>
       <div style="flex:1;min-width:0;">
         <div class="sb-title">${esc(c.title)}</div>
         <div class="sb-meta" style="font-size:11px;color:var(--text-3);margin-top:1px;">${relativeTime(c.ts)}${msgCount ? ' · ' + msgCount + ' msgs' : ''}<span class="sb-mode-tag ${chatMode}">${chatMode.toUpperCase()}</span></div>

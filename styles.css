@@ -1775,7 +1775,7 @@ body.ai-busy .reaction-tray { opacity:0 !important; pointer-events:none !importa
 }
 
 /* ══════════════════════════════════════════════════════════
-   SIDEBAR — date sections + rail badge
+   SIDEBAR — date sections
    ══════════════════════════════════════════════════════════ */
 .sb-group {
   padding: 14px 14px 5px;
@@ -1783,22 +1783,6 @@ body.ai-busy .reaction-tray { opacity:0 !important; pointer-events:none !importa
   color: var(--text-3); user-select: none;
 }
 .sb-list > .sb-group:first-child { padding-top: 6px; }
-.sb-badge {
-  display: none; flex-shrink: 0;
-  width: 28px; height: 28px; border-radius: 9px;
-  align-items: center; justify-content: center;
-  font-size: 12px; font-weight: 700; letter-spacing: 0;
-  color: var(--text-1);
-  background: color-mix(in srgb, var(--text-0) 7%, transparent);
-  border: 1px solid color-mix(in srgb, var(--text-0) 8%, transparent);
-  text-transform: uppercase;
-}
-.sb-item.active .sb-badge {
-  color: var(--accent);
-  border-color: color-mix(in srgb, var(--accent) 38%, transparent);
-  background: var(--accent-soft);
-}
-.sb-item.pinned .sb-badge { color: var(--amber); }
 #sbRailBtn {
   display: none; background: transparent; border: none; color: var(--text-2);
   cursor: pointer; padding: 4px; border-radius: 7px;
@@ -1813,36 +1797,48 @@ body.ai-busy .reaction-tray { opacity:0 !important; pointer-events:none !importa
   #sbRailBtn { display: flex; align-items: center; justify-content: center; }
   #sidebar { transition: width 0.24s var(--ease); }
 
-  /* ── Collapsed icon rail ── */
-  body.sb-rail { --sidebar-w: 80px; }
+  /* ── Collapsed icon rail: New chat + tools only ── */
+  body.sb-rail { --sidebar-w: 84px; }
   body.sb-rail .sb-top { justify-content: center; padding-left: 0; padding-right: 0; }
   body.sb-rail .sb-brand,
   body.sb-rail .sb-search,
   body.sb-rail .sb-folderbar,
-  body.sb-rail .sb-group,
-  body.sb-rail #histSectionLabel,
-  body.sb-rail .sb-title,
-  body.sb-rail .sb-meta,
-  body.sb-rail .sb-dots,
+  body.sb-rail .sb-section,
+  body.sb-rail .sb-list,
   body.sb-rail .usage-widget,
   body.sb-rail .sb-uname,
-  body.sb-rail .sb-tools-label,
-  body.sb-rail .sb-tools-chev,
+  body.sb-rail .sb-tools-btn,
   body.sb-rail .sb-profile-row > svg { display: none !important; }
+
+  /* Prominent new-chat button */
   body.sb-rail .sb-new {
-    font-size: 0; justify-content: center; padding: 0; height: 44px; margin: 10px 16px;
+    align-self: center; width: 52px; height: 52px; margin: 14px 0 16px;
+    padding: 0; border-radius: 16px; justify-content: center; font-size: 0;
+    background: linear-gradient(150deg, color-mix(in srgb, var(--accent) 84%, #fff 16%), var(--accent));
+    box-shadow: 0 12px 26px -10px var(--accent-glow), inset 0 1px 0 rgba(255,255,255,0.4);
+    transition: transform var(--dur), box-shadow var(--dur);
   }
-  body.sb-rail .sb-new svg { width: 19px; height: 19px; }
-  body.sb-rail .sb-list { padding: 0 0 8px; }
-  body.sb-rail .sb-item { justify-content: center; gap: 0; padding: 8px 0; margin: 2px 14px; }
-  body.sb-rail .sb-item-icon { display: none; }
-  body.sb-rail .sb-item > div { display: none !important; }
-  body.sb-rail .sb-badge { display: flex; }
-  body.sb-rail .sb-item.active::before { left: -14px; }
-  body.sb-rail .sb-tools-btn { justify-content: center; padding: 11px 0; }
-  body.sb-rail .sb-profile-row { justify-content: center; padding: 8px 0; }
+  body.sb-rail .sb-new:hover { opacity: 1; transform: translateY(-2px) scale(1.04); }
+  body.sb-rail .sb-new svg { width: 23px; height: 23px; }
+
+  /* Tools, expanded as a vertical icon strip */
+  body.sb-rail .sb-tools { flex: 1; padding: 0; overflow-y: auto; overflow-x: hidden; }
+  body.sb-rail .sb-tools-menu {
+    display: flex; position: static; left: auto; right: auto; bottom: auto;
+    background: transparent; border: none; box-shadow: none;
+    padding: 10px 10px 0; gap: 4px; max-height: none; overflow: visible;
+    border-top: 1px solid color-mix(in srgb, var(--text-0) 7%, transparent);
+  }
+  body.sb-rail .sb-tools-menu .pm-item {
+    justify-content: center; gap: 0; padding: 12px 0; font-size: 0;
+    border-radius: 11px; color: var(--text-2);
+  }
+  body.sb-rail .sb-tools-menu .pm-item:hover { background: var(--bg-hover); color: var(--text-0); }
+  body.sb-rail .sb-tools-menu .pm-item.red { color: var(--red); }
+  body.sb-rail .sb-tools-menu .pm-item svg { width: 18px; height: 18px; }
+
+  body.sb-rail .sb-profile-row { justify-content: center; padding: 10px 0; }
   body.sb-rail .sb-profile-menu { left: 0; right: auto; width: 212px; }
-  body.sb-rail .sb-tools-menu { left: 0; right: auto; width: 232px; }
 
   /* ── Header / top bar ── */
   header { height: 64px; min-height: 64px; padding: 0 20px; }
