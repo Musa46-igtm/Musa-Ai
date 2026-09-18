@@ -957,10 +957,59 @@ $('googleBtn').onclick = async () => {
 /* ════════════════════════════════════════
    SIDEBAR
    ════════════════════════════════════════ */
-$('menuBtn').onclick = () => { $('sidebar').classList.add('open'); $('sbOverlay').classList.add('on'); };
+function openSb() { $('sidebar').classList.add('open'); $('sbOverlay').classList.add('on'); }
+function closeSb() { $('sidebar').classList.remove('open'); $('sbOverlay').classList.remove('on'); }
+$('menuBtn').onclick = openSb;
 $('sbClose').onclick = closeSb;
 $('sbOverlay').onclick = closeSb;
-function closeSb() { $('sidebar').classList.remove('open'); $('sbOverlay').classList.remove('on'); }
+
+/* Mobile edge-swipe: drag in from the left edge to open the sidebar, swipe
+   left to dismiss it — like a native drawer. */
+(function sidebarSwipe() {
+  const EDGE = 30;      /* start zone, px from the left edge */
+  const TRIGGER = 52;   /* horizontal travel needed to commit */
+  let active = false, horizontal = false, sx = 0, sy = 0;
+  const isMobile = () => window.matchMedia('(max-width: 767px)').matches;
+  const reset = () => { active = false; horizontal = false; };
+
+  document.addEventListener('touchstart', e => {
+    if (!isMobile() || e.touches.length !== 1) return;
+    const t = e.touches[0];
+    const sbOpen = $('sidebar').classList.contains('open');
+    if (sbOpen || t.clientX <= EDGE) { active = true; horizontal = false; sx = t.clientX; sy = t.clientY; }
+  }, { passive: true });
+
+  document.addEventListener('touchmove', e => {
+    if (!active || e.touches.length !== 1) return;
+    const t = e.touches[0];
+    const dx = t.clientX - sx, dy = t.clientY - sy;
+    if (!horizontal) {
+      if (Math.abs(dx) < 12 && Math.abs(dy) < 12) return;
+      if (Math.abs(dy) > Math.abs(dx)) { reset(); return; } /* vertical scroll */
+      horizontal = true;
+    }
+    const sbOpen = $('sidebar').classList.contains('open');
+    if (!sbOpen && dx >= TRIGGER) { openSb(); reset(); }
+    else if (sbOpen && dx <= -TRIGGER) { closeSb(); reset(); }
+  }, { passive: true });
+
+  document.addEventListener('touchend', reset, { passive: true });
+  document.addEventListener('touchcancel', reset, { passive: true });
+})();
+
+/* Desktop rail: collapse the sidebar to an icon strip. Device-level pref. */
+const SB_RAIL_KEY = 'musa-ui-sbRail';
+function applySbRail(on) {
+  document.body.classList.toggle('sb-rail', !!on);
+  const btn = $('sbRailBtn');
+  if (btn) btn.title = on ? 'Expand sidebar' : 'Collapse sidebar';
+}
+try { applySbRail(localStorage.getItem(SB_RAIL_KEY) === '1'); } catch (e) {}
+$('sbRailBtn').onclick = () => {
+  const on = !document.body.classList.contains('sb-rail');
+  applySbRail(on);
+  try { localStorage.setItem(SB_RAIL_KEY, on ? '1' : '0'); } catch (e) {}
+};
 
 /* Sidebar search — filters the list live; Enter opens the full message search. */
 $('sbSearchInput').addEventListener('input', function() {
@@ -1992,6 +2041,19 @@ function openChatAtMessage(cid, idx) {
   });
 }
 
+/* Bucket a chat by age for the sidebar's date sections. */
+function chatGroup(c) {
+  if (c.pinned) return 'Pinned';
+  const t = new Date(c.ts).getTime();
+  const now = new Date();
+  const startToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  const DAY = 86400000;
+  if (t >= startToday) return 'Today';
+  if (t >= startToday - DAY) return 'Yesterday';
+  if (t >= startToday - 7 * DAY) return 'Previous 7 days';
+  return 'Older';
+}
+
 function renderHistory(filter='') {
   if (!user) return;
   const d = store();
@@ -2018,12 +2080,23 @@ function renderHistory(filter='') {
     return;
   }
   list.innerHTML = '';
+  let lastGroup = '';
   sorted.forEach((c, i) => {
+    const group = chatGroup(c);
+    if (group !== lastGroup) {
+      const h = document.createElement('div');
+      h.className = 'sb-group';
+      h.textContent = group;
+      list.appendChild(h);
+      lastGroup = group;
+    }
     const el = document.createElement('div');
     el.className = 'sb-item' + (c.id === chatId ? ' active' : '') + (c.pinned ? ' pinned' : '');
     el.dataset.id = c.id;
+    el.title = c.title;
     el.style.animationDelay = (i * 20) + 'ms';
     const msgCount = c.msgs ? c.msgs.length : 0;
+    const initial = esc((c.title || '?').trim().charAt(0).toUpperCase() || '?');
     /* A chat's mode is stamped at creation; untagged/legacy chats count as norm. */
     const chatMode = ['norm','dev','root'].includes(c.mode) ? c.mode : 'norm';
     el.innerHTML = `
@@ -2033,6 +2106,7 @@ function renderHistory(filter='') {
           : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>'
         }
       </span>
+      <span class="sb-badge" aria-hidden="true">${initial}</span>
       <div style="flex:1;min-width:0;">
         <div class="sb-title">${esc(c.title)}</div>
         <div class="sb-meta" style="font-size:11px;color:var(--text-3);margin-top:1px;">${relativeTime(c.ts)}${msgCount ? ' · ' + msgCount + ' msgs' : ''}<span class="sb-mode-tag ${chatMode}">${chatMode.toUpperCase()}</span></div>
