@@ -202,20 +202,19 @@
     <div class="hdr-center" style="display:flex;align-items:center;gap:10px;">
       <div class="model-pick">
         <button class="model-btn" id="modelBtn">
-          <span class="model-dot musa" id="modelDot"></span>
-          <span id="modelLabel">GPT-4o Mini</span>
+          <span class="model-dot gpt" id="modelDot"></span>
+          <span id="modelLabel">GPT-4o</span>
           <svg class="model-chevron" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><polyline points="6 9 12 15 18 9"/></svg>
         </button>
         <div class="model-drop" id="modelDrop">
-          <div class="model-opt" data-model="gpt-4o" data-dot="gpt" id="modelOpt4o">
+          <div class="model-opt selected" data-model="gpt-4o" data-dot="gpt" id="modelOpt4o">
             <span class="model-dot gpt"></span>
             <div><div class="model-opt-name">GPT-4o</div><div class="model-opt-sub">Smart · Best quality</div></div>
-            <span class="model-opt-right" id="modelOpt4oTag"></span>
+            <span class="model-opt-right" id="modelOpt4oTag">Default</span>
           </div>
-          <div class="model-opt selected" data-model="gpt-4o-mini" data-dot="musa" id="modelOptMini">
+          <div class="model-opt" data-model="gpt-4o-mini" data-dot="musa" id="modelOptMini">
             <span class="model-dot musa"></span>
             <div><div class="model-opt-name">GPT-4o mini</div><div class="model-opt-sub">Fast · Everyday tasks</div></div>
-            <span class="model-opt-right">Default</span>
           </div>
         </div>
       </div>
@@ -372,7 +371,7 @@
   </div>
 </div>
 
-<script src="./main.js?v=20260719b"></script>
+<script src="./main.js?v=20260719c"></script>
 <script>
 /* Register the service worker so Musa AI can be installed as an app.
    Skipped on file:// where service workers are unavailable. */

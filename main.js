@@ -32,7 +32,7 @@ if (!CanvasRenderingContext2D.prototype.roundRect) {
    ════════════════════════════════════════ */
 let user = null, chatId = null, chatMsgs = [], busy = false;
 let abortRequested = false, _stopSignal = null;
-let selectedModel = 'gpt-4o-mini';
+let selectedModel = 'gpt-4o';
 let _gpt4oLimited = false, _limitRestoreTimer = null, _limitRestoreAt = null;
 let currentTone = 'default';
 let chaosMode = false;
@@ -438,20 +438,42 @@ function clearDevLog() {
 }
 
 /* MODE SYSTEM */
+/* Apply a mode to the app. `resetChat` clears the open conversation and
+   returns to the welcome screen (used for user-initiated switches);
+   `persist` pushes the choice to local storage + cloud (skip when merely
+   mirroring a change that originated on another device). */
+function applyMode(m, { resetChat = true, persist = true } = {}) {
+  if (!['norm', 'dev', 'root'].includes(m)) m = 'norm';
+  currentMode = m;
+  try { localStorage.setItem('musa_mode_' + (user || 'anon'), m); } catch {}
+  if (persist) setSetting('mode', m); // push mode to cloud for cross-device sync
+  updateModeUI(m);
+  if (resetChat) {
+    chatId = null;
+    chatMsgs = [];
+    if ($('chat')) $('chat').innerHTML = '';
+    showWelcome();
+  }
+  return m;
+}
+
 function setMode(m) {
-  if (currentMode === m) return;
+  if (currentMode === m) { $('pmenu').classList.remove('on'); return; }
+  /* Never switch modes mid-generation — the in-flight stream would land in
+     the freshly-cleared conversation. */
+  if (busy) {
+    toast('Wait for the current response to finish, then switch modes.', 'err');
+    $('pmenu').classList.remove('on');
+    return;
+  }
   /* Switching modes starts a fresh chat (matches the original behaviour).
      The open chat keeps its own mode stamped in storage, so re-opening it
      later auto-restores that mode — it is never hijacked by the active one. */
-  currentMode = m;
-  try { localStorage.setItem('musa_mode_' + (user || 'anon'), m); } catch {}
-  setSetting('mode', m); // push mode to cloud for cross-device sync
-  updateModeUI(m);
-  /* Reset to a clean conversation for the new mode. */
-  chatId = null;
-  chatMsgs = [];
-  if ($('chat')) $('chat').innerHTML = '';
-  showWelcome();
+  applyMode(m, { resetChat: true, persist: true });
+  /* Drop any pending attachments so the new mode starts from a clean slate. */
+  attachments = [];
+  if ($('attachPreview')) { $('attachPreview').classList.remove('has'); $('attachPreview').innerHTML = ''; }
+  if (typeof updateSendBtn === 'function') updateSendBtn();
   const labels = { norm:'Norm Mode — standard assistant', dev:'Dev Mode — verbose logging on', root:'Root Mode — full override active' };
   toast(labels[m] || m);
   $('pmenu').classList.remove('on');
@@ -659,7 +681,8 @@ async function pullSettingsUsage() {
         }
       } else if (base === 'mode') {
         if (remote && ['norm','dev','root'].includes(remote) && remote !== currentMode) {
-          setMode(remote);
+          /* Mirror another device's mode without wiping this device's open chat. */
+          applyMode(remote, { resetChat: false, persist: false });
         }
       } else if (base === 'rate limit') {
         if (typeof remote === 'number' && remote !== window._remoteRateLimitMs) {
@@ -863,7 +886,7 @@ async function authOK(id) {
   renderHistory();
   restoreMode();
   updateModeUI(currentMode);
-  applyModelUI(getSetting('model', 'gpt-4o-mini'));
+  applyModelUI(getSetting('model', 'gpt-4o'));
   setGreeting();
   checkCapsules();
   renderUsageMeter();
@@ -1874,8 +1897,8 @@ function renderHistory(filter='') {
          This is what stops a recent chat from getting hijacked by the
          mode you're currently in. */
       if (c.mode && c.mode !== currentMode) {
-        currentMode = c.mode;
-        updateModeUI(currentMode);
+        /* Adopt this chat's own mode locally (don't push it to other devices). */
+        applyMode(c.mode, { resetChat: false, persist: false });
       }
       $('chat').innerHTML = '';
       c.msgs.forEach((m, i) => renderMsg(m.text, m.role, false, m.img, m.tone, i, false, m.ts || null, m.model || null, m.image || null));
@@ -2899,7 +2922,7 @@ function wireImageCard(scope, img) {
     openImageViewer(display, label, img.url, img);
   };
   const acts = {
-    save: () => downloadImage(img.url),
+    save: () => saveImageSmart(img),
     share: () => shareImage(img.url, label),
     copy: () => copyImage(img.url),
     vary: () => createImageVariation(img),
@@ -2950,6 +2973,48 @@ function blobToPng(blob) {
     img.src = objUrl;
   });
 }
+
+/* Ask the AI for a short, descriptive kebab-case filename for an image.
+   Falls back to a slug of the prompt if the model/network is unavailable. */
+const _imgNameCache = {};
+function slugifyName(s) {
+  return String(s || '').toLowerCase()
+    .replace(/\.(png|jpe?g|webp|gif)$/i, '')
+    .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')
+    .split('-').filter(Boolean).slice(0, 5).join('-') || 'musa-ai-image';
+}
+async function aiImageName(img) {
+  const basis = (typeof img === 'string' ? img : (img && (img.prompt || img.label))) || '';
+  if (!basis.trim()) return 'musa-ai-image';
+  const key = basis.slice(0, 160);
+  if (_imgNameCache[key]) return _imgNameCache[key];
+  try {
+    if (window.puter && typeof puter.ai?.chat === 'function') {
+      const res = await puter.ai.chat([
+        { role: 'system', content: 'You name image files. Reply with ONLY a short lowercase filename in kebab-case: 2 to 5 words, letters/numbers/hyphens only, no extension, no quotes, no punctuation, no explanation.' },
+        { role: 'user', content: 'Image description: ' + basis },
+      ], { model: 'gpt-4o-mini' });
+      let raw = typeof res === 'string' ? res : (res?.message?.content ?? res?.text ?? '');
+      if (Array.isArray(raw)) raw = raw[0]?.text || '';
+      const slug = slugifyName(raw);
+      if (slug && slug !== 'musa-ai-image') { _imgNameCache[key] = slug; return slug; }
+    }
+  } catch { /* fall back below */ }
+  const fallback = slugifyName(basis);
+  _imgNameCache[key] = fallback;
+  return fallback;
+}
+
+/* Save/download an image, letting the AI pick a descriptive filename first. */
+async function saveImageSmart(img, label) {
+  const url = (typeof img === 'string') ? img : (img && img.url);
+  if (!url) return;
+  const basis = (typeof img === 'string') ? (label || '') : img;
+  let name = 'musa-ai-image';
+  try { name = await aiImageName(basis); } catch { /* keep default */ }
+  downloadImage(url, name + '.png');
+}
+
 
 async function downloadImage(url, name = 'musa-ai-image.png') {
   try {
@@ -3027,7 +3092,7 @@ function openImageViewer(url, prompt, actionUrl, source) {
   el.addEventListener('click', e => {
     if (e.target === el || e.target === stage) close();
   });
-  el.querySelector('[data-act="save"]').onclick = () => downloadImage(acts);
+  el.querySelector('[data-act="save"]').onclick = () => saveImageSmart({ url: acts, prompt: (source && (source.prompt || source.label)) || prompt }, prompt);
   el.querySelector('[data-act="share"]').onclick = () => shareImage(acts, prompt);
   el.querySelector('[data-act="copy"]').onclick = () => copyImage(acts);
   if (canEdit) {
@@ -3060,7 +3125,7 @@ function openGallery() {
   body.querySelectorAll('[data-dl]').forEach(btn => {
     btn.onclick = () => {
       const g = getGallery()[+btn.dataset.dl];
-      if (g) downloadImage(g.url, `musa-ai-${g.id}.png`);
+      if (g) saveImageSmart(g);
     };
   });
   body.querySelectorAll('[data-del]').forEach(btn => {
