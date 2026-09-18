@@ -3714,6 +3714,8 @@ async function generateImage(prompt, opts = {}) {
     });
     trackUsage(prompt.length, 0);
     toast('Image ready!', 'ok');
+    /* Suggest what to do with the image next — variations, edits, styles. */
+    addImageFollowups(label || prompt).catch(() => {});
 
     persistGeneratedImage(dataUrl).then(({ id, url }) => {
       image.url = url;
@@ -3734,6 +3736,35 @@ async function generateImage(prompt, opts = {}) {
 }
 
 $('sbGalleryBtn').onclick = () => openGallery();
+
+/* Follow-up chips for a freshly generated image — variations, edits, styles.
+   Shares the chip UI with text follow-ups but asks image-forward questions. */
+async function addImageFollowups(desc) {
+  try {
+    const res = await puter.ai.chat([
+      { role:'system', content:'The user just generated the image described below. Suggest 3 short follow-up actions they might want next: variations, edits, style changes, or scenes to extend it. Return ONLY a JSON array of 3 strings. No markdown, no preamble.' },
+      { role:'user',   content: (desc || '').substring(0, 400) }
+    ], { model:'gpt-4o-mini' });
+    let raw = '';
+    if (typeof res === 'string') raw = res;
+    else if (res?.message?.content) raw = Array.isArray(res.message.content) ? res.message.content[0].text : res.message.content;
+    else if (res?.text) raw = res.text;
+    raw = raw.replace(/```json|```/g, '').trim();
+    const match = raw.match(/\[[\s\S]*?\]/);
+    if (!match) return;
+    const suggestions = JSON.parse(match[0]);
+    if (!Array.isArray(suggestions)) return;
+    const lastAi = $('chat').querySelector('.msg.ai:last-child .msg-body');
+    if (!lastAi) return;
+    const div = document.createElement('div'); div.className = 'followups image-followups';
+    suggestions.slice(0, 3).forEach(s => {
+      const chip = document.createElement('button'); chip.className = 'fup-chip'; chip.textContent = s;
+      chip.onclick = () => { if (busy) return; $('inp').value = s; autoResize($('inp')); div.remove(); doSend(); };
+      div.appendChild(chip);
+    });
+    lastAi.appendChild(div);
+  } catch(e) { devLog('Image followup gen failed: ' + e.message, 'err'); }
+}
 
 /* ════════════════════════════════════════
    PWA INSTALL
