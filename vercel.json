@@ -16,5 +16,8 @@
         { "key": "Service-Worker-Allowed", "value": "/" }
       ]
     }
-  ]
+  ],
+  "env": {
+    "DEPLOY_TRIGGER": "20260919b"
+  }
 }
