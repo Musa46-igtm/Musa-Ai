@@ -40,6 +40,11 @@ let imageMode = false;
 let ctxTarget = null;
 let attachments = [];
 let currentMode = 'norm';
+/* True while the active mode was adopted from the open chat. Remote/cloud
+   mode updates must not override it, or opening a Dev chat would snap back
+   to the remembered (norm) mode on the next 3s/15s sync. Cleared by an
+   explicit user switch. */
+let _modeLocked = false;
 let activeFolder = null;
 
 /* Usage Limit Cache */
@@ -442,9 +447,10 @@ function clearDevLog() {
    returns to the welcome screen (used for user-initiated switches);
    `persist` pushes the choice to local storage + cloud (skip when merely
    mirroring a change that originated on another device). */
-function applyMode(m, { resetChat = true, persist = true, remember = persist } = {}) {
+function applyMode(m, { resetChat = true, persist = true, remember = persist, lock = false } = {}) {
   if (!['norm', 'dev', 'root'].includes(m)) m = 'norm';
   currentMode = m;
+  _modeLocked = !!lock;
   if (remember) { try { localStorage.setItem('musa_mode_' + (user || 'anon'), m); } catch {} }
   if (persist) setSetting('mode', m); // push mode to cloud for cross-device sync
   updateModeUI(m);
@@ -682,7 +688,8 @@ async function pullSettingsUsage() {
           applyModelUI(remote);
         }
       } else if (base === 'mode') {
-        if (remote && ['norm','dev','root'].includes(remote) && remote !== currentMode) {
+        /* Don't override a mode adopted from the currently open chat. */
+        if (!_modeLocked && remote && ['norm','dev','root'].includes(remote) && remote !== currentMode) {
           /* Mirror another device's mode without wiping this device's open chat. */
           applyMode(remote, { resetChat: false, persist: false, remember: true });
         }
@@ -1618,6 +1625,7 @@ function showChat(anim=true) {
    ════════════════════════════════════════ */
 $('newChatBtn').onclick = () => {
   if (busy) { toast('Wait for generation to finish.'); return; }
+  _modeLocked = false;
   chatId = null; chatMsgs = []; $('chat').innerHTML = '';
   showWelcome(); closeSb();
 };
@@ -1921,7 +1929,7 @@ function openChatAtMessage(cid, idx) {
   if (!c) { toast('Chat no longer exists.'); return; }
   chatId = c.id; chatMsgs = [...c.msgs];
   const chatMode = ['norm','dev','root'].includes(c.mode) ? c.mode : 'norm';
-  if (chatMode !== currentMode) applyMode(chatMode, { resetChat: false, persist: false, remember: false });
+  applyMode(chatMode, { resetChat: false, persist: false, remember: false, lock: true });
   $('chat').innerHTML = '';
   c.msgs.forEach((m, i) => renderMsg(m.text, m.role, false, m.img, m.tone, i, false, m.ts || null, m.model || null, m.image || null));
   showChat(false);
@@ -1996,12 +2004,10 @@ function renderHistory(filter='') {
       if (busy) { toast('Please wait.'); return; }
       chatId = c.id; chatMsgs = [...c.msgs];
       /* Restore THIS chat's own mode instead of inheriting the active one.
-         Untagged chats default to norm, so entering one drops you back to norm. */
-      if (chatMode !== currentMode) {
-        /* Adopt this chat's own mode for this session only — don't change the
-           app's remembered default or push a mode flip to other devices. */
-        applyMode(chatMode, { resetChat: false, persist: false, remember: false });
-      }
+         Untagged chats default to norm, so entering one drops you back to norm.
+         Locked so the background cloud sync can't snap it back to the
+         remembered default (fixes Dev chat flipping back to Norm). */
+      applyMode(chatMode, { resetChat: false, persist: false, remember: false, lock: true });
       $('chat').innerHTML = '';
       c.msgs.forEach((m, i) => renderMsg(m.text, m.role, false, m.img, m.tone, i, false, m.ts || null, m.model || null, m.image || null));
       requestAnimationFrame(() => { $('chat').scrollTop = $('chat').scrollHeight; });
@@ -2026,6 +2032,7 @@ function renderActiveChat() {
   const c = store().chats.find(x => x.id === chatId);
   if (!c) {
     // Active chat was deleted remotely (or locally) — redirect to fresh chat
+    _modeLocked = false;
     chatId = null; chatMsgs = []; $('chat').innerHTML = '';
     showWelcome(); return;
   }
@@ -2130,7 +2137,7 @@ $('ctxDelete').onclick = () => {
 };
 function doDelete(id) {
   tombstoneChat(id); // marks deleted everywhere + pushes to cloud
-  if (chatId === id) { chatId = null; chatMsgs = []; $('chat').innerHTML = ''; showWelcome(); }
+  if (chatId === id) { _modeLocked = false; chatId = null; chatMsgs = []; $('chat').innerHTML = ''; showWelcome(); }
   renderHistory(); devLog('Deleted chat ' + id);
 }
 
@@ -2170,6 +2177,7 @@ $('pmLogout').onclick = async () => {
   stopLiveSync(); // halt the live-sync loop on sign-out
   try { await puter.auth.signOut(); } catch {}
   localStorage.removeItem('musa_user_id');
+  _modeLocked = false;
   user = null; $('chat').innerHTML = ''; showWelcome();
   $('authScreen').classList.remove('gone'); $('pmenu').classList.remove('on'); closeSb();
   $('histList').innerHTML = '<div class="sb-empty">No conversations yet.<br>Start a new chat above.</div>';
@@ -3924,7 +3932,7 @@ document.addEventListener('paste', async e => {
 document.addEventListener('keydown', e => {
   if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
     e.preventDefault();
-    if (!busy) { chatId = null; chatMsgs = []; $('chat').innerHTML = ''; showWelcome(); }
+    if (!busy) { _modeLocked = false; chatId = null; chatMsgs = []; $('chat').innerHTML = ''; showWelcome(); }
   }
   if ((e.metaKey || e.ctrlKey) && e.key === '/') { e.preventDefault(); $('inp').focus(); }
   if ((e.metaKey || e.ctrlKey) && e.key === 'f') {
@@ -4396,6 +4404,7 @@ function checkCapsules() {
     setTimeout(() => { if (banner.parentNode) banner.remove(); }, 10000);
 
     /* Open a fresh chat with the time capsule */
+    _modeLocked = false;
     chatId = null; chatMsgs = []; $('chat').innerHTML = '';
     showWelcome();
     setTimeout(() => {
