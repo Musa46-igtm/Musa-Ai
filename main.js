@@ -40,6 +40,7 @@ let imageMode = false;
 let ctxTarget = null;
 let attachments = [];
 let currentMode = 'norm';
+let tempChat = false;
 /* True while the active mode was adopted from the open chat. Remote/cloud
    mode updates must not override it, or opening a Dev chat would snap back
    to the remembered (norm) mode on the next 3s/15s sync. Cleared by an
@@ -464,12 +465,12 @@ function applyMode(m, { resetChat = true, persist = true, remember = persist, lo
 }
 
 function setMode(m) {
-  if (currentMode === m) { $('pmenu').classList.remove('on'); return; }
+  if (currentMode === m) { closeSb(); return; }
   /* Never switch modes mid-generation — the in-flight stream would land in
      the freshly-cleared conversation. */
   if (busy) {
     toast('Wait for the current response to finish, then switch modes.', 'err');
-    $('pmenu').classList.remove('on');
+    closeSb();
     return;
   }
   /* Switching modes starts a fresh chat (matches the original behaviour).
@@ -485,9 +486,140 @@ function setMode(m) {
   if (typeof updateSendBtn === 'function') updateSendBtn();
   const labels = { norm:'Norm Mode — standard assistant', dev:'Dev Mode — verbose logging on', root:'Root Mode — full override active' };
   toast(labels[m] || m);
-  $('pmenu').classList.remove('on');
   closeSb();
 }
+
+/* ════════════════════════════════════════
+   TEMPORARY CHAT
+   Conversations in temporary mode are never persisted — no recent entry,
+   no cloud mirror, nothing on disk. Switching it on or off always starts a
+   fresh conversation.
+   ════════════════════════════════════════ */
+function setTempChat(on) {
+  if (busy) { toast('Wait for the current response to finish.', 'err'); return; }
+  tempChat = !!on;
+  try { on ? localStorage.setItem('musa_temp_' + (user || 'anon'), '1') : localStorage.removeItem('musa_temp_' + (user || 'anon')); } catch {}
+  /* Leave any open conversation — temporary is always a clean slate. */
+  const wasInChat = !!chatId;
+  _modeLocked = false;
+  chatId = null; chatMsgs = []; activeBranch = null; branches = [];
+  if ($('chat')) $('chat').innerHTML = '';
+  showWelcome();
+  const btn = $('tempChatBtn');
+  if (btn) btn.classList.toggle('on', on);
+  const banner = $('tempBanner');
+  if (banner) banner.classList.toggle('on', on);
+  const sw = $('swTemp');
+  if (sw) sw.classList.toggle('on', on);
+  const note = $('tempNote');
+  if (note) note.classList.toggle('on', on);
+  closeSb();
+  if (wasInChat && on) toast('Temporary chat on — nothing from here will be saved');
+  if (wasInChat && !on) toast('Temporary chat finished');
+}
+
+function openProfile() {
+  const m = $('profileModal'); if (!m) return;
+  syncProfileUI();
+  m.classList.add('on');
+}
+function closeProfile() {
+  const m = $('profileModal'); if (m) m.classList.remove('on');
+}
+function syncProfileUI() {
+  const nm = $('profName'), ac = $('profAcct'), av = $('profAvatar');
+  const uname = $('sbUname');
+  const display = (uname && uname.textContent && uname.textContent !== 'Loading…') ? uname.textContent : (user || 'Guest');
+  if (nm) nm.textContent = display;
+  if (ac) ac.textContent = user || 'Signed out';
+  if (av) av.textContent = (display.trim()[0] || 'U').toUpperCase();
+  ringSeg('profModel', 'seg-btn', data => data.dataset.model, selectedModel);
+  ringSeg('profMode', 'seg-btn', data => data.dataset.mode, currentMode);
+  ringSeg('profTone', 'tone-btn', data => data.dataset.tone, currentTone);
+  ringSeg('profTheme', 'seg-btn', data => data.dataset.theme, document.body.getAttribute('data-theme') || 'dark');
+  const fv = $('profFontVal'); if (fv) fv.textContent = (typeof _fontSize === 'number' ? _fontSize : parseInt(localStorage.getItem('musa_fontsize') || '15')) + 'px';
+  ringSw('swFollowups', !!getSetting('followups', true));
+  ringSw('swMemory', !!getSetting('memlearning', true));
+  ringSw('swAutotitle', !!getSetting('autotitle', true));
+  ringSw('swTemp', tempChat);
+}
+/* Highlight the currently-active choice inside a segmented control. */
+function ringSeg(containerId, btnClass, getVal, activeVal) {
+  const box = $(containerId); if (!box) return;
+  Array.from(box.querySelectorAll('.' + btnClass)).forEach(b => {
+    b.classList.toggle('on', getVal(b) === activeVal);
+  });
+}
+function ringSw(id, on) {
+  const s = $(id); if (s) s.classList.toggle('on', !!on);
+}
+function initProfileModal() {
+  const m = $('profileModal'); if (!m) return;
+  $('profClose').onclick = closeProfile;
+  m.addEventListener('click', e => { if (e.target === m) closeProfile(); });
+  $('profThemeBtn').onclick = () => { toggleTheme(); syncProfileUI(); };
+  $('profFontRow').onclick = () => { closeProfile(); openFontModal(); };
+  /* Model */
+  $('profModel').addEventListener('click', e => {
+    const b = e.target.closest('.seg-btn'); if (!b) return;
+    const sel = b.dataset.model; if (!sel) return;
+    applyModelUI(sel);
+    setSetting('model', selectedModel);
+    ringSeg('profModel', 'seg-btn', data => data.dataset.model, selectedModel);
+    toast(sel === 'gpt-4o' ? 'GPT-4o — smarter, richer replies' : 'GPT-4o mini — fast and light');
+  });
+  /* Mode */
+  $('profMode').addEventListener('click', e => {
+    const b = e.target.closest('.seg-btn'); if (!b) return;
+    setMode(b.dataset.mode); syncProfileUI();
+  });
+  /* Tone */
+  $('profTone').addEventListener('click', e => {
+    const b = e.target.closest('.tone-btn'); if (!b) return;
+    const t = b.dataset.tone; if (!t || t === currentTone) return;
+    currentTone = t;
+    setSetting('tone', t);
+    syncProfileUI();
+    toast('Tone: ' + ((TONES[t] && TONES[t].label) || t));
+    closeProfile();
+  });
+  /* Theme */
+  $('profTheme').addEventListener('click', e => {
+    const b = e.target.closest('.seg-btn'); if (!b) return;
+    const cur = document.body.getAttribute('data-theme') || 'dark';
+    const want = b.dataset.theme; if (!want || want === cur) return;
+    toggleTheme(); syncProfileUI(); closeProfile();
+  });
+  /* Switches */
+  $('swFollowups').onclick = () => {
+    const v = !getSetting('followups', true);
+    setSetting('followups', v);
+    ringSw('swFollowups', v);
+    toast(v ? 'Follow-up suggestions on' : 'Follow-up suggestions off');
+  };
+  $('swAutotitle').onclick = () => {
+    const v = !getSetting('autotitle', true);
+    setSetting('autotitle', v);
+    ringSw('swAutotitle', v);
+    toast(v ? 'Auto-titling on' : 'Auto-titling off');
+  };
+  $('swMemory').onclick = () => {
+    const v = !getSetting('memlearning', true);
+    setSetting('memlearning', v);
+    ringSw('swMemory', v);
+    toast(v ? 'Background memory on' : 'Background memory off');
+    if (!v) { try { window.clearPendingLearnFns && clearPendingLearnFns(); } catch {} }
+  };
+  $('swTemp').onclick = () => { setTempChat(!tempChat); };
+  $('tempBannerEndBtn').onclick = () => { setTempChat(false); };
+  $('tempChatBtn').onclick = () => { setTempChat(!tempChat); };
+}
+/* Mirror the active mode onto the profile modal's mode control. */
+function ringModeSeg(m) {
+  const box = $('profMode'); if (!box) return;
+  Array.from(box.querySelectorAll('.seg-btn')).forEach(b => b.classList.toggle('on', b.dataset.mode === m));
+}
+initProfileModal();
 
 /* Restore the last-used mode after login so switching into Dev/Root mode
    sticks across reloads (and a fresh "new chat" boots in that mode). */
@@ -508,15 +640,10 @@ function updateModeUI(m) {
   if (m === 'dev' || m === 'root') {
     renderDevLogFromStore();
   }
-  ['pmNorm','pmDev','pmRoot'].forEach(id => $(id).classList.remove('mode-active'));
-  const modeMap = { norm:'pmNorm', dev:'pmDev', root:'pmRoot' };
-  if ($(modeMap[m])) $(modeMap[m]).classList.add('mode-active');
+  ringModeSeg(m);
   renderGreetingChips();
 }
 
-$('pmNorm').onclick = () => setMode('norm');
-$('pmDev').onclick  = () => setMode('dev');
-$('pmRoot').onclick = () => setMode('root');
 $('backToNormBtn').onclick = () => setMode('norm');
 
 /* ════════════════════════════════════════
@@ -907,6 +1034,12 @@ async function authOK(id) {
   restoreMode();
   updateModeUI(currentMode);
   applyModelUI(getSetting('model', 'gpt-4o'));
+  /* Restore the temporary-chat preference (the conversation itself never persists). */
+  try { tempChat = localStorage.getItem('musa_temp_' + (user || 'anon')) === '1'; } catch {}
+  if (tempChat) {
+    const btn = $('tempChatBtn'); if (btn) btn.classList.add('on');
+    const banner = $('tempBanner'); if (banner) banner.classList.add('on');
+  }
   setGreeting();
   checkCapsules();
   renderUsageMeter();
@@ -1047,7 +1180,6 @@ async function toggleTheme() {
   toast(next === 'dark' ? 'Dark mode' : 'Light mode');
 }
 $('themeBtn').onclick = toggleTheme;
-$('pmTheme').onclick = () => { toggleTheme(); $('pmenu').classList.remove('on'); };
 
 /* Keep rendered Mermaid diagrams in sync with the active theme. */
 new MutationObserver(() => refreshMermaid()).observe(document.body, { attributes: true, attributeFilter: ['data-theme'] });
@@ -1201,7 +1333,12 @@ async function callAI(userMsg, imgDataUrl, isRegen = false) {
         const now = Date.now();
         if (!force && now - lastFlush < 60) return;
         lastFlush = now; streamDirty = false;
-        prose.innerHTML = marked.parse(fullText);
+        /* While a document is being written, its [DOCUMENT]/[CONTENT]/[END
+           DOCUMENT] wrappers would flash as plain text — show a clean
+           placeholder until the stream finishes and the card renders. */
+        prose.innerHTML = /\[DOCUMENT\]/i.test(fullText)
+          ? '<div class="doc-preparing"><span class="doc-prep-spin"></span><span>Preparing document…</span></div>'
+          : marked.parse(fullText);
         if (!_userScrolled) scrollBot(false);
       };
       for await (const part of res) {
@@ -1266,15 +1403,19 @@ async function callAI(userMsg, imgDataUrl, isRegen = false) {
       renderMsg('The AI returned an empty response. Try again.', 'ai', true);
       return;
     }
+    /* Downstream consumers (follow-ups, memory mining) should see the real
+       document body, not the raw [DOCUMENT]/[CONTENT] wrappers. */
+    const parsed = parseDocBlock(text);
+    const effText = parsed ? parsed.content : text;
     const ts = new Date().toISOString();
     chatMsgs.push({ role: 'ai', text, tone, ts, model: selectedModel });
     renderMsg(text, 'ai', animate, null, tone, aiIdx, false, ts, selectedModel);
     applyCode($('chat').querySelector('.msg.ai:last-child .msg-prose'));
-    addFollowups(text).catch(() => {});
+    addFollowups(effText).catch(() => {});
     trackUsage(userMsg.length, text.length);
     saveChat().catch(() => {});
     /* Quietly mine this exchange for durable facts (throttled, mini model). */
-    learnFromExchange(userMsg, text, chatId).catch(() => {});
+    learnFromExchange(userMsg, effText, chatId).catch(() => {});
   }
 }
 
@@ -2032,6 +2173,8 @@ function openChatAtMessage(cid, idx) {
   if (busy) { toast('Please wait.'); return; }
   const c = store().chats.find(x => x.id === cid);
   if (!c) { toast('Chat no longer exists.'); return; }
+  /* Jumping into a saved conversation ends temporary mode first. */
+  if (tempChat) setTempChat(false);
   chatId = c.id; chatMsgs = [...c.msgs];
   const chatMode = ['norm','dev','root'].includes(c.mode) ? c.mode : 'norm';
   applyMode(chatMode, { resetChat: false, persist: false, remember: false, lock: true });
@@ -2119,9 +2262,9 @@ function renderHistory(filter='') {
           : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>'
         }
       </span>
-      <div style="flex:1;min-width:0;">
+      <div class="sb-titles">
         <div class="sb-title">${esc(c.title)}</div>
-        <div class="sb-meta" style="font-size:11px;color:var(--text-3);margin-top:1px;">${relativeTime(c.ts)}${msgCount ? ' · ' + msgCount + ' msgs' : ''}<span class="sb-mode-tag ${chatMode}">${chatMode.toUpperCase()}</span></div>
+        <div class="sb-meta"><span>${relativeTime(c.ts)}</span>${msgCount ? '<span>' + msgCount + ' msgs</span>' : ''}<span class="sb-mode-tag ${chatMode}">${chatMode.toUpperCase()}</span></div>
       </div>
       <button class="sb-dots" title="Options">
         <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg>
@@ -2130,6 +2273,8 @@ function renderHistory(filter='') {
     el.onclick = e => {
       if (e.target.closest('.sb-dots')) return;
       if (busy) { toast('Please wait.'); return; }
+      /* Opening a saved conversation ends temporary mode first. */
+      if (tempChat) setTempChat(false);
       chatId = c.id; chatMsgs = [...c.msgs];
       /* Restore THIS chat's own mode instead of inheriting the active one.
          Untagged chats default to norm, so entering one drops you back to norm.
@@ -2156,7 +2301,7 @@ function renderHistory(filter='') {
    content) actually differs, so it's cheap and never clobbers your own typing
    or a message that's mid-stream on this device. */
 function renderActiveChat() {
-  if (!chatId || busy) return;
+  if (tempChat || !chatId || busy) return;
   const c = store().chats.find(x => x.id === chatId);
   if (!c) {
     // Active chat was deleted remotely (or locally) — redirect to fresh chat
@@ -2275,12 +2420,9 @@ function doDelete(id) {
 }
 
 /* ════════════════════════════════════════
-   PROFILE MENU
+   PROFILE MENU — the sidebar row opens the profile/settings modal
    ════════════════════════════════════════ */
-$('profileRow').onclick = e => { e.stopPropagation(); $('pmenu').classList.toggle('on'); };
-document.addEventListener('click', e => {
-  if (!$('profileRow').contains(e.target) && !$('pmenu').contains(e.target)) $('pmenu').classList.remove('on');
-});
+$('profileRow').onclick = e => { e.stopPropagation(); openProfile(); };
 
 /* ════════════════════════════════════════
    TOOLS DROPDOWN
@@ -2306,18 +2448,21 @@ document.addEventListener('click', e => {
   if (!btn.contains(e.target) && !menu.contains(e.target)) closeToolsMenu();
 });
 
-$('pmLogout').onclick = async () => {
+$('profSignOut').onclick = () => { closeProfile(); signOutUser(); };
+async function signOutUser() {
   stopLiveSync(); // halt the live-sync loop on sign-out
   try { await puter.auth.signOut(); } catch {}
   localStorage.removeItem('musa_user_id');
   _modeLocked = false;
-  user = null; $('chat').innerHTML = ''; showWelcome();
-  $('authScreen').classList.remove('gone'); $('pmenu').classList.remove('on'); closeSb();
-  $('histList').innerHTML = '<div class="sb-empty">No conversations yet.<br>Start a new chat above.</div>';
-};
+  user = null;
+  if ($('chat')) $('chat').innerHTML = '';
+  showWelcome();
+  const as = $('authScreen'); if (as) as.classList.remove('gone');
+  closeSb();
+  const hl = $('histList'); if (hl) hl.innerHTML = '<div class="sb-empty">No conversations yet.<br>Start a new chat above.</div>';
+}
 
-$('pmExportAll').onclick = () => {
-  $('pmenu').classList.remove('on');
+$('profExportAll').onclick = () => {
   const d = store(); if (!d.chats.length) { toast('No chats to export'); return; }
   let md = '# Musa AI — All Conversations\n\n';
   d.chats.forEach(c => {
@@ -2503,6 +2648,8 @@ async function genTitle(msg) {
    ════════════════════════════════════════ */
 async function saveChat() {
   if (!user || !chatId) return;
+  /* Temporary conversations never touch storage — not local, not cloud. */
+  if (tempChat) return;
   const d = store();
   const i = d.chats.findIndex(c => c.id === chatId);
   if (i !== -1) {
@@ -2557,6 +2704,9 @@ function renderMsg(text, role, animate=true, imgDataUrl=null, msgTone=null, msgI
     const isImage = !!(msgImage && msgImage.url);
     const docData = parseDocBlock(text);
     const isDoc = !!docData;
+    /* A message that began the document wrapper but never finished it
+       (aborted stream / malformed output) — show the cleaned body instead. */
+    const docLike = !isDoc && (/\b\[DOCUMENT\]\b/i.test(text) || /\[END\s*DOCUMENT\]/i.test(text));
     if (isDoc) row.classList.add('msg-doc');
     /* Continue — only on the very latest text response, so it can append. */
     const canContinue = !isImage && !isDoc && !isShared && msgIndex !== null && msgIndex === chatMsgs.length - 1 && !isLikelyComplete(text);
@@ -2585,13 +2735,14 @@ function renderMsg(text, role, animate=true, imgDataUrl=null, msgTone=null, msgI
       target.innerHTML = buildDocCard(docData);
       wireDocCard(target, docData);
     } else if (isImage) { target.innerHTML = buildImageCard(msgImage); wireImageCard(target, msgImage); }
+    else if (docLike) { target.innerHTML = marked.parse(cleanPartialDoc(text)); applyCode(target); }
     else if (animate) { typeText(target, text); } else { target.innerHTML = marked.parse(text); applyCode(target); }
     const q = s => row.querySelector(s);
     const btnCopy = q('.act-copy'), btnSpeak = q('.act-speak'), btnMM = q('.mm-btn'), btnPin = q('.act-pin');
     const btnRegen = isShared ? null : q('.act-regen');
     const btnBranch = canBranch ? q('.act-branch') : null;
     const btnContinue = canContinue ? q('.act-continue') : null;
-    if (btnCopy) btnCopy.onclick = async () => { await navigator.clipboard.writeText(docData ? docData.content : text).catch(() => {}); toast('Copied!', 'ok'); };
+    if (btnCopy) btnCopy.onclick = async () => { await navigator.clipboard.writeText(docData ? docData.content : (docLike ? cleanPartialDoc(text) : text)).catch(() => {}); toast('Copied!', 'ok'); };
     if (btnPin) btnPin.onclick = () => togglePin(msgIndex);
     if (btnContinue) btnContinue.onclick = () => continueMessage(msgIndex);
     if (btnSpeak) btnSpeak.onclick = () => speakText(text);
@@ -3376,6 +3527,7 @@ async function persistGeneratedImage(dataUrl) {
 }
 
 function addToGallery(entry) {
+  if (tempChat) return; // gallery is persistent — skip temporary images
   const list = getGallery();
   list.unshift(entry);
   setGallery(list.slice(0, 60));
@@ -3669,6 +3821,7 @@ function buildImageLoader() {
 /* Swap the temporary in-memory data URL for the persisted signed URL in the
    saved chat, even if the user has since navigated to another conversation. */
 function patchStoredImageMessage(genChatId, ts, msg) {
+  if (tempChat) return; // nothing was ever stored
   if (chatId === genChatId) { saveChat().catch(() => {}); return; }
   try {
     const d = store();
@@ -3747,6 +3900,7 @@ $('sbGalleryBtn').onclick = () => openGallery();
 /* Follow-up chips for a freshly generated image — variations, edits, styles.
    Shares the chip UI with text follow-ups but asks image-forward questions. */
 async function addImageFollowups(desc) {
+  if (!getSetting('followups', true)) return;
   try {
     const res = await puter.ai.chat([
       { role:'system', content:'The user just generated the image described below. Suggest 3 short follow-up actions they might want next: variations, edits, style changes, or scenes to extend it. Return ONLY a JSON array of 3 strings. No markdown, no preamble.' },
@@ -3762,14 +3916,7 @@ async function addImageFollowups(desc) {
     const suggestions = JSON.parse(match[0]);
     if (!Array.isArray(suggestions)) return;
     const lastAi = $('chat').querySelector('.msg.ai:last-child .msg-body');
-    if (!lastAi) return;
-    const div = document.createElement('div'); div.className = 'followups image-followups';
-    suggestions.slice(0, 3).forEach(s => {
-      const chip = document.createElement('button'); chip.className = 'fup-chip'; chip.textContent = s;
-      chip.onclick = () => { if (busy) return; $('inp').value = s; autoResize($('inp')); div.remove(); doSend(); };
-      div.appendChild(chip);
-    });
-    lastAi.appendChild(div);
+    renderFollowups({ kind: 'image', suggestions, lastAi });
   } catch(e) { devLog('Image followup gen failed: ' + e.message, 'err'); }
 }
 
@@ -3788,10 +3935,32 @@ function parseDocBlock(text) {
   let content = (m[2] || '').trim();
   content = content.replace(/^```(?:markdown|md)?\s*$/im, '').replace(/^```\s*$/m, '').trim();
   return {
-    type: type ? type[1].toLowerCase() : 'pdf',
+    type: type && type[1].toLowerCase() !== 'pdf' ? 'word' : 'pdf',
     title: (ttl ? ttl[1].trim() : 'Document').slice(0, 90),
     content
   };
+}
+
+/* Fallback for a document stream that got cut off mid-marker: strip the
+   wrapper lines so the user never sees raw [DOCUMENT]/[CONTENT]/[END
+   DOCUMENT] text — just the partial document body. */
+function cleanPartialDoc(text) {
+  const i = text.search(/\[CONTENT\]/i);
+  if (i >= 0) {
+    const head = text.slice(0, i)
+      .replace(/^\s*\[DOCUMENT\]\s*$/gim, '')
+      .replace(/^\s*(type|title)\s*[:=]\s*[^\n\r]*$/gim, '')
+      .trim();
+    const body = text.slice(i)
+      .replace(/^\s*\[CONTENT\]\s*$/gim, '')
+      .replace(/\s*\[END\s*DOCUMENT\]\s*$/i, '');
+    return (head ? head + '\n\n' : '') + body;
+  }
+  return text
+    .replace(/^\s*\[DOCUMENT\]\s*$/gim, '')
+    .replace(/^\s*(type|title)\s*[:=]\s*[^\n\r]*$/gim, '')
+    .replace(/\s*\[END\s*DOCUMENT\]\s*$/i, '')
+    .trim();
 }
 
 const ICON_DL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>';
@@ -3809,8 +3978,8 @@ function buildDocCard(d) {
       <div class="doc-sub">${isPdf ? 'PDF' : 'Word'} document · ${words} words · ${(d.content.length / 1024).toFixed(1)} KB</div>
     </div>
     <div class="doc-actions">
-      <button class="doc-btn pdf" data-k="pdf">${ICON_DL}Download PDF</button>
-      <button class="doc-btn word" data-k="word">${ICON_DL}Word (.doc)</button>
+      <button class="doc-btn pdf${d.type === 'pdf' ? ' primary' : ''}" data-k="pdf">${ICON_DL}Download PDF</button>
+      <button class="doc-btn word${d.type === 'word' ? ' primary' : ''}" data-k="word">${ICON_DL}Word (.doc)</button>
     </div>
   </div>`;
 }
@@ -4084,9 +4253,42 @@ Use "type: word" for a Word document. The entire document must sit between [CONT
 }
 
 /* ════════════════════════════════════════
-   FOLLOW-UP CHIPS
+   FOLLOW-UP SUGGESTIONS — compact expandable menu
    ════════════════════════════════════════ */
+/* Shared renderer. `kind` gives suggestions a typed identity ('chat' or
+   'image') so styling + click behaviour never depends on guessing text. */
+function renderFollowups({ kind = 'chat', label = null, suggestions, lastAi }) {
+  if (!suggestions || !suggestions.length || !lastAi) return;
+  const safe = suggestions.map(s => String(s).trim()).filter(Boolean).slice(0, 3);
+  if (!safe.length) return;
+  const wrap = document.createElement('div');
+  wrap.className = 'fups' + (kind === 'image' ? ' image-fups' : '');
+  wrap.setAttribute('data-kind', kind);
+  const toggle = document.createElement('button');
+  toggle.className = 'fups-toggle';
+  toggle.setAttribute('aria-expanded', 'false');
+  toggle.innerHTML = '<span class="fups-label">' + esc(label || (kind === 'image' ? 'Suggested image ideas' : 'Suggested follow-ups')) + '</span>'
+    + '<span class="fups-count">' + safe.length + '</span>'
+    + '<svg class="fups-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>';
+  toggle.onclick = () => { const open = wrap.classList.toggle('open'); toggle.setAttribute('aria-expanded', open ? 'true' : 'false'); };
+  const body = document.createElement('div');
+  body.className = 'fups-body';
+  safe.forEach(s => {
+    const chip = document.createElement('button');
+    chip.className = 'fup-chip';
+    chip.setAttribute('data-kind', kind);
+    chip.textContent = s;
+    chip.onclick = () => { if (busy) return; const inp = $('inp'); if (inp) { inp.value = s; autoResize(inp); } wrap.remove(); doSend(); };
+    body.appendChild(chip);
+  });
+  wrap.appendChild(toggle);
+  wrap.appendChild(body);
+  lastAi.appendChild(wrap);
+}
+
 async function addFollowups(aiText) {
+  if (!getSetting('followups', true)) return;
+  let suggestions;
   try {
     const res = await puter.ai.chat([
       { role:'system', content:'Based on this AI response, suggest 3 short follow-up questions the user might ask. Return ONLY a JSON array of 3 strings. No markdown, no preamble.' },
@@ -4099,17 +4301,10 @@ async function addFollowups(aiText) {
     raw = raw.replace(/```json|```/g, '').trim();
     const match = raw.match(/\[[\s\S]*?\]/);
     if (!match) return;
-    const suggestions = JSON.parse(match[0]);
+    suggestions = JSON.parse(match[0]);
     if (!Array.isArray(suggestions)) return;
     const lastAi = $('chat').querySelector('.msg.ai:last-child .msg-body');
-    if (!lastAi) return;
-    const div = document.createElement('div'); div.className = 'followups';
-    suggestions.slice(0, 3).forEach(s => {
-      const chip = document.createElement('button'); chip.className = 'fup-chip'; chip.textContent = s;
-      chip.onclick = () => { if (busy) return; $('inp').value = s; autoResize($('inp')); div.remove(); doSend(); };
-      div.appendChild(chip);
-    });
-    lastAi.appendChild(div);
+    renderFollowups({ kind: 'chat', suggestions, lastAi });
   } catch(e) { devLog('Followup gen failed: ' + e.message, 'err'); }
 }
 
@@ -4472,6 +4667,10 @@ async function extractFacts(text) {
 /* Called after each completed reply. Cheap (mini), throttled, fail-quiet. */
 async function learnFromExchange(userText, aiText, sourceChatId) {
   if (_learningExchange) return;
+  /* Temporary chats may not leak anything into persistent memory. */
+  if (tempChat) return;
+  /* Background memory is a preference the user can switch off. */
+  if (!getSetting('memlearning', true)) return;
   if (!user || !window.puter || !sourceChatId) return;
   const u = String(userText || '').trim();
   const a = String(aiText || '').trim();
@@ -4681,9 +4880,9 @@ async function doSend() {
   if (!val && !attachments.length) return;
   _userScrolled = false;
 
-  /* ── Memory interception ── */
+  /* ── Memory interception (held in temporary chat — nothing may persist) ── */
   const memItem = tryExtractMemory(val);
-  if (memItem) {
+  if (memItem && !tempChat) {
     $('inp').value = ''; $('inp').style.height = 'auto'; updateSendBtn();
     if (!chatId) { chatMsgs = []; $('chat').innerHTML = ''; }
     showChat(true);
@@ -4769,11 +4968,16 @@ async function doSend() {
   chatMsgs.push({ role:'user', text: showVal, img: imgDataUrl, ts: new Date().toISOString() });
 
   if (!chatId) {
-    chatId = Date.now().toString();
-    const d = store();
-    d.chats.push({ id:chatId, title:'Naming…', msgs:[...chatMsgs], ts:new Date().toISOString(), updatedAt:Date.now(), tone:currentTone, mode:currentMode });
-    save(d); syncUp(); renderHistory();
-    genTitle(showVal).then(t => {
+    if (tempChat) {
+      /* Temporary chat: a private session id, nothing written to disk. */
+      chatId = 'temp_' + Date.now().toString(36);
+    } else {
+      chatId = Date.now().toString();
+      const d = store();
+      d.chats.push({ id:chatId, title:'Naming…', msgs:[...chatMsgs], ts:new Date().toISOString(), updatedAt:Date.now(), tone:currentTone, mode:currentMode });
+      save(d); syncUp(); renderHistory();
+    }
+    if (!tempChat && getSetting('autotitle', true)) genTitle(showVal).then(t => {
       const d2 = store();
       const i = d2.chats.findIndex(c => c.id === chatId);
       if (i !== -1) {
@@ -5021,8 +5225,7 @@ function applyFontSize(sz) {
 }
 applyFontSize(_fontSize);
 
-$('sbFontBtn').onclick = () => {
-  closeSb();
+function openFontModal() {
   openModal('Font Size',
     `<p style="font-size:13px;color:var(--text-2);margin-bottom:20px;">Adjust the chat message text size.</p>
     <div style="display:flex;align-items:center;gap:16px;margin-bottom:24px;">
@@ -5035,7 +5238,9 @@ $('sbFontBtn').onclick = () => {
     </div>
     <button onclick="closeModal();toast('Font size saved!','ok');" style="width:100%;margin-top:16px;background:var(--accent);color:var(--bg-0);border:none;border-radius:var(--r-md);padding:11px;font-size:14px;font-weight:600;cursor:pointer;">Done</button>`
   );
-};
+  syncProfileUI();
+}
+$('sbFontBtn').onclick = () => { closeSb(); openFontModal(); };
 
 /* ════════════════════════════════════════
    KEYBOARD SHORTCUTS MODAL
