@@ -189,11 +189,11 @@ button,input,textarea,select { font-family:var(--font); }
 }
 .sb-item:hover { background:var(--bg-hover); color:var(--text-0); }
 .sb-item.active { background:var(--accent-soft); color:var(--text-0); }
-.sb-item.active::before {
+.sb-item.active:not(.pinned)::before {
   content:''; position:absolute; left:0; top:50%; transform:translateY(-50%);
   width:3px; height:60%; background:var(--accent); border-radius:0 3px 3px 0;
 }
-.sb-item.pinned .sb-item-icon { color:var(--amber); }
+.sb-item.pinned .sb-item-icon { color:var(--accent); }
 .sb-item-icon { flex-shrink:0; color:var(--text-2); }
 .sb-item-icon svg { width:13px; height:13px; }
 .sb-titles { flex:1; min-width:0; }
