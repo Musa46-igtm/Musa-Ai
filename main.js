@@ -470,6 +470,9 @@ function setMode(m) {
      The open chat keeps its own mode stamped in storage, so re-opening it
      later auto-restores that mode — it is never hijacked by the active one. */
   applyMode(m, { resetChat: true, persist: true });
+  /* One log entry per actual mode switch (kept out of updateModeUI, which
+     runs on boot/sync/chat-open and would spam the log). */
+  if (m === 'dev' || m === 'root') devLog('Entered ' + m.toUpperCase() + ' mode', 'ok');
   /* Drop any pending attachments so the new mode starts from a clean slate. */
   attachments = [];
   if ($('attachPreview')) { $('attachPreview').classList.remove('has'); $('attachPreview').innerHTML = ''; }
@@ -498,7 +501,6 @@ function updateModeUI(m) {
   $('devPanel').classList.toggle('on', m === 'dev' || m === 'root');
   if (m === 'dev' || m === 'root') {
     renderDevLogFromStore();
-    devLog('Entered ' + m.toUpperCase() + ' mode', 'ok');
   }
   ['pmNorm','pmDev','pmRoot'].forEach(id => $(id).classList.remove('mode-active'));
   const modeMap = { norm:'pmNorm', dev:'pmDev', root:'pmRoot' };
