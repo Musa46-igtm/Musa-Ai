@@ -1265,7 +1265,7 @@ function setImageMode(on) {
   imageMode = !!on;
   $('imageModeBtn').classList.toggle('active', imageMode);
   $('imageBanner').classList.toggle('on', imageMode);
-  $('inp').placeholder = imageMode ? 'Describe an image to generate…' : 'Message Musa AI…';
+  $('inp').placeholder = imageMode ? 'Describe an image…' : 'Message…';
   if (imageMode && chaosMode) {
     chaosMode = false;
     setSetting('chaos', false);
@@ -1274,6 +1274,35 @@ function setImageMode(on) {
   toast(imageMode ? 'Image Mode ON — describe what to create' : 'Image Mode OFF', imageMode ? 'ok' : undefined);
 }
 $('imageModeBtn').onclick = () => setImageMode(!imageMode);
+
+/* Detect a plain-text request to CREATE an image, even when Image Mode was
+   never toggled on. Deliberately conservative: questions, explanations, code
+   requests and ambiguous phrasing fall through to the normal text model. */
+function detectImageIntent(text) {
+  if (!text) return false;
+  const t = text.toLowerCase().trim();
+  if (t.length > 240) return false;
+  /* Explanations / how-tos / coding are not image requests. */
+  if (/\b(how (do|to|can|would)|explain|tutorial|what is|what's|why (is|does)|prompt for|api for|library for|algorithm|write (me )?(a )?(code|script|function|program|poem|essay|story)|in (python|javascript|js|typescript|html|css|react|node|java|c\+\+|sql))\b/.test(t)) return false;
+  /* Requests for software / written content are not image requests. */
+  if (/\b(game|app|website|web ?app|script|story|poem|essay|plan|list|summary|table|chart|graph|diagram|code|function|class|api|database|program|song|email|letter|report|book|novel|movie|film|chapter)\b/.test(t)) return false;
+  if (/\b(in|with) words\b/.test(t)) return false;
+
+  const genVerb = /\b(draw|paint|sketch|illustrate|render|generate|create|make|produce|design|imagine|visuali[sz]e)\b/;
+  const imgNoun = /\b(image|images|picture|pictures|pic|pics|photo|photos|photograph|illustration|drawing|art|artwork|painting|poster|wallpaper|logo|icon|avatar|portrait|landscape|graphic|banner|sticker|thumbnail|concept art|mockup|render)\b/;
+
+  /* "generate/draw a picture of ...", "make me a logo", etc. */
+  if (genVerb.test(t) && imgNoun.test(t)) return true;
+  /* Noun-first requests: "a logo for a bakery", "an icon of a rocket". */
+  if (/^(an?\s+)?(image|picture|pic|photo|illustration|drawing|painting|logo|poster|wallpaper|avatar|icon|portrait|sticker|banner)\b/.test(t) && t.split(/\s+/).length <= 14) return true;
+  /* "show/give/send me an image of ..." */
+  if (/\b(show|give|send|make)\s+me\s+(an?\s+)?(image|picture|pic|photo|illustration|drawing|logo|icon|poster|wallpaper|avatar)\b/.test(t)) return true;
+  /* Terse commands: "draw a cat", "paint a sunset", "logo for a coffee shop" */
+  if (/^(draw|paint|sketch|illustrate|render|generate|create|design)\b/.test(t) && t.split(/\s+/).length <= 14) {
+    if (imgNoun.test(t) || /\b(cat|dog|dragon|robot|city|sunset|landscape|character|scene|girl|boy|man|woman|animal|car|house|space|galaxy|mountain|beach|flower)\b/.test(t)) return true;
+  }
+  return false;
+}
 
 /* ════════════════════════════════════════
    QUICK ACTIONS  (mode-aware + AI-suggested)
@@ -2069,6 +2098,11 @@ function renderActiveChat() {
     JSON.stringify(msgs[msgs.length - 1]) === JSON.stringify(chatMsgs[chatMsgs.length - 1]);
   const stillGenerating = busy && chatMsgs.length > 0 && chatMsgs[chatMsgs.length - 1].role === 'user';
   if (sameCount && lastSame && !stillGenerating) return; // nothing new for this open chat
+  /* Our in-memory thread can run ahead of the saved store — e.g. a freshly
+     generated image that is painted instantly but only persisted to the cloud
+     a moment later. If the store is just a prefix of what's on screen, keep the
+     richer local copy instead of wiping the message that's still in flight. */
+  if (msgs.length < chatMsgs.length && msgs.every((m, i) => JSON.stringify(m) === JSON.stringify(chatMsgs[i]))) return;
   chatMsgs = [...msgs];
   $('chat').innerHTML = '';
   msgs.forEach((m, i) => renderMsg(m.text, m.role, false, m.img, m.tone, i, false, m.ts || null, m.model || null, m.image || null));
@@ -3861,7 +3895,7 @@ function setBusy(state) {
   document.body.classList.toggle('ai-busy', state);
   const btn = $('sendBtn'), inp = $('inp');
   inp.disabled = state;
-  inp.placeholder = state ? 'Generating…' : 'Message Musa AI…';
+  inp.placeholder = state ? 'Generating…' : 'Message…';
   /* Sidebar generating indicator */
   if (state) {
     document.querySelector('.sb-item.active')?.classList.add('generating');
@@ -4472,13 +4506,17 @@ async function doSend() {
   const docs = attachments.filter(a => a.kind === 'doc');
   const showVal = docs.length ? [val, ...docs.map(d => 'Attached document: ' + d.name)].filter(Boolean).join('\n\n') : val;
   let finalMsg = val;
+  /* Even with Image Mode off, a clear "draw/generate me an image" request is
+     routed to the image model automatically. */
+  const autoImage = !imageMode && !docs.length && detectImageIntent(val);
+  if (autoImage) devLog('Auto image intent detected — using the image model', 'ok');
 
   setBusy(true);
   attachments = [];
   renderAttachPreview();
 
   // Chaos Mode reframing
-  if (chaosMode && val && !imageMode) {
+  if (chaosMode && val && !imageMode && !autoImage) {
     $('chaosToggleBtn').classList.add('chaos-wiggle');
     setTimeout(() => $('chaosToggleBtn').classList.remove('chaos-wiggle'), 400);
     try {
@@ -4541,7 +4579,10 @@ async function doSend() {
   }
 
   /* Call the new streaming AI function */
-  if (imageMode) generateImage(finalMsg);
+  if (imageMode || autoImage) {
+    if (autoImage) toast('Looks like an image request — generating it', 'ok');
+    generateImage(finalMsg, imgDataUrl ? { inputImage: imgDataUrl } : {});
+  }
   else callAI(aiPrompt, imgDataUrl);
 }
 
@@ -4939,6 +4980,32 @@ $('sbClearAllBtn').onclick = () => {
     </div>`
   );
 };
+
+/* ════════════════════════════════════════
+   ON-SCREEN KEYBOARD AWARENESS
+   Keep the composer sitting just above the soft keyboard on mobile. iOS
+   leaves window.innerHeight at full height while the visual viewport
+   shrinks, so we measure the gap and shrink the app to the visible area.
+   ════════════════════════════════════════ */
+(function setupKeyboardAwareViewport() {
+  const vv = window.visualViewport;
+  if (!vv) return;
+  const root = document.documentElement;
+  let raf = 0;
+  const apply = () => {
+    raf = 0;
+    const gap = Math.round(window.innerHeight - (vv.height + vv.offsetTop));
+    const open = gap > 80;
+    document.body.classList.toggle('kb-open', open);
+    if (open) root.style.setProperty('--app-h', Math.round(vv.height) + 'px');
+    else root.style.removeProperty('--app-h');
+  };
+  const schedule = () => { if (!raf) raf = requestAnimationFrame(apply); };
+  vv.addEventListener('resize', schedule);
+  vv.addEventListener('scroll', schedule);
+  window.addEventListener('orientationchange', schedule);
+  apply();
+})();
 
 /* ════════════════════════════════════════
    BOOT

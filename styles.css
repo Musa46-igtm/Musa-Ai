@@ -1494,7 +1494,10 @@ body.ai-busy .reaction-tray { opacity:0 !important; pointer-events:none !importa
 
 /* ══════════ MOBILE POLISH ══════════ */
 @media (max-width: 767px) {
-  html, body { height: 100dvh; }
+  html, body { height: var(--app-h, 100dvh); }
+  /* Soft keyboard open: keep the composer tucked just above it. */
+  body.kb-open .input-zone { padding-bottom: max(14px, env(safe-area-inset-bottom, 14px)); }
+  body.kb-open .input-zone::before { top: -20px; height: 20px; }
 
   /* ── Header: frosted, compact ── */
   header {
