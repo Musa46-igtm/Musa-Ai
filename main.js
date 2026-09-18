@@ -944,9 +944,13 @@ $('sbClose').onclick = closeSb;
 $('sbOverlay').onclick = closeSb;
 function closeSb() { $('sidebar').classList.remove('open'); $('sbOverlay').classList.remove('on'); }
 
-/* Sidebar search */
+/* Sidebar search — filters the list live; Enter opens the full message search. */
 $('sbSearchInput').addEventListener('input', function() {
   renderHistory(this.value.trim().toLowerCase());
+});
+$('sbSearchInput').addEventListener('keydown', function(e) {
+  if (e.key === 'Enter') { e.preventDefault(); openGlobalSearch(this.value.trim()); }
+  if (e.key === 'Escape') { this.value = ''; renderHistory(); this.blur(); }
 });
 
 /* ════════════════════════════════════════
@@ -1844,6 +1848,100 @@ function openShareModal(title, url) {
 }
 
 
+/* ════════════════════════════════════════
+   GLOBAL SEARCH (all chats, message-level)
+   ════════════════════════════════════════ */
+function highlightSnippet(text, q) {
+  const s = String(text || '').replace(/\s+/g, ' ').trim();
+  if (!s) return '(no text)';
+  let pos = q ? s.toLowerCase().indexOf(q) : -1;
+  if (pos < 0) pos = 0;
+  const start = Math.max(0, pos - 60);
+  const chunk = s.slice(start, start + 200);
+  let html = esc(chunk);
+  if (q) {
+    const re = new RegExp('(' + q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ')', 'ig');
+    html = html.replace(re, '<mark>$1</mark>');
+  }
+  return (start > 0 ? '…' : '') + html + (start + 200 < s.length ? '…' : '');
+}
+
+function renderGlobalSearch(q) {
+  const box = $('gsResults');
+  if (!box) return;
+  if (!q) { box.innerHTML = '<div class="gs-empty">Search the text of every message in every conversation.</div>'; return; }
+  const results = [];
+  store().chats.forEach(c => {
+    (c.msgs || []).forEach((m, i) => {
+      if (m.text && m.text.toLowerCase().includes(q)) results.push({ c, m, i });
+    });
+  });
+  results.sort((a, b) => new Date(b.c.ts || 0) - new Date(a.c.ts || 0) || a.i - b.i);
+  const top = results.slice(0, 100);
+  if (!top.length) { box.innerHTML = '<div class="gs-empty">No matches found.</div>'; return; }
+  box.innerHTML = `<div class="gs-count">${results.length} match${results.length > 1 ? 'es' : ''}${results.length > top.length ? ' (showing first ' + top.length + ')' : ''}</div>` +
+    top.map(r => `
+      <div class="gs-item" data-cid="${esc(r.c.id)}" data-idx="${r.i}">
+        <div class="gs-item-top">
+          <span class="gs-role ${r.m.role}">${r.m.role === 'user' ? 'You' : 'Musa AI'}</span>
+          <span class="gs-chat">${esc(r.c.title || 'Untitled')}</span>
+          <span class="gs-time">${relativeTime(r.m.ts || r.c.ts)}</span>
+        </div>
+        <div class="gs-snippet">${highlightSnippet(r.m.text, q)}</div>
+      </div>`).join('');
+  box.querySelectorAll('.gs-item').forEach(el => {
+    el.onclick = () => { closeModal(); openChatAtMessage(el.dataset.cid, +el.dataset.idx); };
+  });
+}
+
+function openGlobalSearch(initial = '') {
+  openModal('Search all chats', `
+    <div class="gs-wrap">
+      <div class="gs-input-row">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        <input type="text" id="gsInput" placeholder="Search every message…" value="${esc(initial)}" autocomplete="off">
+      </div>
+      <div class="gs-results" id="gsResults"></div>
+    </div>`);
+  const inp = $('gsInput');
+  if (!inp) return;
+  setTimeout(() => inp.focus(), 30);
+  let t = null;
+  inp.oninput = () => { clearTimeout(t); t = setTimeout(() => renderGlobalSearch(inp.value.trim().toLowerCase()), 110); };
+  inp.onkeydown = e => {
+    if (e.key === 'Enter') { e.preventDefault(); const first = $('gsResults') && $('gsResults').querySelector('.gs-item'); if (first) first.click(); }
+  };
+  renderGlobalSearch(initial.trim().toLowerCase());
+}
+
+/* Open a specific chat and flash the matching message. */
+function openChatAtMessage(cid, idx) {
+  if (busy) { toast('Please wait.'); return; }
+  const c = store().chats.find(x => x.id === cid);
+  if (!c) { toast('Chat no longer exists.'); return; }
+  chatId = c.id; chatMsgs = [...c.msgs];
+  const chatMode = ['norm','dev','root'].includes(c.mode) ? c.mode : 'norm';
+  if (chatMode !== currentMode) applyMode(chatMode, { resetChat: false, persist: false, remember: false });
+  $('chat').innerHTML = '';
+  c.msgs.forEach((m, i) => renderMsg(m.text, m.role, false, m.img, m.tone, i, false, m.ts || null, m.model || null, m.image || null));
+  showChat(false);
+  if ($('sbSearchInput')) $('sbSearchInput').value = '';
+  renderHistory();
+  loadBranchesFromStore();
+  closeSb();
+  requestAnimationFrame(() => {
+    const rows = $('chat').querySelectorAll('.msg');
+    const row = rows[idx];
+    if (row) {
+      row.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      row.classList.add('pin-flash');
+      setTimeout(() => row.classList.remove('pin-flash'), 1800);
+    } else {
+      $('chat').scrollTop = $('chat').scrollHeight;
+    }
+  });
+}
+
 function renderHistory(filter='') {
   if (!user) return;
   const d = store();
@@ -2316,6 +2414,8 @@ function renderMsg(text, role, animate=true, imgDataUrl=null, msgTone=null, msgI
 
   if (role === 'ai') {
     const isImage = !!(msgImage && msgImage.url);
+    /* Continue — only on the very latest text response, so it can append. */
+    const canContinue = !isImage && !isShared && msgIndex !== null && msgIndex === chatMsgs.length - 1;
     row.innerHTML = `
       <div class="msg-inner">
         <div class="ai-av"><svg viewBox="0 0 44 44"><path d="M22 2L38.17 11.5L38.17 30.5L22 40L5.83 30.5L5.83 11.5Z"/><path d="M14 29L14 17L22 25.5L30 17L30 29" stroke="var(--bg-0)" stroke-width="3" fill="none"/></svg></div>
@@ -2329,6 +2429,7 @@ function renderMsg(text, role, animate=true, imgDataUrl=null, msgTone=null, msgI
             ${isImage ? '' : `<button class="msg-act act-speak"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>Speak</button>
             <button class="msg-act mm-btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 9V3M12 21v-6M9 12H3M21 12h-6M18.36 5.64l-4.24 4.24M9.88 14.12l-4.24 4.24M18.36 18.36l-4.24-4.24M9.88 9.88l-4.24-4.24"/></svg>Mind Map</button>`}
             ${!isShared && msgIndex !== null ? `<button class="msg-act act-pin${isPinned ? ' active' : ''}">${ICON_PIN}${isPinned ? 'Unpin' : 'Pin'}</button>` : ''}
+            ${canContinue ? `<button class="msg-act act-continue" title="Continue this response"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>Continue</button>` : ''}
             ${branchBtn}
           </div>
         </div>
@@ -2341,8 +2442,10 @@ function renderMsg(text, role, animate=true, imgDataUrl=null, msgTone=null, msgI
     const btnCopy = q('.act-copy'), btnSpeak = q('.act-speak'), btnMM = q('.mm-btn'), btnPin = q('.act-pin');
     const btnRegen = isShared ? null : q('.act-regen');
     const btnBranch = canBranch ? q('.act-branch') : null;
+    const btnContinue = canContinue ? q('.act-continue') : null;
     if (btnCopy) btnCopy.onclick = async () => { await navigator.clipboard.writeText(text).catch(() => {}); toast('Copied!', 'ok'); };
     if (btnPin) btnPin.onclick = () => togglePin(msgIndex);
+    if (btnContinue) btnContinue.onclick = () => continueMessage(msgIndex);
     if (btnSpeak) btnSpeak.onclick = () => speakText(text);
     if (btnMM) btnMM.onclick = async () => {
       const wrap = row.querySelector('.mind-map-wrap');
@@ -2489,6 +2592,69 @@ function scrollToPinned(ts, idx) {
   row.scrollIntoView({ behavior: 'smooth', block: 'center' });
   row.classList.add('pin-flash');
   setTimeout(() => row.classList.remove('pin-flash'), 1600);
+}
+
+/* ════════════════════════════════════════
+   CONTINUE A RESPONSE
+   Asks the model to keep going from where it stopped and appends the new
+   text to the same AI message (only offered on the latest response).
+   ════════════════════════════════════════ */
+async function continueMessage(index) {
+  if (busy || window.__aiRunning) { toast('Please wait for the current response.'); return; }
+  const m = chatMsgs[index];
+  if (!m || m.role !== 'ai') return;
+  if (index !== chatMsgs.length - 1) { toast('You can only continue the latest response.'); return; }
+  const row = $('chat').querySelectorAll('.msg')[index];
+  const prose = row ? row.querySelector('.msg-prose') : null;
+  const btn = row ? row.querySelector('.act-continue') : null;
+
+  window.__aiRunning = true;
+  abortRequested = false;
+  setBusy(true);
+  if (btn) { btn.disabled = true; btn.classList.add('loading'); btn.innerHTML = '<div class="spin" style="width:12px;height:12px"></div>Continuing…'; }
+
+  const controller = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+  const _signal = controller ? controller.signal : undefined;
+  _stopSignal = () => { if (controller) try { controller.abort(); } catch {} };
+
+  try {
+    const messages = [
+      { role: 'system', content: buildSysPrompt() },
+      ...chatMsgs.slice(0, index + 1).map(x => ({ role: x.role === 'user' ? 'user' : 'assistant', content: x.text })),
+      { role: 'user', content: 'Continue your previous response from exactly where it stopped. Do not repeat anything you already wrote and do not add any preamble — just carry straight on.' },
+    ];
+    const res = await puter.ai.chat(messages, { model: selectedModel, signal: _signal, stream: true });
+    let add = '';
+    if (res && typeof res[Symbol.asyncIterator] === 'function') {
+      for await (const part of res) {
+        const t = part?.text;
+        if (typeof t !== 'string' || !t) continue;
+        add += t;
+        if (prose) prose.innerHTML = marked.parse(m.text.replace(/\s+$/, '') + '\n\n' + add);
+      }
+    } else if (typeof res === 'string') add = res;
+    else if (res?.message?.content) add = Array.isArray(res.message.content) ? res.message.content[0].text : res.message.content;
+    else if (res?.text) add = res.text;
+
+    add = (add || '').trim();
+    if (!add) { toast('Nothing more to add.'); return; }
+    m.text = m.text.replace(/\s+$/, '') + '\n\n' + add;
+    if (prose) { prose.innerHTML = marked.parse(m.text); applyCode(prose); }
+    await saveChat();
+    toast('Continued', 'ok');
+  } catch (e) {
+    if (!(e && e.name === 'AbortError')) {
+      devLog('Continue failed: ' + (e && e.message || e), 'err');
+      toast('Could not continue: ' + ((e && e.message) || 'error'));
+    }
+    if (prose) { prose.innerHTML = marked.parse(m.text); applyCode(prose); }
+  } finally {
+    _stopSignal = null;
+    window.__aiRunning = false;
+    setBusy(false);
+    /* Re-render the actions so the Continue button comes back (still latest). */
+    if (btn && btn.isConnected) { btn.disabled = false; btn.classList.remove('loading'); btn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>Continue'; }
+  }
 }
 
 /* ════════════════════════════════════════
@@ -3567,6 +3733,10 @@ document.addEventListener('keydown', e => {
     if (!busy) { chatId = null; chatMsgs = []; $('chat').innerHTML = ''; showWelcome(); }
   }
   if ((e.metaKey || e.ctrlKey) && e.key === '/') { e.preventDefault(); $('inp').focus(); }
+  if ((e.metaKey || e.ctrlKey) && e.key === 'f') {
+    e.preventDefault();
+    if (!busy) openGlobalSearch(($('sbSearchInput') && $('sbSearchInput').value.trim()) || '');
+  }
   if ((e.metaKey || e.ctrlKey) && e.key === 'b') { e.preventDefault(); $('menuBtn').click(); }
 });
 
@@ -3574,6 +3744,7 @@ document.addEventListener('keydown', e => {
    "?" key (when not typing in the input). */
 const SHORTCUTS = [
   { keys:'⌘/Ctrl + K', desc:'Start a new chat' },
+  { keys:'⌘/Ctrl + F', desc:'Search all chats' },
   { keys:'⌘/Ctrl + B', desc:'Toggle sidebar' },
   { keys:'⌘/Ctrl + /', desc:'Focus the input box' },
   { keys:'Enter', desc:'Send message' },

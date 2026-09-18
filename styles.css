@@ -1411,3 +1411,40 @@ body.ai-busy .reaction-tray { opacity:0 !important; pointer-events:none !importa
 }
 .sb-mode-tag.dev  { background:rgba(96,165,250,.14); color:#60a5fa; border-color:rgba(96,165,250,.35); }
 .sb-mode-tag.root { background:rgba(239,68,68,.14); color:#f87171; border-color:rgba(239,68,68,.35); }
+
+/* ══════ CONTINUE BUTTON ══════ */
+.act-continue svg { transition:transform var(--dur); }
+.act-continue:hover svg { transform:translateY(1px); }
+.msg-act.loading { opacity:.65; pointer-events:none; gap:6px; }
+
+/* ══════ GLOBAL SEARCH MODAL ══════ */
+.gs-wrap { display:flex; flex-direction:column; gap:10px; min-height:280px; }
+.gs-input-row {
+  display:flex; align-items:center; gap:9px; padding:10px 12px;
+  background:var(--bg-1); border:1px solid var(--border); border-radius:var(--r-sm);
+  color:var(--text-3);
+}
+.gs-input-row:focus-within { border-color:var(--accent); }
+.gs-input-row input {
+  flex:1; background:transparent; border:none; outline:none;
+  color:var(--text-0); font-size:14px;
+}
+.gs-results { display:flex; flex-direction:column; gap:6px; max-height:52vh; overflow-y:auto; }
+.gs-count { font-size:11px; color:var(--text-3); padding:2px 2px 4px; }
+.gs-item {
+  padding:10px 12px; border-radius:var(--r-sm); cursor:pointer;
+  background:var(--bg-1); border:1px solid var(--border);
+  transition:background var(--dur), border-color var(--dur);
+}
+.gs-item:hover { background:var(--bg-hover); border-color:var(--border-md); }
+.gs-item-top { display:flex; align-items:center; gap:8px; margin-bottom:5px; }
+.gs-role {
+  font-size:9.5px; font-weight:800; letter-spacing:.05em; text-transform:uppercase;
+  padding:1px 6px; border-radius:5px; background:var(--bg-3); color:var(--text-2); flex-shrink:0;
+}
+.gs-role.user { background:var(--accent-soft); color:var(--accent); }
+.gs-chat { flex:1; min-width:0; font-size:12px; color:var(--text-2); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.gs-time { font-size:10.5px; color:var(--text-3); flex-shrink:0; }
+.gs-snippet { font-size:12.5px; line-height:1.55; color:var(--text-1); word-break:break-word; }
+.gs-snippet mark { background:rgba(250,204,21,.28); color:var(--text-0); border-radius:3px; padding:0 2px; }
+.gs-empty { padding:34px 10px; text-align:center; color:var(--text-3); font-size:13px; }
