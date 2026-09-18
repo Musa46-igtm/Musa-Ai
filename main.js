@@ -636,7 +636,7 @@ async function pullSettingsUsage() {
     // Per-user settings (memory, system prompt, capsules) — always re-pull;
     // the per-key comparisons below prevent redundant writes/re-renders, and
     // relying on the local sig would miss a CHANGE made on another device.
-    for (const base of ['theme', 'rate limit', 'mode']) {
+    for (const base of ['theme', 'rate limit', 'mode', 'model']) {
       const remote = await cloudPull(userKey(base));
       if (remote === null || remote === undefined) continue;
       let local;
@@ -652,6 +652,10 @@ async function pullSettingsUsage() {
         if (winner && winner.v && winner.v !== current) {
           setSetting('theme', winner);
           document.body.setAttribute('data-theme', winner.v);
+        }
+      } else if (base === 'model') {
+        if (MODELS[remote] && remote !== selectedModel && !(_gpt4oLimited && remote === 'gpt-4o')) {
+          applyModelUI(remote);
         }
       } else if (base === 'mode') {
         if (remote && ['norm','dev','root'].includes(remote) && remote !== currentMode) {
@@ -859,6 +863,7 @@ async function authOK(id) {
   renderHistory();
   restoreMode();
   updateModeUI(currentMode);
+  applyModelUI(getSetting('model', 'gpt-4o-mini'));
   setGreeting();
   checkCapsules();
   renderUsageMeter();
@@ -944,24 +949,28 @@ $('devClearBtn').onclick = clearDevLog;
 /* ════════════════════════════════════════
    MODEL SELECTOR
    ════════════════════════════════════════ */
+/* Single source of truth for the model UI. Call this whenever selectedModel
+   changes so the button label, dot and dropdown highlight never drift from
+   the model actually used for generation. */
+function applyModelUI(model) {
+  if (!MODELS[model]) model = 'gpt-4o-mini';
+  selectedModel = model;
+  if ($('modelLabel')) $('modelLabel').textContent = MODELS[model].label;
+  if ($('modelDot')) $('modelDot').className = 'model-dot ' + MODELS[model].dot;
+  document.querySelectorAll('.model-opt').forEach(o => o.classList.toggle('selected', o.dataset.model === model));
+}
 $('modelBtn').onclick = e => { e.stopPropagation(); $('modelDrop').classList.toggle('on'); };
 document.addEventListener('click', () => $('modelDrop').classList.remove('on'));
 $('modelDrop').addEventListener('click', e => {
   const opt = e.target.closest('.model-opt'); if (!opt) return;
   if (opt.classList.contains('limited')) { toast('GPT-4o is rate-limited — restoring soon', 'err'); return; }
-  /* Normalize whatever the UI label says to a model that Puter actually
-     accepts — this keeps the friendly labels but never sends an invalid id. */
   const picked = opt.dataset.model;
-  selectedModel = picked;
+  if (!MODELS[picked]) return;
+  applyModelUI(picked);
   setSetting('model', selectedModel); // push model to cloud for cross-device sync
-  const label = MODELS[selectedModel] ? MODELS[selectedModel].label : picked;
-  $('modelLabel').textContent = label;
-  $('modelDot').className = 'model-dot ' + (MODELS[selectedModel] ? MODELS[selectedModel].dot : 'musa');
-  document.querySelectorAll('.model-opt').forEach(o => o.classList.toggle('selected', o.dataset.model === picked));
-  opt.classList.add('selected');
   $('modelDrop').classList.remove('on');
-  devLog('Model switched to ' + label);
-  toast('Model: ' + label, '', 3000, 'toast', { label:'Change', handler: () => { const btn=$('modelBtn'); if(btn){ btn.click(); } } });
+  devLog('Model switched to ' + MODELS[picked].label);
+  toast('Model: ' + MODELS[picked].label, '', 3000, 'toast', { label:'Change', handler: () => { const btn=$('modelBtn'); if(btn){ btn.click(); } } });
 });
 
 /* ── Rate-limit helpers ─────────────────────── */
@@ -972,12 +981,8 @@ function markGpt4oLimited() {
   const opt4o = $('modelOpt4o');
   if (opt4o) opt4o.classList.add('limited');
   /* Switch to mini */
-  selectedModel = 'gpt-4o-mini';
+  applyModelUI('gpt-4o-mini');
   setSetting('model', selectedModel); // push fallback model to cloud for cross-device sync
-  $('modelLabel').textContent = MODELS['gpt-4o-mini'].label;
-  $('modelDot').className = 'model-dot musa';
-  document.querySelectorAll('.model-opt').forEach(o => o.classList.remove('selected'));
-  const miniOpt = $('modelOptMini'); if (miniOpt) miniOpt.classList.add('selected');
   toast('GPT-4o limit reached — switched to Mini automatically', 'err', 5000, 'toast', { label:'Retry', handler: () => { const opt4o = $('modelOpt4o'); if (opt4o) opt4o.click(); } });
   updateRateLimitChip();
   /* Restore after 5 minutes */
@@ -986,12 +991,8 @@ function markGpt4oLimited() {
     _gpt4oLimited = false;
     _limitRestoreAt = null;
     const o = $('modelOpt4o'); if (o) o.classList.remove('limited');
-    /* Switch back to the mini model (valid on Puter) */
-    selectedModel = 'gpt-4o-mini';
-    $('modelLabel').textContent = MODELS['gpt-4o-mini'].label;
-    $('modelDot').className = 'model-dot musa';
-    document.querySelectorAll('.model-opt').forEach(x => x.classList.remove('selected'));
-    const miniOpt = $('modelOptMini'); if (miniOpt) miniOpt.classList.add('selected');
+    /* Keep using the mini model (valid on Puter) until the user switches back */
+    applyModelUI('gpt-4o-mini');
     updateRateLimitChip();
     toast('GPT-4o is back — you can switch to it again', 'ok');
   }, 5 * 60 * 1000);
