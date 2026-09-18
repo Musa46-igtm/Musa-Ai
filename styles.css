@@ -1401,3 +1401,13 @@ body.ai-busy .reaction-tray { opacity:0 !important; pointer-events:none !importa
   font:13px/1.6 ui-monospace,SFMono-Regular,Menlo,monospace; outline:none;
 }
 .ocr-text:focus { border-color:var(--accent); }
+
+/* ══════ MODE TAG ON RECENT CHATS ══════ */
+.sb-mode-tag {
+  display:inline-block; margin-left:6px; padding:0 5px;
+  font-size:8.5px; font-weight:800; letter-spacing:.06em; line-height:14px;
+  border-radius:5px; vertical-align:middle;
+  background:var(--bg-3); color:var(--text-3); border:1px solid var(--border);
+}
+.sb-mode-tag.dev  { background:rgba(96,165,250,.14); color:#60a5fa; border-color:rgba(96,165,250,.35); }
+.sb-mode-tag.root { background:rgba(239,68,68,.14); color:#f87171; border-color:rgba(239,68,68,.35); }

@@ -442,10 +442,10 @@ function clearDevLog() {
    returns to the welcome screen (used for user-initiated switches);
    `persist` pushes the choice to local storage + cloud (skip when merely
    mirroring a change that originated on another device). */
-function applyMode(m, { resetChat = true, persist = true } = {}) {
+function applyMode(m, { resetChat = true, persist = true, remember = persist } = {}) {
   if (!['norm', 'dev', 'root'].includes(m)) m = 'norm';
   currentMode = m;
-  try { localStorage.setItem('musa_mode_' + (user || 'anon'), m); } catch {}
+  if (remember) { try { localStorage.setItem('musa_mode_' + (user || 'anon'), m); } catch {} }
   if (persist) setSetting('mode', m); // push mode to cloud for cross-device sync
   updateModeUI(m);
   if (resetChat) {
@@ -684,7 +684,7 @@ async function pullSettingsUsage() {
       } else if (base === 'mode') {
         if (remote && ['norm','dev','root'].includes(remote) && remote !== currentMode) {
           /* Mirror another device's mode without wiping this device's open chat. */
-          applyMode(remote, { resetChat: false, persist: false });
+          applyMode(remote, { resetChat: false, persist: false, remember: true });
         }
       } else if (base === 'rate limit') {
         if (typeof remote === 'number' && remote !== window._remoteRateLimitMs) {
@@ -1876,6 +1876,8 @@ function renderHistory(filter='') {
     el.dataset.id = c.id;
     el.style.animationDelay = (i * 20) + 'ms';
     const msgCount = c.msgs ? c.msgs.length : 0;
+    /* A chat's mode is stamped at creation; untagged/legacy chats count as norm. */
+    const chatMode = ['norm','dev','root'].includes(c.mode) ? c.mode : 'norm';
     el.innerHTML = `
       <span class="sb-item-icon">
         ${c.pinned
@@ -1885,7 +1887,7 @@ function renderHistory(filter='') {
       </span>
       <div style="flex:1;min-width:0;">
         <div class="sb-title">${esc(c.title)}</div>
-        <div style="font-size:11px;color:var(--text-3);margin-top:1px;">${relativeTime(c.ts)}${msgCount ? ' · ' + msgCount + ' msgs' : ''}</div>
+        <div class="sb-meta" style="font-size:11px;color:var(--text-3);margin-top:1px;">${relativeTime(c.ts)}${msgCount ? ' · ' + msgCount + ' msgs' : ''}<span class="sb-mode-tag ${chatMode}">${chatMode.toUpperCase()}</span></div>
       </div>
       <button class="sb-dots" title="Options">
         <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg>
@@ -1896,11 +1898,11 @@ function renderHistory(filter='') {
       if (busy) { toast('Please wait.'); return; }
       chatId = c.id; chatMsgs = [...c.msgs];
       /* Restore THIS chat's own mode instead of inheriting the active one.
-         This is what stops a recent chat from getting hijacked by the
-         mode you're currently in. */
-      if (c.mode && c.mode !== currentMode) {
-        /* Adopt this chat's own mode locally (don't push it to other devices). */
-        applyMode(c.mode, { resetChat: false, persist: false });
+         Untagged chats default to norm, so entering one drops you back to norm. */
+      if (chatMode !== currentMode) {
+        /* Adopt this chat's own mode for this session only — don't change the
+           app's remembered default or push a mode flip to other devices. */
+        applyMode(chatMode, { resetChat: false, persist: false, remember: false });
       }
       $('chat').innerHTML = '';
       c.msgs.forEach((m, i) => renderMsg(m.text, m.role, false, m.img, m.tone, i, false, m.ts || null, m.model || null, m.image || null));
