@@ -932,6 +932,31 @@ body.ai-busy .reaction-tray { opacity:0 !important; pointer-events:none !importa
 }
 .memory-flash svg { flex-shrink:0; }
 
+/* ══════ MEMORY PANEL (auto-learned) ══════ */
+.mem-head {
+  display:flex; align-items:center; gap:8px; margin:2px 0 8px;
+  font-size:11px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; color:var(--text-2);
+}
+.mem-count {
+  font-size:10px; font-weight:700; padding:0 6px; line-height:16px; border-radius:8px;
+  background:var(--accent-soft); color:var(--accent);
+}
+.mem-item {
+  display:flex; align-items:flex-start; gap:9px; padding:9px 11px;
+  background:var(--bg-2); border:1px solid var(--border); border-radius:var(--r-sm); margin-bottom:6px;
+  animation:msgIn 0.2s var(--ease) both;
+}
+.mem-dot {
+  width:6px; height:6px; border-radius:50%; margin-top:6px; flex-shrink:0;
+  background:var(--accent); box-shadow:0 0 8px var(--accent);
+}
+.mem-text { flex:1; font-size:13px; line-height:1.5; color:var(--text-0); }
+.mem-x {
+  flex-shrink:0; background:transparent; border:none; color:var(--text-3); cursor:pointer;
+  padding:2px 4px; border-radius:4px; transition:color var(--dur), background var(--dur);
+}
+.mem-x:hover { color:var(--red); background:var(--bg-3); }
+
 /* ══════ SLASH COMMANDS ══════ */
 #slashMenu {
   position:absolute; bottom:calc(100% + 8px); left:12px; right:12px;
