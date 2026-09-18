@@ -1265,7 +1265,7 @@ function setImageMode(on) {
   imageMode = !!on;
   $('imageModeBtn').classList.toggle('active', imageMode);
   $('imageBanner').classList.toggle('on', imageMode);
-  $('inp').placeholder = imageMode ? 'Describe an image…' : 'Message…';
+  $('inp').placeholder = imageMode ? 'Describe an image to generate…' : 'Message Musa AI…';
   if (imageMode && chaosMode) {
     chaosMode = false;
     setSetting('chaos', false);
@@ -3895,7 +3895,7 @@ function setBusy(state) {
   document.body.classList.toggle('ai-busy', state);
   const btn = $('sendBtn'), inp = $('inp');
   inp.disabled = state;
-  inp.placeholder = state ? 'Generating…' : 'Message…';
+  inp.placeholder = state ? 'Generating…' : 'Message Musa AI…';
   /* Sidebar generating indicator */
   if (state) {
     document.querySelector('.sb-item.active')?.classList.add('generating');
@@ -4983,9 +4983,10 @@ $('sbClearAllBtn').onclick = () => {
 
 /* ════════════════════════════════════════
    ON-SCREEN KEYBOARD AWARENESS
-   Keep the composer sitting just above the soft keyboard on mobile. iOS
-   leaves window.innerHeight at full height while the visual viewport
-   shrinks, so we measure the gap and shrink the app to the visible area.
+   Size the app to the VISIBLE viewport so the composer's bottom edge rides
+   along with the soft keyboard (WhatsApp-style) instead of hiding behind it.
+   visualViewport is the only thing that reports the keyboard across iOS and
+   Android, so we drive a --app-h variable from it on every change.
    ════════════════════════════════════════ */
 (function setupKeyboardAwareViewport() {
   const vv = window.visualViewport;
@@ -4994,16 +4995,14 @@ $('sbClearAllBtn').onclick = () => {
   let raf = 0;
   const apply = () => {
     raf = 0;
-    const gap = Math.round(window.innerHeight - (vv.height + vv.offsetTop));
-    const open = gap > 80;
-    document.body.classList.toggle('kb-open', open);
-    if (open) root.style.setProperty('--app-h', Math.round(vv.height) + 'px');
-    else root.style.removeProperty('--app-h');
+    root.style.setProperty('--app-h', Math.round(vv.height) + 'px');
+    document.body.classList.toggle('kb-open', window.innerHeight - vv.height > 80);
   };
   const schedule = () => { if (!raf) raf = requestAnimationFrame(apply); };
   vv.addEventListener('resize', schedule);
   vv.addEventListener('scroll', schedule);
   window.addEventListener('orientationchange', schedule);
+  window.addEventListener('resize', schedule);
   apply();
 })();
 

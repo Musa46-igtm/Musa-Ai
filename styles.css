@@ -1495,9 +1495,9 @@ body.ai-busy .reaction-tray { opacity:0 !important; pointer-events:none !importa
 /* ══════════ MOBILE POLISH ══════════ */
 @media (max-width: 767px) {
   html, body { height: var(--app-h, 100dvh); }
-  /* Soft keyboard open: keep the composer tucked just above it. */
-  body.kb-open .input-zone { padding-bottom: max(14px, env(safe-area-inset-bottom, 14px)); }
-  body.kb-open .input-zone::before { top: -20px; height: 20px; }
+  /* Ride up/down with the soft keyboard (WhatsApp-style): the app is sized to
+     the visible viewport, so the composer's bottom edge follows the keyboard. */
+  body.kb-open .input-zone { padding-bottom: max(12px, env(safe-area-inset-bottom, 12px)); }
 
   /* ── Header: frosted, compact ── */
   header {
@@ -1602,7 +1602,13 @@ body.ai-busy .reaction-tray { opacity:0 !important; pointer-events:none !importa
   .in-btn svg { width: 18px; height: 18px; }
   .in-btn:hover { background: transparent; }
 
-  .input-foot { display: none; }
+  /* Keep the friendly guide lines under the input, just compact. */
+  .input-foot {
+    display: flex; flex-wrap: wrap; justify-content: center; align-items: center;
+    column-gap: 12px; row-gap: 1px; margin-top: 6px; padding: 0 6px;
+    font-size: 10.5px; line-height: 1.4; text-align: center;
+  }
+  .input-hint { font-size: 10.5px; }
 
   /* ── Bottom-sheet modal ── */
   #modalOverlay { align-items: flex-end !important; padding: 0 !important; }
