@@ -1425,7 +1425,7 @@ body.ai-busy .reaction-tray { opacity:0 !important; pointer-events:none !importa
 #pinnedBar .branch-label svg, #pinnedBar .branch-pill svg { width:13px; height:13px; }
 .msg-act.active { color:var(--accent); border-color:var(--accent); background:var(--accent-soft); }
 /* Pin ribbon hugs the message body so it never crosses the avatar icon. */
-.msg.pinned .msg-body { box-shadow:inset 3px 0 0 var(--accent); border-radius:2px; }
+.msg.pinned .msg-body { box-shadow:inset 3px 0 0 var(--accent); border-radius:2px; padding-left:10px; }
 .msg.pin-flash .msg-inner { animation:pinFlash 1.6s var(--ease); }
 @keyframes pinFlash {
   0% { background:var(--accent-soft); }
