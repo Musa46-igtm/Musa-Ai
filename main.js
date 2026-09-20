@@ -592,6 +592,7 @@ function initProfileModal() {
   });
   $('profThemeBtn').onclick = () => { toggleTheme(); syncProfileUI(); };
   $('profFontRow').onclick = () => { closeProfile(); openFontModal(); };
+  $('profTourRow').onclick = () => { closeProfile(); setTimeout(openOnboarding, 120); };
   /* Model */
   $('profModel').addEventListener('click', e => {
     const b = e.target.closest('.seg-btn'); if (!b) return;
@@ -653,6 +654,90 @@ function ringModeSeg(m) {
   Array.from(box.querySelectorAll('.seg-btn')).forEach(b => b.classList.toggle('on', b.dataset.mode === m));
 }
 initProfileModal();
+
+/* ════════════════════════════════════════
+   FIRST-RUN ONBOARDING TOUR
+   ════════════════════════════════════════ */
+const OB_SLIDES = [
+  {
+    icon: '<svg viewBox="0 0 44 44" fill="currentColor"><path d="M22 2L38.17 11.5L38.17 30.5L22 40L5.83 30.5L5.83 11.5Z"/></svg>',
+    title: 'Meet Musa AI',
+    text: 'Your private AI assistant. Chat, switch models, generate images and documents — all in one calm, fast workspace that syncs across your devices.',
+    chips: ['GPT-4o & mini', 'Image generation', 'Docs & exports']
+  },
+  {
+    icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>',
+    title: 'Three modes, one assistant',
+    text: 'Shape how Musa behaves. Norm for everyday chat, Dev for code and systems work, Root for unrestricted power use. Each conversation remembers its own mode.',
+    chips: ['<span class="mode-dot norm"></span>Norm', '<span class="mode-dot dev"></span>Dev', '<span class="mode-dot root"></span>Root']
+  },
+  {
+    icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 8a6 6 0 1 1 12 0"/><path d="M6 16a6 6 0 1 0 12 0"/><line x1="12" y1="8" x2="12" y2="16"/></svg>',
+    title: 'Private by choice',
+    text: 'Tap the hourglass for a temporary chat — nothing is saved, synced, or written to disk. And anything you ask Musa to remember is kept as background memory for future chats.',
+    chips: ['Temporary chats', '"Remember that…" memory']
+  },
+  {
+    icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>',
+    title: 'Work at full speed',
+    text: 'Pin chats and messages, organize with folders, retry or edit any reply, and press ? anytime to see every keyboard shortcut. Your flow, uninterrupted.',
+    chips: ['? shortcuts', 'Pins & folders', 'Edit & retry']
+  }
+];
+let _obIdx = 0;
+function obSeenKey() { return 'musa_onboarded_v1_' + (user || 'anon'); }
+function renderObSlide(dir) {
+  const s = OB_SLIDES[_obIdx];
+  const body = $('obBody'); if (!body) return;
+  body.innerHTML = `<div class="ob-slide${dir === 'back' ? ' back' : ''}">
+    <div class="ob-icon">${s.icon}</div>
+    <div class="ob-title">${s.title}</div>
+    <div class="ob-text">${s.text}</div>
+    <div class="ob-chips">${s.chips.map(c => `<span class="ob-chip">${c}</span>`).join('')}</div>
+  </div>`;
+  const dots = $('obDots');
+  if (dots) dots.innerHTML = OB_SLIDES.map((_, i) =>
+    `<button class="ob-dot${i === _obIdx ? ' on' : ''}" data-i="${i}" aria-label="Go to slide ${i + 1}"></button>`).join('');
+  dots.querySelectorAll('.ob-dot').forEach(d => d.onclick = () => {
+    const n = +d.dataset.i;
+    const direction = n < _obIdx ? 'back' : 'fwd';
+    _obIdx = n; renderObSlide(direction);
+  });
+  const back = $('obBack'), next = $('obNext');
+  if (back) back.classList.toggle('show', _obIdx > 0);
+  if (next) next.textContent = _obIdx === OB_SLIDES.length - 1 ? 'Get started' : 'Next';
+}
+function openOnboarding() {
+  _obIdx = 0; renderObSlide('fwd');
+  const m = $('onboardOverlay'); if (!m) return;
+  m.classList.add('on');
+  try { document.body.style.overflow = 'hidden'; } catch {}
+}
+function closeOnboarding() {
+  const m = $('onboardOverlay'); if (m) m.classList.remove('on');
+  try {
+    if (!$('profileModal')?.classList.contains('on')) document.body.style.overflow = '';
+  } catch {}
+  try { localStorage.setItem(obSeenKey(), '1'); } catch {}
+}
+function maybeShowOnboarding() {
+  let seen = false;
+  try { seen = localStorage.getItem(obSeenKey()) === '1'; } catch {}
+  if (!seen) setTimeout(openOnboarding, 700);
+}
+$('obNext').onclick = () => {
+  if (_obIdx < OB_SLIDES.length - 1) { _obIdx++; renderObSlide('fwd'); }
+  else closeOnboarding();
+};
+$('obBack').onclick = () => { if (_obIdx > 0) { _obIdx--; renderObSlide('back'); } };
+$('obSkip').onclick = closeOnboarding;
+document.addEventListener('keydown', e => {
+  const m = $('onboardOverlay');
+  if (!m || !m.classList.contains('on')) return;
+  if (e.key === 'Escape') closeOnboarding();
+  else if (e.key === 'ArrowRight') $('obNext').click();
+  else if (e.key === 'ArrowLeft') $('obBack').click();
+});
 
 /* Restore the last-used mode after login so switching into Dev/Root mode
    sticks across reloads (and a fresh "new chat" boots in that mode). */
@@ -1077,6 +1162,8 @@ async function authOK(id) {
   checkCapsules();
   renderUsageMeter();
   
+  /* First-run onboarding tour for new accounts (once per user). */
+  try { maybeShowOnboarding(); } catch {}
   // Repair any stuck "Naming..." titles
   const d = store();
   if (d.chats.some(c => c.title === 'Naming...')) {

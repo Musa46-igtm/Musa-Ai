@@ -22,7 +22,7 @@
 <script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="./styles.css?v=20260919h">
+<link rel="stylesheet" href="./styles.css?v=20260919i">
 <!-- BUMP THE ?v= NUMBER every time you change styles.css so browsers/devices
      stop serving a stale cached copy (this was why the laptop showed unstyled modals). -->
 </head>
@@ -451,6 +451,10 @@
 
       <div class="prof-sec">
         <div class="prof-sec-title">About Musa AI</div>
+        <div class="pref-row pref-click" id="profTourRow">
+          <div class="pref-row-h"><span class="pref-label">Replay welcome tour</span><span class="pref-hint">See the highlights again</span></div>
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--text-2)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polygon points="10 8 16 12 10 16 10 8"/></svg>
+        </div>
         <div class="pref-row pref-click" id="profExportAll">
           <div class="pref-row-h"><span class="pref-label">Export all chats</span><span class="pref-hint">Markdown of every conversation</span></div>
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--text-2)" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
@@ -466,7 +470,20 @@
   </div>
 </div>
 
-<script src="./main.js?v=20260919h"></script>
+<!-- FIRST-RUN ONBOARDING TOUR -->
+<div id="onboardOverlay">
+  <div class="ob-card">
+    <button class="ob-skip" id="obSkip" title="Skip tour">Skip</button>
+    <div class="ob-body" id="obBody"></div>
+    <div class="ob-dots" id="obDots"></div>
+    <div class="ob-foot" id="obFoot">
+      <button class="ob-btn ghost" id="obBack">Back</button>
+      <button class="ob-btn primary" id="obNext">Next</button>
+    </div>
+  </div>
+</div>
+
+<script src="./main.js?v=20260919i"></script>
 <script>
 /* Register the service worker so Musa AI can be installed as an app.
    Skipped on file:// where service workers are unavailable. */
