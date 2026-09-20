@@ -388,7 +388,7 @@ function toast(msg, type='', dur=3000, _source='toast', action=null) {
     t.addEventListener('click', () => { action.handler(); });
     document.body.appendChild(t);
     requestAnimationFrame(() => requestAnimationFrame(() => t.classList.add('on')));
-    setTimeout(() => { t.classList.remove('on'); setTimeout(() => t.remove(), 300); }, dur);
+    setTimeout(() => { t.classList.remove('on'); setTimeout(() => t.remove(), 420); }, dur);
   } else {
     document.querySelectorAll('.toast').forEach(t => { t.classList.remove('on'); t.remove(); });
     const t = document.createElement('div');
@@ -397,7 +397,7 @@ function toast(msg, type='', dur=3000, _source='toast', action=null) {
     t.style.pointerEvents = 'none';
     document.body.appendChild(t);
     requestAnimationFrame(() => requestAnimationFrame(() => t.classList.add('on')));
-    setTimeout(() => { t.classList.remove('on'); setTimeout(() => t.remove(), 300); }, dur);
+    setTimeout(() => { t.classList.remove('on'); setTimeout(() => t.remove(), 420); }, dur);
   }
 }
 
@@ -1878,7 +1878,7 @@ function showWelcome() {
   const w = $('welcome'), c = $('chatWrap');
   if (w) w.classList.remove('out', 'gone');
   if (c) c.classList.remove('in');
-  setTimeout(() => { if ($('chatWrap')) $('chatWrap').classList.add('gone'); }, 300);
+  setTimeout(() => { if ($('chatWrap')) $('chatWrap').classList.add('gone'); }, 470);
   resetBranches();
   const pb = $('pinnedBar');
   if (pb) { pb.classList.remove('on'); pb.innerHTML = ''; }
@@ -1895,7 +1895,7 @@ function showChat(anim=true) {
   if (w) {
     if (anim && !w.classList.contains('gone')) {
       w.classList.add('out');
-      setTimeout(() => w.classList.add('gone'), 280);
+      setTimeout(() => w.classList.add('gone'), 470);
     } else { w.classList.add('gone'); }
   }
   if (c) c.classList.remove('gone');
@@ -2452,7 +2452,7 @@ $('ctxExport').onclick = () => {
 $('ctxDelete').onclick = () => {
   const id = ctxTarget; closeCtx(); if (!id) return;
   const item = document.querySelector(`.sb-item[data-id="${id}"]`);
-  if (item) { item.classList.add('out'); setTimeout(() => doDelete(id), 220); } else doDelete(id);
+  if (item) { item.classList.add('out'); setTimeout(() => doDelete(id), 320); } else doDelete(id);
 };
 function doDelete(id) {
   tombstoneChat(id); // marks deleted everywhere + pushes to cloud
