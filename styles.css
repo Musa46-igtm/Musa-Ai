@@ -2156,6 +2156,15 @@ body[data-theme="light"] .prof-avatar { background:linear-gradient(135deg, #2e2c
   }
   .prof-nav::-webkit-scrollbar { display:none; }
   .prof-nav-btn { white-space:nowrap; flex-shrink:0; }
+  /* Stack label above wide controls so nothing squeezes on narrow screens.
+     Switch rows stay inline; only segmented / tone / input rows stack. */
+  .pref-row:has(.seg), .pref-row:has(.tone-grid), .pref-row:has(.field-input) {
+    flex-direction:column; align-items:stretch; gap:10px;
+  }
+  .seg { max-width:100%; overflow-x:auto; scrollbar-width:none; }
+  .seg::-webkit-scrollbar { display:none; }
+  .seg-btn { flex-shrink:0; }
+  .field-input { max-width:none; }
   .prof-card { padding:0 18px calc(40px + env(safe-area-inset-bottom, 0px)); }
   .prof-hdr { margin:0 -18px; padding-left:18px; padding-right:18px; }
   .prof-identity { padding:24px 0 4px; }
