@@ -546,29 +546,34 @@ function setTempChat(on) {
   if (wasInChat && !on) toast('Temporary chat finished');
 }
 
-function profBackLabel(t) {
-  const card = $('profCard'); if (!card) return;
-  const lbl = card.querySelector('#profClose span'); if (lbl) lbl.textContent = t;
-}
-/* Header back button: on mobile drill-in it returns to the section menu,
-   otherwise it closes Settings. */
-function profBack() {
-  const card = $('profCard');
-  if (card && card.classList.contains('drilled')) {
-    card.classList.remove('drilled');
-    profBackLabel('Settings');
-    const m = $('profileModal'); if (m) m.scrollTop = 0;
-  } else closeProfile();
-}
 function openProfile() {
   const m = $('profileModal'); if (!m) return;
   syncProfileUI();
-  const card = $('profCard');
-  if (card) card.classList.remove('drilled');
-  profBackLabel('Settings');
   m.classList.add('on');
   m.scrollTop = 0;
   try { document.body.style.overflow = 'hidden'; } catch {}
+}
+/* Mobile accordion: expand/collapse a settings section in place.
+   Single-open — expanding one closes the others. Height is measured so
+   the motion is exact, then released to 'none' for natural reflow. */
+function toggleAcc(id) {
+  const pg = $(id); if (!pg) return;
+  const hdr = document.querySelector('.prof-acc-hdr[data-acc="' + id + '"]');
+  const willOpen = !pg.classList.contains('open');
+  if (willOpen) document.querySelectorAll('.prof-page.open').forEach(o => {
+    if (o.id !== id) toggleAcc(o.id);
+  });
+  pg.classList.toggle('open', willOpen);
+  if (hdr) hdr.classList.toggle('open', willOpen);
+  if (willOpen) {
+    pg.style.maxHeight = pg.scrollHeight + 'px';
+    setTimeout(() => { if (pg.classList.contains('open')) pg.style.maxHeight = 'none'; }, 420);
+  } else {
+    pg.style.maxHeight = pg.scrollHeight + 'px';
+    void pg.offsetHeight;
+    pg.style.maxHeight = '0px';
+    setTimeout(() => { if (!pg.classList.contains('open')) pg.style.maxHeight = ''; }, 420);
+  }
 }
 function closeProfile() {
   const m = $('profileModal'); if (m) m.classList.remove('on');
@@ -609,7 +614,16 @@ function ringSw(id, on) {
 }
 function initProfileModal() {
   const m = $('profileModal'); if (!m) return;
-  $('profClose').onclick = profBack;
+  $('profClose').onclick = closeProfile;
+  /* Accordion headers (visible on mobile only). */
+  document.querySelectorAll('.prof-acc-hdr').forEach(h => {
+    h.onclick = () => toggleAcc(h.dataset.acc);
+  });
+  /* General starts expanded on mobile. */
+  try {
+    const g = $('pg-general');
+    if (g && g.classList.contains('open')) g.style.maxHeight = 'none';
+  } catch {}
   document.addEventListener('keydown', e => {
     if (e.key === 'Escape' && m.classList.contains('on')) closeProfile();
   });
@@ -622,14 +636,6 @@ function initProfileModal() {
     const b = e.target.closest('.prof-nav-btn'); if (!b) return;
     pnav.querySelectorAll('.prof-nav-btn').forEach(x => x.classList.toggle('on', x === b));
     document.querySelectorAll('.prof-page').forEach(p => p.classList.toggle('on', p.id === 'pg-' + b.dataset.page));
-    /* On mobile the section opens as its own full window (drill-in). */
-    try {
-      if (window.matchMedia('(max-width: 767px)').matches) {
-        const card = $('profCard');
-        if (card) card.classList.add('drilled');
-        profBackLabel(b.textContent.replace('›', '').trim());
-      }
-    } catch {}
     const m2 = $('profileModal'); if (m2) m2.scrollTop = 0;
   });
   /* Personalization — nickname */

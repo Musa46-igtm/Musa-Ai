@@ -2150,21 +2150,24 @@ body[data-theme="light"] .prof-avatar { background:linear-gradient(135deg, #2e2c
 /* Profile page on small screens */
 @media (max-width: 767px) {
   .prof-layout { flex-direction:column; gap:0; }
-  /* Mobile drill-in: nav is a full section menu; tapping one opens it full-window. */
-  .prof-nav {
-    position:static; width:auto; flex-direction:column; align-items:stretch;
-    margin:0; padding:10px 0 20px; overflow:visible;
-  }
-  .prof-nav-btn {
+  /* Mobile accordion: rail hidden, sections stack and expand in place. */
+  .prof-nav { display:none; }
+  .prof-acc-hdr {
     display:flex; align-items:center; justify-content:space-between; gap:12px;
-    padding:15px 2px; font-size:15.5px; white-space:normal; flex-shrink:0;
-    border-bottom:1px solid var(--border); border-radius:0;
+    width:100%; background:transparent; border:none; border-bottom:1px solid var(--border);
+    color:var(--text-0); font-size:16.5px; font-weight:650; letter-spacing:-0.01em;
+    padding:17px 2px; cursor:pointer; text-align:left;
   }
-  .prof-nav-btn::after { content:'›'; color:var(--text-3); font-size:22px; line-height:1; }
-  .prof-nav-btn.on { background:transparent; }
-  .prof-card:not(.drilled) .prof-pages { display:none; }
-  .prof-card.drilled .prof-nav { display:none; }
-  .prof-card.drilled .prof-pages { padding-top:6px; }
+  .prof-acc-hdr svg { flex-shrink:0; color:var(--text-3); transition:transform .35s var(--ease); }
+  .prof-acc-hdr.open svg { transform:rotate(180deg); }
+  .prof-page {
+    display:block; animation:none; overflow:hidden;
+    max-height:0; opacity:0; border-bottom:1px solid var(--border);
+    transition:max-height .38s var(--ease), opacity .3s var(--ease);
+  }
+  .prof-page.open { opacity:1; }
+  .prof-page.on { animation:none; }
+  .prof-page .prof-sec:first-child { padding-top:6px; }
   /* Stack label above wide controls so nothing squeezes on narrow screens.
      Switch rows stay inline; only segmented / tone / input rows stack. */
   .pref-row:has(.seg), .pref-row:has(.tone-grid), .pref-row:has(.field-input) {
@@ -2204,6 +2207,8 @@ body[data-theme="light"] .prof-avatar { background:linear-gradient(135deg, #2e2c
 .prof-pages { flex:1; min-width:0; }
 .prof-page { display:none; }
 .prof-page.on { display:block; animation:obSlide .35s var(--ease) both; }
+/* Accordion headers live only on mobile (inside the media query). */
+.prof-acc-hdr { display:none; }
 
 /* Settings form fields */
 .field-input, .field-area {
