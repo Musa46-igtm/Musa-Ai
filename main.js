@@ -1887,6 +1887,9 @@ function showWelcome() {
   renderGreetingChips();
 }
 
+/* Soft cross-fade around a full message-list swap (opening a saved chat),
+   so the switch glides instead of flashing. */
+function beginChatSwitch() { const b = $('chat'); if (b) b.classList.add('switching'); }
 function showChat(anim=true) {
   const w = $('welcome'), c = $('chatWrap');
   if (w) {
@@ -2210,6 +2213,7 @@ function openChatAtMessage(cid, idx) {
   chatId = c.id; chatMsgs = [...c.msgs];
   const chatMode = ['norm','dev','root'].includes(c.mode) ? c.mode : 'norm';
   applyMode(chatMode, { resetChat: false, persist: false, remember: false, lock: true });
+  beginChatSwitch();
   $('chat').innerHTML = '';
   c.msgs.forEach((m, i) => renderMsg(m.text, m.role, false, m.img, m.tone, i, false, m.ts || null, m.model || null, m.image || null));
   showChat(false);
@@ -2227,6 +2231,7 @@ function openChatAtMessage(cid, idx) {
     } else {
       $('chat').scrollTop = $('chat').scrollHeight;
     }
+    $('chat').classList.remove('switching');
   });
 }
 
@@ -2313,9 +2318,13 @@ function renderHistory(filter='') {
          Locked so the background cloud sync can't snap it back to the
          remembered default (fixes Dev chat flipping back to Norm). */
       applyMode(chatMode, { resetChat: false, persist: false, remember: false, lock: true });
+      beginChatSwitch();
       $('chat').innerHTML = '';
       c.msgs.forEach((m, i) => renderMsg(m.text, m.role, false, m.img, m.tone, i, false, m.ts || null, m.model || null, m.image || null));
-      requestAnimationFrame(() => { $('chat').scrollTop = $('chat').scrollHeight; });
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        $('chat').scrollTop = $('chat').scrollHeight;
+        $('chat').classList.remove('switching');
+      }));
       showChat(false);
       document.querySelectorAll('.sb-item').forEach(x => x.classList.remove('active'));
       el.classList.add('active');
