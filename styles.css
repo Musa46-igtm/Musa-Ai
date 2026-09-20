@@ -2150,12 +2150,21 @@ body[data-theme="light"] .prof-avatar { background:linear-gradient(135deg, #2e2c
 /* Profile page on small screens */
 @media (max-width: 767px) {
   .prof-layout { flex-direction:column; gap:0; }
+  /* Mobile drill-in: nav is a full section menu; tapping one opens it full-window. */
   .prof-nav {
-    position:static; width:auto; flex-direction:row; overflow-x:auto;
-    margin:0 -18px; padding:12px 18px 4px; scrollbar-width:none;
+    position:static; width:auto; flex-direction:column; align-items:stretch;
+    margin:0; padding:10px 0 20px; overflow:visible;
   }
-  .prof-nav::-webkit-scrollbar { display:none; }
-  .prof-nav-btn { white-space:nowrap; flex-shrink:0; }
+  .prof-nav-btn {
+    display:flex; align-items:center; justify-content:space-between; gap:12px;
+    padding:15px 2px; font-size:15.5px; white-space:normal; flex-shrink:0;
+    border-bottom:1px solid var(--border); border-radius:0;
+  }
+  .prof-nav-btn::after { content:'›'; color:var(--text-3); font-size:22px; line-height:1; }
+  .prof-nav-btn.on { background:transparent; }
+  .prof-card:not(.drilled) .prof-pages { display:none; }
+  .prof-card.drilled .prof-nav { display:none; }
+  .prof-card.drilled .prof-pages { padding-top:6px; }
   /* Stack label above wide controls so nothing squeezes on narrow screens.
      Switch rows stay inline; only segmented / tone / input rows stack. */
   .pref-row:has(.seg), .pref-row:has(.tone-grid), .pref-row:has(.field-input) {
