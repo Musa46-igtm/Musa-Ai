@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="robots" content="noindex, nofollow, noarchive, nosnippet">
 <title>Musa AI</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 44 44'><path d='M22 2L38.17 11.5L38.17 30.5L22 40L5.83 30.5L5.83 11.5Z' fill='%236366f1'/><path d='M14 29L14 17L22 25.5L30 17L30 29' stroke='white' stroke-width='3' fill='none' stroke-linecap='round' stroke-linejoin='round'/></svg>">
@@ -22,7 +22,7 @@
 <script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="./styles.css?v=20260919d">
+<link rel="stylesheet" href="./styles.css?v=20260919e">
 <!-- BUMP THE ?v= NUMBER every time you change styles.css so browsers/devices
      stop serving a stale cached copy (this was why the laptop showed unstyled modals). -->
 </head>
@@ -356,22 +356,25 @@
   </div>
 </div>
 
-<!-- PROFILE & SETTINGS -->
-<div id="profileModal" style="position:fixed;inset:0;z-index:2100;background:rgba(0,0,0,0.55);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);align-items:center;justify-content:center;padding:20px;">
+<!-- PROFILE & SETTINGS — full-window page, not a modal -->
+<div id="profileModal" style="position:fixed;inset:0;z-index:2100;background:var(--bg-0);display:none;overflow-y:auto;">
   <div class="prof-card">
     <div class="prof-hdr">
-      <div class="prof-id">
-        <div class="prof-avatar" id="profAvatar">U</div>
-        <div class="prof-meta">
-          <div class="prof-name" id="profName">…</div>
-          <div class="prof-acct" id="profAcct">…</div>
-        </div>
-      </div>
+      <button class="prof-back" id="profClose" title="Back to chat">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+        <span>Settings</span>
+      </button>
       <div class="prof-actions">
         <button class="hdr-btn" id="profThemeBtn" title="Toggle theme">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/></svg>
         </button>
-        <button class="prof-x" id="profClose" title="Close">&times;</button>
+      </div>
+    </div>
+    <div class="prof-identity">
+      <div class="prof-avatar" id="profAvatar">U</div>
+      <div class="prof-meta">
+        <div class="prof-name" id="profName">…</div>
+        <div class="prof-acct" id="profAcct">…</div>
       </div>
     </div>
     <div class="prof-body">
@@ -463,7 +466,7 @@
   </div>
 </div>
 
-<script src="./main.js?v=20260919c"></script>
+<script src="./main.js?v=20260919e"></script>
 <script>
 /* Register the service worker so Musa AI can be installed as an app.
    Skipped on file:// where service workers are unavailable. */

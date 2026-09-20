@@ -329,6 +329,34 @@ function esc(s) {
     .replace(/"/g,'&quot;');
 }
 
+function sanitizeHtml(html) {
+  const template = document.createElement('template');
+  template.innerHTML = String(html || '');
+  const blocked = new Set(['SCRIPT', 'STYLE', 'IFRAME', 'OBJECT', 'EMBED', 'FORM', 'INPUT', 'BUTTON']);
+  const walker = document.createTreeWalker(template.content, NodeFilter.SHOW_ELEMENT);
+  const remove = [];
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    if (blocked.has(node.tagName)) { remove.push(node); continue; }
+    for (const attr of [...node.attributes]) {
+      const name = attr.name.toLowerCase();
+      const value = attr.value.trim();
+      if (name.startsWith('on') || name === 'srcdoc') {
+        node.removeAttribute(attr.name);
+      } else if ((name === 'href' || name === 'src') && /^(javascript|data:text\/html)/i.test(value)) {
+        node.removeAttribute(attr.name);
+      }
+    }
+    if (node.tagName === 'A') node.setAttribute('rel', 'noopener noreferrer');
+  }
+  remove.forEach(node => node.remove());
+  return template.innerHTML;
+}
+
+function renderMarkdown(text) {
+  const raw = window.marked ? marked.parse(String(text || '')) : esc(text).replace(/\n/g, '<br>');
+  return sanitizeHtml(raw);
+}
+
 function relativeTime(iso) {
   const diff = Date.now() - new Date(iso).getTime();
   const m = Math.floor(diff / 60000);
@@ -522,9 +550,12 @@ function openProfile() {
   const m = $('profileModal'); if (!m) return;
   syncProfileUI();
   m.classList.add('on');
+  m.scrollTop = 0;
+  try { document.body.style.overflow = 'hidden'; } catch {}
 }
 function closeProfile() {
   const m = $('profileModal'); if (m) m.classList.remove('on');
+  try { document.body.style.overflow = ''; } catch {}
 }
 function syncProfileUI() {
   const nm = $('profName'), ac = $('profAcct'), av = $('profAvatar');
@@ -556,7 +587,9 @@ function ringSw(id, on) {
 function initProfileModal() {
   const m = $('profileModal'); if (!m) return;
   $('profClose').onclick = closeProfile;
-  m.addEventListener('click', e => { if (e.target === m) closeProfile(); });
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && m.classList.contains('on')) closeProfile();
+  });
   $('profThemeBtn').onclick = () => { toggleTheme(); syncProfileUI(); };
   $('profFontRow').onclick = () => { closeProfile(); openFontModal(); };
   /* Model */
@@ -1338,7 +1371,7 @@ async function callAI(userMsg, imgDataUrl, isRegen = false) {
            placeholder until the stream finishes and the card renders. */
         prose.innerHTML = /\[DOCUMENT\]/i.test(fullText)
           ? '<div class="doc-preparing"><span class="doc-prep-spin"></span><span>Preparing document…</span></div>'
-          : marked.parse(fullText);
+          : renderMarkdown(fullText);
         if (!_userScrolled) scrollBot(false);
       };
       for await (const part of res) {
@@ -2029,9 +2062,8 @@ async function shareChat(id) {
   if (!window.puter || typeof puter.fs?.write !== 'function') { toast('Sharing needs Puter — sign in again.'); return; }
   toast('Creating share link…');
   const mdToHtml = t => {
-    const safe = esc(String(t || ''));
-    try { return window.marked ? marked.parse(safe) : safe.replace(/\n/g, '<br>'); }
-    catch { return safe.replace(/\n/g, '<br>'); }
+    try { return renderMarkdown(t); }
+    catch { return esc(t).replace(/\n/g, '<br>'); }
   };
   const msgs = (chat.msgs || []).map(m => {
     const who = m.role === 'user' ? 'You' : 'Musa AI';
@@ -2735,8 +2767,8 @@ function renderMsg(text, role, animate=true, imgDataUrl=null, msgTone=null, msgI
       target.innerHTML = buildDocCard(docData);
       wireDocCard(target, docData);
     } else if (isImage) { target.innerHTML = buildImageCard(msgImage); wireImageCard(target, msgImage); }
-    else if (docLike) { target.innerHTML = marked.parse(cleanPartialDoc(text)); applyCode(target); }
-    else if (animate) { typeText(target, text); } else { target.innerHTML = marked.parse(text); applyCode(target); }
+    else if (docLike) { target.innerHTML = renderMarkdown(cleanPartialDoc(text)); applyCode(target); }
+    else if (animate) { typeText(target, text); } else { target.innerHTML = renderMarkdown(text); applyCode(target); }
     const q = s => row.querySelector(s);
     const btnCopy = q('.act-copy'), btnSpeak = q('.act-speak'), btnMM = q('.mm-btn'), btnPin = q('.act-pin');
     const btnRegen = isShared ? null : q('.act-regen');
@@ -2808,7 +2840,7 @@ function renderMsg(text, role, animate=true, imgDataUrl=null, msgTone=null, msgI
     row.innerHTML = `
       <div class="msg-inner">
         <div class="msg-body">
-          <div class="msg-prose">${imgHtml}${marked.parse(text)}</div>
+          <div class="msg-prose">${imgHtml}${renderMarkdown(text)}</div>
           ${userActs}
         </div>
       </div>`;
@@ -2956,7 +2988,7 @@ async function continueMessage(index) {
         const t = part?.text;
         if (typeof t !== 'string' || !t) continue;
         add += t;
-        if (prose) prose.innerHTML = marked.parse(m.text.replace(/\s+$/, '') + '\n\n' + add);
+        if (prose) prose.innerHTML = renderMarkdown(m.text.replace(/\s+$/, '') + '\n\n' + add);
       }
     } else if (typeof res === 'string') add = res;
     else if (res?.message?.content) add = Array.isArray(res.message.content) ? res.message.content[0].text : res.message.content;
@@ -2965,7 +2997,7 @@ async function continueMessage(index) {
     add = (add || '').trim();
     if (!add) { toast('Nothing more to add.'); return; }
     m.text = m.text.replace(/\s+$/, '') + '\n\n' + add;
-    if (prose) { prose.innerHTML = marked.parse(m.text); applyCode(prose); }
+    if (prose) { prose.innerHTML = renderMarkdown(m.text); applyCode(prose); }
     await saveChat();
     toast('Continued', 'ok');
   } catch (e) {
@@ -2973,7 +3005,7 @@ async function continueMessage(index) {
       devLog('Continue failed: ' + (e && e.message || e), 'err');
       toast('Could not continue: ' + ((e && e.message) || 'error'));
     }
-    if (prose) { prose.innerHTML = marked.parse(m.text); applyCode(prose); }
+    if (prose) { prose.innerHTML = renderMarkdown(m.text); applyCode(prose); }
   } finally {
     _stopSignal = null;
     window.__aiRunning = false;
@@ -3454,10 +3486,10 @@ function typeText(el, text, cb) {
   function tick() {
     const chunk = text.length > 800 ? 8 : 3;
     i = Math.min(i + chunk, text.length);
-    el.innerHTML = marked.parse(text.substring(0, i)) + '<span class="cursor"></span>';
+    el.innerHTML = renderMarkdown(text.substring(0, i)) + '<span class="cursor"></span>';
     if (i < text.length) { requestAnimationFrame(tick); }
     else {
-      el.innerHTML = marked.parse(text);
+      el.innerHTML = renderMarkdown(text);
       applyCode(el);
       scrollBot(true);
       if (cb) cb();
@@ -4002,7 +4034,7 @@ function dlsanitize(name, ext) {
 const WORD_CSS = `body{font-family:Calibri,Arial,sans-serif;font-size:11pt;color:#1a1a1a;line-height:1.5;margin:40px auto;max-width:760px;}h1,h2,h3,h4{color:#111;}h1{font-size:20pt;}h2{font-size:16pt;}h3{font-size:13pt;}p{margin:0 0 10pt;}ul,ol{margin:0 0 10pt 26pt;}li{margin-bottom:4pt;}pre{font-family:Consolas,'Courier New',monospace;font-size:9.5pt;background:#f5f5f5;border:1px solid #ddd;border-radius:4pt;padding:10pt;white-space:pre-wrap;}code{font-family:Consolas,'Courier New',monospace;background:#f2f2f2;padding:1pt 3pt;}blockquote{border-left:3pt solid #ccc;margin:0 0 10pt;padding-left:10pt;color:#555;}table{border-collapse:collapse;width:100%;margin:10pt 0;}th,td{border:1px solid #ccc;padding:6pt 8pt;text-align:left;}th{background:#f0f0f0;}a{color:#1a4d8f;}hr{border:none;border-top:1px solid #ddd;margin:14pt 0;}`;
 
 function downloadWordDoc(title, content) {
-  const bodyHtml = marked.parse(content);
+  const bodyHtml = renderMarkdown(content);
   const html = `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="utf-8"><title>${esc(title)}</title><style>${WORD_CSS}</style></head><body>${bodyHtml}</body></html>`;
   const blob = new Blob(['\ufeff', html], { type: 'application/msword' });
   const a = document.createElement('a');
@@ -4018,7 +4050,7 @@ function downloadWordDoc(title, content) {
 function downloadPdfDoc(title, content) {
   let area = $('printArea');
   if (!area) { area = document.createElement('div'); area.id = 'printArea'; document.body.appendChild(area); }
-  area.innerHTML = `<div class="print-doc"><h1 class="print-title">${esc(title)}</h1><div class="print-body">${marked.parse(content)}</div></div>`;
+  area.innerHTML = `<div class="print-doc"><h1 class="print-title">${esc(title)}</h1><div class="print-body">${renderMarkdown(content)}</div></div>`;
   const body = area.querySelector('.print-body');
   if (body) { applyCode(body); typesetMath(body); }
   window.print();
