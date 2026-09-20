@@ -567,7 +567,13 @@ function syncProfileUI() {
   ringSeg('profModel', 'seg-btn', data => data.dataset.model, selectedModel);
   ringSeg('profMode', 'seg-btn', data => data.dataset.mode, currentMode);
   ringSeg('profTone', 'tone-btn', data => data.dataset.tone, currentTone);
-  ringSeg('profTheme', 'seg-btn', data => data.dataset.theme, document.body.getAttribute('data-theme') || 'dark');
+  let themeChoice = 'dark';
+  try { themeChoice = storedThemeChoice(); } catch {}
+  ringSeg('profTheme', 'seg-btn', data => data.dataset.theme, themeChoice);
+  const nick = $('profNick'); if (nick && document.activeElement !== nick) nick.value = getSetting('nickname', '') || '';
+  const sp = $('sysPromptArea'); if (sp && document.activeElement !== sp) sp.value = getSysPrompt() || '';
+  const mn = $('memNotesArea'); if (mn && document.activeElement !== mn) mn.value = getMemory() || '';
+  renderLearnedMemList();
   const fv = $('profFontVal'); if (fv) fv.textContent = (typeof _fontSize === 'number' ? _fontSize : parseInt(localStorage.getItem('musa_fontsize') || '15')) + 'px';
   ringSw('swFollowups', !!getSetting('followups', true));
   ringSw('swMemory', !!getSetting('memlearning', true));
@@ -593,6 +599,43 @@ function initProfileModal() {
   $('profThemeBtn').onclick = () => { toggleTheme(); syncProfileUI(); };
   $('profFontRow').onclick = () => { closeProfile(); openFontModal(); };
   $('profTourRow').onclick = () => { closeProfile(); setTimeout(openOnboarding, 120); };
+  /* Settings nav rail — General / Personalization / Data controls / Account */
+  const pnav = $('profNav');
+  if (pnav) pnav.addEventListener('click', e => {
+    const b = e.target.closest('.prof-nav-btn'); if (!b) return;
+    pnav.querySelectorAll('.prof-nav-btn').forEach(x => x.classList.toggle('on', x === b));
+    document.querySelectorAll('.prof-page').forEach(p => p.classList.toggle('on', p.id === 'pg-' + b.dataset.page));
+    const m2 = $('profileModal'); if (m2) m2.scrollTop = 0;
+  });
+  /* Personalization — nickname */
+  $('profNick').onchange = e => {
+    const v = (e.target.value || '').trim().slice(0, 40);
+    setSetting('nickname', v);
+    e.target.value = v;
+    toast(v ? 'Musa will call you ' + v : 'Nickname cleared');
+  };
+  /* Personalization — custom instructions */
+  $('sysSaveBtn').onclick = () => {
+    setSysPrompt((($('sysPromptArea') || {}).value || '').trim().slice(0, 2000));
+    toast('Instructions saved — they apply to new replies', 'ok');
+  };
+  /* Personalization — manual memory */
+  $('memNotesSave').onclick = () => {
+    setMemory((($('memNotesArea') || {}).value || '').trim().slice(0, 2000));
+    toast('Memories saved', 'ok');
+  };
+  /* Data controls — delete all chats (tombstoned so every device drops them) */
+  $('dcDeleteAll').onclick = () => {
+    const d = store();
+    if (!d.chats.length) { toast('No chats to delete'); return; }
+    if (!confirm(`Delete all ${d.chats.length} conversations? This cannot be undone.`)) return;
+    if (!confirm('Last chance — permanently erase every chat on all devices?')) return;
+    d.chats.map(c => c.id).forEach(tombstoneChat);
+    _modeLocked = false; chatId = null; chatMsgs = [];
+    const cb = $('chat'); if (cb) cb.innerHTML = '';
+    showWelcome(); renderHistory();
+    toast('All chats deleted', 'ok');
+  };
   /* Model */
   $('profModel').addEventListener('click', e => {
     const b = e.target.closest('.seg-btn'); if (!b) return;
@@ -617,12 +660,11 @@ function initProfileModal() {
     toast('Tone: ' + ((TONES[t] && TONES[t].label) || t));
     closeProfile();
   });
-  /* Theme */
+  /* Theme — applies instantly, stays on the page */
   $('profTheme').addEventListener('click', e => {
     const b = e.target.closest('.seg-btn'); if (!b) return;
-    const cur = document.body.getAttribute('data-theme') || 'dark';
-    const want = b.dataset.theme; if (!want || want === cur) return;
-    toggleTheme(); syncProfileUI(); closeProfile();
+    const want = b.dataset.theme; if (!want || want === storedThemeChoice()) return;
+    setThemeChoice(want);
   });
   /* Switches */
   $('swFollowups').onclick = () => {
@@ -926,10 +968,10 @@ async function pullSettingsUsage() {
           if (remoteTs >= localTs) winner = remote; else winner = local;
         }
         const current = document.body.getAttribute('data-theme') || 'dark';
-        if (winner && winner.v && winner.v !== current) {
-          setSetting('theme', winner);
-          document.body.setAttribute('data-theme', winner.v);
-        }
+        const choice = (winner && ['dark', 'light', 'system'].includes(winner.v)) ? winner.v : 'dark';
+        if (winner && winner.v) setSetting('theme', winner);
+        const eff = effectiveTheme(choice);
+        if (eff !== current) document.body.setAttribute('data-theme', eff);
       } else if (base === 'model') {
         if (MODELS[remote] && remote !== selectedModel && !(_gpt4oLimited && remote === 'gpt-4o')) {
           applyModelUI(remote);
@@ -1090,8 +1132,7 @@ function setCapsules(v) { setSetting('capsules', v); }
    AUTH
    ════════════════════════════════════════ */
 async function boot() {
-  const saved = getSetting('theme', { v: 'dark', ts: 0 });
-  document.body.setAttribute('data-theme', saved.v);
+  document.body.setAttribute('data-theme', effectiveTheme(storedThemeChoice()));
 
   /* Always verify the live Puter session — never trust the cache alone.
      The cache is only used to match the correct per-user data store AFTER
@@ -1290,15 +1331,40 @@ $('sbSearchInput').addEventListener('keydown', function(e) {
 /* ════════════════════════════════════════
    THEME
    ════════════════════════════════════════ */
-async function toggleTheme() {
-  const next = (document.body.getAttribute('data-theme') || 'dark') === 'dark' ? 'light' : 'dark';
-  document.body.setAttribute('data-theme', next);
-  const payload = { v: next, ts: Date.now() };
+/* Theme choice is 'dark' | 'light' | 'system' (follows the device). */
+function storedThemeChoice() {
+  const s = getSetting('theme', { v: 'dark', ts: 0 });
+  const v = (s && s.v) || 'dark';
+  return ['dark', 'light', 'system'].includes(v) ? v : 'dark';
+}
+function effectiveTheme(choice) {
+  if (choice === 'system') {
+    try { return window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'; }
+    catch { return 'dark'; }
+  }
+  return choice;
+}
+async function setThemeChoice(choice, silent) {
+  if (!['dark', 'light', 'system'].includes(choice)) choice = 'dark';
+  document.body.setAttribute('data-theme', effectiveTheme(choice));
+  const payload = { v: choice, ts: Date.now() };
   setSetting('theme', payload); // update localStorage via per-user key
   await cloudPush(userKey('theme'), payload); // AWAIT the cloud write
   bumpCloudVersion(); // bump rev AFTER theme is confirmed in cloud
-  toast(next === 'dark' ? 'Dark mode' : 'Light mode');
+  if (!silent) toast(choice === 'system' ? 'Following system theme' : (choice === 'dark' ? 'Dark mode' : 'Light mode'));
+  try { syncProfileUI(); } catch {}
 }
+async function toggleTheme() {
+  const cur = storedThemeChoice();
+  const eff = document.body.getAttribute('data-theme') || 'dark';
+  await setThemeChoice(cur === 'system' ? (eff === 'dark' ? 'light' : 'dark') : (cur === 'dark' ? 'light' : 'dark'));
+}
+/* Follow the OS while the choice is System. */
+try {
+  window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
+    if (storedThemeChoice() === 'system') document.body.setAttribute('data-theme', effectiveTheme('system'));
+  });
+} catch {}
 $('themeBtn').onclick = toggleTheme;
 
 /* Keep rendered Mermaid diagrams in sync with the active theme. */
@@ -4352,6 +4418,8 @@ function buildSysPrompt() {
     ? customSP.trim()
     : `You are Musa AI — a world-class AI assistant. You were created by Musa, a 14-year-old software, web and game developer who also specializes in penetration testing and cybersecurity. When asked about your creator in any form (e.g. "who made you", "who built you", "who is your creator"), answer professionally and in your own words along these lines: "I was built by Musa, a 14-year-old software, web and game developer and penetration tester." Be thoughtful, precise, and exceptionally helpful. Use markdown formatting for clarity. When writing code, always use fenced code blocks with language labels. When a diagram, flowchart, sequence, timeline or mind map would explain something more clearly than prose, include a \`\`\`mermaid fenced block with valid Mermaid syntax. Today's date: ${new Date().toLocaleDateString('en-US',{weekday:'long',year:'numeric',month:'long',day:'numeric', timeZone:'Africa/Lagos'})}.`;
   if (notes.trim()) base += `\n\n[USER MEMORY]\n${notes.trim()}`;
+  const nick = (getSetting('nickname', '') || '').trim().slice(0, 40);
+  if (nick) base += `\n\n[USER] The user's name is ${nick}. Address them by name occasionally and naturally — do not overuse it.`;
   /* Long-term facts the assistant learned from earlier conversations. */
   const learned = getAutoMem().items.slice(-120).map(m => '• ' + m.text).join('\n');
   if (learned.trim()) base += `\n\n[AUTO MEMORY — durable facts you have learned across past conversations. Treat these as true context about the user unless they say otherwise.]\n${learned}`;
@@ -4726,6 +4794,45 @@ function getAutoMem() {
 function setAutoMem(obj) {
   obj.ts = Date.now();
   try { setSetting('autoMemory', obj); } catch {}
+}
+/* Settings → Personalization: list learned facts with per-item forget. */
+function renderLearnedMemList() {
+  const list = $('memLearnedList'); if (!list) return;
+  const items = (getAutoMem().items) || [];
+  const count = $('memLearnedCount');
+  if (count) count.textContent = items.length
+    ? items.length + ' fact' + (items.length === 1 ? '' : 's') + ' learned'
+    : 'Nothing learned yet';
+  if (!items.length) {
+    list.innerHTML = '<div class="mem-empty">No learned facts yet — Musa picks these up automatically as you chat.</div>';
+    return;
+  }
+  list.innerHTML = '';
+  items.slice(-50).reverse().forEach(entry => {
+    const row = document.createElement('div');
+    row.className = 'mem-item';
+    const tx = document.createElement('span');
+    tx.textContent = entry.text || '';
+    const del = document.createElement('button');
+    del.className = 'mem-del'; del.title = 'Forget this'; del.textContent = '×';
+    del.onclick = () => forgetAutoMemory(entry.text);
+    row.appendChild(tx); row.appendChild(del);
+    list.appendChild(row);
+  });
+  if (items.length > 50) {
+    const more = document.createElement('div');
+    more.className = 'mem-empty';
+    more.textContent = 'Showing latest 50 of ' + items.length + '.';
+    list.appendChild(more);
+  }
+}
+function forgetAutoMemory(text) {
+  const obj = getAutoMem();
+  const n = _memNorm(text);
+  obj.items = obj.items.filter(m => _memNorm(m.text) !== n);
+  setAutoMem(obj);
+  renderLearnedMemList();
+  toast('Forgotten', 'ok');
 }
 const _memNorm = s => String(s || '').toLowerCase().replace(/[^a-z0-9 ]/g, '').replace(/\s+/g, ' ').trim();
 

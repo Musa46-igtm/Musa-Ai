@@ -22,7 +22,7 @@
 <script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="./styles.css?v=20260919i">
+<link rel="stylesheet" href="./styles.css?v=20260919j">
 <!-- BUMP THE ?v= NUMBER every time you change styles.css so browsers/devices
      stop serving a stale cached copy (this was why the laptop showed unstyled modals). -->
 </head>
@@ -378,94 +378,143 @@
       </div>
     </div>
     <div class="prof-body">
+      <div class="prof-layout">
+        <nav class="prof-nav" id="profNav" aria-label="Settings sections">
+          <button class="prof-nav-btn on" data-page="general">General</button>
+          <button class="prof-nav-btn" data-page="personal">Personalization</button>
+          <button class="prof-nav-btn" data-page="data">Data controls</button>
+          <button class="prof-nav-btn" data-page="account">Account</button>
+        </nav>
+        <div class="prof-pages">
 
-      <div class="prof-sec">
-        <div class="prof-sec-title">AI &amp; model</div>
-        <div class="pref-row">
-          <div class="pref-row-h"><span class="pref-label">Preferred model</span><span class="pref-hint">Used for your replies</span></div>
-          <div class="seg" id="profModel">
-            <button class="seg-btn" data-model="gpt-4o">GPT-4o</button>
-            <button class="seg-btn" data-model="gpt-4o-mini">GPT-4o mini</button>
+          <div class="prof-page on" id="pg-general">
+            <div class="prof-sec">
+              <div class="prof-sec-title">Assistant</div>
+              <div class="pref-row">
+                <div class="pref-row-h"><span class="pref-label">Preferred model</span><span class="pref-hint">Used for your replies</span></div>
+                <div class="seg" id="profModel">
+                  <button class="seg-btn" data-model="gpt-4o">GPT-4o</button>
+                  <button class="seg-btn" data-model="gpt-4o-mini">GPT-4o mini</button>
+                </div>
+              </div>
+              <div class="pref-row">
+                <div class="pref-row-h"><span class="pref-label">Mode</span><span class="pref-hint">Shapes how Musa behaves</span></div>
+                <div class="seg" id="profMode">
+                  <button class="seg-btn" data-mode="norm"><span class="mode-dot norm"></span>Norm</button>
+                  <button class="seg-btn" data-mode="dev"><span class="mode-dot dev"></span>Dev</button>
+                  <button class="seg-btn" data-mode="root"><span class="mode-dot root"></span>Root</button>
+                </div>
+              </div>
+            </div>
+            <div class="prof-sec">
+              <div class="prof-sec-title">Appearance</div>
+              <div class="pref-row">
+                <div class="pref-row-h"><span class="pref-label">Theme</span><span class="pref-hint">System follows your device</span></div>
+                <div class="seg" id="profTheme">
+                  <button class="seg-btn" data-theme="system">System</button>
+                  <button class="seg-btn" data-theme="dark">Dark</button>
+                  <button class="seg-btn" data-theme="light">Light</button>
+                </div>
+              </div>
+              <div class="pref-row pref-click" id="profFontRow">
+                <div class="pref-row-h"><span class="pref-label">Font size</span><span class="pref-hint" id="profFontVal">15px</span></div>
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--text-2)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 6 15 12 9 18"/></svg>
+              </div>
+            </div>
+            <div class="prof-sec">
+              <div class="prof-sec-title">Chat</div>
+              <div class="pref-row">
+                <div class="pref-row-h"><span class="pref-label">Follow-up suggestions</span><span class="pref-hint">Compact ideas under each reply</span></div>
+                <button class="sw" id="swFollowups" role="switch" aria-label="Follow-up suggestions"></button>
+              </div>
+              <div class="pref-row">
+                <div class="pref-row-h"><span class="pref-label">Auto-title chats</span><span class="pref-hint">Automatically name new conversations</span></div>
+                <button class="sw" id="swAutotitle" role="switch" aria-label="Auto-title chats"></button>
+              </div>
+            </div>
           </div>
-        </div>
-        <div class="pref-row">
-          <div class="pref-row-h"><span class="pref-label">Mode</span><span class="pref-hint">Shapes how Musa behaves</span></div>
-          <div class="seg" id="profMode">
-            <button class="seg-btn" data-mode="norm"><span class="mode-dot norm"></span>Norm</button>
-            <button class="seg-btn" data-mode="dev"><span class="mode-dot dev"></span>Dev</button>
-            <button class="seg-btn" data-mode="root"><span class="mode-dot root"></span>Root</button>
+
+          <div class="prof-page" id="pg-personal">
+            <div class="prof-sec">
+              <div class="prof-sec-title">Personality</div>
+              <div class="pref-row">
+                <div class="pref-row-h"><span class="pref-label">Response tone</span><span class="pref-hint">Personality of replies</span></div>
+                <div class="tone-grid" id="profTone">
+                  <button class="tone-btn" data-tone="default"><span class="t-dot" style="background:var(--tone-default)"></span>Default</button>
+                  <button class="tone-btn" data-tone="creative"><span class="t-dot" style="background:var(--tone-creative)"></span>Creative</button>
+                  <button class="tone-btn" data-tone="concise"><span class="t-dot" style="background:var(--tone-concise)"></span>Concise</button>
+                  <button class="tone-btn" data-tone="brutal"><span class="t-dot" style="background:var(--tone-brutal)"></span>Brutally Honest</button>
+                  <button class="tone-btn" data-tone="playful"><span class="t-dot" style="background:var(--tone-playful)"></span>Playful</button>
+                </div>
+              </div>
+              <div class="pref-row">
+                <div class="pref-row-h"><span class="pref-label">What should Musa call you?</span><span class="pref-hint">Your name, used sparingly in replies</span></div>
+                <input class="field-input" id="profNick" type="text" maxlength="40" placeholder="Your name" autocomplete="off">
+              </div>
+            </div>
+            <div class="prof-sec">
+              <div class="prof-sec-title">Custom instructions</div>
+              <div class="prof-note" style="padding-bottom:8px;">How should Musa behave across all chats? Tone, format, role — stable preferences live here so you never repeat them.</div>
+              <textarea class="field-area" id="sysPromptArea" rows="4" maxlength="2000" placeholder="e.g. Keep answers concise. Always use bullet points. I'm a student studying biology."></textarea>
+              <button class="field-save" id="sysSaveBtn">Save instructions</button>
+            </div>
+            <div class="prof-sec">
+              <div class="prof-sec-title">Memory</div>
+              <div class="pref-row">
+                <div class="pref-row-h"><span class="pref-label">Background memory</span><span class="pref-hint">Learn durable facts from your chats</span></div>
+                <button class="sw" id="swMemory" role="switch" aria-label="Background memory"></button>
+              </div>
+              <div class="prof-note">Memory already saved with "remember that…" is always kept on.</div>
+              <div class="pref-row-h" style="margin-top:6px;"><span class="pref-label">Saved memories</span><span class="pref-hint">Things you asked Musa to remember</span></div>
+              <textarea class="field-area" id="memNotesArea" rows="3" maxlength="2000" placeholder="Nothing saved yet — say “remember that…” in any chat."></textarea>
+              <button class="field-save" id="memNotesSave">Save memories</button>
+              <div class="pref-row-h" style="margin-top:14px;"><span class="pref-label">Learned from chats</span><span class="pref-hint" id="memLearnedCount"></span></div>
+              <div class="mem-list" id="memLearnedList"></div>
+            </div>
           </div>
-        </div>
-        <div class="pref-row">
-          <div class="pref-row-h"><span class="pref-label">Response tone</span><span class="pref-hint">Personality of replies</span></div>
-          <div class="tone-grid" id="profTone">
-            <button class="tone-btn" data-tone="default"><span class="t-dot" style="background:var(--tone-default)"></span>Default</button>
-            <button class="tone-btn" data-tone="creative"><span class="t-dot" style="background:var(--tone-creative)"></span>Creative</button>
-            <button class="tone-btn" data-tone="concise"><span class="t-dot" style="background:var(--tone-concise)"></span>Concise</button>
-            <button class="tone-btn" data-tone="brutal"><span class="t-dot" style="background:var(--tone-brutal)"></span>Brutally Honest</button>
-            <button class="tone-btn" data-tone="playful"><span class="t-dot" style="background:var(--tone-playful)"></span>Playful</button>
+
+          <div class="prof-page" id="pg-data">
+            <div class="prof-sec">
+              <div class="prof-sec-title">Privacy</div>
+              <div class="pref-row">
+                <div class="pref-row-h"><span class="pref-label">Temporary mode</span><span class="pref-hint">Conversations are never saved</span></div>
+                <button class="sw" id="swTemp" role="switch" aria-label="Temporary mode"></button>
+              </div>
+              <div class="prof-note" id="tempNote">On: this conversation stays private — no Recent entry, no cloud sync, nothing written to disk.</div>
+            </div>
+            <div class="prof-sec">
+              <div class="prof-sec-title">Your data</div>
+              <div class="pref-row pref-click" id="profExportAll">
+                <div class="pref-row-h"><span class="pref-label">Export all chats</span><span class="pref-hint">Markdown of every conversation</span></div>
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--text-2)" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+              </div>
+              <div class="pref-row pref-click red" id="dcDeleteAll">
+                <div class="pref-row-h"><span class="pref-label">Delete all chats</span><span class="pref-hint">Permanently remove every conversation</span></div>
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+              </div>
+            </div>
           </div>
-        </div>
-      </div>
 
-      <div class="prof-sec">
-        <div class="prof-sec-title">Appearance</div>
-        <div class="pref-row">
-          <div class="pref-row-h"><span class="pref-label">Theme</span><span class="pref-hint">Dark or light</span></div>
-          <div class="seg" id="profTheme">
-            <button class="seg-btn" data-theme="dark">Dark</button>
-            <button class="seg-btn" data-theme="light">Light</button>
+          <div class="prof-page" id="pg-account">
+            <div class="prof-sec">
+              <div class="prof-sec-title">Account</div>
+              <div class="pref-row pref-click" id="profTourRow">
+                <div class="pref-row-h"><span class="pref-label">Replay welcome tour</span><span class="pref-hint">See the highlights again</span></div>
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--text-2)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polygon points="10 8 16 12 10 16 10 8"/></svg>
+              </div>
+              <div class="pref-row pref-click red" id="profSignOut">
+                <div class="pref-row-h"><span class="pref-label">Sign out</span><span class="pref-hint">Leave this account</span></div>
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg>
+              </div>
+            </div>
+            <div class="prof-sec">
+              <div class="prof-sec-title">About Musa AI</div>
+              <div class="prof-about">Musa AI — a private, single-file assistant. Made with care. Chat data syncs to your cloud; conversations in temporary mode never do.</div>
+            </div>
           </div>
-        </div>
-        <div class="pref-row pref-click" id="profFontRow">
-          <div class="pref-row-h"><span class="pref-label">Font size</span><span class="pref-hint" id="profFontVal">15px</span></div>
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--text-2)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 6 15 12 9 18"/></svg>
+
         </div>
       </div>
-
-      <div class="prof-sec">
-        <div class="prof-sec-title">Chat</div>
-        <div class="pref-row">
-          <div class="pref-row-h"><span class="pref-label">Follow-up suggestions</span><span class="pref-hint">Compact ideas under each reply</span></div>
-          <button class="sw" id="swFollowups" role="switch" aria-label="Follow-up suggestions"></button>
-        </div>
-        <div class="pref-row">
-          <div class="pref-row-h"><span class="pref-label">Auto-title chats</span><span class="pref-hint">Automatically name new conversations</span></div>
-          <button class="sw" id="swAutotitle" role="switch" aria-label="Auto-title chats"></button>
-        </div>
-        <div class="pref-row">
-          <div class="pref-row-h"><span class="pref-label">Background memory</span><span class="pref-hint">Learn durable facts from your chats</span></div>
-          <button class="sw" id="swMemory" role="switch" aria-label="Background memory"></button>
-        </div>
-        <div class="prof-note">Memory already saved with "remember that…" is always kept on.</div>
-      </div>
-
-      <div class="prof-sec">
-        <div class="prof-sec-title">Temporary chat</div>
-        <div class="pref-row">
-          <div class="pref-row-h"><span class="pref-label">Temporary mode</span><span class="pref-hint">Conversations are never saved</span></div>
-          <button class="sw" id="swTemp" role="switch" aria-label="Temporary mode"></button>
-        </div>
-        <div class="prof-note" id="tempNote">On: this conversation stays private — no Recent entry, no cloud sync, nothing written to disk.</div>
-      </div>
-
-      <div class="prof-sec">
-        <div class="prof-sec-title">About Musa AI</div>
-        <div class="pref-row pref-click" id="profTourRow">
-          <div class="pref-row-h"><span class="pref-label">Replay welcome tour</span><span class="pref-hint">See the highlights again</span></div>
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--text-2)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polygon points="10 8 16 12 10 16 10 8"/></svg>
-        </div>
-        <div class="pref-row pref-click" id="profExportAll">
-          <div class="pref-row-h"><span class="pref-label">Export all chats</span><span class="pref-hint">Markdown of every conversation</span></div>
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--text-2)" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-        </div>
-        <div class="pref-row pref-click red" id="profSignOut">
-          <div class="pref-row-h"><span class="pref-label">Sign out</span><span class="pref-hint">Leave this account</span></div>
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg>
-        </div>
-        <div class="prof-about">Musa AI — a private, single-file assistant. Made with care. Chat data syncs to your cloud; conversations in temporary mode never do.</div>
-      </div>
-
     </div>
   </div>
 </div>
@@ -483,7 +532,7 @@
   </div>
 </div>
 
-<script src="./main.js?v=20260919i"></script>
+<script src="./main.js?v=20260919j"></script>
 <script>
 /* Register the service worker so Musa AI can be installed as an app.
    Skipped on file:// where service workers are unavailable. */
