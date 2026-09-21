@@ -2158,28 +2158,34 @@ body[data-theme="light"] .prof-avatar { background:linear-gradient(135deg, #2e2c
 /* Profile page on small screens */
 @media (max-width: 767px) {
   .prof-layout { flex-direction:column; gap:0; }
-  /* Mobile accordion: rail hidden, sections stack and expand in place. */
-  .prof-nav { display:none; }
-  .prof-acc-hdr {
-    display:flex; align-items:center; justify-content:space-between; gap:12px;
-    width:100%; background:transparent; border:none; border-bottom:1px solid var(--border);
-    color:var(--text-0); font-size:16.5px; font-weight:650; letter-spacing:-0.01em;
-    padding:17px 2px; cursor:pointer; text-align:left;
+  /* Mobile tabs (Option A): horizontal scrollable pills under the header;
+     the selected page renders directly below and fills the screen. */
+  .prof-nav {
+    position:static; width:auto; flex-direction:row; align-items:center;
+    margin:0 -18px; padding:12px 18px; gap:8px;
+    overflow-x:auto; scrollbar-width:none; display:flex;
   }
-  .prof-acc-hdr svg { flex-shrink:0; color:var(--text-3); transition:transform .35s var(--ease); }
-  .prof-acc-hdr.open .acc-chev { transform:rotate(180deg); }
-  .acc-id { display:flex; align-items:center; gap:11px; min-width:0; }
-  .acc-id svg { color:var(--text-2); }
-  .acc-right { display:flex; align-items:center; gap:8px; flex-shrink:0; }
-  .prof-acc-val { font-size:12.5px; font-weight:500; color:var(--text-2); white-space:nowrap; }
+  .prof-nav::-webkit-scrollbar { display:none; }
+  .prof-nav-btn {
+    flex-shrink:0; white-space:nowrap; min-height:44px;
+    display:inline-flex; align-items:center; gap:8px;
+    padding:10px 16px; font-size:13.5px; font-weight:600;
+    border:1px solid var(--border-md); border-radius:99px;
+    background:var(--bg-1); color:var(--text-2);
+  }
+  .prof-nav-btn svg { color:var(--text-3); }
+  .prof-nav-btn.on { background:var(--accent-soft); border-color:var(--accent); color:var(--text-0); }
+  .prof-nav-btn.on svg { color:var(--accent); }
+  .prof-acc-hdr { display:none; }
   .prof-page {
-    display:block; animation:none; overflow:hidden;
-    max-height:0; opacity:0; border-bottom:1px solid var(--border);
-    transition:max-height .38s var(--ease), opacity .3s var(--ease);
+    display:none; max-height:none; opacity:1; overflow:visible;
+    border-bottom:none; transition:none;
   }
-  .prof-page.open { opacity:1; }
-  .prof-page.on { animation:none; }
-  .prof-page .prof-sec:first-child { padding-top:6px; }
+  .prof-page.on {
+    display:block; max-height:none !important; opacity:1 !important;
+    animation:pageRise .35s var(--ease) both;
+  }
+  .prof-pages { padding-bottom:12px; }
   /* Stack label above wide controls so nothing squeezes on narrow screens.
      Switch rows stay inline; only segmented / tone / input rows stack. */
   .pref-row:has(.seg), .pref-row:has(.tone-grid), .pref-row:has(.field-input) {
@@ -2195,7 +2201,8 @@ body[data-theme="light"] .prof-avatar { background:linear-gradient(135deg, #2e2c
   .prof-avatar { width:52px; height:52px; font-size:22px; }
   .prof-name { font-size:19px; }
   .prof-sec { padding:20px 0 10px; }
-  .pref-row { padding:11px 0; }
+  /* 44px+ touch targets on settings rows. */
+  .pref-row { padding:13px 0; }
   .tone-grid { justify-content:flex-start; }
   .temp-banner { padding:7px 12px; font-size:12px; }
   .temp-banner-end { padding:4px 10px; font-size:11px; }
