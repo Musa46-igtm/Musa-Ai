@@ -721,7 +721,7 @@ body[data-theme="light"] .msg-prose pre { background:#2d2c2a; }
   pointer-events:all;
 }
 .send-btn:not(:disabled):hover { opacity:.88; transform:scale(1.07); }
-.send-btn:not(:disabled):active { transform:scale(0.95); opacity:1; }
+.send-btn:not(:disabled):active { transform:scale(0.97); opacity:1; }
 .send-btn:disabled { background:var(--bg-4); color:var(--text-3); cursor:not-allowed; transform:none; }
 .send-btn svg { width:15px; height:15px; pointer-events:none; }
 
@@ -1665,9 +1665,9 @@ body.ai-busy .reaction-tray { opacity:0 !important; pointer-events:none !importa
   .input-foot {
     display: flex; flex-wrap: wrap; justify-content: center; align-items: center;
     column-gap: 12px; row-gap: 1px; margin-top: 6px; padding: 0 6px;
-    font-size: 10.5px; line-height: 1.4; text-align: center;
+    font-size: 11.5px; line-height: 1.45; text-align: center;
   }
-  .input-hint { font-size: 10.5px; }
+  .input-hint { font-size: 11.5px; }
 
   /* ── Bottom-sheet modal ── */
   #modalOverlay { align-items: flex-end !important; padding: 0 !important; }
@@ -2245,6 +2245,51 @@ body[data-theme="light"] .prof-avatar { background:linear-gradient(135deg, #2e2c
 .mem-del:active { transform:scale(.88); }
 .mem-empty { font-size:13px; color:var(--text-3); padding:6px 0; }
 
+/* ══════════ TYPOGRAPHY & ICON SYSTEM ══════════
+   Levels: L1 titles 700 · L2 setting names 600 · L3 descriptions 400 +
+   secondary color · L4 metadata small + quiet. Contrast, not bulk. */
+/* L1 — settings page titles (accordion headers serve this role on mobile). */
+.prof-page-head { padding:26px 0 2px; }
+.prof-page-title { font-size:21px; font-weight:700; letter-spacing:-0.02em; color:var(--text-0); }
+.prof-page-sub { font-size:13.5px; font-weight:400; color:var(--text-2); margin-top:4px; line-height:1.5; }
+@media (max-width:767px) { .prof-page-head { display:none; } }
+
+/* L2 — setting names carry distinctly more weight than their hints. */
+.pref-label { font-weight:600; }
+.prof-sec-title { padding-bottom:10px; }
+
+/* Recent list — bold and elegant, never huge and loud. */
+.sb-title { line-height:1.35; }
+.sb-item.active .sb-title { font-weight:700; }
+.sb-meta { font-size:11.5px; }
+
+/* Profile menu identity hierarchy — name strong, account secondary. */
+.sb-uname { font-weight:600; }
+
+/* Menus scan fast when items are medium, not regular. */
+.ctx-opt { font-weight:500; }
+.fup-chip { font-weight:500; }
+
+/* Button hierarchy — primary semibold, secondary medium. */
+.ob-btn.ghost { font-weight:500; }
+.edit-msg-cancel { font-weight:500; }
+
+/* Metadata floor — quiet but never strenuous to read. */
+.prof-note { font-size:12px; }
+.prof-about { font-size:12px; }
+.input-foot { font-size:12px; }
+
+/* Icon weight tiers — stroke-width is a CSS property, so tiers stay
+   consistent without touching every inline SVG. Fill-based glyphs
+   (dots, logo marks) are unaffected since they paint no stroke.
+   Regular = default 2 · Strong = interface actions · Small = optical
+   compensation so 13px glyphs read at the same weight as 16px ones. */
+.hdr-btn svg { stroke-width:2.15; }
+.in-btn svg { stroke-width:2.15; }
+.pref-click svg { stroke-width:2.15; }
+.prof-acc-hdr svg { stroke-width:2.25; }
+.sb-item-icon svg { stroke-width:2.3; }
+
 /* ══════════ GLOBAL MOTION SYSTEM — smooth transitions site-wide ══════════ */
 /* 1. Theme cross-fade: recolor the chrome smoothly instead of snapping. */
 body { transition:background-color .45s var(--ease), color .45s var(--ease); }
@@ -2253,17 +2298,17 @@ body { transition:background-color .45s var(--ease), color .45s var(--ease); }
 
 /* 2. Tactile press feedback on buttons (transform added to existing transitions). */
 .hdr-btn { transition:background var(--dur), color var(--dur), box-shadow var(--dur), transform .16s var(--ease); }
-.hdr-btn:active { transform:scale(.88); }
+.hdr-btn:active { transform:scale(.96); }
 .in-btn { transition:background var(--dur), color var(--dur), transform .16s var(--ease); }
-.in-btn:active { transform:scale(.88); }
+.in-btn:active { transform:scale(.96); }
 .sb-dots { transition:opacity var(--dur), background var(--dur), transform .16s var(--ease); }
-.sb-dots:active { transform:scale(.85); }
+.sb-dots:active { transform:scale(.94); }
 .prof-back { transition:background var(--dur), transform .16s var(--ease); }
-.prof-back:active { transform:scale(.96); }
+.prof-back:active { transform:scale(.98); }
 .seg-btn { transition:background var(--dur), color var(--dur), box-shadow var(--dur), transform .16s var(--ease); }
-.seg-btn:active { transform:scale(.95); }
+.seg-btn:active { transform:scale(.97); }
 .tone-btn { transition:background var(--dur), border-color var(--dur), color var(--dur), transform .16s var(--ease); }
-.tone-btn:active { transform:scale(.95); }
+.tone-btn:active { transform:scale(.97); }
 .sb-new:active { transform:translateY(0) scale(.98); }
 .w-chip:active { transform:translateY(0) scale(.98); }
 
