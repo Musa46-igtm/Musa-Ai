@@ -2155,53 +2155,10 @@ body[data-theme="light"] .prof-avatar { background:linear-gradient(135deg, #2e2c
   .prof-nav { width:180px; }
 }
 
-/* Profile page on small screens */
+/* Small screens: only non-settings rules live here. All settings rules
+   MUST stay in MOBILE SETTINGS OVERRIDES at the end of this file — placed
+   after the desktop rail rules, otherwise the rail wins by source order. */
 @media (max-width: 767px) {
-  .prof-layout { flex-direction:column; gap:0; }
-  /* Mobile: no menus, no tabs, no page names — one combined settings list. */
-  .prof-nav { display:none; }
-  .prof-page-head { display:none; }
-  .prof-pages { display:block; padding-bottom:12px; }
-  .prof-page {
-    display:block; max-height:none; opacity:1; overflow:visible;
-    border-bottom:none; transition:none;
-  }
-  .prof-page.on { animation:none; }
-  .prof-page-head { padding:20px 0 14px; }
-  .prof-page .prof-sec {
-    background:var(--bg-1); border:1px solid var(--border);
-    border-radius:18px; padding:4px 16px; margin-bottom:16px;
-  }
-  .prof-page .prof-sec-title { padding:12px 0 4px; }
-  .prof-page .pref-row + .pref-row { border-top:1px solid var(--border); }
-  .field-save { width:100%; padding:12px 18px; }
-  .mem-item { background:var(--bg-0); }
-  .prof-page {
-    display:none; max-height:none; opacity:1; overflow:visible;
-    border-bottom:none; transition:none;
-  }
-  .prof-page.on {
-    display:block; max-height:none !important; opacity:1 !important;
-    animation:pageRise .35s var(--ease) both;
-  }
-  /* Stack label above wide controls so nothing squeezes on narrow screens.
-     Switch rows stay inline; only segmented / tone / input rows stack. */
-  .pref-row:has(.seg), .pref-row:has(.tone-grid), .pref-row:has(.field-input) {
-    flex-direction:column; align-items:stretch; gap:10px;
-  }
-  .seg { max-width:100%; overflow-x:auto; scrollbar-width:none; }
-  .seg::-webkit-scrollbar { display:none; }
-  .seg-btn { flex-shrink:0; }
-  .field-input { max-width:none; }
-  .prof-card { padding:0 18px calc(40px + env(safe-area-inset-bottom, 0px)); }
-  .prof-hdr { margin:0 -18px; padding-left:18px; padding-right:18px; }
-  .prof-identity { padding:24px 0 4px; }
-  .prof-avatar { width:52px; height:52px; font-size:22px; }
-  .prof-name { font-size:19px; }
-  .prof-sec { padding:20px 0 10px; }
-  /* 44px+ touch targets on settings rows. */
-  .pref-row { padding:13px 0; }
-  .tone-grid { justify-content:flex-start; }
   .temp-banner { padding:7px 12px; font-size:12px; }
   .temp-banner-end { padding:4px 10px; font-size:11px; }
 }
@@ -2424,4 +2381,47 @@ body { transition:background-color .45s var(--ease), color .45s var(--ease); }
     animation-duration:.01ms !important; animation-iteration-count:1 !important;
     transition-duration:.01ms !important; scroll-behavior:auto !important;
   }
+}
+
+/* ══════════ MOBILE SETTINGS OVERRIDES — KEEP THIS BLOCK LAST ══════════
+   At equal specificity the LATER rule wins. The desktop rail rules above
+   used to beat these (nav stuck visible, pages stuck hidden on phones).
+   Nothing settings-related may come after this block. */
+@media (max-width: 767px) {
+  .prof-layout { flex-direction:column; gap:0; }
+  /* No rail, no page names — one combined settings list. */
+  .prof-nav { display:none !important; }
+  .prof-page-head { display:none !important; }
+  .prof-pages { display:block; padding-bottom:12px; }
+  .prof-page {
+    display:block !important; max-height:none !important; opacity:1 !important;
+    overflow:visible; border-bottom:none; transition:none; animation:none;
+  }
+  .prof-page.on { animation:none !important; }
+  .prof-page .prof-sec {
+    background:var(--bg-1); border:1px solid var(--border);
+    border-radius:18px; padding:4px 16px; margin-bottom:16px;
+  }
+  .prof-page .prof-sec-title { padding:12px 0 4px; }
+  .prof-page .pref-row + .pref-row { border-top:1px solid var(--border); }
+  .field-save { width:100%; padding:12px 18px; }
+  .mem-item { background:var(--bg-0); }
+  /* Stack label above wide controls so nothing squeezes on narrow screens.
+     Switch rows stay inline; only segmented / tone / input rows stack. */
+  .pref-row:has(.seg), .pref-row:has(.tone-grid), .pref-row:has(.field-input) {
+    flex-direction:column; align-items:stretch; gap:10px;
+  }
+  .seg { max-width:100%; overflow-x:auto; scrollbar-width:none; }
+  .seg::-webkit-scrollbar { display:none; }
+  .seg-btn { flex-shrink:0; }
+  .field-input { max-width:none; }
+  .prof-card { padding:0 18px calc(40px + env(safe-area-inset-bottom, 0px)); }
+  .prof-hdr { margin:0 -18px; padding-left:18px; padding-right:18px; }
+  .prof-identity { padding:24px 0 4px; }
+  .prof-avatar { width:52px; height:52px; font-size:22px; }
+  .prof-name { font-size:19px; }
+  .prof-sec { padding:20px 0 10px; }
+  /* 44px+ touch targets on settings rows. */
+  .pref-row { padding:13px 0; }
+  .tone-grid { justify-content:flex-start; }
 }
