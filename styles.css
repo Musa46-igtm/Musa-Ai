@@ -2158,8 +2158,9 @@ body[data-theme="light"] .prof-avatar { background:linear-gradient(135deg, #2e2c
 /* Profile page on small screens */
 @media (max-width: 767px) {
   .prof-layout { flex-direction:column; gap:0; }
-  /* Mobile: no menus, no tabs — every section's contents stack on one page. */
+  /* Mobile: no menus, no tabs, no page names — one combined settings list. */
   .prof-nav { display:none; }
+  .prof-page-head { display:none; }
   .prof-pages { display:block; padding-bottom:12px; }
   .prof-page {
     display:block; max-height:none; opacity:1; overflow:visible;
