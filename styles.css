@@ -2190,9 +2190,19 @@ body[data-theme="light"] .prof-avatar { background:linear-gradient(135deg, #2e2c
   .mrow-title { font-size:15px; font-weight:600; color:var(--text-0); letter-spacing:-0.01em; }
   .mrow-sub { font-size:12.5px; font-weight:400; color:var(--text-2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .mrow > svg { flex-shrink:0; color:var(--text-3); }
-  /* Detail screens: one page at a time, full window. */
+  /* Detail screens: one page at a time, full window. Sections become
+     their own grouped cards — a mobile layout, not squeezed desktop rows. */
   .prof-card:not(.drilled) .prof-pages { display:none; }
   .prof-card.drilled .prof-pages { display:block; padding-bottom:12px; }
+  .prof-card.drilled .prof-page-head { padding:20px 0 14px; }
+  .prof-card.drilled .prof-page.on .prof-sec {
+    background:var(--bg-1); border:1px solid var(--border);
+    border-radius:18px; padding:4px 16px; margin-bottom:16px;
+  }
+  .prof-card.drilled .prof-page.on .prof-sec-title { padding:12px 0 4px; }
+  .prof-card.drilled .prof-page.on .pref-row + .pref-row { border-top:1px solid var(--border); }
+  .prof-card.drilled .field-save { width:100%; padding:12px 18px; }
+  .prof-card.drilled .mem-item { background:var(--bg-0); }
   .prof-page {
     display:none; max-height:none; opacity:1; overflow:visible;
     border-bottom:none; transition:none;
