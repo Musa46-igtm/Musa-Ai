@@ -638,6 +638,27 @@ function initProfileModal() {
     setMemory((($('memNotesArea') || {}).value || '').trim().slice(0, 2000));
     toast('Memories saved', 'ok');
   };
+  /* Personalization — mine past chats / forget everything learned. */
+  $('memLearnBtn').onclick = async e => {
+    const b = e.target.closest('button') || $('memLearnBtn');
+    b.disabled = true;
+    const orig = b.textContent;
+    b.textContent = 'Learning…';
+    try {
+      await learnFromPastChats((done, total) => {
+        b.textContent = done < total ? `Learning… ${done}/${total}` : 'Finishing…';
+      });
+    } catch (err) { toast('Learning failed: ' + ((err && err.message) || err), 'err'); }
+    b.disabled = false;
+    b.textContent = orig;
+    renderLearnedMemList();
+  };
+  $('memForgetAllBtn').onclick = () => {
+    if (!getAutoMem().items.length) { toast('Nothing learned yet'); return; }
+    if (!confirm('Forget everything Musa learned from your chats?')) return;
+    forgetAllAutoMemories();
+    renderLearnedMemList();
+  };
   /* Data controls — delete all chats (tombstoned so every device drops them) */
   $('dcDeleteAll').onclick = () => {
     const d = store();
@@ -4982,13 +5003,6 @@ function forgetAllAutoMemories() {
   toast('Learned memory cleared');
 }
 
-window.deleteAutoMemoryItem = function(id) {
-  const obj = getAutoMem();
-  obj.items = obj.items.filter(m => m.id !== id);
-  setAutoMem(obj);
-  toast('Forgotten');
-};
-
 window.learnFromPastChats = learnFromPastChats;
 window.forgetAllAutoMemories = forgetAllAutoMemories;
 
@@ -5388,80 +5402,8 @@ $('modalClose').onclick = closeModal;
 $('modalOverlay').onclick = e => { if (e.target === $('modalOverlay')) closeModal(); };
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('modalOverlay').style.display !== 'none') closeModal(); });
 
-/* ════════════════════════════════════════
-   MEMORY & NOTES
-   ════════════════════════════════════════ */
-$('sbMemoryBtn').onclick = () => {
-  closeSb();
-  function buildMemoryHtml() {
-    const raw = getMemory() || '';
-    const lines = raw.split('\n').map(l => l.trim()).filter(Boolean);
-    const auto = getAutoMem().items.slice().reverse();
-
-    const manualHtml = lines.length
-      ? lines.map((l, i) => {
-          const text = l.startsWith('•') ? l.slice(1).trim() : l;
-          return `<div style="display:flex;align-items:flex-start;gap:10px;padding:10px 12px;background:var(--bg-2);border-radius:var(--r-sm);margin-bottom:6px;">
-            <span style="color:var(--accent);font-size:16px;flex-shrink:0;line-height:1.4;">•</span>
-            <span style="flex:1;font-size:13.5px;line-height:1.5;color:var(--text-0);">${esc(text)}</span>
-            <button onclick="deleteMemoryItem(${i});closeModal();$('sbMemoryBtn').click();" style="flex-shrink:0;background:transparent;border:none;color:var(--text-2);cursor:pointer;padding:2px 4px;border-radius:4px;" title="Remove">
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-            </button>
-          </div>`;
-        }).join('')
-      : `<div style="font-size:12.5px;color:var(--text-3);padding:4px 2px 8px;">Nothing yet. Say "remember that…" in a chat.</div>`;
-
-    const autoHtml = auto.length
-      ? auto.map(m => `
-          <div class="mem-item">
-            <span class="mem-dot"></span>
-            <span class="mem-text">${esc(m.text)}</span>
-            <button class="mem-x" onclick="deleteAutoMemoryItem('${esc(m.id)}');closeModal();$('sbMemoryBtn').click();" title="Forget">
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-            </button>
-          </div>`).join('')
-      : `<div style="font-size:12.5px;color:var(--text-3);padding:4px 2px 8px;">Nothing learned yet. Chat normally and Musa will pick up durable facts automatically.</div>`;
-
-    return `<p style="font-size:12px;color:var(--text-2);margin-bottom:12px;">Everything here is injected into every conversation. Learned facts are forgotten automatically if you delete the chat they came from.</p>
-      <div class="mem-head">Learned automatically <span class="mem-count">${auto.length}</span></div>
-      <div style="max-height:230px;overflow-y:auto;margin-bottom:16px;">${autoHtml}</div>
-      <div style="display:flex;gap:8px;margin-bottom:16px;">
-        <button id="memLearnBtn" onclick="learnFromPastChats((done,total,found)=>{const b=document.getElementById('memLearnBtn');if(b)b.textContent=done<total?'Learning… '+done+'/'+total:'Learned '+found+' new';});" style="flex:1;background:var(--bg-3);color:var(--text-0);border:1px solid var(--border);border-radius:var(--r-md);padding:10px;font-size:13px;font-weight:600;cursor:pointer;">Learn from past chats</button>
-        <button onclick="if(confirm('Forget everything Musa learned from your chats?')){forgetAllAutoMemories();closeModal();$('sbMemoryBtn').click();}" style="background:var(--bg-3);color:var(--text-2);border:1px solid var(--border);border-radius:var(--r-md);padding:10px 14px;font-size:13px;cursor:pointer;">Forget all</button>
-      </div>
-      <div class="mem-head">You said to remember <span class="mem-count">${lines.length}</span></div>
-      <div style="max-height:200px;overflow-y:auto;">${manualHtml}</div>
-      <div style="display:flex;gap:8px;margin-top:14px;">
-        <button onclick="closeModal();" style="flex:1;background:var(--accent);color:var(--bg-0);border:none;border-radius:var(--r-md);padding:11px;font-size:14px;font-weight:600;cursor:pointer;">Done</button>
-        <button onclick="if(confirm('Clear all manual memories?')){ localStorage.removeItem(userKey('notes')); setMemory(''); toast('Memory cleared'); closeModal(); }" style="background:var(--bg-4);color:var(--text-1);border:none;border-radius:var(--r-md);padding:11px 16px;font-size:14px;cursor:pointer;">Clear manual</button>
-      </div>`;
-  }
-  openModal('Memory', buildMemoryHtml());
-};
-
-window.deleteMemoryItem = function(idx) {
-  const raw = getMemory() || '';
-  const lines = raw.split('\n').map(l => l.trim()).filter(Boolean);
-  lines.splice(idx, 1);
-  setMemory(lines.join('\n'));
-  toast('Removed from memory');
-};
-
-/* ════════════════════════════════════════
-   CUSTOM SYSTEM PROMPT
-   ════════════════════════════════════════ */
-$('sbSysPromptBtn').onclick = () => {
-  closeSb();
-  const sp = getSysPrompt() || '';
-  openModal('Custom System Prompt',
-    `<p style="font-size:13px;color:var(--text-2);margin-bottom:12px;">Override the default Musa AI system prompt. Leave blank to use the default.</p>
-    <textarea id="spArea" style="width:100%;height:200px;background:var(--bg-3);border:1px solid var(--border-md);border-radius:var(--r-md);padding:12px;color:var(--text-0);font-size:13px;font-family:var(--mono);resize:vertical;outline:none;line-height:1.6;" placeholder="You are a helpful assistant specialised in...">${esc(sp)}</textarea>
-    <div style="display:flex;gap:8px;margin-top:12px;">
-      <button onclick="const v=document.getElementById('spArea').value;setSysPrompt(v);toast('System prompt saved!','ok');closeModal();" style="flex:1;background:var(--accent);color:var(--bg-0);border:none;border-radius:var(--r-md);padding:11px;font-size:14px;font-weight:600;cursor:pointer;">Save</button>
-      <button onclick="localStorage.removeItem(userKey('sysprompt'));setSysPrompt('');toast('Reset to default');closeModal();" style="background:var(--bg-4);color:var(--text-1);border:none;border-radius:var(--r-md);padding:11px 16px;font-size:14px;cursor:pointer;">Reset</button>
-    </div>`
-  );
-};
+/* NOTE: memory + custom-instructions editing lives in
+   Settings → Personalization. The Tools menu keeps only unique tools. */
 
 /* ════════════════════════════════════════
    FONT SIZE
@@ -5490,7 +5432,7 @@ function openFontModal() {
   );
   syncProfileUI();
 }
-$('sbFontBtn').onclick = () => { closeSb(); openFontModal(); };
+
 
 /* ════════════════════════════════════════
    KEYBOARD SHORTCUTS MODAL
@@ -5652,16 +5594,7 @@ window.deleteCapsule = function(idx) {
 /* ════════════════════════════════════════
    CLEAR ALL CHATS
    ════════════════════════════════════════ */
-$('sbClearAllBtn').onclick = () => {
-  closeSb();
-  openModal('Clear All Chats',
-    `<p style="font-size:14px;color:var(--text-1);margin-bottom:20px;line-height:1.6;">This will permanently delete <strong>all conversations</strong>. This cannot be undone.</p>
-    <div style="display:flex;gap:8px;">
-      <button onclick="closeModal();" style="flex:1;background:var(--bg-4);color:var(--text-1);border:none;border-radius:var(--r-md);padding:11px;font-size:14px;cursor:pointer;">Cancel</button>
-      <button onclick="if(user){const d=store();d.deleted=(d.deleted||[]).concat(d.chats.map(c=>c.id));d.chats=[];save(d);purgeAutoMemoryForChats(d.deleted);}chatId=null;chatMsgs=[];$('chat').innerHTML='';showWelcome();renderHistory();closeModal();toast('All chats cleared');" style="flex:1;background:var(--red);color:#fff;border:none;border-radius:var(--r-md);padding:11px;font-size:14px;font-weight:600;cursor:pointer;">Delete All</button>
-    </div>`
-  );
-};
+/* NOTE: delete-all lives in Settings → Data controls → Danger zone. */
 
 /* ════════════════════════════════════════
    ON-SCREEN KEYBOARD AWARENESS
