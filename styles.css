@@ -2055,7 +2055,7 @@ body.ai-busy .reaction-tray { opacity:0 !important; pointer-events:none !importa
 .prof-back:hover { background:var(--bg-hover); }
 .prof-identity {
   display:flex; align-items:center; gap:16px; min-width:0;
-  padding:32px 0 8px;
+  padding:24px 0 6px;
 }
 .prof-avatar {
   width:64px; height:64px; flex-shrink:0; border-radius:50%;
@@ -2147,6 +2147,14 @@ body[data-theme="light"] .prof-avatar { background:linear-gradient(135deg, #2e2c
   font-size:11.5px; color:var(--text-3); line-height:1.55; padding:10px 0 2px;
 }
 
+/* Tablet — compact rail, constrained content, breathing room. */
+@media (min-width:768px) and (max-width:1100px) {
+  .prof-card { padding:0 24px 64px; }
+  .prof-hdr { margin:0 -24px; padding-left:24px; padding-right:24px; }
+  .prof-layout { gap:24px; }
+  .prof-nav { width:180px; }
+}
+
 /* Profile page on small screens */
 @media (max-width: 767px) {
   .prof-layout { flex-direction:column; gap:0; }
@@ -2159,7 +2167,11 @@ body[data-theme="light"] .prof-avatar { background:linear-gradient(135deg, #2e2c
     padding:17px 2px; cursor:pointer; text-align:left;
   }
   .prof-acc-hdr svg { flex-shrink:0; color:var(--text-3); transition:transform .35s var(--ease); }
-  .prof-acc-hdr.open svg { transform:rotate(180deg); }
+  .prof-acc-hdr.open .acc-chev { transform:rotate(180deg); }
+  .acc-id { display:flex; align-items:center; gap:11px; min-width:0; }
+  .acc-id svg { color:var(--text-2); }
+  .acc-right { display:flex; align-items:center; gap:8px; flex-shrink:0; }
+  .prof-acc-val { font-size:12.5px; font-weight:500; color:var(--text-2); white-space:nowrap; }
   .prof-page {
     display:block; animation:none; overflow:hidden;
     max-height:0; opacity:0; border-bottom:1px solid var(--border);
@@ -2204,6 +2216,26 @@ body[data-theme="light"] .prof-avatar { background:linear-gradient(135deg, #2e2c
 .prof-nav-btn:hover { background:var(--bg-hover); color:var(--text-0); }
 .prof-nav-btn:active { transform:scale(.97); }
 .prof-nav-btn.on { background:var(--accent-soft); color:var(--text-0); font-weight:600; }
+.prof-nav-btn { display:flex; align-items:center; gap:10px; }
+.prof-nav-btn svg { flex-shrink:0; color:var(--text-3); stroke-width:2.15; }
+.prof-nav-btn.on svg { color:var(--accent); }
+.prof-sec-title.danger { color:var(--red); }
+
+/* Progressive disclosure for the learned-memory list. */
+.disclose { margin-top:8px; }
+.disclose-sum {
+  display:flex; align-items:center; gap:8px; cursor:pointer; list-style:none;
+  padding:10px 0; border-radius:var(--r-sm);
+}
+.disclose-sum::-webkit-details-marker { display:none; }
+.disclose-sum .pref-hint { flex:1; }
+.disclose-sum svg { color:var(--text-3); transition:transform .3s var(--ease); flex-shrink:0; }
+.disclose[open] .disclose-sum svg { transform:rotate(180deg); }
+
+/* Visible keyboard focus — buttons, switches, rows, summaries. */
+button:focus-visible, summary:focus-visible, a:focus-visible, [role="switch"]:focus-visible {
+  outline:2px solid var(--accent); outline-offset:2px; border-radius:8px;
+}
 .prof-pages { flex:1; min-width:0; }
 .prof-page { display:none; }
 .prof-page.on { display:block; animation:obSlide .35s var(--ease) both; }
@@ -2249,7 +2281,7 @@ body[data-theme="light"] .prof-avatar { background:linear-gradient(135deg, #2e2c
    Levels: L1 titles 700 · L2 setting names 600 · L3 descriptions 400 +
    secondary color · L4 metadata small + quiet. Contrast, not bulk. */
 /* L1 — settings page titles (accordion headers serve this role on mobile). */
-.prof-page-head { padding:26px 0 2px; }
+.prof-page-head { padding:20px 0 2px; }
 .prof-page-title { font-size:21px; font-weight:700; letter-spacing:-0.02em; color:var(--text-0); }
 .prof-page-sub { font-size:13.5px; font-weight:400; color:var(--text-2); margin-top:4px; line-height:1.5; }
 @media (max-width:767px) { .prof-page-head { display:none; } }

@@ -22,7 +22,7 @@
 <script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="./styles.css?v=20260919n">
+<link rel="stylesheet" href="./styles.css?v=20260919o">
 <!-- BUMP THE ?v= NUMBER every time you change styles.css so browsers/devices
      stop serving a stale cached copy (this was why the laptop showed unstyled modals). -->
 </head>
@@ -380,14 +380,14 @@
     <div class="prof-body">
       <div class="prof-layout">
         <nav class="prof-nav" id="profNav" aria-label="Settings sections">
-          <button class="prof-nav-btn on" data-page="general">General</button>
-          <button class="prof-nav-btn" data-page="personal">Personalization</button>
-          <button class="prof-nav-btn" data-page="data">Data controls</button>
-          <button class="prof-nav-btn" data-page="account">Account</button>
+          <button class="prof-nav-btn on" data-page="general"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>General</button>
+          <button class="prof-nav-btn" data-page="personal"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 2l2.4 7.6L22 12l-7.6 2.4L12 22l-2.4-7.6L2 12l7.6-2.4z"/></svg>Personalization</button>
+          <button class="prof-nav-btn" data-page="data"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>Data controls</button>
+          <button class="prof-nav-btn" data-page="account"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>Account</button>
         </nav>
         <div class="prof-pages">
 
-          <button class="prof-acc-hdr open" data-acc="pg-general"><span>General</span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg></button>
+          <button class="prof-acc-hdr open" data-acc="pg-general"><span class="acc-id"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>General</span><span class="acc-right"><span class="prof-acc-val" id="accValGeneral"></span><svg class="acc-chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg></span></button>
           <div class="prof-page on open" id="pg-general">
             <div class="prof-page-head"><div class="prof-page-title">General</div><div class="prof-page-sub">Models, appearance, and chat basics.</div></div>
             <div class="prof-sec">
@@ -436,7 +436,7 @@
             </div>
           </div>
 
-          <button class="prof-acc-hdr" data-acc="pg-personal"><span>Personalization</span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg></button>
+          <button class="prof-acc-hdr" data-acc="pg-personal"><span class="acc-id"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 2l2.4 7.6L22 12l-7.6 2.4L12 22l-2.4-7.6L2 12l7.6-2.4z"/></svg>Personalization</span><span class="acc-right"><span class="prof-acc-val" id="accValPersonal"></span><svg class="acc-chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg></span></button>
           <div class="prof-page" id="pg-personal">
             <div class="prof-page-head"><div class="prof-page-title">Personalization</div><div class="prof-page-sub">Customize how Musa AI responds to you.</div></div>
             <div class="prof-sec">
@@ -472,12 +472,14 @@
               <div class="pref-row-h" style="margin-top:6px;"><span class="pref-label">Saved memories</span><span class="pref-hint">Things you asked Musa to remember</span></div>
               <textarea class="field-area" id="memNotesArea" rows="3" maxlength="2000" placeholder="Nothing saved yet — say “remember that…” in any chat."></textarea>
               <button class="field-save" id="memNotesSave">Save memories</button>
-              <div class="pref-row-h" style="margin-top:14px;"><span class="pref-label">Learned from chats</span><span class="pref-hint" id="memLearnedCount"></span></div>
-              <div class="mem-list" id="memLearnedList"></div>
+              <details class="disclose" id="memLearnedWrap">
+                <summary class="disclose-sum"><span class="pref-label">Learned from chats</span><span class="pref-hint" id="memLearnedCount"></span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg></summary>
+                <div class="mem-list" id="memLearnedList"></div>
+              </details>
             </div>
           </div>
 
-          <button class="prof-acc-hdr" data-acc="pg-data"><span>Data controls</span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg></button>
+          <button class="prof-acc-hdr" data-acc="pg-data"><span class="acc-id"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>Data controls</span><span class="acc-right"><span class="prof-acc-val" id="accValData"></span><svg class="acc-chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg></span></button>
           <div class="prof-page" id="pg-data">
             <div class="prof-page-head"><div class="prof-page-title">Data controls</div><div class="prof-page-sub">Manage your privacy and conversations.</div></div>
             <div class="prof-sec">
@@ -494,14 +496,18 @@
                 <div class="pref-row-h"><span class="pref-label">Export all chats</span><span class="pref-hint">Markdown of every conversation</span></div>
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--text-2)" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
               </div>
+            </div>
+            <div class="prof-sec">
+              <div class="prof-sec-title danger">Danger zone</div>
               <div class="pref-row pref-click red" id="dcDeleteAll">
                 <div class="pref-row-h"><span class="pref-label">Delete all chats</span><span class="pref-hint">Permanently remove every conversation</span></div>
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
               </div>
+              <div class="prof-note">Deleting removes every conversation on all devices. This cannot be undone.</div>
             </div>
           </div>
 
-          <button class="prof-acc-hdr" data-acc="pg-account"><span>Account</span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg></button>
+          <button class="prof-acc-hdr" data-acc="pg-account"><span class="acc-id"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>Account</span><span class="acc-right"><span class="prof-acc-val" id="accValAccount"></span><svg class="acc-chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg></span></button>
           <div class="prof-page" id="pg-account">
             <div class="prof-page-head"><div class="prof-page-title">Account</div><div class="prof-page-sub">Your profile and app info.</div></div>
             <div class="prof-sec">

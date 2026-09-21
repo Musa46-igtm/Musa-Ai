@@ -541,6 +541,7 @@ function setTempChat(on) {
   if (sw) sw.classList.toggle('on', on);
   const note = $('tempNote');
   if (note) note.classList.toggle('on', on);
+  try { syncProfileUI(); } catch {}
   closeSb();
   if (wasInChat && on) toast('Temporary chat on — nothing from here will be saved');
   if (wasInChat && !on) toast('Temporary chat finished');
@@ -596,6 +597,14 @@ function syncProfileUI() {
   const sp = $('sysPromptArea'); if (sp && document.activeElement !== sp) sp.value = getSysPrompt() || '';
   const mn = $('memNotesArea'); if (mn && document.activeElement !== mn) mn.value = getMemory() || '';
   renderLearnedMemList();
+  /* Mobile accordion value previews — config at a glance. */
+  const setVal = (id, t) => { const el = $(id); if (el) el.textContent = t; };
+  setVal('accValGeneral', selectedModel === 'gpt-4o' ? 'GPT-4o' : 'GPT-4o mini');
+  setVal('accValPersonal', (TONES[currentTone] && TONES[currentTone].label) || currentTone);
+  setVal('accValData', tempChat ? 'Temporary on' : 'History on');
+  const un2 = $('sbUname');
+  setVal('accValAccount', (un2 && un2.textContent && un2.textContent !== 'Loading…')
+    ? un2.textContent.split('@')[0] : (user || 'Guest'));
   const fv = $('profFontVal'); if (fv) fv.textContent = (typeof _fontSize === 'number' ? _fontSize : parseInt(localStorage.getItem('musa_fontsize') || '15')) + 'px';
   ringSw('swFollowups', !!getSetting('followups', true));
   ringSw('swMemory', !!getSetting('memlearning', true));
@@ -625,7 +634,13 @@ function initProfileModal() {
     if (g && g.classList.contains('open')) g.style.maxHeight = 'none';
   } catch {}
   document.addEventListener('keydown', e => {
-    if (e.key === 'Escape' && m.classList.contains('on')) closeProfile();
+    if (e.key !== 'Escape' || !m.classList.contains('on')) return;
+    /* Yield to overlays stacked above Settings. */
+    const ob = $('onboardOverlay');
+    if (ob && ob.classList.contains('on')) return;
+    const mo = $('modalOverlay');
+    if (mo && mo.style.display !== 'none' && mo.style.display !== '') return;
+    closeProfile();
   });
   $('profThemeBtn').onclick = () => { toggleTheme(); syncProfileUI(); };
   $('profFontRow').onclick = () => { closeProfile(); openFontModal(); };
@@ -674,6 +689,7 @@ function initProfileModal() {
     applyModelUI(sel);
     setSetting('model', selectedModel);
     ringSeg('profModel', 'seg-btn', data => data.dataset.model, selectedModel);
+    try { syncProfileUI(); } catch {}
     toast(sel === 'gpt-4o' ? 'GPT-4o — smarter, richer replies' : 'GPT-4o mini — fast and light');
   });
   /* Mode */
