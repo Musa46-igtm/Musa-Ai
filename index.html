@@ -22,7 +22,7 @@
 <script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="./styles.css?v=20260919v">
+<link rel="stylesheet" href="./styles.css?v=20260919w">
 <!-- BUMP THE ?v= NUMBER every time you change styles.css so browsers/devices
      stop serving a stale cached copy (this was why the laptop showed unstyled modals). -->
 </head>
@@ -394,12 +394,15 @@
             <div class="prof-sec">
               <div class="prof-sec-title">Appearance</div>
               <div class="pref-row">
-                <div class="pref-row-h"><span class="pref-label">Theme</span><span class="pref-hint">System follows your device</span></div>
-                <div class="seg" id="profTheme">
-                  <button class="seg-btn" data-theme="system">System</button>
-                  <button class="seg-btn" data-theme="dark">Dark</button>
-                  <button class="seg-btn" data-theme="light">Light</button>
+                <div class="pref-row-h"><span class="pref-label">Density</span><span class="pref-hint">Comfortable or compact spacing</span></div>
+                <div class="seg" id="profDensity">
+                  <button class="seg-btn" data-density="comfortable">Comfortable</button>
+                  <button class="seg-btn" data-density="compact">Compact</button>
                 </div>
+              </div>
+              <div class="pref-row">
+                <div class="pref-row-h"><span class="pref-label">Reduce motion</span><span class="pref-hint">Minimize animations site-wide</span></div>
+                <button class="sw" id="swMotion" role="switch" aria-label="Reduce motion"></button>
               </div>
               <div class="pref-row pref-click" id="profFontRow">
                 <div class="pref-row-h"><span class="pref-label">Font size</span><span class="pref-hint" id="profFontVal">15px</span></div>
@@ -416,23 +419,32 @@
                 <div class="pref-row-h"><span class="pref-label">Auto-title chats</span><span class="pref-hint">Automatically name new conversations</span></div>
                 <button class="sw" id="swAutotitle" role="switch" aria-label="Auto-title chats"></button>
               </div>
+              <div class="pref-row">
+                <div class="pref-row-h"><span class="pref-label">Warn about unsent text</span><span class="pref-hint">Ask before leaving with a draft</span></div>
+                <button class="sw" id="swDraftWarn" role="switch" aria-label="Warn about unsent text"></button>
+              </div>
+            </div>
+            <div class="prof-sec">
+              <div class="prof-sec-title">Voice</div>
+              <div class="pref-row">
+                <div class="pref-row-h"><span class="pref-label">Read replies aloud</span><span class="pref-hint">Speak each reply when it finishes</span></div>
+                <button class="sw" id="swAutospeak" role="switch" aria-label="Read replies aloud"></button>
+              </div>
+              <div class="pref-row">
+                <div class="pref-row-h"><span class="pref-label">Voice</span><span class="pref-hint">Speech voice for read-aloud</span></div>
+                <select class="field-select" id="voiceSelect" aria-label="Speech voice"></select>
+              </div>
+              <div class="pref-row">
+                <div class="pref-row-h"><span class="pref-label">Speaking rate</span><span class="pref-hint" id="voiceRateVal">1.0×</span></div>
+                <input type="range" class="field-range" id="voiceRate" min="0.5" max="1.5" step="0.1" value="1" aria-label="Speaking rate">
+              </div>
             </div>
           </div>
 
           <div class="prof-page" id="pg-personal">
             <div class="prof-page-head"><div class="prof-page-title">Personalization</div><div class="prof-page-sub">Customize how Musa AI responds to you.</div></div>
             <div class="prof-sec">
-              <div class="prof-sec-title">Personality</div>
-              <div class="pref-row">
-                <div class="pref-row-h"><span class="pref-label">Response tone</span><span class="pref-hint">Personality of replies</span></div>
-                <div class="tone-grid" id="profTone">
-                  <button class="tone-btn" data-tone="default"><span class="t-dot" style="background:var(--tone-default)"></span>Default</button>
-                  <button class="tone-btn" data-tone="creative"><span class="t-dot" style="background:var(--tone-creative)"></span>Creative</button>
-                  <button class="tone-btn" data-tone="concise"><span class="t-dot" style="background:var(--tone-concise)"></span>Concise</button>
-                  <button class="tone-btn" data-tone="brutal"><span class="t-dot" style="background:var(--tone-brutal)"></span>Brutally Honest</button>
-                  <button class="tone-btn" data-tone="playful"><span class="t-dot" style="background:var(--tone-playful)"></span>Playful</button>
-                </div>
-              </div>
+              <div class="prof-sec-title">About you</div>
               <div class="pref-row">
                 <div class="pref-row-h"><span class="pref-label">What should Musa call you?</span><span class="pref-hint">Your name, used sparingly in replies</span></div>
                 <input class="field-input" id="profNick" type="text" maxlength="40" placeholder="Your name" autocomplete="off">
@@ -467,14 +479,6 @@
 
           <div class="prof-page" id="pg-data">
             <div class="prof-page-head"><div class="prof-page-title">Data controls</div><div class="prof-page-sub">Manage your privacy and conversations.</div></div>
-            <div class="prof-sec">
-              <div class="prof-sec-title">Privacy</div>
-              <div class="pref-row">
-                <div class="pref-row-h"><span class="pref-label">Temporary mode</span><span class="pref-hint">Conversations are never saved</span></div>
-                <button class="sw" id="swTemp" role="switch" aria-label="Temporary mode"></button>
-              </div>
-              <div class="prof-note" id="tempNote">On: this conversation stays private — no Recent entry, no cloud sync, nothing written to disk.</div>
-            </div>
             <div class="prof-sec">
               <div class="prof-sec-title">Your data</div>
               <div class="pref-row pref-click" id="profExportAll">
@@ -530,7 +534,7 @@
   </div>
 </div>
 
-<script src="./main.js?v=20260919v"></script>
+<script src="./main.js?v=20260919w"></script>
 <script>
 /* Register the service worker so Musa AI can be installed as an app.
    Skipped on file:// where service workers are unavailable. */

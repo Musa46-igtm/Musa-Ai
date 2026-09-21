@@ -2093,16 +2093,7 @@ body[data-theme="light"] .prof-avatar { background:linear-gradient(135deg, #2e2c
 .seg-btn:hover { color:var(--text-0); }
 .seg-btn.on { background:var(--bg-1); color:var(--text-0); box-shadow:0 1px 4px rgba(0,0,0,0.35), inset 0 0 0 1px var(--border-md); }
 
-/* Tone picker */
-.tone-grid { display:flex; flex-wrap:wrap; gap:6px; justify-content:flex-end; }
-.tone-btn {
-  display:inline-flex; align-items:center; gap:7px; cursor:pointer;
-  background:var(--bg-2); border:1px solid var(--border); color:var(--text-1);
-  border-radius:99px; padding:5px 11px; font-size:12.5px; font-weight:500;
-  transition:background var(--dur), border-color var(--dur), color var(--dur);
-}
-.tone-btn:hover { border-color:var(--border-md); color:var(--text-0); }
-.tone-btn.on { border-color:var(--accent); color:var(--text-0); background:var(--accent-soft); }
+/* Tone dots (composer tone menu). */
 .t-dot { width:8px; height:8px; border-radius:50%; flex-shrink:0; }
 
 /* Switch (toggle) */
@@ -2184,7 +2175,27 @@ button:focus-visible, summary:focus-visible, a:focus-visible, [role="switch"]:fo
   outline:none; transition:border-color var(--dur), box-shadow var(--dur);
 }
 .field-area { max-width:none; resize:vertical; min-height:76px; line-height:1.55; font-family:var(--font); }
-.field-input:focus, .field-area:focus { border-color:var(--accent); box-shadow:0 0 0 3px var(--accent-soft); }
+.field-input:focus, .field-area:focus, .field-select:focus { border-color:var(--accent); box-shadow:0 0 0 3px var(--accent-soft); }
+.field-select {
+  max-width:220px; background:var(--bg-2); border:1px solid var(--border-md);
+  border-radius:var(--r-md); padding:9px 10px; color:var(--text-0); font-size:13px;
+  outline:none; cursor:pointer; transition:border-color var(--dur), box-shadow var(--dur);
+}
+.field-select option { background:var(--bg-2); color:var(--text-0); }
+.field-range { width:160px; flex-shrink:0; accent-color:var(--accent); cursor:pointer; }
+
+/* Compact density — tighter rhythm, same hierarchy. */
+body.compact .msg { padding-top:2px; padding-bottom:2px; }
+body.compact .msg-inner { gap:10px; }
+body.compact .input-box { padding:8px 12px; }
+body.compact .sb-item { padding-top:7px; padding-bottom:7px; }
+body.compact .pref-row { padding-top:9px; padding-bottom:9px; }
+body.compact .prof-sec { padding-top:18px; }
+
+/* In-app reduced motion — hard stop on all animation. */
+body.reduce-motion *, body.reduce-motion *::before, body.reduce-motion *::after {
+  animation:none !important; transition:none !important; scroll-behavior:auto !important;
+}
 .field-input::placeholder, .field-area::placeholder { color:var(--text-3); }
 .field-save {
   margin-top:10px; background:var(--bg-3); border:1px solid var(--border-md); color:var(--text-0);
@@ -2281,8 +2292,7 @@ body { transition:background-color .45s var(--ease), color .45s var(--ease); }
 .prof-back:active { transform:scale(.98); }
 .seg-btn { transition:background var(--dur), color var(--dur), box-shadow var(--dur), transform .16s var(--ease); }
 .seg-btn:active { transform:scale(.97); }
-.tone-btn { transition:background var(--dur), border-color var(--dur), color var(--dur), transform .16s var(--ease); }
-.tone-btn:active { transform:scale(.97); }
+
 .sb-new:active { transform:translateY(0) scale(.98); }
 .w-chip:active { transform:translateY(0) scale(.98); }
 
@@ -2392,9 +2402,11 @@ body { transition:background-color .45s var(--ease), color .45s var(--ease); }
   .mem-item { background:var(--bg-0); }
   /* Stack label above wide controls so nothing squeezes on narrow screens.
      Switch rows stay inline; only segmented / tone / input rows stack. */
-  .pref-row:has(.seg), .pref-row:has(.tone-grid), .pref-row:has(.field-input) {
+  .pref-row:has(.seg), .pref-row:has(.tone-grid), .pref-row:has(.field-input),
+  .pref-row:has(.field-select), .pref-row:has(.field-range) {
     flex-direction:column; align-items:stretch; gap:10px;
   }
+  .field-select, .field-range { max-width:none; width:100%; }
   .seg { max-width:100%; overflow-x:auto; scrollbar-width:none; }
   .seg::-webkit-scrollbar { display:none; }
   .seg-btn { flex-shrink:0; }

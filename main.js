@@ -575,10 +575,15 @@ function syncProfileUI() {
   if (av) av.textContent = (display.trim()[0] || 'U').toUpperCase();
   ringSeg('profModel', 'seg-btn', data => data.dataset.model, selectedModel);
   ringSeg('profMode', 'seg-btn', data => data.dataset.mode, currentMode);
-  ringSeg('profTone', 'tone-btn', data => data.dataset.tone, currentTone);
-  let themeChoice = 'dark';
-  try { themeChoice = storedThemeChoice(); } catch {}
-  ringSeg('profTheme', 'seg-btn', data => data.dataset.theme, themeChoice);
+  ringSeg('profDensity', 'seg-btn', data => data.dataset.density, getSetting('density', 'comfortable'));
+  ringSw('swMotion', !!getSetting('reducemotion', false));
+  ringSw('swDraftWarn', !!getSetting('draftwarn', true));
+  ringSw('swAutospeak', !!getSetting('autospeak', false));
+  fillVoiceSelect();
+  const rate = $('voiceRate'), rateVal = $('voiceRateVal');
+  const rv = parseFloat(getSetting('voiceRate', 1)) || 1;
+  if (rate && document.activeElement !== rate) rate.value = rv;
+  if (rateVal) rateVal.textContent = rv.toFixed(1) + '×';
   const nick = $('profNick'); if (nick && document.activeElement !== nick) nick.value = getSetting('nickname', '') || '';
   const sp = $('sysPromptArea'); if (sp && document.activeElement !== sp) sp.value = getSysPrompt() || '';
   const mn = $('memNotesArea'); if (mn && document.activeElement !== mn) mn.value = getMemory() || '';
@@ -588,7 +593,6 @@ function syncProfileUI() {
   ringSw('swFollowups', !!getSetting('followups', true));
   ringSw('swMemory', !!getSetting('memlearning', true));
   ringSw('swAutotitle', !!getSetting('autotitle', true));
-  ringSw('swTemp', tempChat);
 }
 /* Highlight the currently-active choice inside a segmented control. */
 function ringSeg(containerId, btnClass, getVal, activeVal) {
@@ -686,22 +690,8 @@ function initProfileModal() {
     const b = e.target.closest('.seg-btn'); if (!b) return;
     setMode(b.dataset.mode); syncProfileUI();
   });
-  /* Tone */
-  $('profTone').addEventListener('click', e => {
-    const b = e.target.closest('.tone-btn'); if (!b) return;
-    const t = b.dataset.tone; if (!t || t === currentTone) return;
-    currentTone = t;
-    setSetting('tone', t);
-    syncProfileUI();
-    toast('Tone: ' + ((TONES[t] && TONES[t].label) || t));
-    closeProfile();
-  });
-  /* Theme — applies instantly, stays on the page */
-  $('profTheme').addEventListener('click', e => {
-    const b = e.target.closest('.seg-btn'); if (!b) return;
-    const want = b.dataset.theme; if (!want || want === storedThemeChoice()) return;
-    setThemeChoice(want);
-  });
+  /* NOTE: tone lives in the composer menu, theme on the header button,
+     temp chat on its header button — none of them need a settings row. */
   /* Switches */
   $('swFollowups').onclick = () => {
     const v = !getSetting('followups', true);
@@ -722,7 +712,46 @@ function initProfileModal() {
     toast(v ? 'Background memory on' : 'Background memory off');
     if (!v) { try { window.clearPendingLearnFns && clearPendingLearnFns(); } catch {} }
   };
-  $('swTemp').onclick = () => { setTempChat(!tempChat); };
+  /* Density */
+  $('profDensity').addEventListener('click', e => {
+    const b = e.target.closest('.seg-btn'); if (!b) return;
+    const want = b.dataset.density; if (!want) return;
+    setSetting('density', want);
+    document.body.classList.toggle('compact', want === 'compact');
+    ringSeg('profDensity', 'seg-btn', data => data.dataset.density, want);
+    toast(want === 'compact' ? 'Compact density' : 'Comfortable density');
+  });
+  /* Reduce motion */
+  $('swMotion').onclick = () => {
+    const v = !getSetting('reducemotion', false);
+    setSetting('reducemotion', v);
+    document.body.classList.toggle('reduce-motion', v);
+    ringSw('swMotion', v);
+    toast(v ? 'Motion reduced' : 'Full motion');
+  };
+  /* Draft guard */
+  $('swDraftWarn').onclick = () => {
+    const v = !getSetting('draftwarn', true);
+    setSetting('draftwarn', v);
+    ringSw('swDraftWarn', v);
+    toast(v ? 'Unsent-draft warning on' : 'Unsent-draft warning off');
+  };
+  /* Voice */
+  $('swAutospeak').onclick = () => {
+    const v = !getSetting('autospeak', false);
+    setSetting('autospeak', v);
+    ringSw('swAutospeak', v);
+    toast(v ? 'Replies will be read aloud' : 'Read-aloud off');
+  };
+  $('voiceSelect').onchange = e => {
+    setSetting('voiceURI', e.target.value || '');
+    toast('Voice updated', 'ok');
+  };
+  $('voiceRate').oninput = e => {
+    const v = parseFloat(e.target.value) || 1;
+    setSetting('voiceRate', v);
+    const lbl = $('voiceRateVal'); if (lbl) lbl.textContent = v.toFixed(1) + '×';
+  };
   $('tempBannerEndBtn').onclick = () => { setTempChat(false); };
   $('tempChatBtn').onclick = () => { setTempChat(!tempChat); };
 }
@@ -1169,6 +1198,10 @@ function setCapsules(v) { setSetting('capsules', v); }
    ════════════════════════════════════════ */
 async function boot() {
   document.body.setAttribute('data-theme', effectiveTheme(storedThemeChoice()));
+  try {
+    document.body.classList.toggle('compact', getSetting('density', 'comfortable') === 'compact');
+    document.body.classList.toggle('reduce-motion', !!getSetting('reducemotion', false));
+  } catch {}
 
   /* Always verify the live Puter session — never trust the cache alone.
      The cache is only used to match the correct per-user data store AFTER
@@ -1632,6 +1665,11 @@ async function callAI(userMsg, imgDataUrl, isRegen = false) {
     const ts = new Date().toISOString();
     chatMsgs.push({ role: 'ai', text, tone, ts, model: selectedModel });
     renderMsg(text, 'ai', animate, null, tone, aiIdx, false, ts, selectedModel);
+    /* Read-aloud: finished natural replies only — never stopped runs,
+       errors, or generated documents. */
+    if (!abortRequested && !parsed) {
+      try { if (getSetting('autospeak', false)) speakText(text); } catch {}
+    }
     applyCode($('chat').querySelector('.msg.ai:last-child .msg-prose'));
     addFollowups(effText).catch(() => {});
     trackUsage(userMsg.length, text.length);
@@ -3617,7 +3655,28 @@ function initVoices() {
   if (window.speechSynthesis) window.speechSynthesis.getVoices();
 }
 initVoices();
-if (window.speechSynthesis) window.speechSynthesis.onvoiceschanged = initVoices;
+if (window.speechSynthesis) window.speechSynthesis.onvoiceschanged = () => { initVoices(); try { fillVoiceSelect(); } catch {} };
+/* Settings → Voice picker. Rebuilt on sync so it never goes stale. */
+function fillVoiceSelect() {
+  const sel = $('voiceSelect');
+  if (!sel || !window.speechSynthesis) return;
+  if (document.activeElement === sel) return;
+  const voices = window.speechSynthesis.getVoices();
+  if (!voices.length) return;
+  const cur = getSetting('voiceURI', '');
+  sel.innerHTML = '';
+  const sorted = [...voices].sort((a, b) => {
+    const ae = a.lang.startsWith('en') ? 0 : 1, be = b.lang.startsWith('en') ? 0 : 1;
+    return ae - be || a.name.localeCompare(b.name);
+  });
+  sorted.forEach(v => {
+    const o = document.createElement('option');
+    o.value = v.voiceURI;
+    o.textContent = `${v.name} (${v.lang})`;
+    if (v.voiceURI === cur) o.selected = true;
+    sel.appendChild(o);
+  });
+}
 
 function speakText(text) {
   if (!window.speechSynthesis) { toast('Speech not supported', 'err'); return; }
@@ -3628,9 +3687,14 @@ function speakText(text) {
   const stopBtn = $('stopVoiceBtn');
   if (stopBtn) stopBtn.style.display = 'flex';
   const utterance = new SpeechSynthesisUtterance(clean);
-  utterance.lang = 'en-US'; utterance.rate = 1.0; utterance.pitch = 1.0; utterance.volume = 1.0;
+  utterance.lang = 'en-US';
+  utterance.rate = parseFloat(getSetting('voiceRate', 1)) || 1;
+  utterance.pitch = 1.0; utterance.volume = 1.0;
   const voices = window.speechSynthesis.getVoices();
-  const voice = voices.find(v => v.lang === 'en-US') || voices.find(v => v.lang.startsWith('en')) || voices[0];
+  const wantURI = getSetting('voiceURI', '');
+  const voice = voices.find(v => v.voiceURI === wantURI)
+    || voices.find(v => v.lang === 'en-US')
+    || voices.find(v => v.lang.startsWith('en')) || voices[0];
   if (voice) utterance.voice = voice;
   utterance.onstart = () => { isSpeaking = true; };
   utterance.onend = utterance.onerror = () => { isSpeaking = false; if (stopBtn) stopBtn.style.display = 'none'; };
@@ -4598,6 +4662,15 @@ function handleSendTrigger(e) {
 }
 $('sendBtn').addEventListener('pointerup', handleSendTrigger);
 $('sendBtn').addEventListener('click', handleSendTrigger);
+/* Draft guard: warn before leaving the page with unsent composer text. */
+window.addEventListener('beforeunload', e => {
+  let has = false;
+  try {
+    if (!getSetting('draftwarn', true) || busy) return;
+    has = (!!($('inp') && $('inp').value.trim()) || (typeof attachments !== 'undefined' && attachments.length > 0));
+  } catch { return; }
+  if (has) { e.preventDefault(); e.returnValue = ''; }
+});
 setTimeout(() => updateSendBtn(), 50);
 
 /* ════════════════════════════════════════
