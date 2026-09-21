@@ -547,35 +547,46 @@ function setTempChat(on) {
   if (wasInChat && !on) toast('Temporary chat finished');
 }
 
+function profMenuLabel(t) {
+  const card = $('profCard'); if (!card) return;
+  const lbl = card.querySelector('#profClose span'); if (lbl) lbl.textContent = t;
+}
+/* Header back: on a mobile detail screen it returns to the grouped menu,
+   otherwise it closes Settings. */
+function profBack() {
+  const card = $('profCard');
+  if (card && card.classList.contains('drilled')) {
+    card.classList.remove('drilled');
+    profMenuLabel('Settings');
+    const m = $('profileModal'); if (m) m.scrollTop = 0;
+  } else closeProfile();
+}
+/* Desktop rail and mobile menu rows share one page-switcher. On mobile the
+   section opens as a full-window detail screen (drill-down). */
+function openSettingsPage(key, label) {
+  const pnav = $('profNav');
+  if (pnav) pnav.querySelectorAll('.prof-nav-btn').forEach(x => x.classList.toggle('on', x.dataset.page === key));
+  document.querySelectorAll('.prof-page').forEach(p => p.classList.toggle('on', p.id === 'pg-' + key));
+  try {
+    if (window.matchMedia('(max-width: 767px)').matches) {
+      const card = $('profCard');
+      if (card) card.classList.add('drilled');
+      if (label) profMenuLabel(label);
+    }
+  } catch {}
+  const m2 = $('profileModal'); if (m2) m2.scrollTop = 0;
+}
 function openProfile() {
   const m = $('profileModal'); if (!m) return;
   syncProfileUI();
+  const card = $('profCard');
+  if (card) card.classList.remove('drilled');
+  profMenuLabel('Settings');
   m.classList.add('on');
   m.scrollTop = 0;
   try { document.body.style.overflow = 'hidden'; } catch {}
 }
-/* Mobile accordion: expand/collapse a settings section in place.
-   Single-open — expanding one closes the others. Height is measured so
-   the motion is exact, then released to 'none' for natural reflow. */
-function toggleAcc(id) {
-  const pg = $(id); if (!pg) return;
-  const hdr = document.querySelector('.prof-acc-hdr[data-acc="' + id + '"]');
-  const willOpen = !pg.classList.contains('open');
-  if (willOpen) document.querySelectorAll('.prof-page.open').forEach(o => {
-    if (o.id !== id) toggleAcc(o.id);
-  });
-  pg.classList.toggle('open', willOpen);
-  if (hdr) hdr.classList.toggle('open', willOpen);
-  if (willOpen) {
-    pg.style.maxHeight = pg.scrollHeight + 'px';
-    setTimeout(() => { if (pg.classList.contains('open')) pg.style.maxHeight = 'none'; }, 420);
-  } else {
-    pg.style.maxHeight = pg.scrollHeight + 'px';
-    void pg.offsetHeight;
-    pg.style.maxHeight = '0px';
-    setTimeout(() => { if (!pg.classList.contains('open')) pg.style.maxHeight = ''; }, 420);
-  }
-}
+
 function closeProfile() {
   const m = $('profileModal'); if (m) m.classList.remove('on');
   try { document.body.style.overflow = ''; } catch {}
@@ -597,13 +608,13 @@ function syncProfileUI() {
   const sp = $('sysPromptArea'); if (sp && document.activeElement !== sp) sp.value = getSysPrompt() || '';
   const mn = $('memNotesArea'); if (mn && document.activeElement !== mn) mn.value = getMemory() || '';
   renderLearnedMemList();
-  /* Mobile accordion value previews — config at a glance. */
+  /* Mobile menu subtitles — config at a glance. */
   const setVal = (id, t) => { const el = $(id); if (el) el.textContent = t; };
-  setVal('accValGeneral', selectedModel === 'gpt-4o' ? 'GPT-4o' : 'GPT-4o mini');
-  setVal('accValPersonal', (TONES[currentTone] && TONES[currentTone].label) || currentTone);
-  setVal('accValData', tempChat ? 'Temporary on' : 'History on');
+  setVal('mSubGeneral', selectedModel === 'gpt-4o' ? 'GPT-4o' : 'GPT-4o mini');
+  setVal('mSubPersonal', (TONES[currentTone] && TONES[currentTone].label) || currentTone);
+  setVal('mSubData', tempChat ? 'Temporary on' : 'History on');
   const un2 = $('sbUname');
-  setVal('accValAccount', (un2 && un2.textContent && un2.textContent !== 'Loading…')
+  setVal('mSubAccount', (un2 && un2.textContent && un2.textContent !== 'Loading…')
     ? un2.textContent.split('@')[0] : (user || 'Guest'));
   const fv = $('profFontVal'); if (fv) fv.textContent = (typeof _fontSize === 'number' ? _fontSize : parseInt(localStorage.getItem('musa_fontsize') || '15')) + 'px';
   ringSw('swFollowups', !!getSetting('followups', true));
@@ -623,16 +634,11 @@ function ringSw(id, on) {
 }
 function initProfileModal() {
   const m = $('profileModal'); if (!m) return;
-  $('profClose').onclick = closeProfile;
-  /* Accordion headers (visible on mobile only). */
-  document.querySelectorAll('.prof-acc-hdr').forEach(h => {
-    h.onclick = () => toggleAcc(h.dataset.acc);
+  $('profClose').onclick = profBack;
+  /* Mobile grouped-menu rows drill into the same pages as the rail. */
+  document.querySelectorAll('.mrow[data-page]').forEach(r => {
+    r.onclick = () => openSettingsPage(r.dataset.page, r.querySelector('.mrow-title').textContent.trim());
   });
-  /* General starts expanded on mobile. */
-  try {
-    const g = $('pg-general');
-    if (g && g.classList.contains('open')) g.style.maxHeight = 'none';
-  } catch {}
   document.addEventListener('keydown', e => {
     if (e.key !== 'Escape' || !m.classList.contains('on')) return;
     /* Yield to overlays stacked above Settings. */
@@ -649,9 +655,7 @@ function initProfileModal() {
   const pnav = $('profNav');
   if (pnav) pnav.addEventListener('click', e => {
     const b = e.target.closest('.prof-nav-btn'); if (!b) return;
-    pnav.querySelectorAll('.prof-nav-btn').forEach(x => x.classList.toggle('on', x === b));
-    document.querySelectorAll('.prof-page').forEach(p => p.classList.toggle('on', p.id === 'pg-' + b.dataset.page));
-    const m2 = $('profileModal'); if (m2) m2.scrollTop = 0;
+    openSettingsPage(b.dataset.page, b.textContent.trim());
   });
   /* Personalization — nickname */
   $('profNick').onchange = e => {

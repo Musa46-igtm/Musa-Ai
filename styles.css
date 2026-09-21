@@ -2158,25 +2158,41 @@ body[data-theme="light"] .prof-avatar { background:linear-gradient(135deg, #2e2c
 /* Profile page on small screens */
 @media (max-width: 767px) {
   .prof-layout { flex-direction:column; gap:0; }
-  /* Mobile tabs (Option A): horizontal scrollable pills under the header;
-     the selected page renders directly below and fills the screen. */
-  .prof-nav {
-    position:static; width:auto; flex-direction:row; align-items:center;
-    margin:0 -18px; padding:12px 18px; gap:8px;
-    overflow-x:auto; scrollbar-width:none; display:flex;
+  /* Mobile grouped-card menu (drill-down entry). Desktop rail hidden. */
+  .prof-nav { display:none; }
+  #profMenu { display:block; padding:6px 0 24px; }
+  .prof-card.drilled #profMenu { display:none; }
+  .mgroup { margin-bottom:22px; }
+  .mgroup-h {
+    font-size:12px; font-weight:700; letter-spacing:.08em; text-transform:uppercase;
+    color:var(--text-3); padding:0 4px 8px;
   }
-  .prof-nav::-webkit-scrollbar { display:none; }
-  .prof-nav-btn {
-    flex-shrink:0; white-space:nowrap; min-height:44px;
-    display:inline-flex; align-items:center; gap:8px;
-    padding:10px 16px; font-size:13.5px; font-weight:600;
-    border:1px solid var(--border-md); border-radius:99px;
-    background:var(--bg-1); color:var(--text-2);
+  .mcard {
+    background:var(--bg-1); border:1px solid var(--border);
+    border-radius:18px; overflow:hidden;
   }
-  .prof-nav-btn svg { color:var(--text-3); }
-  .prof-nav-btn.on { background:var(--accent-soft); border-color:var(--accent); color:var(--text-0); }
-  .prof-nav-btn.on svg { color:var(--accent); }
-  .prof-acc-hdr { display:none; }
+  .mrow {
+    display:flex; align-items:center; gap:13px; width:100%;
+    background:transparent; border:none; cursor:pointer; text-align:left;
+    padding:14px 16px 14px 14px; min-height:60px;
+    transition:background var(--dur), transform .16s var(--ease);
+  }
+  .mrow + .mrow { border-top:1px solid var(--border); }
+  .mrow:hover { background:var(--bg-hover); }
+  .mrow:active { transform:scale(.99); }
+  .mrow-icon {
+    width:32px; height:32px; flex-shrink:0; border-radius:10px;
+    background:var(--bg-3); color:var(--text-1);
+    display:flex; align-items:center; justify-content:center;
+  }
+  .mrow-icon svg { stroke-width:2.15; }
+  .mrow-tx { flex:1; min-width:0; display:flex; flex-direction:column; gap:2px; }
+  .mrow-title { font-size:15px; font-weight:600; color:var(--text-0); letter-spacing:-0.01em; }
+  .mrow-sub { font-size:12.5px; font-weight:400; color:var(--text-2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .mrow > svg { flex-shrink:0; color:var(--text-3); }
+  /* Detail screens: one page at a time, full window. */
+  .prof-card:not(.drilled) .prof-pages { display:none; }
+  .prof-card.drilled .prof-pages { display:block; padding-bottom:12px; }
   .prof-page {
     display:none; max-height:none; opacity:1; overflow:visible;
     border-bottom:none; transition:none;
@@ -2185,7 +2201,6 @@ body[data-theme="light"] .prof-avatar { background:linear-gradient(135deg, #2e2c
     display:block; max-height:none !important; opacity:1 !important;
     animation:pageRise .35s var(--ease) both;
   }
-  .prof-pages { padding-bottom:12px; }
   /* Stack label above wide controls so nothing squeezes on narrow screens.
      Switch rows stay inline; only segmented / tone / input rows stack. */
   .pref-row:has(.seg), .pref-row:has(.tone-grid), .pref-row:has(.field-input) {
@@ -2244,10 +2259,10 @@ button:focus-visible, summary:focus-visible, a:focus-visible, [role="switch"]:fo
   outline:2px solid var(--accent); outline-offset:2px; border-radius:8px;
 }
 .prof-pages { flex:1; min-width:0; }
+/* Mobile grouped menu — hidden on desktop. */
+#profMenu { display:none; }
 .prof-page { display:none; }
 .prof-page.on { display:block; animation:obSlide .35s var(--ease) both; }
-/* Accordion headers live only on mobile (inside the media query). */
-.prof-acc-hdr { display:none; }
 
 /* Settings form fields */
 .field-input, .field-area {
@@ -2291,7 +2306,6 @@ button:focus-visible, summary:focus-visible, a:focus-visible, [role="switch"]:fo
 .prof-page-head { padding:20px 0 2px; }
 .prof-page-title { font-size:21px; font-weight:700; letter-spacing:-0.02em; color:var(--text-0); }
 .prof-page-sub { font-size:13.5px; font-weight:400; color:var(--text-2); margin-top:4px; line-height:1.5; }
-@media (max-width:767px) { .prof-page-head { display:none; } }
 
 /* L2 — setting names carry distinctly more weight than their hints. */
 .pref-label { font-weight:600; }
@@ -2326,7 +2340,7 @@ button:focus-visible, summary:focus-visible, a:focus-visible, [role="switch"]:fo
 .hdr-btn svg { stroke-width:2.15; }
 .in-btn svg { stroke-width:2.15; }
 .pref-click svg { stroke-width:2.15; }
-.prof-acc-hdr svg { stroke-width:2.25; }
+.mrow-icon svg, .mrow > svg { stroke-width:2.15; }
 .sb-item-icon svg { stroke-width:2.3; }
 
 /* ══════════ GLOBAL MOTION SYSTEM — smooth transitions site-wide ══════════ */
