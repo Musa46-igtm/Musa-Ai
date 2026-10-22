@@ -5,6 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="robots" content="noindex, nofollow, noarchive, nosnippet">
 <title>Musa AI</title>
+<meta name="description" content="Musa AI is a fast, private AI assistant for writing, research, images and code — with memory that syncs across your devices.">
+<meta property="og:title" content="Musa AI">
+<meta property="og:description" content="One assistant for writing, research, images and code — with memory that follows you across every device.">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 44 44'><path d='M22 2L38.17 11.5L38.17 30.5L22 40L5.83 30.5L5.83 11.5Z' fill='%236366f1'/><path d='M14 29L14 17L22 25.5L30 17L30 29' stroke='white' stroke-width='3' fill='none' stroke-linecap='round' stroke-linejoin='round'/></svg>">
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" href="./apple-touch-icon.png">
@@ -22,7 +27,7 @@
 <script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="./styles.css?v=20260919w">
+<link rel="stylesheet" href="./styles.css?v=20261021a">
 <!-- BUMP THE ?v= NUMBER every time you change styles.css so browsers/devices
      stop serving a stale cached copy (this was why the laptop showed unstyled modals). -->
 </head>
@@ -33,18 +38,34 @@
 
 <!-- AUTH SCREEN -->
 <div id="authScreen">
-  <div class="auth-card">
-    <div class="auth-logo">
-      <svg viewBox="0 0 44 44"><path d="M22 2L38.17 11.5L38.17 30.5L22 40L5.83 30.5L5.83 11.5Z"/><path d="M14 29L14 17L22 25.5L30 17L30 29" stroke="var(--bg-0)" stroke-width="3" fill="none"/></svg>
+  <div class="auth-glow" aria-hidden="true"></div>
+  <main class="auth-card" role="main">
+    <div class="auth-brand">
+      <div class="auth-logo brand-mark">
+        <svg viewBox="0 0 44 44"><path d="M22 2L38.17 11.5L38.17 30.5L22 40L5.83 30.5L5.83 11.5Z"/><path d="M14 29L14 17L22 25.5L30 17L30 29" stroke-width="3" fill="none"/></svg>
+      </div>
+      <span class="auth-wordmark">Musa&nbsp;AI</span>
     </div>
-    <h1 class="auth-h">Welcome back</h1>
-    <p class="auth-sub">Sign in to continue with Musa AI</p>
-    <button class="auth-google" id="googleBtn">
-      <svg width="18" height="18" viewBox="0 0 18 18"><path d="M17.64 9.2c0-.637-.057-1.251-.164-1.84H9v3.481h4.844c-.209 1.125-.843 2.078-1.796 2.717v2.258h2.908c1.702-1.567 2.684-3.875 2.684-6.615z" fill="#4285F4"/><path d="M9 18c2.43 0 4.467-.806 5.956-2.18l-2.908-2.259c-.806.54-1.837.86-3.048.86-2.344 0-4.328-1.584-5.036-3.711H.957v2.332A8.997 8.997 0 0 0 9 18z" fill="#34A853"/><path d="M3.964 10.71A5.41 5.41 0 0 1 3.682 9c0-.593.102-1.17.282-1.71V4.958H.957A8.996 8.996 0 0 0 0 9c0 1.452.348 2.827.957 4.042l3.007-2.332z" fill="#FBBC05"/><path d="M9 3.58c1.321 0 2.508.454 3.44 1.345l2.582-2.58C13.463.891 11.426 0 9 0A8.997 8.997 0 0 0 .957 4.958L3.964 7.29C4.672 5.163 6.656 3.58 9 3.58z" fill="#EA4335"/></svg>
-      Continue with Google
+
+    <h1 class="auth-h">Think faster.<br><span class="auth-h-accent">Create more.</span></h1>
+    <p class="auth-sub">One assistant for writing, research, images and code — with memory that follows you across every device.</p>
+
+    <div class="auth-points" aria-hidden="true">
+      <span>Chat &amp; vision</span><span>Image generation</span><span>Docs &amp; code</span><span>Cross-device memory</span>
+    </div>
+
+    <button class="auth-google" id="googleBtn" type="button">
+      <svg class="auth-google-ico" width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M17.64 9.2c0-.637-.057-1.251-.164-1.84H9v3.481h4.844c-.209 1.125-.843 2.078-1.796 2.717v2.258h2.908c1.702-1.567 2.684-3.875 2.684-6.615z" fill="#4285F4"/><path d="M9 18c2.43 0 4.467-.806 5.956-2.18l-2.908-2.259c-.806.54-1.837.86-3.048.86-2.344 0-4.328-1.584-5.036-3.711H.957v2.332A8.997 8.997 0 0 0 9 18z" fill="#34A853"/><path d="M3.964 10.71A5.41 5.41 0 0 1 3.682 9c0-.593.102-1.17.282-1.71V4.958H.957A8.996 8.996 0 0 0 0 9c0 1.452.348 2.827.957 4.042l3.007-2.332z" fill="#FBBC05"/><path d="M9 3.58c1.321 0 2.508.454 3.44 1.345l2.582-2.58C13.463.891 11.426 0 9 0A8.997 8.997 0 0 0 .957 4.958L3.964 7.29C4.672 5.163 6.656 3.58 9 3.58z" fill="#EA4335"/></svg>
+      <span class="auth-google-label">Continue with Google</span>
+      <span class="auth-google-spin" aria-hidden="true"></span>
     </button>
-    <div id="authErrMsg" style="display:none;margin-top:10px;padding:10px 14px;background:rgba(239,68,68,0.1);border:1px solid rgba(239,68,68,0.25);border-radius:var(--r-md);font-size:13px;color:var(--red);line-height:1.5;text-align:center;"></div>
-  </div>
+    <div id="authErrMsg" class="auth-err" role="alert" style="display:none"></div>
+
+    <div class="auth-secure">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg><span>Private by design — your chats stay in your Puter account</span>
+    </div>
+  </main>
+  <footer class="auth-foot">Musa AI · Built on Puter<span class="auth-foot-dot">·</span><button type="button" class="auth-foot-link" id="authPrivacyBtn">Privacy</button></footer>
 </div>
 
 <!-- CONTEXT MENU -->
@@ -140,8 +161,8 @@
       <div class="usage-bar-fill" id="usageBarFill" style="width:0%"></div>
     </div>
     <div class="usage-stats">
-      <span class="usage-stat"><strong id="usageCallsVal">0</strong> messages</span>
-      <span class="usage-stat">~<strong id="usageTokensVal">0</strong> tokens</span>
+      <span class="usage-stat"><strong id="usageCallsVal">0</strong> <span id="usageCallsUnit">messages</span></span>
+      <span class="usage-stat">~<strong id="usageTokensVal">0</strong> <span id="usageTokensUnit">tokens</span></span>
     </div>
   </div>
 
@@ -161,45 +182,66 @@
     </button>
     <div class="hdr-center" style="display:flex;align-items:center;gap:10px;">
       <div class="model-pick">
-        <button class="model-btn" id="modelBtn">
+        <button class="model-btn" id="modelBtn" aria-haspopup="listbox" aria-controls="modelDrop" aria-expanded="false" title="Choose model">
           <span class="model-dot gpt" id="modelDot"></span>
-          <span id="modelLabel">GPT-4o</span>
+          <span id="modelLabel">GPT-5.4 Nano</span>
           <svg class="model-chevron" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><polyline points="6 9 12 15 18 9"/></svg>
         </button>
-        <div class="model-drop" id="modelDrop">
-          <div class="model-opt selected" data-model="gpt-4o" data-dot="gpt" id="modelOpt4o">
-            <span class="model-dot gpt"></span>
-            <div><div class="model-opt-name">GPT-4o</div><div class="model-opt-sub">Smart · Best quality</div></div>
-            <span class="model-opt-right" id="modelOpt4oTag">Default</span>
+        <div class="model-drop" id="modelDrop" role="dialog" aria-label="Choose a model">
+          <div class="model-search-wrap">
+            <svg class="model-search-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            <input class="model-search" id="modelSearchInput" type="text" placeholder="Search models" autocomplete="off" spellcheck="false" aria-label="Search models">
           </div>
-          <div class="model-opt" data-model="gpt-4o-mini" data-dot="musa" id="modelOptMini">
-            <span class="model-dot musa"></span>
-            <div><div class="model-opt-name">GPT-4o mini</div><div class="model-opt-sub">Fast · Everyday tasks</div></div>
+          <div class="model-list" id="modelList" role="listbox" aria-label="Models"></div>
+          <div class="model-foot">
+            <span id="modelCount">Loading models…</span>
+            <button type="button" class="model-refresh" id="modelRefreshBtn">Refresh</button>
           </div>
         </div>
       </div>
-      <div class="mode-chip norm" id="modeChip">NORM</div>
+      <div class="mode-chip norm" id="modeChip" title="Everyday mode">EVERYDAY</div>
       <span id="presenceIndicator" class="presence-dot" title="No remote activity" style="display:none"></span>
     </div>
     <div class="hdr-actions">
-      <button class="hdr-btn" id="backToNormBtn" title="Back to Norm Mode" style="display:none; color:var(--amber);">
+      <button class="hdr-btn" id="backToNormBtn" title="Back to Everyday mode" style="display:none; color:var(--amber);">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
       </button>
       <button class="hdr-btn" id="stopVoiceBtn" title="Stop speaking" style="display:none; color:var(--red);">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>
       </button>
-      <button class="hdr-btn" id="tempChatBtn" title="Temporary chat — conversations are not saved">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 1 1 12 0"/><path d="M6 16a6 6 0 1 0 12 0"/><line x1="12" y1="8" x2="12" y2="16"/></svg>
+      <button class="hdr-btn" id="tempChatBtn" title="Temporary chat — conversations are not saved" aria-label="Temporary chat" aria-pressed="false">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="3 2.4"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>
       </button>
-      <button class="hdr-btn" id="themeBtn" title="Toggle theme">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/></svg>
+      <button class="hdr-btn" id="moreBtn" title="More" aria-label="More options" aria-haspopup="menu" aria-expanded="false">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="19" r="1"/></svg>
       </button>
-      <button class="hdr-btn" id="quickActionsBtn" title="Quick Actions">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3h7v7H3z"/><path d="M14 3h7v7h-7z"/><path d="M14 14h7v7h-7z"/><path d="M3 14h7v7H3z"/></svg>
-      </button>
-      <button class="hdr-btn" id="shortcutsBtn" title="Keyboard shortcuts (?)">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
-      </button>
+      <div class="hdr-menu" id="moreMenu" role="menu" aria-label="More options">
+        <button class="hdr-menu-item" id="themeBtn" role="menuitem">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+          <span id="themeMenuItemLabel">Toggle theme</span>
+        </button>
+        <button class="hdr-menu-item" id="quickActionsBtn" role="menuitem">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3h7v7H3z"/><path d="M14 3h7v7h-7z"/><path d="M14 14h7v7h-7z"/><path d="M3 14h7v7H3z"/></svg>
+          Quick actions
+        </button>
+        <button class="hdr-menu-item" id="shortcutsBtn" role="menuitem">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M6 8h.01M10 8h.01M14 8h.01M18 8h.01M8 12h.01M12 12h.01M16 12h.01M7 16h10"/></svg>
+          Keyboard shortcuts
+        </button>
+        <div class="hdr-menu-sep" role="separator"></div>
+        <button class="hdr-menu-item" id="moreGalleryBtn" role="menuitem">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>
+          Image gallery
+        </button>
+        <button class="hdr-menu-item" id="moreCapsuleBtn" role="menuitem">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+          Time capsule
+        </button>
+        <button class="hdr-menu-item" id="moreInstallBtn" role="menuitem" style="display:none">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          Install app
+        </button>
+      </div>
     </div>
   </header>
 
@@ -211,7 +253,7 @@
 
   <div class="root-banner" id="rootBanner">
     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
-    Root Mode active — unrestricted access. System prompt overrides enabled.
+    Deep Research active — longer, structured analysis. Verify important claims.
   </div>
 
   <div id="welcome">
@@ -376,18 +418,15 @@
             <div class="prof-sec">
               <div class="prof-sec-title">Assistant</div>
               <div class="pref-row">
-                <div class="pref-row-h"><span class="pref-label">Preferred model</span><span class="pref-hint">Used for your replies</span></div>
-                <div class="seg" id="profModel">
-                  <button class="seg-btn" data-model="gpt-4o">GPT-4o</button>
-                  <button class="seg-btn" data-model="gpt-4o-mini">GPT-4o mini</button>
-                </div>
+                <div class="pref-row-h"><span class="pref-label">Preferred model</span><span class="pref-hint" id="profModelHint">GPT-5.4 Nano</span></div>
+                <button class="seg-btn pref-model-btn" id="profModelOpen" type="button">Change</button>
               </div>
               <div class="pref-row">
                 <div class="pref-row-h"><span class="pref-label">Mode</span><span class="pref-hint">Shapes how Musa behaves</span></div>
                 <div class="seg" id="profMode">
-                  <button class="seg-btn" data-mode="norm"><span class="mode-dot norm"></span>Norm</button>
-                  <button class="seg-btn" data-mode="dev"><span class="mode-dot dev"></span>Dev</button>
-                  <button class="seg-btn" data-mode="root"><span class="mode-dot root"></span>Root</button>
+                  <button class="seg-btn" data-mode="norm"><span class="mode-dot norm"></span>Everyday</button>
+                  <button class="seg-btn" data-mode="dev"><span class="mode-dot dev"></span>Developer</button>
+                  <button class="seg-btn" data-mode="root"><span class="mode-dot root"></span>Research</button>
                 </div>
               </div>
             </div>
@@ -431,7 +470,18 @@
                 <button class="sw" id="swAutospeak" role="switch" aria-label="Read replies aloud"></button>
               </div>
               <div class="pref-row">
-                <div class="pref-row-h"><span class="pref-label">Voice</span><span class="pref-hint">Speech voice for read-aloud</span></div>
+                <div class="pref-row-h"><span class="pref-label">Voice engine</span><span class="pref-hint">Natural voices run on Puter</span></div>
+                <div class="seg" id="profVoiceEngine">
+                  <button class="seg-btn" data-engine="natural">Natural</button>
+                  <button class="seg-btn" data-engine="device">Device</button>
+                </div>
+              </div>
+              <div class="pref-row" id="naturalVoiceRow">
+                <div class="pref-row-h"><span class="pref-label">Natural voice</span><span class="pref-hint">Lifelike speech for read-aloud</span></div>
+                <select class="field-select" id="ttsVoiceSelect" aria-label="Natural voice"></select>
+              </div>
+              <div class="pref-row" id="deviceVoiceRow">
+                <div class="pref-row-h"><span class="pref-label">Device voice</span><span class="pref-hint">Voices installed on this device</span></div>
                 <select class="field-select" id="voiceSelect" aria-label="Speech voice"></select>
               </div>
               <div class="pref-row">

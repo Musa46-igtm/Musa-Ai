@@ -1,6 +1,5 @@
 # Musa AI — Humans
-# Built by a 14-year-old software, web and game developer,
-# and penetration tester.
+# A fast, private AI assistant built on Puter.js.
 
 TEAM
   Developer: Musa

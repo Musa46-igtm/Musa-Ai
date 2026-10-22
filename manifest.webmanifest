@@ -1,12 +1,11 @@
 {
   "name": "Musa AI",
   "short_name": "Musa AI",
-  "description": "Musa's personal, private AI assistant.",
+  "description": "A fast, private AI assistant for writing, research, images and code — synced across your devices.",
   "id": "./",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "orientation": "portrait",
   "background_color": "#121212",
   "theme_color": "#121212",
   "categories": ["productivity", "utilities"],
