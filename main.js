@@ -930,7 +930,10 @@ function updateModeUI(m) {
     renderDevLogFromStore();
   }
   ringModeSeg(m);
-  renderGreetingChips();
+  /* Update welcome screen suggestion chips if on welcome screen */
+  if (!$('welcome').classList.contains('gone')) {
+    renderWelcomeSuggestions();
+  }
 }
 
 $('backToNormBtn').onclick = () => setMode('norm');
@@ -2678,7 +2681,6 @@ function showWelcome() {
   if (pb) { pb.classList.remove('on'); pb.innerHTML = ''; }
   setGreeting();
   renderHistory();
-  renderGreetingChips();
 
   /* Initialize new welcome screen elements */
   initWelcomeComposer();
@@ -2760,16 +2762,17 @@ function renderWelcomeSuggestions() {
 
 /* Voice input for welcome screen — mirrors main mic logic but targets welcomeInput */
 let _welcomeVoiceBase = '';
+let _welcomeRecogListening = false;
 function startWelcomeVoiceInput() {
   const input = $('welcomeInput');
   const micBtn = $('welcomeMicBtn');
   if (!input || !micBtn) return;
 
   if (!SpeechRecognition) { startWelcomePuterRecording(); return; }
-  if (_recogListening) { try { _recog.stop(); } catch {} stopWelcomeVoiceInput(false); return; }
+  if (_welcomeRecogListening) { try { _recog.stop(); } catch {} stopWelcomeVoiceInput(false); return; }
   if (!_recog) _recog = initRecognition();
   if (!_recog) { startWelcomePuterRecording(); return; }
-  _recogListening = true;
+  _welcomeRecogListening = true;
   _welcomeVoiceBase = input.value.trim();
   micBtn.classList.add('listening');
   autoResize(input);
@@ -2780,7 +2783,7 @@ function startWelcomeVoiceInput() {
 }
 
 function stopWelcomeVoiceInput(errored) {
-  _recogListening = false;
+  _welcomeRecogListening = false;
   const micBtn = $('welcomeMicBtn');
   const input = $('welcomeInput');
   if (micBtn) micBtn.classList.remove('listening');
@@ -5623,8 +5626,20 @@ function setBusy(state) {
 
 function updateSendBtn() {
   if (busy) return;
-  const btn = $('sendBtn');
-  btn.disabled = !($('inp').value.trim().length > 0 || attachments.length > 0);
+  /* Update send button for whichever screen is visible */
+  const isWelcome = !$('welcome').classList.contains('gone');
+  if (isWelcome) {
+    const btn = $('welcomeSendBtn');
+    const input = $('welcomeInput');
+    if (btn && input) {
+      btn.disabled = !(input.value.trim().length > 0 || attachments.length > 0);
+    }
+  } else {
+    const btn = $('sendBtn');
+    if (btn) {
+      btn.disabled = !($('inp').value.trim().length > 0 || attachments.length > 0);
+    }
+  }
 }
 
 /* ════════════════════════════════════════
