@@ -2587,3 +2587,760 @@ body { transition:background-color .45s var(--ease), color .45s var(--ease); }
   .pref-row { padding:13px 0; }
   .tone-grid { justify-content:flex-start; }
 }
+/* ==========================================================================
+   PREMIUM BUTTON SYSTEM — Glassmorphism, Micro-interactions, Delight
+   ========================================================================== */
+
+/* CSS Custom Properties for Button Theming */
+:root {
+  --btn-primary-bg: linear-gradient(135deg, var(--accent), color-mix(in srgb, var(--accent) 70%, #0f172a));
+  --btn-primary-hover: linear-gradient(135deg, color-mix(in srgb, var(--accent) 90%, #fff), var(--accent));
+  --btn-primary-border: rgba(255, 255, 255, 0.35);
+  --btn-primary-border-hover: rgba(255, 255, 255, 0.6);
+  --btn-primary-shadow: 0 0.5em 1.5em rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.4);
+  --btn-primary-shadow-hover: 0 0.8em 2em rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.5);
+  --btn-glass-bg: rgba(255, 255, 255, 0.06);
+  --btn-glass-border: rgba(255, 255, 255, 0.18);
+  --btn-glass-hover-bg: rgba(255, 255, 255, 0.14);
+  --btn-glass-hover-border: rgba(255, 255, 255, 0.35);
+  --btn-ghost-bg: transparent;
+  --btn-ghost-hover-bg: rgba(255, 255, 255, 0.08);
+  --btn-danger-bg: linear-gradient(135deg, #ef4444, #dc2626);
+  --btn-danger-hover: linear-gradient(135deg, #f87171, #ef4444);
+  --btn-radius: 10px;
+  --btn-radius-sm: 8px;
+  --btn-radius-lg: 14px;
+  --btn-transition: 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+  --btn-transition-fast: 0.12s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Base Button — All buttons inherit this */
+.btn,
+button:not(.no-style),
+.hdr-btn,
+.seg-btn,
+.sw,
+.field-select,
+.field-input,
+.field-area,
+.auth-google,
+.model-btn,
+.tone-btn,
+.qa-more,
+.qa-suggest,
+.modal-close,
+.more-menu-item,
+.pref-model-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-family: var(--font);
+  font-weight: 500;
+  font-size: 14px;
+  line-height: 1;
+  border-radius: var(--btn-radius);
+  border: 1px solid var(--btn-glass-border);
+  background: var(--btn-glass-bg);
+  color: var(--text-1);
+  cursor: pointer;
+  transition: 
+    background var(--btn-transition),
+    border-color var(--btn-transition),
+    color var(--btn-transition),
+    transform var(--btn-transition-fast),
+    box-shadow var(--btn-transition);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  white-space: nowrap;
+  user-select: none;
+  isolation: isolate;
+}
+
+/* Focus visible for accessibility */
+.btn:focus-visible,
+button:focus-visible,
+.hdr-btn:focus-visible,
+.seg-btn:focus-visible,
+.auth-google:focus-visible,
+.model-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Primary Button — Main CTAs */
+.btn-primary,
+.auth-google {
+  background: var(--btn-primary-bg);
+  border-color: var(--btn-primary-border);
+  color: var(--bg-0);
+  font-weight: 600;
+  padding: 12px 24px;
+  box-shadow: var(--btn-primary-shadow);
+  overflow: hidden;
+}
+
+.btn-primary::before,
+.auth-google::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(135deg, rgba(255,255,255,0.15), rgba(255,255,255,0));
+  opacity: 0;
+  transition: opacity var(--btn-transition);
+  pointer-events: none;
+}
+
+.btn-primary:hover:not(:disabled),
+.auth-google:hover:not(:disabled) {
+  background: var(--btn-primary-hover);
+  border-color: var(--btn-primary-border-hover);
+  transform: translateY(-1px);
+  box-shadow: var(--btn-primary-shadow-hover);
+}
+
+.btn-primary:hover::before,
+.auth-google:hover::before {
+  opacity: 1;
+}
+
+.btn-primary:active:not(:disabled),
+.auth-google:active:not(:disabled) {
+  transform: translateY(0) scale(0.98);
+  box-shadow: var(--btn-primary-shadow);
+}
+
+.btn-primary:disabled,
+.auth-google:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  transform: none;
+}
+
+/* Glassmorphism Button — Secondary actions, header buttons */
+.btn-glass,
+.hdr-btn,
+.model-btn,
+.tone-btn,
+.more-menu-item,
+.seg-btn:not(.on),
+.pref-model-btn {
+  background: var(--btn-glass-bg);
+  border-color: var(--btn-glass-border);
+  color: var(--text-1);
+  padding: 8px 16px;
+}
+
+.btn-glass:hover,
+.hdr-btn:hover,
+.model-btn:hover,
+.tone-btn:hover,
+.more-menu-item:hover,
+.seg-btn:hover:not(.on),
+.pref-model-btn:hover {
+  background: var(--btn-glass-hover-bg);
+  border-color: var(--btn-glass-hover-border);
+  color: var(--text-0);
+  transform: translateY(-1px);
+}
+
+.btn-glass:active,
+.hdr-btn:active,
+.model-btn:active,
+.seg-btn:active {
+  transform: translateY(0) scale(0.97);
+}
+
+/* Segmented Control — Active state */
+.seg-btn.on,
+.seg-btn[data-mode][class*="on"] {
+  background: var(--btn-primary-bg) !important;
+  border-color: var(--btn-primary-border) !important;
+  color: var(--bg-0) !important;
+  font-weight: 600;
+  box-shadow: var(--btn-primary-shadow);
+}
+
+.seg-btn.on:hover {
+  background: var(--btn-primary-hover) !important;
+}
+
+/* Ghost Button — Subtle actions */
+.btn-ghost,
+.qa-suggest {
+  background: var(--btn-ghost-bg);
+  border-color: transparent;
+  color: var(--text-1);
+  padding: 10px 16px;
+}
+
+.btn-ghost:hover,
+.qa-suggest:hover {
+  background: var(--btn-ghost-hover-bg);
+  color: var(--text-0);
+}
+
+/* Danger Button — Delete, remove */
+.btn-danger {
+  background: var(--btn-danger-bg);
+  border-color: rgba(255, 255, 255, 0.2);
+  color: white;
+  font-weight: 600;
+  padding: 10px 20px;
+  box-shadow: 0 0.5em 1.5em rgba(239, 68, 68, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+}
+
+.btn-danger:hover {
+  background: var(--btn-danger-hover);
+  transform: translateY(-1px);
+  box-shadow: 0 0.8em 2em rgba(239, 68, 68, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.3);
+}
+
+.btn-danger:active {
+  transform: translateY(0) scale(0.98);
+}
+
+/* Icon Button — Compact, square */
+.btn-icon,
+.hdr-btn,
+.stopVoiceBtn,
+.tempChatBtn,
+.themeBtn,
+.quickActionsBtn,
+.shortcutsBtn,
+.moreBtn {
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  border-radius: var(--btn-radius-sm);
+}
+
+.btn-icon svg {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}
+
+/* Input Fields — Match button aesthetic */
+.field-input,
+.field-select,
+.field-area,
+.field-range {
+  background: var(--btn-glass-bg) !important;
+  border-color: var(--btn-glass-border) !important;
+  color: var(--text-0) !important;
+  padding: 10px 14px;
+  border-radius: var(--btn-radius-sm);
+  transition: border-color var(--btn-transition), box-shadow var(--btn-transition), background var(--btn-transition);
+}
+
+.field-input:focus,
+.field-select:focus,
+.field-area:focus {
+  border-color: var(--accent) !important;
+  box-shadow: 0 0 0 3px var(--accent-soft);
+  background: rgba(255, 255, 255, 0.1) !important;
+  outline: none;
+}
+
+.field-input::placeholder {
+  color: var(--text-3);
+}
+
+/* Switch/Toggle — Premium */
+.sw {
+  width: 48px;
+  height: 28px;
+  padding: 0;
+  border-radius: 999px;
+  background: var(--btn-glass-bg);
+  border-color: var(--btn-glass-border);
+  position: relative;
+}
+
+.sw::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--text-2);
+  box-shadow: 0 2px 6px rgba(0,0,0,0.3);
+  transition: transform var(--btn-transition), background var(--btn-transition);
+}
+
+.sw.on {
+  background: var(--btn-primary-bg);
+  border-color: var(--btn-primary-border);
+}
+
+.sw.on::after {
+  transform: translateX(20px);
+  background: var(--bg-0);
+}
+
+/* Model Dropdown — Premium */
+.model-drop {
+  background: var(--bg-1);
+  border: 1px solid var(--btn-glass-border);
+  border-radius: var(--btn-radius-lg);
+  box-shadow: 0 20px 50px -15px rgba(0,0,0,0.5), 0 0 0 1px rgba(255,255,255,0.05) inset;
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  padding: 8px;
+  overflow: hidden;
+}
+
+.model-opt {
+  border-radius: var(--btn-radius-sm);
+  padding: 10px 12px;
+  transition: background var(--btn-transition-fast), color var(--btn-transition-fast);
+}
+
+.model-opt:hover {
+  background: var(--btn-glass-hover-bg);
+}
+
+.model-opt.selected {
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+/* Modal — Premium glass panel */
+.modal-overlay {
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+.modal-box {
+  background: rgba(18, 18, 18, 0.95);
+  border: 1px solid var(--btn-glass-border);
+  border-radius: 16px;
+  box-shadow: 0 25px 60px -15px rgba(0,0,0,0.6), 0 0 0 1px rgba(255,255,255,0.05) inset;
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+}
+
+/* Ripple Effect — For primary buttons */
+@keyframes btn-ripple {
+  0% { transform: scale(0); opacity: 0.4; }
+  100% { transform: scale(4); opacity: 0; }
+}
+
+.btn-primary:active::after,
+.auth-google:active::after {
+  content: '';
+  position: absolute;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: rgba(255,255,255,0.5);
+  animation: btn-ripple 0.4s ease-out;
+  pointer-events: none;
+}
+
+/* Magnetic Ripple — For glass buttons */
+@keyframes btn-magnetic {
+  0% { transform: translate(var(--mx, 0), var(--my, 0)) scale(1); }
+  100% { transform: translate(var(--mx, 0), var(--my, 0)) scale(0.95); }
+}
+
+.btn-glass:active,
+.hdr-btn:active,
+.model-btn:active {
+  animation: btn-magnetic 0.1s ease-out;
+}
+
+/* Shimmer Sweep — For primary buttons on hover */
+@keyframes btn-shimmer {
+  0% { transform: translateX(-100%) skewX(-15deg); opacity: 0; }
+  50% { opacity: 1; }
+  100% { transform: translateX(200%) skewX(-15deg); opacity: 0; }
+}
+
+.btn-primary::after,
+.auth-google::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 50%;
+  height: 100%;
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,0.3), transparent);
+  transform: translateX(-100%) skewX(-15deg);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.btn-primary:hover::after,
+.auth-google:hover::after {
+  animation: btn-shimmer 0.8s ease-out;
+}
+
+/* Loading Spinner — For async buttons */
+.btn-loading {
+  position: relative;
+  color: transparent !important;
+  pointer-events: none;
+}
+
+.btn-loading::before {
+  content: '';
+  position: absolute;
+  width: 20px;
+  height: 20px;
+  border: 2px solid transparent;
+  border-top-color: currentColor;
+  border-radius: 50%;
+  animation: spin 0.7s linear infinite;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+/* Reduced Motion */
+@media (prefers-reduced-motion: reduce) {
+  .btn,
+  button,
+  .hdr-btn,
+  .seg-btn,
+  .auth-google,
+  .model-btn,
+  .tone-btn,
+  .btn-primary,
+  .btn-glass,
+  .btn-ghost,
+  .btn-danger,
+  .btn-icon,
+  .field-input,
+  .field-select,
+  .field-area,
+  .sw,
+  .model-opt,
+  .modal-box,
+  .auth-google-spin {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+  
+  .btn-primary:hover,
+  .auth-google:hover,
+  .btn-glass:hover,
+  .hdr-btn:hover,
+  .model-btn:hover {
+    transform: none !important;
+  }
+  
+  .btn-primary:active,
+  .auth-google:active,
+  .btn-glass:active {
+    transform: scale(0.98) !important;
+  }
+}
+
+/* Mobile Touch Optimizations */
+@media (hover: none) and (pointer: coarse) {
+  .btn-primary:hover,
+  .auth-google:hover,
+  .btn-glass:hover,
+  .hdr-btn:hover,
+  .model-btn:hover {
+    transform: none;
+  }
+  
+  .btn-primary:active,
+  .auth-google:active,
+  .btn-glass:active,
+  .hdr-btn:active,
+  .model-btn:active {
+    transform: scale(0.97);
+  }
+}
+
+/* High Contrast Mode Support */
+@media (prefers-contrast: high) {
+  :root {
+    --btn-glass-border: var(--border);
+    --btn-primary-border: var(--text-0);
+  }
+  
+  .btn-primary,
+  .auth-google {
+    border-width: 2px;
+  }
+}
+
+/* ==========================================================================
+   WELCOME / NEW CHAT SCREEN — ChatGPT-style centered composer
+   ========================================================================== */
+
+#welcome {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  pointer-events: none; /* let clicks pass to composer */
+  z-index: 10;
+}
+
+#welcome.gone { display: none; }
+
+.welcome-center {
+  pointer-events: auto;
+  width: 100%;
+  max-width: 720px;
+  text-align: center;
+  animation: welcomeIn 0.5s var(--ease) both;
+}
+
+@keyframes welcomeIn {
+  from { opacity: 0; transform: translateY(20px); }
+  to { opacity: 1; transform: none; }
+}
+
+.welcome-logo {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin-bottom: 28px;
+}
+
+.welcome-mark {
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+  box-shadow: 0 8px 30px -10px var(--accent-glow), 0 0 0 1px rgba(255,255,255,0.05) inset;
+}
+
+.welcome-wordmark {
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--text-1);
+}
+
+.welcome-headline {
+  font-size: clamp(28px, 5vw, 38px);
+  line-height: 1.15;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  color: var(--text-0);
+  margin: 0 0 10px;
+  text-wrap: balance;
+}
+
+.welcome-sub {
+  font-size: 16px;
+  line-height: 1.6;
+  color: var(--text-2);
+  max-width: 48ch;
+  margin: 0 auto 28px;
+  text-wrap: pretty;
+}
+
+/* Composer — The main input area */
+.welcome-composer {
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid var(--btn-glass-border);
+  border-radius: 16px;
+  padding: 4px;
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  box-shadow: 
+    0 0 0 1px rgba(255,255,255,0.03) inset,
+    0 20px 50px -20px rgba(0,0,0,0.4);
+  transition: border-color var(--btn-transition), box-shadow var(--btn-transition);
+}
+
+.welcome-composer:focus-within {
+  border-color: var(--accent);
+  box-shadow: 
+    0 0 0 1px var(--accent) inset,
+    0 0 0 3px var(--accent-soft),
+    0 20px 50px -20px rgba(0,0,0,0.4);
+}
+
+.composer-inner {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  padding: 8px 12px;
+}
+
+.composer-btn {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border-radius: 12px;
+  background: transparent;
+  border: none;
+  color: var(--text-2);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background var(--btn-transition-fast), color var(--btn-transition-fast);
+  flex-shrink: 0;
+}
+
+.composer-btn svg {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+}
+
+.composer-btn:hover {
+  background: rgba(255,255,255,0.08);
+  color: var(--text-0);
+}
+
+.composer-btn:active {
+  transform: scale(0.95);
+}
+
+.composer-input {
+  flex: 1;
+  min-height: 44px;
+  max-height: 200px;
+  background: transparent !important;
+  border: none !important;
+  color: var(--text-0) !important;
+  font-family: var(--font);
+  font-size: 16px;
+  line-height: 1.5;
+  padding: 8px 4px;
+  resize: none;
+  outline: none;
+  overflow-y: auto;
+}
+
+.composer-input::placeholder {
+  color: var(--text-3);
+}
+
+.composer-input:focus {
+  box-shadow: none !important;
+  border-color: transparent !important;
+}
+
+.composer-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.composer-send {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.composer-send svg {
+  width: 22px;
+  height: 22px;
+}
+
+/* Suggestions / Conversation starters */
+.welcome-suggestions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 20px;
+  max-width: 720px;
+}
+
+.suggestion-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px;
+  background: var(--btn-glass-bg);
+  border: 1px solid var(--btn-glass-border);
+  border-radius: 999px;
+  color: var(--text-1);
+  font-size: 13.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background var(--btn-transition), border-color var(--btn-transition), color var(--btn-transition), transform var(--btn-transition-fast);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  white-space: nowrap;
+}
+
+.suggestion-chip:hover {
+  background: var(--btn-glass-hover-bg);
+  border-color: var(--btn-glass-hover-border);
+  color: var(--text-0);
+  transform: translateY(-1px);
+}
+
+.suggestion-chip:active {
+  transform: translateY(0) scale(0.98);
+}
+
+.suggestion-chip svg {
+  width: 16px;
+  height: 16px;
+  color: var(--accent);
+  flex-shrink: 0;
+}
+
+.welcome-disclaimer {
+  margin-top: 24px;
+  font-size: 12.5px;
+  color: var(--text-3);
+  text-align: center;
+}
+
+/* Mobile adjustments */
+@media (max-width: 560px) {
+  #welcome { padding: 16px; }
+  
+  .welcome-headline { font-size: 26px; }
+  
+  .welcome-sub { font-size: 15px; }
+  
+  .welcome-composer { border-radius: 14px; }
+  
+  .composer-inner { padding: 6px 8px; gap: 6px; }
+  
+  .composer-btn { width: 40px; height: 40px; }
+  
+  .composer-btn svg { width: 18px; height: 18px; }
+  
+  .composer-input { font-size: 16px; /* prevents zoom on iOS */ }
+  
+  .composer-send { width: 40px; height: 40px; }
+  
+  .suggestion-chip { 
+    padding: 8px 14px; 
+    font-size: 12.5px; 
+  }
+  
+  .welcome-suggestions { gap: 6px; }
+}
+
+/* Reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  .welcome-center { animation: none; opacity: 1; }
+  
+  .suggestion-chip,
+  .composer-btn,
+  .welcome-composer {
+    transition-duration: 0.01ms !important;
+  }
+}

@@ -2679,6 +2679,187 @@ function showWelcome() {
   setGreeting();
   renderHistory();
   renderGreetingChips();
+
+  /* Initialize new welcome screen elements */
+  initWelcomeComposer();
+}
+
+/* ══════════════════════════════════════════════════
+   WELCOME SCREEN COMPOSER — ChatGPT-style centered input
+   ══════════════════════════════════════════════════ */
+function initWelcomeComposer() {
+  const input = $('welcomeInput');
+  const sendBtn = $('welcomeSendBtn');
+  const attachBtn = $('welcomeAttachBtn');
+  const micBtn = $('welcomeMicBtn');
+  const suggestions = $('welcomeSuggestions');
+
+  if (!input || !sendBtn) return;
+
+  /* Auto-resize + enable/disable send button */
+  input.oninput = () => {
+    autoResize(input);
+    sendBtn.disabled = !(input.value.trim().length > 0 || attachments.length > 0);
+  };
+
+  /* Enter to send (Shift+Enter for newline) */
+  input.onkeydown = e => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      if (!busy && !sendBtn.disabled) doSend();
+    }
+  };
+
+  /* Send button click */
+  sendBtn.onclick = () => {
+    if (!busy && !sendBtn.disabled) doSend();
+  };
+
+  /* Attach button — reuse file input */
+  if (attachBtn) {
+    attachBtn.onclick = () => $('fileInput').click();
+  }
+
+  /* Mic button — adapt voice input for welcome composer */
+  if (micBtn) {
+    micBtn.onclick = () => startWelcomeVoiceInput();
+  }
+
+  /* Render suggestion chips */
+  renderWelcomeSuggestions();
+
+  /* Focus the input */
+  setTimeout(() => input.focus(), 100);
+}
+
+function renderWelcomeSuggestions() {
+  const container = $('welcomeSuggestions');
+  if (!container) return;
+  const chips = CHIP_DATA[currentMode] || CHIP_DATA.norm;
+  container.innerHTML = '';
+  chips.forEach((chip, i) => {
+    const el = document.createElement('button');
+    el.className = 'suggestion-chip';
+    el.style.animationDelay = (i * 60) + 'ms';
+    el.setAttribute('role', 'listitem');
+    el.innerHTML = `${chip.icon}<span>${esc(chip.title)}</span>`;
+    el.onclick = () => {
+      if (busy) return;
+      const input = $('welcomeInput');
+      if (input) {
+        input.value = chip.p;
+        autoResize(input);
+        const sendBtn = $('welcomeSendBtn');
+        if (sendBtn) sendBtn.disabled = false;
+        input.focus();
+      }
+    };
+    container.appendChild(el);
+  });
+}
+
+/* Voice input for welcome screen — mirrors main mic logic but targets welcomeInput */
+let _welcomeVoiceBase = '';
+function startWelcomeVoiceInput() {
+  const input = $('welcomeInput');
+  const micBtn = $('welcomeMicBtn');
+  if (!input || !micBtn) return;
+
+  if (!SpeechRecognition) { startWelcomePuterRecording(); return; }
+  if (_recogListening) { try { _recog.stop(); } catch {} stopWelcomeVoiceInput(false); return; }
+  if (!_recog) _recog = initRecognition();
+  if (!_recog) { startWelcomePuterRecording(); return; }
+  _recogListening = true;
+  _welcomeVoiceBase = input.value.trim();
+  micBtn.classList.add('listening');
+  autoResize(input);
+  const sendBtn = $('welcomeSendBtn');
+  if (sendBtn) sendBtn.disabled = !(_welcomeVoiceBase.length > 0 || attachments.length > 0);
+  try { _recog.start(); } catch { /* already started */ }
+  toast('Listening… tap mic again to stop', 'ok');
+}
+
+function stopWelcomeVoiceInput(errored) {
+  _recogListening = false;
+  const micBtn = $('welcomeMicBtn');
+  const input = $('welcomeInput');
+  if (micBtn) micBtn.classList.remove('listening');
+  if (input) { autoResize(input); }
+  const sendBtn = $('welcomeSendBtn');
+  if (sendBtn) sendBtn.disabled = !(input.value.trim().length > 0 || attachments.length > 0);
+  if (errored) toast('Voice input stopped', 'err');
+}
+
+/* Record → Puter speech2txt for welcome screen */
+let _welcomeMediaRec = null;
+let _welcomeMediaStream = null;
+let _welcomeMediaChunks = [];
+let _welcomeTranscribing = false;
+async function startWelcomePuterRecording() {
+  const input = $('welcomeInput');
+  const micBtn = $('welcomeMicBtn');
+  if (!input || !micBtn) return;
+  if (_welcomeTranscribing) return;
+  if (_welcomeMediaRec && _welcomeMediaRec.state === 'recording') { try { _welcomeMediaRec.stop(); } catch {} return; }
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof MediaRecorder === 'undefined') {
+    toast('Voice input is not supported in this browser', 'err'); return;
+  }
+  if (!window.puter || !puter.ai || typeof puter.ai.speech2txt !== 'function') {
+    toast('Voice input is not supported in this browser', 'err'); return;
+  }
+  try {
+    _welcomeMediaStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+  } catch {
+    toast('Microphone permission denied', 'err'); return;
+  }
+  _welcomeVoiceBase = input.value.trim();
+  _welcomeMediaChunks = [];
+  const mime = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4']
+    .find(t => { try { return MediaRecorder.isTypeSupported(t); } catch { return false; } }) || '';
+  try {
+    _welcomeMediaRec = new MediaRecorder(_welcomeMediaStream, mime ? { mimeType: mime } : undefined);
+  } catch {
+    try { _welcomeMediaStream.getTracks().forEach(t => t.stop()); } catch {}
+    toast('Could not start recording', 'err'); return;
+  }
+  _welcomeMediaRec.ondataavailable = e => { if (e.data && e.data.size) _welcomeMediaChunks.push(e.data); };
+  _welcomeMediaRec.onstop = async () => {
+    try { _welcomeMediaStream.getTracks().forEach(t => t.stop()); } catch {}
+    const micBtn = $('welcomeMicBtn');
+    if (micBtn) micBtn.classList.remove('listening');
+    const blob = new Blob(_welcomeMediaChunks, { type: _welcomeMediaRec.mimeType || 'audio/webm' });
+    if (!blob.size) { toast('No audio captured', 'err'); return; }
+    _welcomeTranscribing = true;
+    const micBtn2 = $('welcomeMicBtn');
+    if (micBtn2) micBtn2.classList.add('transcribing');
+    try {
+      const res = await puter.ai.speech2txt(blob, { provider: 'openai', response_format: 'text' });
+      const text = typeof res === 'string' ? res : ((res && res.text) || '');
+      if (text.trim()) {
+        const input = $('welcomeInput');
+        if (input) {
+          input.value = _welcomeVoiceBase + (_welcomeVoiceBase ? ' ' : '') + text.trim();
+          autoResize(input);
+          const sendBtn = $('welcomeSendBtn');
+          if (sendBtn) sendBtn.disabled = false;
+          input.focus();
+        }
+      } else {
+        toast('No speech detected — try again', 'err');
+      }
+    } catch (e) {
+      devLog('Transcription failed: ' + (e && e.message || e), 'err');
+      toast('Could not transcribe that — please try again', 'err');
+    } finally {
+      _welcomeTranscribing = false;
+      const micBtn3 = $('welcomeMicBtn');
+      if (micBtn3) micBtn3.classList.remove('transcribing');
+    }
+  };
+  _welcomeMediaRec.start();
+  const micBtn4 = $('welcomeMicBtn');
+  if (micBtn4) micBtn4.classList.add('listening');
+  toast('Recording… tap mic again to transcribe', 'ok');
 }
 
 /* Soft cross-fade around a full message-list swap (opening a saved chat),
@@ -6018,14 +6199,17 @@ document.addEventListener('click', e => {
    ════════════════════════════════════════ */
 async function doSend() {
   if (busy) return;
-  const val = $('inp').value.trim();
+  /* Get input value from welcome screen or chat composer */
+  const isWelcome = !$('welcome').classList.contains('gone');
+  const inputEl = isWelcome ? $('welcomeInput') : $('inp');
+  const val = inputEl ? inputEl.value.trim() : '';
   if (!val && !attachments.length) return;
   _userScrolled = false;
 
   /* ── Memory interception (held in temporary chat — nothing may persist) ── */
   const memItem = tryExtractMemory(val);
   if (memItem && !tempChat) {
-    $('inp').value = ''; $('inp').style.height = 'auto'; updateSendBtn();
+    inputEl.value = ''; inputEl.style.height = 'auto'; updateSendBtn();
     if (!chatId) { chatMsgs = []; $('chat').innerHTML = ''; }
     showChat(true);
     chatMsgs.push({ role:'user', text: val, img: null, ts: new Date().toISOString() });
