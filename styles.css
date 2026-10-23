@@ -2269,6 +2269,33 @@ body[data-theme="light"] .prof-avatar { background:linear-gradient(135deg, #2e2c
 button:focus-visible, summary:focus-visible, a:focus-visible, [role="switch"]:focus-visible {
   outline:2px solid var(--accent); outline-offset:2px; border-radius:8px;
 }
+.hdr-btn:focus-visible,
+.model-btn:focus-visible,
+.seg-btn:focus-visible,
+.auth-google:focus-visible,
+.in-btn:focus-visible,
+.send-btn:focus-visible,
+.doc-btn:focus-visible,
+.prof-nav-btn:focus-visible,
+.field-save:focus-visible,
+.mem-item:focus-visible,
+.ob-dot:focus-visible,
+.tc-chip:focus-visible,
+.sb-item:focus-visible,
+.sb-folder-chip:focus-visible,
+.fup-chip:focus-visible,
+.gen-image:focus-visible,
+.msg-act:focus-visible,
+.code-act:focus-visible,
+.edit-msg-cancel:focus-visible,
+.edit-msg-save:focus-visible,
+.toast-action:focus-visible,
+.sb-close:focus-visible,
+.sb-overlay:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 8px;
+}
 .prof-pages { flex:1; min-width:0; }
 .prof-page { display:none; }
 .prof-page.on { display:block; animation:obSlide .35s var(--ease) both; }
@@ -3280,6 +3307,160 @@ button:focus-visible,
   .suggestion-chip,
   .composer-btn,
   .welcome-composer {
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   HIGH CONTRAST MODE SUPPORT
+   ════════════════════════════════════════════════════════════════ */
+@media (prefers-contrast: more) {
+  :root {
+    --border-md: var(--text-0);
+    --border: var(--text-0);
+    --accent-soft: var(--accent);
+    --bg-hover: var(--bg-2);
+    --bg-hover-strong: var(--bg-3);
+    --text-1: var(--text-0);
+    --text-2: var(--text-0);
+    --text-3: var(--text-1);
+  }
+  button, .hdr-btn, .model-btn, .seg-btn, .auth-google, .in-btn,
+  .send-btn, .doc-btn, .prof-nav-btn, .field-save, .mem-item,
+  .tc-chip, .sb-item, .sb-folder-chip, .fup-chip, .gen-image,
+  .msg-act, .code-act, .edit-msg-cancel, .edit-msg-save,
+  .toast-action, .sb-close, .sb-overlay {
+    border: 2px solid var(--text-0) !important;
+  }
+  .input-box, .welcome-composer, .gs-input-row,
+  .field-input, .field-area, .field-select,
+  .fld-form input, .ocr-text, .gs-input-row input {
+    border: 2px solid var(--text-0) !important;
+  }
+  .input-box:focus-within, .welcome-composer:focus-within,
+  .gs-input-row:focus-within, .field-input:focus, .field-area:focus,
+  .field-select:focus, .fld-form input:focus, .ocr-text:focus {
+    box-shadow: 0 0 0 4px var(--accent) !important;
+    border-color: var(--accent) !important;
+  }
+  .msg.ai .msg-inner {
+    border: 1px solid var(--text-0) !important;
+  }
+  .code-hdr {
+    border-bottom: 1px solid var(--text-0) !important;
+  }
+  .toast {
+    border: 2px solid var(--text-0) !important;
+  }
+  .modal-overlay {
+    background: rgba(0, 0, 0, 0.9) !important;
+  }
+  .prof-card, .auth-card {
+    border: 2px solid var(--text-0) !important;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: var(--text-0) !important;
+    border: 2px solid var(--bg-0) !important;
+  }
+  .suggestion-chip, .fup-chip, .gen-image-hint {
+    border: 2px solid var(--text-0) !important;
+  }
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   LOGICAL PROPERTIES FOR RTL SUPPORT
+   ════════════════════════════════════════════════════════════════ */
+/* Add logical property variants for internationalization support */
+[dir="rtl"] .input-row { flex-direction: row-reverse; }
+[dir="rtl"] .msg.user .msg-inner { flex-direction: row-reverse; }
+[dir="rtl"] .msg-inner { flex-direction: row-reverse; }
+[dir="rtl"] .hdr-actions { flex-direction: row-reverse; }
+[dir="rtl"] .composer-inner { flex-direction: row-reverse; }
+[dir="rtl"] .msg-meta { flex-direction: row-reverse; }
+[dir="rtl"] .msg-actions { flex-direction: row-reverse; }
+[dir="rtl"] .sb-item { flex-direction: row-reverse; }
+[dir="rtl"] .prof-nav-btn { flex-direction: row-reverse; }
+[dir="rtl"] .prof-identity { flex-direction: row-reverse; }
+[dir="rtl"] .mem-item { flex-direction: row-reverse; }
+[dir="rtl"] .doc-actions { flex-direction: row-reverse; }
+[dir="rtl"] .img-viewer-acts { flex-direction: row-reverse; }
+[dir="rtl"] .edit-msg-acts { flex-direction: row-reverse; }
+[dir="rtl"] .fup-chips { flex-direction: row-reverse; }
+
+/* Logical margin/padding for key components */
+[dir="rtl"] .input-left { margin-inline-start: auto; margin-inline-end: 0; }
+[dir="rtl"] .msg.user .msg-prose { margin-inline-start: auto; margin-inline-end: 0; }
+[dir="rtl"] .sb-item-icon { margin-inline-end: 8px; margin-inline-start: 0; }
+[dir="rtl"] .msg-meta { margin-inline-end: 6px; margin-inline-start: 0; }
+
+/* ═══════════════════════════════════════════════════════════════
+   ENHANCED FLUID TYPOGRAPHY
+   ════════════════════════════════════════════════════════════════ */
+/* Expand clamp() usage for better fluid scaling */
+:root {
+  --fs-xs: clamp(11px, 0.7rem + 0.2vw, 12px);
+  --fs-sm: clamp(12px, 0.75rem + 0.3vw, 13px);
+  --fs-base: clamp(14px, 0.875rem + 0.4vw, 16px);
+  --fs-lg: clamp(16px, 1rem + 0.5vw, 18px);
+  --fs-xl: clamp(18px, 1.125rem + 0.6vw, 22px);
+  --fs-2xl: clamp(22px, 1.375rem + 0.8vw, 28px);
+  --fs-3xl: clamp(28px, 1.75rem + 1vw, 36px);
+  --fs-4xl: clamp(34px, 2.125rem + 1.2vw, 44px);
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   CONTAINER QUERIES (for component-level responsive design)
+   ════════════════════════════════════════════════════════════════ */
+/* Enable container queries on key layout containers */
+.chat, .sidebar, .input-zone, .welcome-center, .prof-pages {
+  container-type: inline-size;
+  container-name: layout;
+}
+
+/* Component-level responsive adjustments */
+@container layout (max-width: 400px) {
+  .msg-prose { --prose-size: 14px; }
+  .hdr-btn { width: 36px; height: 36px; }
+  .model-btn { padding: 6px 10px; font-size: 13px; }
+  .suggestion-chip { padding: 6px 12px; font-size: 12px; }
+}
+
+@container layout (max-width: 600px) {
+  .msg-prose { --prose-size: 15px; }
+  .hdr-btn { width: 40px; height: 40px; }
+  .model-btn { padding: 7px 12px; font-size: 13.5px; }
+}
+
+@container layout (min-width: 800px) {
+  .welcome-headline { font-size: clamp(32px, 5vw, 44px); }
+  .welcome-sub { font-size: clamp(16px, 1.5vw, 18px); }
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   ENHANCED REDUCED MOTION
+   ════════════════════════════════════════════════════════════════ */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  .msg { animation: none !important; }
+  .toast { animation: none !important; }
+  .welcome-center { animation: none !important; opacity: 1; }
+  .suggestion-chip,
+  .composer-btn,
+  .welcome-composer,
+  .hdr-btn,
+  .model-btn,
+  .seg-btn,
+  .in-btn,
+  .send-btn,
+  .doc-btn,
+  .prof-nav-btn,
+  .sb-item,
+  .fup-chip {
     transition-duration: 0.01ms !important;
   }
 }
