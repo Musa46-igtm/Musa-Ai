@@ -445,7 +445,7 @@ header {
   -webkit-backdrop-filter:blur(18px) saturate(1.4);
   border-bottom:1px solid color-mix(in srgb, var(--text-0) 8%, transparent);
   box-shadow:0 10px 30px -22px rgba(0,0,0,0.6);
-  flex-shrink:0; position:relative; z-index:10;
+  flex-shrink:0; position:relative; z-index:20;
 }
 #menuBtn { background:var(--bg-2); border:1px solid var(--border-md); color:var(--text-0); cursor:pointer; padding:8px; display:none; border-radius:8px; transition: background var(--dur); margin-right: 12px; }
 #menuBtn:hover { background:var(--bg-hover); }
@@ -3058,6 +3058,14 @@ button:focus-visible,
 
 #welcome.gone { display: none; }
 
+/* The welcome overlay is pointer-events:none so the composer inside it can be
+   clicked. That also lets clicks fall through to the main chat composer hidden
+   underneath it — so take that composer out of the layout entirely. */
+body.on-welcome .input-zone {
+  visibility: hidden;
+  pointer-events: none;
+}
+
 .welcome-center {
   pointer-events: auto;
   width: 100%;
@@ -3138,7 +3146,7 @@ button:focus-visible,
 .composer-inner {
   display: flex;
   align-items: flex-end;
-  gap: 8px;
+  gap: 12px;
   padding: 8px 12px;
 }
 
@@ -3201,7 +3209,7 @@ button:focus-visible,
 .composer-actions {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 8px;
 }
 
 .composer-send {
@@ -3224,7 +3232,7 @@ button:focus-visible,
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: 8px;
+  gap: 10px;
   margin-top: 20px;
   max-width: 720px;
 }
@@ -3282,7 +3290,7 @@ button:focus-visible,
   
   .welcome-composer { border-radius: 14px; }
   
-  .composer-inner { padding: 6px 8px; gap: 6px; }
+  .composer-inner { padding: 6px 8px; gap: 8px; }
   
   .composer-btn { width: 40px; height: 40px; }
   
@@ -3297,7 +3305,7 @@ button:focus-visible,
     font-size: 12.5px; 
   }
   
-  .welcome-suggestions { gap: 6px; }
+  .welcome-suggestions { gap: 8px; }
 }
 
 /* Reduced motion */

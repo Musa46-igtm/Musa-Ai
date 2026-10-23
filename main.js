@@ -48,6 +48,9 @@ let tempChat = false;
 let _modeLocked = false;
 let activeFolder = null;
 
+/* SpeechRecognition polyfill — defined early so welcome screen voice input can use it */
+const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+
 /* Usage Limit Cache */
 let _limitCache = null, _limitCacheTs = 0;
 
@@ -2642,32 +2645,6 @@ function setGreeting() {
   $('wGreet').textContent = g + '. How can I help?';
 }
 
-/* FIX: renderGreetingChips was previously missing — this is the core welcome screen feature */
-function renderGreetingChips() {
-  const container = $('welcomeChips');
-  if (!container) return;
-  const chips = CHIP_DATA[currentMode] || CHIP_DATA.norm;
-  container.innerHTML = '';
-  chips.forEach((chip, i) => {
-    const el = document.createElement('div');
-    el.className = 'w-chip';
-    el.style.animationDelay = (i * 60) + 'ms';
-    el.style.animation = 'msgIn 0.3s var(--ease) both';
-    el.innerHTML = `
-      <div class="w-chip-icon">${chip.icon}</div>
-      <div class="w-chip-title">${esc(chip.title)}</div>
-      <div class="w-chip-sub">${esc(chip.sub)}</div>`;
-    el.onclick = () => {
-      if (busy) return;
-      $('inp').value = chip.p;
-      autoResize($('inp'));
-      updateSendBtn();
-      $('inp').focus();
-    };
-    container.appendChild(el);
-  });
-}
-
 /* ════════════════════════════════════════
    SCREEN TRANSITIONS
    ════════════════════════════════════════ */
@@ -2681,6 +2658,9 @@ function showWelcome() {
   if (pb) { pb.classList.remove('on'); pb.innerHTML = ''; }
   setGreeting();
   renderHistory();
+  /* Hide the main composer — otherwise it stays live and clickable behind
+     the welcome overlay (which is pointer-events:none). */
+  document.body.classList.add('on-welcome');
 
   /* Initialize new welcome screen elements */
   initWelcomeComposer();
@@ -2742,6 +2722,7 @@ function renderWelcomeSuggestions() {
   chips.forEach((chip, i) => {
     const el = document.createElement('button');
     el.className = 'suggestion-chip';
+    el.style.animation = 'msgIn 0.3s var(--ease) both';
     el.style.animationDelay = (i * 60) + 'ms';
     el.setAttribute('role', 'listitem');
     el.innerHTML = `${chip.icon}<span>${esc(chip.title)}</span>`;
@@ -2763,22 +2744,23 @@ function renderWelcomeSuggestions() {
 /* Voice input for welcome screen — mirrors main mic logic but targets welcomeInput */
 let _welcomeVoiceBase = '';
 let _welcomeRecogListening = false;
+let _welcomeRecog = null;
 function startWelcomeVoiceInput() {
   const input = $('welcomeInput');
   const micBtn = $('welcomeMicBtn');
   if (!input || !micBtn) return;
 
   if (!SpeechRecognition) { startWelcomePuterRecording(); return; }
-  if (_welcomeRecogListening) { try { _recog.stop(); } catch {} stopWelcomeVoiceInput(false); return; }
-  if (!_recog) _recog = initRecognition();
-  if (!_recog) { startWelcomePuterRecording(); return; }
+  if (_welcomeRecogListening) { try { _welcomeRecog.stop(); } catch {} stopWelcomeVoiceInput(false); return; }
+  if (!_welcomeRecog) _welcomeRecog = initRecognition('welcome');
+  if (!_welcomeRecog) { startWelcomePuterRecording(); return; }
   _welcomeRecogListening = true;
   _welcomeVoiceBase = input.value.trim();
   micBtn.classList.add('listening');
   autoResize(input);
   const sendBtn = $('welcomeSendBtn');
   if (sendBtn) sendBtn.disabled = !(_welcomeVoiceBase.length > 0 || attachments.length > 0);
-  try { _recog.start(); } catch { /* already started */ }
+  try { _welcomeRecog.start(); } catch { /* already started */ }
   toast('Listening… tap mic again to stop', 'ok');
 }
 
@@ -2870,6 +2852,7 @@ async function startWelcomePuterRecording() {
 function beginChatSwitch() { const b = $('chat'); if (b) b.classList.add('switching'); }
 function showChat(anim=true) {
   const w = $('welcome'), c = $('chatWrap');
+  document.body.classList.remove('on-welcome');
   if (w) {
     if (anim && !w.classList.contains('gone')) {
       w.classList.add('out');
@@ -3619,29 +3602,38 @@ async function compressImage(file, maxDim = 1280, quality = 0.82) {
    so voice input also works in Firefox and other browsers without speech
    recognition.
    ════════════════════════════════════════ */
-const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
 let _recog = null, _recogListening = false, _voiceBase = '';
 let _mediaRec = null, _mediaStream = null, _mediaChunks = [], _transcribing = false;
-function initRecognition() {
+/* `target` lets the welcome composer reuse this machinery without the
+   transcript landing in the (hidden) main chat box. */
+function initRecognition(target = 'main') {
   if (!SpeechRecognition) return null;
   const r = new SpeechRecognition();
   r.lang = (navigator.language || 'en-US');
   r.interimResults = true; r.continuous = false;
+  r._target = target;
   r.onresult = e => {
     let transcript = '';
     for (let i = e.resultIndex; i < e.results.length; i++) transcript += e.results[i][0].transcript;
-    const inp = $('inp');
+    const welcome = r._target === 'welcome';
+    const inp = $(welcome ? 'welcomeInput' : 'inp');
+    if (!inp) return;
+    const base = welcome ? _welcomeVoiceBase : _voiceBase;
     /* Rebuild the field from the text that existed before dictation plus the
        live transcript, so interim results replace each other cleanly. */
-    inp.value = _voiceBase + (_voiceBase && transcript ? ' ' : '') + transcript;
-    autoResize(inp); updateSendBtn();
+    inp.value = base + (base && transcript ? ' ' : '') + transcript;
+    autoResize(inp);
+    if (welcome) {
+      const b = $('welcomeSendBtn');
+      if (b) b.disabled = !(inp.value.trim() || attachments.length);
+    } else updateSendBtn();
   };
   r.onerror = ev => {
-    stopVoiceInput(false);
+    if (r._target === 'welcome') stopWelcomeVoiceInput(false); else stopVoiceInput(false);
     if (ev && ev.error === 'not-allowed') toast('Microphone permission denied', 'err');
     else if (ev && ev.error === 'network') toast('Speech service unreachable — try recording instead', 'err');
   };
-  r.onend = () => stopVoiceInput(false);
+  r.onend = () => { if (r._target === 'welcome') stopWelcomeVoiceInput(false); else stopVoiceInput(false); };
   return r;
 }
 function startVoiceInput() {
@@ -6304,7 +6296,11 @@ async function doSend() {
   }
 
   showChat(true);
-  $('inp').value = ''; $('inp').style.height = 'auto'; updateSendBtn();
+  /* Clear whichever composer actually held the text — on the welcome screen
+     that's welcomeInput, not the main #inp. */
+  const clearEl = isWelcome ? $('welcomeInput') : $('inp');
+  if (clearEl) { clearEl.value = ''; clearEl.style.height = 'auto'; }
+  updateSendBtn();
 
   chatMsgs.push({ role:'user', text: showVal, img: imgDataUrl, ts: new Date().toISOString() });
 

@@ -1,0 +1,11 @@
+# Editor/agent backup copies — not source, don't track
+*.backup
+
+# Dependencies / build output (if ever added)
+node_modules/
+dist/
+
+# Local env / OS noise
+.env
+.DS_Store
+Thumbs.db
