@@ -6333,7 +6333,7 @@ async function doSend() {
           }, 40);
         } else renderHistory();
       }
-    });
+    }).catch(() => {});
   } else {
     await saveChat();
   }
@@ -6627,7 +6627,7 @@ function _wireCapsuleModal() {
         _wireCapsuleModal();
         if (perm === 'granted') toast('Notifications enabled!', 'ok');
         else if (perm === 'denied') toast('Notifications blocked — check browser settings', 'err');
-      });
+      }).catch(() => {});
     };
   }
 
