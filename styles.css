@@ -2592,8 +2592,16 @@ body { transition:background-color .45s var(--ease), color .45s var(--ease); }
   }
   .field-select, .field-range { max-width:none; width:100%; }
   /* Wraps onto a second row rather than scrolling sideways out of view —
-     see flex-wrap:wrap on the base .seg rule. */
-  .seg { max-width:100%; }
+     see flex-wrap:wrap on the base .seg rule.
+     Scoped to .prof-page so these OUTRANK the "PREMIUM BUTTON SYSTEM" block
+     below, which re-states .seg/.seg-btn at the same specificity later in the
+     file and had silently restored 14px type + per-button glass borders. That
+     pushed the 3-option Mode picker past 300px, breaking it onto a second
+     line on 360–375px phones. */
+  .prof-page .seg { max-width:100%; gap:4px; padding:4px; }
+  .prof-page .seg-btn {
+    flex-shrink:0; font-size:12px; font-weight:600; gap:5px; padding:11px 7px;
+  }
   .seg-btn { flex-shrink:0; }
   .field-input { max-width:none; }
   .prof-card { padding:0 18px calc(40px + env(safe-area-inset-bottom, 0px)); }
@@ -3525,4 +3533,107 @@ body.on-welcome .input-zone {
   .fup-chip {
     transition-duration: 0.01ms !important;
   }
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   SETTINGS ↔ PREMIUM BUTTON SYSTEM — RECONCILIATION
+   KEEP THIS AT THE END OF THE FILE.
+
+   The "PREMIUM BUTTON SYSTEM" block re-states `button:not(.no-style)`,
+   `.seg-btn`, `.sw` and `.field-*` AFTER the settings rules, at equal or
+   higher specificity, and re-skins every control inside .prof-card: glass
+   fills, a 1px white-ish border, radius 10px, line-height:1, nowrap and
+   centred content — plus `!important` on .field-* and on .seg-btn.on.
+
+   Settings is a flat list of cards, so that glass reads as noise there, and
+   several controls were genuinely broken by it: switches lost their pill,
+   textareas stopped wrapping, text fields lost selectable text, and the
+   active segmented option became a bright gradient CTA with a glow shadow.
+
+   Re-states only what Settings asked for — nothing else, so chat, modals
+   and menus keep the premium treatment. Widths/max-widths are deliberately
+   left alone: the mobile block owns those.
+   ═══════════════════════════════════════════════════════════════════ */
+
+/* Segmented options: flat chips inside the pill, not separate glass buttons. */
+.prof-card .seg-btn {
+  display:flex; align-items:center; justify-content:center; gap:7px;
+  font-size:13px; font-weight:600; line-height:normal; color:var(--text-2);
+  border-radius:var(--r-sm);
+  backdrop-filter:none; -webkit-backdrop-filter:none; isolation:auto;
+}
+.prof-card .seg-btn:not(.on) { background:transparent; border:none; }
+.prof-card .seg-btn.on {
+  background:var(--bg-1) !important;
+  color:var(--text-0) !important;
+  border:none;
+  box-shadow:0 1px 4px rgba(0,0,0,.35), inset 0 0 0 1px var(--border-md);
+}
+/* …but the "Change" model button keeps its filled surface. */
+.prof-card .seg-btn.pref-model-btn {
+  background:var(--bg-3); border:1px solid var(--border-md); color:var(--text-1);
+}
+
+/* Switches are pills on a solid track, not glass rectangles. */
+.prof-card .sw { border-radius:99px; backdrop-filter:none; isolation:auto; }
+.prof-card .sw:not(.on) { background:var(--bg-3); border:1px solid var(--border-md); }
+
+/* Text fields: solid surface, real border, wrapping, selectable text.
+   bg/border need !important because the premium block forces them that way. */
+.prof-card .field-input,
+.prof-card .field-area,
+.prof-card .field-select {
+  display:block; padding:10px 13px;
+  background:var(--bg-2) !important;
+  border:1px solid var(--border-md) !important;
+  border-radius:var(--r-md) !important;
+  color:var(--text-0) !important;
+  font-size:13.5px; font-weight:400; line-height:1.5;
+  white-space:normal; user-select:text; -webkit-user-select:text;
+  backdrop-filter:none; -webkit-backdrop-filter:none; isolation:auto;
+  justify-content:flex-start;
+}
+.prof-card .field-select { font-size:13px; padding:9px 10px; }
+.prof-card .field-area { line-height:1.55; }
+/* Keep the accent ring — premium's focus rule also uses !important. */
+.prof-card .field-input:focus,
+.prof-card .field-select:focus,
+.prof-card .field-area:focus {
+  background:var(--bg-2) !important;
+  border-color:var(--accent) !important;
+  box-shadow:0 0 0 3px var(--accent-soft);
+}
+/* Sliders are a bare accent track, not a glass pill. */
+.prof-card .field-range {
+  background:transparent !important;
+  border:none; border-color:transparent !important; padding:0;
+  backdrop-filter:none; -webkit-backdrop-filter:none; isolation:auto;
+}
+
+/* Flat controls inside the cards: no glass chrome, no forced centring.
+   Padding/width omitted — .field-save's belong to the mobile block. */
+.prof-card .prof-back {
+  display:inline-flex; align-items:center; justify-content:flex-start; gap:8px;
+  background:transparent; border:none; border-radius:var(--r-sm);
+  color:var(--text-0); font-size:16px; font-weight:600;
+  line-height:normal; white-space:normal;
+  backdrop-filter:none; -webkit-backdrop-filter:none; isolation:auto;
+}
+.prof-card .field-save {
+  background:var(--bg-3); border:1px solid var(--border-md);
+  border-radius:var(--r-md); color:var(--text-0);
+  font-size:13px; font-weight:600; line-height:normal;
+  backdrop-filter:none; -webkit-backdrop-filter:none; isolation:auto;
+}
+.prof-card .prof-nav-btn {
+  display:flex; align-items:center; justify-content:flex-start; gap:10px;
+  text-align:left; background:transparent; border:none;
+  border-radius:var(--r-sm); color:var(--text-2);
+  font-size:14px; font-weight:500; line-height:normal; white-space:normal;
+  backdrop-filter:none; -webkit-backdrop-filter:none; isolation:auto;
+}
+.prof-card .prof-nav-btn.on { background:var(--accent-soft); color:var(--text-0); font-weight:600; }
+.prof-card .hdr-btn {
+  background:transparent; border:none; border-radius:var(--r-sm);
+  backdrop-filter:none; -webkit-backdrop-filter:none; isolation:auto;
 }
