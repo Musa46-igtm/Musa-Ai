@@ -27,7 +27,7 @@
 <script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="./styles.css?v=20261024a">
+<link rel="stylesheet" href="./styles.css?v=20261024b">
 <!-- BUMP THE ?v= NUMBER every time you change styles.css so browsers/devices
      stop serving a stale cached copy (this was why the laptop showed unstyled modals). -->
 </head>
@@ -180,8 +180,14 @@
 
 <div id="main">
   <header>
-    <button id="menuBtn">
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+    <!-- Icon morphs while the sidebar is dragged: hamburger -> directional
+         arrow -> close X. Stacked and cross-faded via #menuBtn[data-state]. -->
+    <button id="menuBtn" data-state="menu" data-dir="right" aria-expanded="false">
+      <span class="mb-ico">
+        <svg class="mb-i mb-menu" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+        <svg class="mb-i mb-arrow" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h14"/><polyline points="12 6 18 12 12 18"/></svg>
+        <svg class="mb-i mb-close" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </span>
     </button>
     <div class="hdr-center" style="display:flex;align-items:center;gap:10px;">
       <div class="model-pick">
@@ -216,7 +222,7 @@
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="3 2.4"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>
       </button>
       <button class="hdr-btn" id="moreBtn" title="More" aria-label="More options" aria-haspopup="menu" aria-expanded="false">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="19" r="1"/></svg>
+        <svg class="ico-kebab" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="19" r="1"/></svg>
       </button>
       <div class="hdr-menu" id="moreMenu" role="menu" aria-label="More options">
         <button class="hdr-menu-item" id="themeBtn" role="menuitem">
@@ -343,9 +349,10 @@
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
           </button>
           <div style="position:relative;">
-            <button class="in-btn" id="toneBtn" title="Response tone">
+            <button class="in-btn has-chev" id="toneBtn" title="Response tone" aria-haspopup="listbox" aria-controls="toneDrop" aria-expanded="false">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>
               <span class="tone-indicator" id="toneIndicator" style="background:var(--tone-default);"></span>
+              <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
             </button>
             <div class="tone-drop" id="toneDrop">
               <div class="tone-opt active" data-tone="default"><span class="t-dot" style="background:var(--tone-default)"></span>Default</div>
@@ -612,7 +619,7 @@
   </div>
 </div>
 
-<script src="./main.js?v=20261024a"></script>
+<script src="./main.js?v=20261024b"></script>
 <script>
 /* Register the service worker so Musa AI can be installed as an app.
    Skipped on file:// where service workers are unavailable. */

@@ -52,7 +52,13 @@ let activeFolder = null;
 const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
 
 /* Usage Limit Cache */
-let _limitCache = null, _limitCacheTs = 0;
+let _limitCache = null, _limitCacheTs = 0, _limitInFlight = false;
+/* Network fetches of the model limits are throttled to this floor no matter
+   how often renderUsageMeter is called. pollCloud() runs every 3s and used to
+   hit Puter's getLimits() on every tick (force bypassed the 30s cache), which
+   was a steady source of lag spikes on slow connections. The DOM countdown is
+   still refreshed on every call — only the network round trip is rate-limited. */
+const LIMIT_NET_MIN_MS = 30000;
 
 /* ════════════════════════════════════════
    USAGE TRACKING
@@ -247,13 +253,25 @@ async function renderUsageMeter(force = false) {
   if (user && window.puter) {
     const now = Date.now();
     try {
-      // Cache limits for 30 seconds to avoid excessive network calls
-      if (force || !_limitCache || (now - _limitCacheTs > 30000)) {
-        _limitCache = await puter.ai.getLimits();
-        _limitCacheTs = now;
+      /* `force` re-renders from cache immediately, but the network round trip
+         is always rate-limited to LIMIT_NET_MIN_MS and never runs twice at
+         once — see the note where LIMIT_NET_MIN_MS is declared. */
+      const wantNet = !_limitInFlight && (now - _limitCacheTs >= LIMIT_NET_MIN_MS);
+      if (wantNet) {
+        _limitInFlight = true;
+        try {
+          _limitCache = await puter.ai.getLimits();
+        } catch (e) {
+          /* Stamp the clock even on failure so a dead endpoint is retried at
+             the normal 30s cadence instead of on every 3s tick. */
+          devLog('getLimits failed: ' + (e && e.message || e), 'warn');
+        } finally {
+          _limitCacheTs = Date.now();
+          _limitInFlight = false;
+        }
       }
       const limits = _limitCache;
-      const modelLimit = limits[selectedModel];
+      const modelLimit = limits ? limits[selectedModel] : null;
       if (modelLimit) {
         pct = Math.min(100, (1 - (modelLimit.remaining / modelLimit.limit)) * 100);
         /* If the currently-selected model is out of quota, trigger the fallback
@@ -1288,7 +1306,20 @@ async function cloudSyncUser(isLive) {
   } catch { /* cloud unavailable — stay on local */ }
 }
 /* Lightweight poll: only pull the full store when the cloud version changed. */
+let _pollBusy = false;
 async function pollCloud() {
+  /* Never stack polls — if a tick's network work outlasts the 3s interval
+     the calls pile up and the main thread queues their continuations, which
+     shows up as periodic lag spikes. */
+  if (_pollBusy) return;
+  _pollBusy = true;
+  try {
+    await _pollCloudBody();
+  } finally {
+    _pollBusy = false;
+  }
+}
+async function _pollCloudBody() {
   const rev = await cloudRev();
   if (rev === null) return;
   if (rev !== _localRev) { _localRev = rev; await cloudSyncUser(true); }
@@ -1664,36 +1695,75 @@ $('authPrivacyBtn').addEventListener('click', () => {
 /* ════════════════════════════════════════
    SIDEBAR
    ════════════════════════════════════════ */
-function openSb() { $('sidebar').classList.add('open'); $('sbOverlay').classList.add('on'); }
-function closeSb() { $('sidebar').classList.remove('open'); $('sbOverlay').classList.remove('on'); }
+/* The hamburger morphs hamburger → directional arrow → close X. [data-state]
+   picks which glyph is shown; [data-dir] mirrors the arrow when a drag is
+   pushed back the other way. */
+function setMenuIcon(state, dir) {
+  const b = $('menuBtn');
+  if (!b) return;
+  if (b.dataset.state !== state) {
+    b.dataset.state = state;
+    b.setAttribute('aria-expanded', state === 'close' ? 'true' : 'false');
+  }
+  if (dir && b.dataset.dir !== dir) b.dataset.dir = dir;
+}
+function openSb() { $('sidebar').classList.add('open'); $('sbOverlay').classList.add('on'); setMenuIcon('close'); }
+function closeSb() { $('sidebar').classList.remove('open'); $('sbOverlay').classList.remove('on'); setMenuIcon('menu'); }
 $('menuBtn').onclick = openSb;
 $('sbClose').onclick = closeSb;
 $('sbOverlay').onclick = closeSb;
 
-/* Mobile swipe-to-open: a rightward swipe from anywhere opens the sidebar,
-   a leftward swipe closes it. We deliberately avoid the screen edges so we
-   never fight Android's system back gesture. Swipes inside horizontally
-   scrollable content (code blocks, tables) are ignored. */
+/* Mobile drawer: a live drag that tracks the finger instead of snapping at a
+   fixed threshold. The panel follows the touch, the menu button morphs into a
+   direction-aware arrow while you drag (flipping if you push back), and it
+   settles into a close X when the drawer is open. We deliberately avoid the
+   screen edges so we never fight Android's system back gesture, and swipes
+   inside horizontally scrollable content (code blocks, tables) are ignored. */
 (function sidebarSwipe() {
-  const TRIGGER = 56;   /* horizontal travel needed to commit */
-  let active = false, horizontal = false, sx = 0, sy = 0;
+  const sb = $('sidebar'), ov = $('sbOverlay');
+  if (!sb || !ov) return;
   const isMobile = () => window.matchMedia('(max-width: 767px)').matches;
-  const reset = () => { active = false; horizontal = false; };
   const inHScroll = node => {
     for (let n = node; n && n !== document.body; n = n.parentElement) {
-      const ov = getComputedStyle(n).overflowX;
-      if ((ov === 'auto' || ov === 'scroll') && n.scrollWidth > n.clientWidth + 4) return true;
+      const o = getComputedStyle(n).overflowX;
+      if ((o === 'auto' || o === 'scroll') && n.scrollWidth > n.clientWidth + 4) return true;
     }
     return false;
   };
+  /* Rubber-band past both ends so over-dragging resists rather than overshoots. */
+  const band = v => v < 0 ? v * 0.32 : v > 1 ? 1 + (v - 1) * 0.32 : v;
+
+  let active = false, horizontal = false, sx = 0, sy = 0;
+  let startOpen = false, w = 264, prog = 0;
+  let dir = 'right', dirX = 0, lastX = 0, lastT = 0, vel = 0;
+
+  function paint(p) {
+    prog = band(p);
+    sb.style.transition = 'none';
+    sb.style.transform = 'translateX(' + ((prog - 1) * 100).toFixed(3) + '%)';
+    ov.style.transition = 'none';
+    ov.style.opacity = prog.toFixed(3);
+    /* Fully extended reads as "close"; otherwise the arrow tracks direction. */
+    if (prog >= 0.995) setMenuIcon('close');
+    else setMenuIcon('arrow', dir);
+  }
+  /* Drop the inline styles so the CSS classes animate the rest of the way. */
+  function settle(open) {
+    sb.style.transition = ''; sb.style.transform = '';
+    ov.style.transition = ''; ov.style.opacity = '';
+    if (open) openSb(); else closeSb();
+  }
 
   document.addEventListener('touchstart', e => {
     if (!isMobile() || e.touches.length !== 1) return;
-    if (!$('sidebar')) return;
     const t = e.touches[0];
-    const sbOpen = $('sidebar').classList.contains('open');
-    if (!sbOpen && inHScroll(e.target)) return;
-    active = true; horizontal = false; sx = t.clientX; sy = t.clientY;
+    const open = sb.classList.contains('open');
+    if (!open && inHScroll(e.target)) return;
+    active = true; horizontal = false;
+    sx = t.clientX; sy = t.clientY;
+    startOpen = open; w = sb.offsetWidth || 264;
+    dir = 'right'; dirX = t.clientX; lastX = t.clientX;
+    lastT = performance.now(); vel = 0; prog = open ? 1 : 0;
   }, { passive: true });
 
   document.addEventListener('touchmove', e => {
@@ -1702,16 +1772,32 @@ $('sbOverlay').onclick = closeSb;
     const dx = t.clientX - sx, dy = t.clientY - sy;
     if (!horizontal) {
       if (Math.abs(dx) < 12 && Math.abs(dy) < 12) return;
-      if (Math.abs(dy) > Math.abs(dx)) { reset(); return; } /* vertical scroll */
+      if (Math.abs(dy) > Math.abs(dx)) { active = false; return; }  /* vertical scroll wins */
       horizontal = true;
+      document.body.classList.add('sb-dragging');
+      ov.classList.add('on');
+      /* Stop the chat behind the drawer from scrolling under the finger. */
+      try { e.preventDefault(); } catch (_) {}
     }
-    const sbOpen = $('sidebar').classList.contains('open');
-    if (!sbOpen && dx >= TRIGGER) { openSb(); reset(); }
-    else if (sbOpen && dx <= -TRIGGER) { closeSb(); reset(); }
-  }, { passive: true });
+    const now = performance.now();
+    const dt = Math.max(1, now - lastT);
+    vel = vel * 0.75 + ((t.clientX - lastX) / dt) * 0.25;
+    lastX = t.clientX; lastT = now;
+    /* Only flip the arrow on real travel, so sensor jitter can't flicker it. */
+    if (Math.abs(t.clientX - dirX) > 2) { dir = t.clientX > dirX ? 'right' : 'left'; dirX = t.clientX; }
+    paint(startOpen ? 1 + dx / w : dx / w);
+  }, { passive: false });
 
-  document.addEventListener('touchend', reset, { passive: true });
-  document.addEventListener('touchcancel', reset, { passive: true });
+  function end() {
+    const wasDrag = horizontal;
+    active = false; horizontal = false;
+    document.body.classList.remove('sb-dragging');
+    if (!wasDrag) return;
+    /* A fling commits on its own direction, otherwise it's just past halfway. */
+    settle(vel > 0.45 ? true : vel < -0.45 ? false : prog > 0.5);
+  }
+  document.addEventListener('touchend', end, { passive: true });
+  document.addEventListener('touchcancel', end, { passive: true });
 })();
 
 /* Desktop rail: collapse the sidebar to an icon strip. Device-level pref. */
@@ -2276,9 +2362,15 @@ function isRateLimitError(msg) {
 /* ════════════════════════════════════════
    TONE & CHAOS
    ════════════════════════════════════════ */
-$('toneBtn').onclick = e => { e.stopPropagation(); $('toneDrop').classList.toggle('on'); };
+/* Drives the tone dropdown and its chevron together — every option carrier
+   animates its indicator the same way, so keep them in one place. */
+function setToneDrop(open) {
+  $('toneDrop').classList.toggle('on', !!open);
+  $('toneBtn').setAttribute('aria-expanded', open ? 'true' : 'false');
+}
+$('toneBtn').onclick = e => { e.stopPropagation(); setToneDrop(!$('toneDrop').classList.contains('on')); };
 document.addEventListener('click', e => {
-  if (!$('toneBtn').contains(e.target)) $('toneDrop').classList.remove('on');
+  if (!$('toneBtn').contains(e.target)) setToneDrop(false);
 });
 $('toneDrop').addEventListener('click', e => {
   const opt = e.target.closest('.tone-opt'); if (!opt) return;
@@ -2287,7 +2379,7 @@ $('toneDrop').addEventListener('click', e => {
   document.querySelectorAll('.tone-opt').forEach(o => o.classList.remove('active'));
   opt.classList.add('active');
   $('toneIndicator').style.background = TONES[currentTone].color;
-  $('toneDrop').classList.remove('on');
+  setToneDrop(false);
   toast('Tone: ' + TONES[currentTone].label);
 });
 $('chaosToggleBtn').onclick = () => {
