@@ -2561,59 +2561,6 @@ body { transition:background-color .45s var(--ease), color .45s var(--ease); }
   }
 }
 
-/* ══════════ MOBILE SETTINGS OVERRIDES — KEEP THIS BLOCK LAST ══════════
-   At equal specificity the LATER rule wins. The desktop rail rules above
-   used to beat these (nav stuck visible, pages stuck hidden on phones).
-   Nothing settings-related may come after this block. */
-@media (max-width: 767px) {
-  .prof-layout { flex-direction:column; gap:0; }
-  /* No rail, no page names — one combined settings list. */
-  .prof-nav { display:none !important; }
-  .prof-page-head { display:none !important; }
-  .prof-pages { display:block; padding-bottom:12px; }
-  .prof-page {
-    display:block !important; max-height:none !important; opacity:1 !important;
-    overflow:visible; border-bottom:none; transition:none; animation:none;
-  }
-  .prof-page.on { animation:none !important; }
-  .prof-page .prof-sec {
-    background:var(--bg-1);
-    border-radius:18px; padding:4px 16px; margin-bottom:16px;
-  }
-  .prof-page .prof-sec-title { padding:12px 0 4px; }
-  .prof-page .pref-row + .pref-row { border-top:1px solid var(--border); }
-  .field-save { width:100%; padding:12px 18px; }
-  .mem-item { background:var(--bg-0); }
-  /* Stack label above wide controls so nothing squeezes on narrow screens.
-     Switch rows stay inline; only segmented / tone / input rows stack. */
-  .pref-row:has(.seg), .pref-row:has(.tone-grid), .pref-row:has(.field-input),
-  .pref-row:has(.field-select), .pref-row:has(.field-range) {
-    flex-direction:column; align-items:stretch; gap:10px;
-  }
-  .field-select, .field-range { max-width:none; width:100%; }
-  /* Wraps onto a second row rather than scrolling sideways out of view —
-     see flex-wrap:wrap on the base .seg rule.
-     Scoped to .prof-page so these OUTRANK the "PREMIUM BUTTON SYSTEM" block
-     below, which re-states .seg/.seg-btn at the same specificity later in the
-     file and had silently restored 14px type + per-button glass borders. That
-     pushed the 3-option Mode picker past 300px, breaking it onto a second
-     line on 360–375px phones. */
-  .prof-page .seg { max-width:100%; gap:4px; padding:4px; }
-  .prof-page .seg-btn {
-    flex-shrink:0; font-size:12px; font-weight:600; gap:5px; padding:11px 7px;
-  }
-  .seg-btn { flex-shrink:0; }
-  .field-input { max-width:none; }
-  .prof-card { padding:0 18px calc(40px + env(safe-area-inset-bottom, 0px)); }
-  .prof-hdr { margin:0 -18px; padding-left:18px; padding-right:18px; }
-  .prof-identity { padding:24px 0 4px; }
-  .prof-avatar { width:52px; height:52px; font-size:22px; }
-  .prof-name { font-size:19px; }
-  .prof-sec { padding:20px 0 10px; }
-  /* 44px+ touch targets on settings rows. */
-  .pref-row { padding:13px 0; }
-  .tone-grid { justify-content:flex-start; }
-}
 /* ==========================================================================
    PREMIUM BUTTON SYSTEM — Glassmorphism, Micro-interactions, Delight
    ========================================================================== */
@@ -3636,4 +3583,55 @@ body.on-welcome .input-zone {
 .prof-card .hdr-btn {
   background:transparent; border:none; border-radius:var(--r-sm);
   backdrop-filter:none; -webkit-backdrop-filter:none; isolation:auto;
+}
+
+/* ══════════ MOBILE SETTINGS OVERRIDES — KEEP THIS BLOCK LAST ══════════
+   At equal specificity the LATER rule wins. The desktop rail rules above
+   used to beat these (nav stuck visible, pages stuck hidden on phones).
+   Nothing settings-related may come after this block.
+   Placed AFTER the PREMIUM BUTTON SYSTEM and RECONCILIATION blocks so
+   mobile-specific settings styles win over the premium glassmorphism. */
+@media (max-width: 767px) {
+  .prof-layout { flex-direction:column; gap:0; }
+  /* No rail, no page names — one combined settings list. */
+  .prof-nav { display:none !important; }
+  .prof-page-head { display:none !important; }
+  .prof-pages { display:block; padding-bottom:12px; }
+  .prof-page {
+    display:block !important; max-height:none !important; opacity:1 !important;
+    overflow:visible; border-bottom:none; transition:none; animation:none;
+  }
+  .prof-page.on { animation:none !important; }
+  .prof-page .prof-sec {
+    background:var(--bg-1);
+    border-radius:18px; padding:4px 16px; margin-bottom:16px;
+  }
+  .prof-page .prof-sec-title { padding:12px 0 4px; }
+  .prof-page .pref-row + .pref-row { border-top:1px solid var(--border); }
+  .field-save { width:100%; padding:12px 18px; }
+  .mem-item { background:var(--bg-0); }
+  /* Stack label above wide controls so nothing squeezes on narrow screens.
+     Switch rows stay inline; only segmented / tone / input rows stack. */
+  .pref-row:has(.seg), .pref-row:has(.tone-grid), .pref-row:has(.field-input),
+  .pref-row:has(.field-select), .pref-row:has(.field-range) {
+    flex-direction:column; align-items:stretch; gap:10px;
+  }
+  .field-select, .field-range { max-width:none; width:100%; }
+  /* Wraps onto a second row rather than scrolling sideways out of view —
+     see flex-wrap:wrap on the base .seg rule. */
+  .prof-page .seg { max-width:100%; gap:4px; padding:4px; }
+  .prof-page .seg-btn {
+    flex-shrink:0; font-size:12px; font-weight:600; gap:5px; padding:11px 7px;
+  }
+  .seg-btn { flex-shrink:0; }
+  .field-input { max-width:none; }
+  .prof-card { padding:0 18px calc(40px + env(safe-area-inset-bottom, 0px)); }
+  .prof-hdr { margin:0 -18px; padding-left:18px; padding-right:18px; }
+  .prof-identity { padding:24px 0 4px; }
+  .prof-avatar { width:52px; height:52px; font-size:22px; }
+  .prof-name { font-size:19px; }
+  .prof-sec { padding:20px 0 10px; }
+  /* 44px+ touch targets on settings rows. */
+  .pref-row { padding:13px 0; }
+  .tone-grid { justify-content:flex-start; }
 }
