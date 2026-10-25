@@ -3592,7 +3592,7 @@ body.on-welcome .input-zone {
    Placed AFTER the PREMIUM BUTTON SYSTEM and RECONCILIATION blocks so
    mobile-specific settings styles win over the premium glassmorphism. */
 @media (max-width: 767px) {
-  .prof-layout { flex-direction:column; gap:0; }
+  .prof-layout { flex-direction:column; gap:0; align-items:stretch; }
   /* No rail, no page names — one combined settings list. */
   .prof-nav { display:none !important; }
   .prof-page-head { display:none !important; }
