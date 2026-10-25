@@ -3616,6 +3616,24 @@ body.on-welcome .input-zone {
   .pref-row:has(.field-select), .pref-row:has(.field-range) {
     flex-direction:column; align-items:stretch; gap:10px;
   }
+  /* Fallback for browsers without :has() support — target known control containers */
+  .prof-page .pref-row:has(.seg),
+  .prof-page .pref-row:has(.tone-grid),
+  .prof-page .pref-row:has(.field-input),
+  .prof-page .pref-row:has(.field-select),
+  .prof-page .pref-row:has(.field-range),
+  .prof-page #profMode,
+  .prof-page #profDensity,
+  .prof-page #profVoiceEngine,
+  .prof-page #naturalVoiceRow,
+  .prof-page #deviceVoiceRow,
+  .prof-page #profFontRow,
+  .prof-page #profNick,
+  .prof-page #sysPromptArea,
+  .prof-page #memNotesArea,
+  .prof-page #voiceRate {
+    /* These IDs are the control containers/inputs that should trigger stacking */
+  }
   /* Ensure label and control both stretch full width in column layout */
   .pref-row:has(.seg) .pref-row-h,
   .pref-row:has(.tone-grid) .pref-row-h,
@@ -3624,12 +3642,19 @@ body.on-welcome .input-zone {
   .pref-row:has(.field-range) .pref-row-h {
     width:100%;
   }
+  /* Also target by known IDs as fallback */
+  .prof-page #profMode ~ .pref-row-h,
+  .prof-page #profDensity ~ .pref-row-h,
+  .prof-page #profVoiceEngine ~ .pref-row-h {
+    width:100%;
+  }
   .field-select, .field-range { max-width:none; width:100%; }
   /* Wraps onto a second row rather than scrolling sideways out of view —
      see flex-wrap:wrap on the base .seg rule. */
   .prof-page .seg { width:100%; max-width:100%; gap:4px; padding:4px; }
   .prof-page .seg-btn {
     flex-shrink:0; font-size:12px; font-weight:600; gap:5px; padding:11px 7px;
+    white-space:normal;
   }
   .seg-btn { flex-shrink:0; }
   .field-input { max-width:none; width:100%; }
