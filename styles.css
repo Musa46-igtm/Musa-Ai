@@ -3618,19 +3618,19 @@ body.on-welcome .input-zone {
     width:100%; box-sizing:border-box;
   }
   .prof-page .pref-row-h { width:100%; }
-  /* Switch rows: keep inline (label left, toggle right) */
+  /* Switch rows: stack on mobile too (label above toggle) for more space */
   .prof-page .pref-row:has(.sw) {
-    flex-direction:row; align-items:center; justify-content:space-between; gap:20px;
+    flex-direction:column; align-items:stretch; gap:10px;
   }
-  .prof-page .pref-row:has(.sw) .pref-row-h { width:auto; }
+  .prof-page .pref-row:has(.sw) .pref-row-h { width:100%; }
+  .prof-page .pref-row:has(.sw) .sw { width:100%; max-width:72px; align-self:flex-start; }
   .field-select, .field-range { max-width:none; width:100%; box-sizing:border-box; }
   /* Segmented controls: full width, wrap if needed */
-  .prof-page .seg { width:100%; max-width:100%; gap:4px; padding:4px; box-sizing:border-box; }
+  .prof-page .seg { width:100%; max-width:100%; gap:4px; padding:4px; box-sizing:border-box; flex-wrap:wrap; }
   .prof-page .seg-btn {
-    flex-shrink:0; font-size:12px; font-weight:600; gap:5px; padding:11px 7px;
-    white-space:normal;
+    flex:1 1 auto; min-width:0; font-size:12px; font-weight:600; gap:5px; padding:11px 7px;
+    white-space:normal; text-align:center;
   }
-  .seg-btn { flex-shrink:0; }
   .field-input { max-width:none; width:100%; box-sizing:border-box; }
   .prof-card {
     padding:0 16px calc(40px + env(safe-area-inset-bottom, 0px));
