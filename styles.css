@@ -3610,23 +3610,19 @@ body.on-welcome .input-zone {
   .prof-page .pref-row + .pref-row { border-top:1px solid var(--border); }
   .field-save { width:100%; padding:12px 18px; }
   .mem-item { background:var(--bg-0); }
-  /* Stack label above wide controls so nothing squeezes on narrow screens.
-     Switch rows stay inline; only segmented / tone / input rows stack. */
-  .pref-row:has(.seg), .pref-row:has(.tone-grid), .pref-row:has(.field-input),
-  .pref-row:has(.field-select), .pref-row:has(.field-range) {
+  /* Stack ALL rows in settings on mobile — label above control.
+     Switch rows (with .sw) stay inline via override below. */
+  .prof-page .pref-row {
     flex-direction:column; align-items:stretch; gap:10px;
   }
-  /* Ensure label and control both stretch full width in column layout */
-  .pref-row:has(.seg) .pref-row-h,
-  .pref-row:has(.tone-grid) .pref-row-h,
-  .pref-row:has(.field-input) .pref-row-h,
-  .pref-row:has(.field-select) .pref-row-h,
-  .pref-row:has(.field-range) .pref-row-h {
-    width:100%;
+  .prof-page .pref-row-h { width:100%; }
+  /* Switch rows: keep inline (label left, toggle right) */
+  .prof-page .pref-row:has(.sw) {
+    flex-direction:row; align-items:center; justify-content:space-between; gap:20px;
   }
+  .prof-page .pref-row:has(.sw) .pref-row-h { width:auto; }
   .field-select, .field-range { max-width:none; width:100%; }
-  /* Wraps onto a second row rather than scrolling sideways out of view —
-     see flex-wrap:wrap on the base .seg rule. */
+  /* Segmented controls: full width, wrap if needed */
   .prof-page .seg { width:100%; max-width:100%; gap:4px; padding:4px; }
   .prof-page .seg-btn {
     flex-shrink:0; font-size:12px; font-weight:600; gap:5px; padding:11px 7px;
