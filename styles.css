@@ -3616,15 +3616,23 @@ body.on-welcome .input-zone {
   .pref-row:has(.field-select), .pref-row:has(.field-range) {
     flex-direction:column; align-items:stretch; gap:10px;
   }
+  /* Ensure label and control both stretch full width in column layout */
+  .pref-row:has(.seg) .pref-row-h,
+  .pref-row:has(.tone-grid) .pref-row-h,
+  .pref-row:has(.field-input) .pref-row-h,
+  .pref-row:has(.field-select) .pref-row-h,
+  .pref-row:has(.field-range) .pref-row-h {
+    width:100%;
+  }
   .field-select, .field-range { max-width:none; width:100%; }
   /* Wraps onto a second row rather than scrolling sideways out of view —
      see flex-wrap:wrap on the base .seg rule. */
-  .prof-page .seg { max-width:100%; gap:4px; padding:4px; }
+  .prof-page .seg { width:100%; max-width:100%; gap:4px; padding:4px; }
   .prof-page .seg-btn {
     flex-shrink:0; font-size:12px; font-weight:600; gap:5px; padding:11px 7px;
   }
   .seg-btn { flex-shrink:0; }
-  .field-input { max-width:none; }
+  .field-input { max-width:none; width:100%; }
   .prof-card { padding:0 18px calc(40px + env(safe-area-inset-bottom, 0px)); }
   .prof-hdr { margin:0 -18px; padding-left:18px; padding-right:18px; }
   .prof-identity { padding:24px 0 4px; }
