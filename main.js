@@ -1003,8 +1003,13 @@ function save(d) {
 function cloudPush(key, value) {
   try {
     if (!window.puter || typeof puter.kv?.set !== 'function') return Promise.resolve();
-    return Promise.resolve(puter.kv.set(key, value)).catch(() => {});
-  } catch { return Promise.resolve(); }
+    return Promise.resolve(puter.kv.set(key, value)).catch(e => {
+      devLog('cloudPush failed: ' + (e && e.message || e), 'warn');
+    });
+  } catch (e) {
+    devLog('cloudPush sync error: ' + (e && e.message || e), 'warn');
+    return Promise.resolve();
+  }
 }
 async function cloudPull(key) {
   try {
@@ -1614,7 +1619,7 @@ async function authOK(id) {
   applyModelUI(getSetting('model', null));
   /* Refresh the live catalog in the background; the cached/curated list is
      already on screen, so this never blocks the first paint. */
-  loadModelCatalog().catch(() => {});
+  loadModelCatalog().catch(e => devLog('Model catalog refresh failed: ' + (e && e.message || e), 'warn'));
   /* Restore the temporary-chat preference (the conversation itself never persists). */
   try { tempChat = localStorage.getItem('musa_temp_' + (user || 'anon')) === '1'; } catch {}
   if (tempChat) {
@@ -2147,13 +2152,13 @@ async function callAI(userMsg, imgDataUrl, isRegen = false) {
      busy=true BEFORE calling us. So we must NOT early-return on busy here,
      or the AI call would never run. Guard re-entrancy with a dedicated flag
      instead so two generations can't overlap. */
-  if (window.__aiRunning) { devLog('callAI ignored — already generating', 'warn'); return; }
+  if (window.__aiRunning) { devLog('callAI ignored — already generating', 'warn'); setBusy(false); return; }
   window.__aiRunning = true;
   const sysPrompt = buildSysPrompt();
-  /* In branch view, chatMsgs only holds that branch's own messages. Prepend the
-     shared main-thread history that led to the fork point so the AI doesn't lose
-     all memory of the conversation that preceded the branch. */
-  let contextMsgs = [...chatMsgs];
+    /* In branch view, chatMsgs only holds that branch's own messages. Prepend the
+       shared main-thread history that led to the fork point so the AI doesn't lose
+       all memory of the conversation that preceded the branch. */
+    let contextMsgs = [...chatMsgs];
   if (activeBranch && chatId) {
     try {
       const _c = store().chats.find(x => x.id === chatId);
@@ -2330,7 +2335,7 @@ async function callAI(userMsg, imgDataUrl, isRegen = false) {
     applyCode($('chat').querySelector('.msg.ai:last-child .msg-prose'));
     addFollowups(effText).catch(() => {});
     trackUsage(userMsg.length, text.length);
-    saveChat().catch(() => {});
+    saveChat().catch(e => devLog('saveChat failed: ' + (e && e.message || e), 'err'));
     /* Quietly mine this exchange for durable facts (throttled, mini model). */
     learnFromExchange(userMsg, effText, chatId).catch(() => {});
   }
@@ -2601,6 +2606,7 @@ function saveBranchesToStore() {
   if (i === -1) return;
   d.chats[i].branches = branches.map(br => ({ ...br }));
   d.chats[i].branchCounter = branchCounter;
+  d.chats[i].updatedAt = Date.now(); // so branch changes sync across devices
   save(d); syncUp();
 }
 
@@ -2625,7 +2631,7 @@ function saveCurrentThreadState() {
     // Save to main chat msgs
     const d = store();
     const i = d.chats.findIndex(c => c.id === chatId);
-    if (i !== -1) { d.chats[i].msgs = [...chatMsgs]; save(d); }
+    if (i !== -1) { d.chats[i].msgs = [...chatMsgs]; d.chats[i].updatedAt = Date.now(); save(d); }
   } else {
     // Save to branch msgs
     const br = branches.find(b => b.id === activeBranch);
@@ -2706,10 +2712,9 @@ function rebuildChatForBranch(br) {
   chat.appendChild(marker);
 
   // Render branch-specific messages
-  const startIdx = sharedMsgs.length;
   chatMsgs = [...br.msgs];
   br.msgs.forEach((m, i) => {
-    renderMsg(m.text, m.role, false, m.img || null, m.tone || null, startIdx + i, false, m.ts || null, m.model || null, m.image || null);
+    renderMsg(m.text, m.role, false, m.img || null, m.tone || null, i, false, m.ts || null, m.model || null, m.image || null);
   });
 
   scrollBot(false);
@@ -3891,7 +3896,6 @@ async function saveChat() {
       d.chats[i].branchCounter = branchCounter;
     }
     d.chats[i].updatedAt = Date.now(); // so a later edit wins the cross-device merge
-    d.chats[i].ts = new Date().toISOString();
     save(d); syncUp(); renderHistory();
   }
 }
@@ -3992,7 +3996,7 @@ function renderMsg(text, role, animate=true, imgDataUrl=null, msgTone=null, msgI
         const idx = msgIndex !== null ? msgIndex : chatMsgs.length - 1;
         chatMsgs = chatMsgs.slice(0, idx);
         row.remove();
-        saveChat().catch(() => {});
+        saveChat().catch(e => devLog('saveChat failed: ' + (e && e.message || e), 'err'));
         generateImage(msgImage.prompt, {
           inputImage: msgImage.input,
           quality: msgImage.quality,
@@ -4085,7 +4089,7 @@ function togglePin(index) {
     if (b) { b.classList.toggle('active', !!m.pinned); b.lastChild.nodeValue = m.pinned ? 'Unpin' : 'Pin'; }
   });
   updatePinnedBar();
-  saveChat().catch(() => {});
+  saveChat().catch(e => devLog('saveChat failed: ' + (e && e.message || e), 'err'));
   toast(m.pinned ? 'Pinned' : 'Unpinned', m.pinned ? 'ok' : undefined);
 }
 
@@ -5184,7 +5188,7 @@ function buildImageLoader() {
    saved chat, even if the user has since navigated to another conversation. */
 function patchStoredImageMessage(genChatId, ts, msg) {
   if (tempChat) return; // nothing was ever stored
-  if (chatId === genChatId) { saveChat().catch(() => {}); return; }
+  if (chatId === genChatId) { saveChat().catch(e => devLog('saveChat failed: ' + (e && e.message || e), 'err')); return; }
   try {
     const d = store();
     const ci = d.chats.findIndex(c => c.id === genChatId);
@@ -5196,7 +5200,7 @@ function patchStoredImageMessage(genChatId, ts, msg) {
 }
 
 async function generateImage(prompt, opts = {}) {
-  if (window.__aiRunning) return;
+  if (window.__aiRunning) { devLog('generateImage ignored — already generating', 'warn'); setBusy(false); return; }
   window.__aiRunning = true;
   setBusy(true);
   _userScrolled = false;
@@ -6297,7 +6301,7 @@ document.addEventListener('click', e => {
    MAIN SEND FUNCTION
    ════════════════════════════════════════ */
 async function doSend() {
-  if (busy) return;
+  if (busy || window.__aiRunning) { toast('Please wait for the current response.'); return; }
   /* Get input value from welcome screen or chat composer */
   const isWelcome = !$('welcome').classList.contains('gone');
   const inputEl = isWelcome ? $('welcomeInput') : $('inp');
