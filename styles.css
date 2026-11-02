@@ -3624,7 +3624,14 @@ body.on-welcome .input-zone {
     width:100%;
   }
   .prof-page .pref-row:has(.sw) .pref-row-h { width:auto; margin:0; }
-  .prof-page .pref-row:has(.sw) .sw { width:auto; max-width:none; align-self:center; margin:0; }
+  /* .sw is an inline-flex button, so width:auto collapses the track to its
+     2px border — the absolutely-positioned knob then hangs past the right
+     edge of the screen (and an .on switch scrolled the page sideways).
+     Give the track an explicit size instead. */
+  .prof-page .pref-row:has(.sw) .sw {
+    width:48px; height:28px; flex:0 0 auto; padding:0;
+    max-width:none; align-self:center; margin:0;
+  }
   .field-select, .field-range { max-width:none; width:100%; box-sizing:border-box; margin:0; }
   /* Segmented controls: full width, wrap if needed */
   .prof-page .seg { width:100%; max-width:100%; gap:4px; padding:4px; box-sizing:border-box; flex-wrap:wrap; margin:0; }
