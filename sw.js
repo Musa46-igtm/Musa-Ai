@@ -1,7 +1,7 @@
 /* Musa AI service worker — makes the app installable and gives it an
    offline-capable app shell. Only same-origin assets are cached; Puter,
    Google Fonts, CDNs and every API call always go straight to the network. */
-const CACHE = 'musa-ai-v3';
+const CACHE = 'musa-ai-v4';
 const SHELL = [
   './',
   './index.html',
@@ -52,14 +52,35 @@ self.addEventListener('fetch', e => {
     return;
   }
 
-  /* Static same-origin assets: cache-first, then fill the cache. */
+  /* Static same-origin assets: cache-first for instant loads — but CSS and JS
+     are revalidated in the background, so a deployed fix reaches the device on
+     the NEXT visit even when the ?v= cache-buster was forgotten. Without that,
+     an unbumped ?v= pins a device to whatever copy it cached first: that is
+     exactly how phones stayed stuck on a months-old broken styles.css through
+     a dozen commits that had already fixed it. */
+  const live = /\.(?:css|js)$/.test(url.pathname);
   e.respondWith(
-    caches.match(req).then(hit => hit || fetch(req).then(res => {
-      if (res && res.ok) {
-        const copy = res.clone();
-        caches.open(CACHE).then(c => c.put(req, copy));
+    caches.match(req).then(hit => {
+      if (!hit) {
+        return fetch(req).then(res => {
+          if (res && res.ok) {
+            const copy = res.clone();
+            caches.open(CACHE).then(c => c.put(req, copy));
+          }
+          return res;
+        });
       }
-      return res;
-    }))
+      if (live) {
+        fetch(req)
+          .then(res => {
+            if (res && res.ok) {
+              const copy = res.clone();
+              caches.open(CACHE).then(c => c.put(req, copy));
+            }
+          })
+          .catch(() => {});
+      }
+      return hit;
+    })
   );
 });
