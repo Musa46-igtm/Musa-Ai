@@ -1408,6 +1408,40 @@ async function pullSettingsUsage() {
         }
       }
     }
+    /* Sync all other user settings that are pushed to cloud but not handled above.
+       These are simple last-write-wins values (no timestamp in localStorage). */
+    for (const base of [
+      'density', 'reducemotion', 'followups', 'autotitle', 'draftwarn', 'autospeak',
+      'voiceEngine', 'voiceRate', 'voiceURI', 'ttsVoice', 'nickname',
+      'tone', 'chaos', 'activeBranch', 'memlearning'
+    ]) {
+      try {
+        const remote = await cloudPull(userKey(base));
+        if (remote !== null && remote !== undefined) {
+          localStorage.setItem(userKey(base), JSON.stringify(remote));
+          /* Re-apply UI-affecting settings immediately. */
+          if (base === 'density') {
+            document.body.classList.toggle('compact', remote === 'compact');
+            ringSeg('profDensity', 'seg-btn', d => d.dataset.density, remote);
+          } else if (base === 'reducemotion') {
+            document.body.classList.toggle('reduce-motion', !!remote);
+            ringSw('swMotion', !!remote);
+          } else if (base === 'followups') ringSw('swFollowups', !!remote);
+          else if (base === 'autotitle') ringSw('swAutotitle', !!remote);
+          else if (base === 'draftwarn') ringSw('swDraftWarn', !!remote);
+          else if (base === 'autospeak') ringSw('swAutospeak', !!remote);
+          else if (base === 'voiceEngine') { syncVoiceEngineUI(); ringSeg('profVoiceEngine', 'seg-btn', d => d.dataset.engine, remote); }
+          else if (base === 'voiceRate') { const r = $('voiceRate'), rv = $('voiceRateVal'); if (r) r.value = remote; if (rv) rv.textContent = parseFloat(remote).toFixed(1) + '×'; }
+          else if (base === 'voiceURI') { const v = $('voiceSelect'); if (v) v.value = remote; }
+          else if (base === 'ttsVoice') { const v = $('ttsVoiceSelect'); if (v) v.value = remote; }
+          else if (base === 'nickname') { const n = $('profNick'); if (n && document.activeElement !== n) n.value = remote; }
+          else if (base === 'tone') { currentTone = remote; const ti = $('toneIndicator'); if (ti) ti.style.background = TONES[remote]?.color || ''; document.querySelectorAll('.tone-opt').forEach(o => o.classList.toggle('active', o.dataset.tone === remote)); }
+          else if (base === 'chaos') { chaosMode = !!remote; const cb = $('chaosToggleBtn'); if (cb) cb.classList.toggle('active', chaosMode); }
+          else if (base === 'activeBranch') { activeBranch = remote || null; loadBranchesFromStore(); renderBranchBar(); }
+          else if (base === 'memlearning') { ringSw('swMemory', !!remote); if (!remote) { try { window.clearPendingLearnFns && clearPendingLearnFns(); } catch {} } }
+        }
+      } catch { /* ignore per-setting */ }
+    }
     /* Refresh any open capsule panel when a capsule arrives from another device. */
     if (typeof checkCapsules === 'function') checkCapsules();
   } catch (e) { /* cloud unavailable — keep local */ }
