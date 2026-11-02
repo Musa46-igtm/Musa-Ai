@@ -3618,12 +3618,12 @@ body.on-welcome .input-zone {
     width:100%; box-sizing:border-box;
   }
   .prof-page .pref-row-h { width:100%; }
-  /* Switch rows: stack on mobile too (label above toggle) for more space */
+  /* Switch rows: keep inline on mobile (label left, toggle right) */
   .prof-page .pref-row:has(.sw) {
-    flex-direction:column; align-items:stretch; gap:10px;
+    flex-direction:row; align-items:center; justify-content:space-between; gap:10px;
   }
-  .prof-page .pref-row:has(.sw) .pref-row-h { width:100%; }
-  .prof-page .pref-row:has(.sw) .sw { width:100%; max-width:72px; align-self:flex-start; }
+  .prof-page .pref-row:has(.sw) .pref-row-h { width:auto; }
+  .prof-page .pref-row:has(.sw) .sw { width:auto; max-width:none; align-self:center; }
   .field-select, .field-range { max-width:none; width:100%; box-sizing:border-box; }
   /* Segmented controls: full width, wrap if needed */
   .prof-page .seg { width:100%; max-width:100%; gap:4px; padding:4px; box-sizing:border-box; flex-wrap:wrap; }
