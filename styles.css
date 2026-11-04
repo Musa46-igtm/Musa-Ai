@@ -724,9 +724,9 @@ header {
 }
 .msg.user .msg-body { flex:none; max-width:85%; }
 
-/* Action bar */
+/* Action bar — buttons need breathing room between them (tap targets too). */
 .msg-actions {
-  display:flex; gap:1px; margin-top:10px; opacity:0;
+  display:flex; gap:6px; margin-top:10px; opacity:0;
   transition:opacity 0.18s ease; flex-wrap:wrap; align-items:center;
 }
 .msg:hover .msg-actions { opacity:1; }
@@ -1134,6 +1134,8 @@ body.ai-busy .reaction-tray { opacity:0 !important; pointer-events:none !importa
   transition:background var(--dur), transform 80ms;
 }
 .reaction-picker button:hover { background:var(--bg-hover-strong); transform:scale(1.2); }
+/* Emoji you already picked on this message read as "chosen". */
+.reaction-picker button.on { background:var(--accent-soft); box-shadow:inset 0 0 0 1px var(--accent); }
 
 /* ── Sidebar generating indicator ── */
 .sb-item.generating .sb-title { opacity:0.7; }
@@ -1765,9 +1767,13 @@ body.ai-busy .reaction-tray { opacity:0 !important; pointer-events:none !importa
   .msg-prose th, .msg-prose td { padding: 7px 10px; white-space: nowrap; }
 
   /* Touch has no hover: keep actions reachable and tappable */
-  .msg-actions { opacity: 1; margin-top: 7px; gap: 0; }
+  .msg-actions { opacity: 1; margin-top: 7px; gap: 6px 8px; }
   .msg-act { padding: 8px 10px; font-size: 12px; }
   .msg-act svg { width: 14px; height: 14px; }
+
+  /* Reactions are hover-only on desktop; on touch there is no hover, so the
+     tray (and its + button) must simply be visible. */
+  .reaction-tray, .reaction-add-btn { opacity: 1; }
 
   /* ── Composer ── */
   .input-zone {
@@ -2360,6 +2366,9 @@ button:focus-visible, summary:focus-visible, a:focus-visible, [role="switch"]:fo
   outline:none; transition:border-color var(--dur), box-shadow var(--dur);
 }
 .field-area { max-width:none; resize:vertical; min-height:76px; line-height:1.55; font-family:var(--font); }
+/* Label/hint block sits flush against the field below it otherwise. */
+.pref-row-h + .field-area,
+.pref-row-h + .field-input { margin-top:10px; }
 .field-input:focus, .field-area:focus, .field-select:focus { border-color:var(--accent); box-shadow:0 0 0 3px var(--accent-soft); }
 .field-select {
   max-width:220px; background:var(--bg-2); border:1px solid var(--border-md);
@@ -2404,7 +2413,7 @@ body.reduce-motion *, body.reduce-motion *::before, body.reduce-motion *::after 
 .mem-item {
   display:flex; align-items:flex-start; gap:10px;
   background:var(--bg-2); border:1px solid var(--border); border-radius:var(--r-md);
-  padding:10px 12px; font-size:13px; line-height:1.5; color:var(--text-1);
+  padding:12px 14px; font-size:13px; line-height:1.5; color:var(--text-1);
   animation:msgIn 0.38s var(--ease) both;
 }
 .mem-item span { flex:1; min-width:0; }

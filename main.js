@@ -353,6 +353,36 @@ const PROVIDER_LABEL = {
   deepseek:'DeepSeek', xai:'xAI', meta:'Meta', mistral:'Mistral', openrouter:'OpenRouter',
   infron:'Infron', reka:'Reka', alibaba:'Alibaba', qwen:'Qwen', perplexity:'Perplexity',
 };
+
+/* Every provider gets its own dot colour. Known brands keep the exact colours
+   the stylesheet already uses; anything else gets a hue hashed out of its name
+   (3600 possible tenths-of-a-degree), with a golden-angle nudge to skip any
+   slot a previous provider already claimed — so no two providers in the picker
+   can end up sharing a colour. */
+const PROVIDER_DOT = {
+  gpt:'#19c37d', openai:'#19c37d', musa:'var(--accent)',
+  claude:'#d97757', anthropic:'#d97757',
+  gemini:'#4285f4', google:'#4285f4', deepseek:'#4d6bfe',
+  meta:'#0866ff', llama:'#0866ff', mistral:'#ff7000', xai:'#c9c9c9',
+  openrouter:'#4d6bfe', infron:'#8b5cf6', reka:'#ec4899', alibaba:'#ff6a00',
+  qwen:'#615ced', perplexity:'#20b8c4', other:'var(--text-3)',
+};
+let _dotColor = {};
+const _dotUsed = new Set();
+function providerDotColor(provider) {
+  const p = String(provider || 'other').toLowerCase();
+  if (PROVIDER_DOT[p]) return PROVIDER_DOT[p];
+  if (_dotColor[p]) return _dotColor[p];
+  let h = 2166136261;
+  for (let i = 0; i < p.length; i++) { h ^= p.charCodeAt(i); h = Math.imul(h, 16777619); }
+  /* 3600 possible tenths-of-a-degree; if two names ever land on the same one,
+     step around the wheel in golden-angle jumps until the slot is free. */
+  let hue = ((h >>> 0) % 3600) / 10;
+  for (let n = 0; n < 3600 && _dotUsed.has(hue.toFixed(1)); n++) hue = (hue + 137.5) % 360;
+  const key = hue.toFixed(1);
+  _dotUsed.add(key);
+  return _dotColor[p] = 'hsl(' + key + ', 70%, 58%)';
+}
 let _models = [];
 let _modelsLoadedAt = 0;
 const _limitedModels = new Map();   // model id -> restore epoch ms
@@ -1540,14 +1570,15 @@ function migrateLegacySettings() {
    edits surface here. */
 async function syncSettingsFromCloud() {
   if (!user) return;
-  for (const base of ['notes', 'sysprompt', 'capsules', 'gallery']) {
+  for (const base of ['notes', 'sysprompt', 'capsules', 'gallery', 'reactions']) {
     try {
       const remote = await cloudPull(userKey(base));
       if (remote === null || remote === undefined) continue;
       const local = (() => { try { return JSON.parse(localStorage.getItem(userKey(base))); } catch { return null; } })();
       /* Prefer the remote value when it's "newer/more complete".
          For notes & sysprompt: take remote if it's longer (more content).
-         For capsules: merge by id (union of both device's capsules). */
+         For capsules: merge by id (union of both device's capsules).
+         For reactions: union of both devices, keeping the higher count per emoji. */
       if (base === 'capsules') {
         const a = Array.isArray(local) ? local : [];
         const b = Array.isArray(remote) ? remote : [];
@@ -1558,6 +1589,22 @@ async function syncSettingsFromCloud() {
         const merged = Object.values(byId);
         localStorage.setItem(userKey(base), JSON.stringify(merged));
         if (added) devLog('Synced ' + added + ' capsule(s) from cloud', 'ok');
+      } else if (base === 'reactions') {
+        const a = (local && typeof local === 'object' && !Array.isArray(local)) ? local : {};
+        const b = (remote && typeof remote === 'object' && !Array.isArray(remote)) ? remote : {};
+        const merged = {};
+        for (const k of Object.keys(a)) merged[k] = Object.assign({}, a[k]);
+        let added = 0;
+        for (const k of Object.keys(b)) {
+          const dst = merged[k] || (merged[k] = {});
+          for (const em of Object.keys(b[k] || {})) {
+            const n = Math.max(Number(dst[em]) || 0, Number(b[k][em]) || 0);
+            if (n > (Number(dst[em]) || 0)) added++;
+            dst[em] = n;
+          }
+        }
+        localStorage.setItem(userKey(base), JSON.stringify(merged));
+        if (added) devLog('Synced ' + added + ' reaction(s) from cloud', 'ok');
       } else {
         const remoteStr = JSON.stringify(remote), localStr = JSON.stringify(local ?? '');
         if (remoteStr.length > localStr.length) {
@@ -1797,6 +1844,8 @@ $('sbOverlay').onclick = closeSb;
     if (!isMobile() || e.touches.length !== 1) return;
     const t = e.touches[0];
     const open = sb.classList.contains('open');
+    /* Gestures that begin inside an open mind map belong to the map. */
+    if (e.target && e.target.closest && e.target.closest('.mind-map-wrap.on')) return;
     if (!open && inHScroll(e.target)) return;
     active = true; horizontal = false;
     sx = t.clientX; sy = t.clientY;
@@ -1837,6 +1886,73 @@ $('sbOverlay').onclick = closeSb;
   }
   document.addEventListener('touchend', end, { passive: true });
   document.addEventListener('touchcancel', end, { passive: true });
+})();
+
+/* ════════════════════════════════════════
+   MIND MAP FOCUS MODE
+   An open mind map owns the page. Until it is closed, taps, drags, scrolls and
+   keys that land outside the map container do nothing — so panning the map can
+   never drag out the drawer, scroll the chat or click something behind it.
+   ════════════════════════════════════════ */
+(function mindMapFocus() {
+  let on = false;
+  const inMap = t => !!(t && t.nodeType === 1 && t.closest('.mind-map-wrap.on'));
+  /* The Mind Map toggle stays live — it is how you close the map. */
+  const isToggle = t => !!(t && t.nodeType === 1 && t.closest('.mm-btn'));
+
+  function sync() {
+    const next = !!document.querySelector('.mind-map-wrap.on');
+    if (next === on) return;
+    on = next;
+    document.body.classList.toggle('mm-open', on);
+  }
+
+  function closeAllMaps() {
+    document.querySelectorAll('.mind-map-wrap.on').forEach(w => {
+      w.classList.remove('on');
+      const row = w.closest('.msg');
+      const btn = row && row.querySelector('.mm-btn');
+      if (btn) btn.classList.remove('active');
+    });
+    sync();
+  }
+
+  function guard(e) {
+    if (!on) return;
+    const t = e.target;
+    if (!t || t.nodeType !== 1) return;
+    if (inMap(t) || isToggle(t)) return;
+    e.stopPropagation();
+    if (e.cancelable) e.preventDefault();
+  }
+
+  ['pointerdown', 'mousedown', 'touchstart', 'touchmove', 'click', 'dblclick',
+   'wheel', 'contextmenu', 'keydown'].forEach(type => {
+    document.addEventListener(type, guard, { capture: true, passive: false });
+  });
+
+  /* Escape always gets you out. */
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'Escape' || !on) return;
+    e.stopPropagation();
+    if (e.cancelable) e.preventDefault();
+    closeAllMaps();
+  }, { capture: true, passive: false });
+
+  /* Track open/close however it happens: the toggle, a removed message, a re-render. */
+  const root = document.getElementById('chat') || document.body;
+  const involvesMap = n => n.nodeType === 1 &&
+    (n.classList.contains('mind-map-wrap') || !!n.querySelector('.mind-map-wrap'));
+  new MutationObserver(list => {
+    for (const m of list) {
+      if (m.type === 'attributes' &&
+          m.target.classList && m.target.classList.contains('mind-map-wrap')) { sync(); return; }
+      if (m.type === 'childList') {
+        for (const n of m.addedNodes) if (involvesMap(n)) { sync(); return; }
+        for (const n of m.removedNodes) if (involvesMap(n)) { sync(); return; }
+      }
+    }
+  }).observe(root, { subtree: true, childList: true, attributes: true, attributeFilter: ['class'] });
 })();
 
 /* Desktop rail: collapse the sidebar to an icon strip. Device-level pref. */
@@ -1950,7 +2066,11 @@ function applyModelUI(model) {
   selectedModel = model;
   const e = modelEntry(model) || { name: model, provider: 'other' };
   if ($('modelLabel')) $('modelLabel').textContent = e.name;
-  if ($('modelDot')) $('modelDot').className = 'model-dot ' + (e.provider || 'other');
+  if ($('modelDot')) {
+    const dot = $('modelDot');
+    dot.className = 'model-dot ' + (e.provider || 'other');
+    dot.style.background = providerDotColor(e.provider || 'other');
+  }
   if ($('profModelHint')) $('profModelHint').textContent = e.name;
   document.querySelectorAll('.model-opt').forEach(o => {
     const on = o.dataset.model === model;
@@ -2057,7 +2177,7 @@ function renderModelPicker(filter = '') {
     const lim = isModelLimited(m.id);
     const sub = MODEL_BLURBS[m.id] || PROVIDER_LABEL[m.provider] || m.provider;
     return `<button type="button" class="model-opt${sel ? ' selected' : ''}${lim ? ' limited' : ''}" data-model="${esc(m.id)}" role="option" aria-selected="${sel ? 'true' : 'false'}" tabindex="${i === tabIdx ? '0' : '-1'}">
-      <span class="model-dot ${esc(m.provider)}"></span>
+      <span class="model-dot ${esc(m.provider)}" style="background:${providerDotColor(m.provider)}"></span>
       <span class="model-opt-main">
         <span class="model-opt-name">${esc(m.name)}</span>
         <span class="model-opt-sub">${esc(sub)}${m.context ? ' · ' + contextLabel(m.context) : ''}</span>
@@ -4055,7 +4175,9 @@ function renderMsg(text, role, animate=true, imgDataUrl=null, msgTone=null, msgI
     };
     /* Reaction tray on AI messages */
     if (!isShared && msgIndex !== null && chatId) {
-      attachReactionTray(row, reactionKey(chatId, msgIndex));
+      attachReactionTray(row,
+        reactionKey(chatId, chatMsgs[msgIndex], msgIndex),
+        legacyReactionKey(chatId, msgIndex));
     }
   } else {
     let imgHtml = '';
@@ -4081,7 +4203,9 @@ function renderMsg(text, role, animate=true, imgDataUrl=null, msgTone=null, msgI
     typesetMath(row.querySelector('.msg-prose'));
     /* Reaction tray on user messages too */
     if (msgIndex !== null && chatId) {
-      attachReactionTray(row, reactionKey(chatId, msgIndex));
+      attachReactionTray(row,
+        reactionKey(chatId, chatMsgs[msgIndex], msgIndex),
+        legacyReactionKey(chatId, msgIndex));
     }
     const editEl = row.querySelector('.act-edit');
     if (editEl) editEl.onclick = () => openEditMessage(msgIndex);
@@ -5872,18 +5996,35 @@ document.addEventListener('keydown', e => {
 /* ════════════════════════════════════════
    MESSAGE REACTIONS
    ════════════════════════════════════════
-   Stored in localStorage as:
-   musa_reactions_<user> = { "<chatId>_<msgIndex>": { "👍":1, "❤️":1 } }
+   Real counts, synced to the account like every other setting:
+   musa_reactions_<user> = { "<key>": { "👍":1, "❤️":1 } }
+
+   The key has to survive reindexing (retry / branch / regenerate shuffle the
+   message positions), so it is chat + role + the message's own timestamp —
+   never a positional index. Messages with no ts (very old ones) fall back to
+   the legacy chatId_msgIndex key, and anything stored under that old key is
+   migrated onto the stable key the first time the message is rendered.
    ════════════════════════════════════════ */
 const REACTION_EMOJIS = ['👍','❤️','🔥','💡','😮','🎯'];
 
-function reactionKey(chatId, idx) { return chatId + '_' + idx; }
+function reactionKey(chatId, msg, idx) {
+  if (msg && msg.ts) return chatId + '_' + (msg.role || 'ai') + '_' + msg.ts;
+  return legacyReactionKey(chatId, idx);
+}
+function legacyReactionKey(chatId, idx) { return chatId + '_' + idx; }
 
 function getReactions() {
-  return JSON.parse(localStorage.getItem('musa_reactions_' + user) || '{}');
+  const k = userKey('reactions'), legacy = 'musa_reactions_' + (user || '');
+  let raw = null;
+  try {
+    raw = localStorage.getItem(k);
+    if (raw === null && legacy !== k) raw = localStorage.getItem(legacy);
+  } catch {}
+  try { return JSON.parse(raw || '{}') || {}; } catch { return {}; }
 }
 function saveReactions(data) {
-  localStorage.setItem('musa_reactions_' + user, JSON.stringify(data));
+  try { setSetting('reactions', data); }
+  catch { try { localStorage.setItem(userKey('reactions'), JSON.stringify(data)); } catch {} }
 }
 
 function renderReactionTray(tray, key) {
@@ -5891,13 +6032,19 @@ function renderReactionTray(tray, key) {
   const data = getReactions();
   const mine = data[key] || {};
   REACTION_EMOJIS.forEach(e => {
-    if (!mine[e]) return;
+    const count = Math.max(0, Number(mine[e]) || 0);
+    if (!count) return;
     const pill = document.createElement('span');
     pill.className = 'reaction-pill mine';
     pill.title = 'Click to remove';
-    pill.innerHTML = e + ' <span class="r-count">1</span>';
+    pill.innerHTML = e + ' <span class="r-count">' + count + '</span>';
     pill.onclick = () => {
-      const d = getReactions(); if (d[key]) { delete d[key][e]; if (!Object.keys(d[key]).length) delete d[key]; }
+      const d = getReactions();
+      if (d[key]) {
+        if (Number(d[key][e]) > 1) d[key][e] = Number(d[key][e]) - 1;
+        else delete d[key][e];
+        if (!Object.keys(d[key]).length) delete d[key];
+      }
       saveReactions(d); renderReactionTray(tray, key);
     };
     tray.appendChild(pill);
@@ -5920,10 +6067,12 @@ function openReactionPicker(anchor, key, tray) {
   const picker = document.createElement('div');
   picker.className = 'reaction-picker';
   picker.style.position = 'relative';
+  const existing = getReactions()[key] || {};
   REACTION_EMOJIS.forEach(emoji => {
     const btn = document.createElement('button');
     btn.textContent = emoji;
     btn.title = emoji;
+    if (existing[emoji]) { btn.classList.add('on'); btn.title = emoji + ' — click to remove'; }
     btn.onclick = e => {
       e.stopPropagation();
       const d = getReactions();
@@ -5952,10 +6101,25 @@ function openReactionPicker(anchor, key, tray) {
   }, 0);
 }
 
-/* Attach reaction tray to a message row */
-function attachReactionTray(row, key) {
+/* Attach reaction tray to a message row. `legacyKey` is the old positional key
+   (chatId_msgIndex) — anything stored there is moved onto the stable key so
+   reactions stay pinned to the message even if the chat reindexes. */
+function attachReactionTray(row, key, legacyKey) {
   const body = row.querySelector('.msg-body');
   if (!body) return;
+  if (legacyKey && legacyKey !== key) {
+    try {
+      const d = getReactions();
+      if (d[legacyKey]) {
+        const target = d[key] || (d[key] = {});
+        for (const em of Object.keys(d[legacyKey])) {
+          target[em] = Math.max(Number(target[em]) || 0, Number(d[legacyKey][em]) || 0);
+        }
+        delete d[legacyKey];
+        saveReactions(d);
+      }
+    } catch {}
+  }
   const tray = document.createElement('div');
   tray.className = 'reaction-tray';
   body.appendChild(tray);
