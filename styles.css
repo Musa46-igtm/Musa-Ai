@@ -26,14 +26,16 @@
   --r-xl: 28px;
   --font: 'Inter', system-ui, -apple-system, sans-serif;
   --mono: 'JetBrains Mono', monospace;
-  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease: cubic-bezier(0.16, 1, 0.3, 1);
   --tone-default: #8a8883;
   --tone-creative: #a855f7;
   --tone-concise: #22c55e;
   --tone-brutal: #ef4444;
   --tone-playful: #f59e0b;
   --spring: cubic-bezier(0.34,1.56,0.64,1);
-  --dur: 280ms;
+  --dur: 340ms;
+  --dur-fast: 180ms;
+  --dur-slow: 480ms;
   --sidebar-w: 264px;
 }
 
@@ -1003,56 +1005,139 @@ body[data-theme="light"] .msg-prose pre { background:#2d2c2a; }
 #devExportBtn:hover, #devClearBtn:hover { background:var(--bg-hover); }
 
 
-/* Follow-up suggestions — ChatGPT-style chips: sleek, spacious, no cutoff */
-.fups { 
-  margin-top:16px; 
-  width:100%; 
-  box-sizing:border-box;
+/* ══════════════════════════════════════
+   Follow-up suggestions — dropdown style
+   ══════════════════════════════════════ */
+.fups {
+  margin-top: 14px;
+  width: 100%;
+  box-sizing: border-box;
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--bg-1);
+  overflow: hidden;
+  animation: fups-in var(--dur-slow) var(--ease) both;
 }
+@keyframes fups-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+/* Toggle header */
+.fups-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 14px;
+  cursor: pointer;
+  background: transparent;
+  border: none;
+  width: 100%;
+  color: var(--text-2);
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+  user-select: none;
+  transition: background var(--dur-fast), color var(--dur-fast);
+}
+.fups-toggle:hover {
+  background: var(--bg-hover);
+  color: var(--text-1);
+}
+.fups-toggle-label {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.fups-toggle-label svg {
+  flex-shrink: 0;
+  opacity: .7;
+}
+.fups-chevron {
+  flex-shrink: 0;
+  transition: transform var(--dur) var(--ease);
+}
+.fups.open .fups-chevron { transform: rotate(180deg); }
+
+/* Collapsible body */
 .fups-body {
-  display:flex; flex-wrap:wrap; gap:8px;
-  width:100%;
-  box-sizing:border-box;
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows var(--dur) var(--ease);
 }
+.fups.open .fups-body {
+  grid-template-rows: 1fr;
+}
+.fups-body-inner {
+  overflow: hidden;
+}
+.fups-list {
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--border);
+}
+
+/* Individual suggestion rows */
 .fup-chip {
-  background:var(--bg-2); border:1px solid var(--border); border-radius:999px;
-  padding:10px 16px; font-size:13.5px; color:var(--text-1); cursor:pointer;
-  transition:background var(--dur), color var(--dur), border-color var(--dur), box-shadow var(--dur);
-  white-space:normal; word-break:break-word; 
-  max-width:calc(100% - 16px); /* Account for gap */
-  min-width:0; 
-  text-align:left;
-  flex:0 0 auto; /* Don't grow, don't shrink below content */
-  box-sizing:border-box;
-  /* Allow full text to show naturally — max 3 lines for very long suggestions */
-  display:-webkit-box;
-  -webkit-line-clamp:3;
-  -webkit-box-orient:vertical;
-  overflow:hidden;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 11px 14px;
+  font-size: 13.5px;
+  color: var(--text-1);
+  cursor: pointer;
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  word-break: break-word;
+  line-height: 1.4;
+  transition: background var(--dur-fast), color var(--dur-fast), padding-left var(--dur-fast);
+  opacity: 0;
+  animation: chip-in var(--dur) var(--ease) both;
 }
-.fup-chip:hover { 
-  background:var(--accent-soft); 
-  border-color:var(--accent); 
-  color:var(--text-0); 
-  box-shadow:0 2px 8px var(--accent-glow);
-  transform:translateY(-1px);
+.fup-chip:last-child { border-bottom: none; }
+.fup-chip:hover {
+  background: var(--bg-hover);
+  color: var(--text-0);
+  padding-left: 18px;
 }
-.fup-chip:active { transform:translateY(0); }
-/* Image-generated follow-ups carry their own visual + data identity */
-.fups.image-fups .fup-chip:hover { 
-  border-color:#818cf8; 
-  background:rgba(129,140,248,0.15); 
-  color:#c7d2fe; 
-  box-shadow:0 2px 8px rgba(129,140,248,0.3);
+.fup-chip-text { flex: 1; min-width: 0; }
+.fup-chip-arrow {
+  flex-shrink: 0;
+  opacity: 0;
+  transform: translateX(-4px);
+  transition: opacity var(--dur-fast), transform var(--dur-fast);
+  color: var(--accent);
 }
-/* Ensure chips don't overflow on mobile */
+.fup-chip:hover .fup-chip-arrow {
+  opacity: 1;
+  transform: translateX(0);
+}
+@keyframes chip-in {
+  from { opacity: 0; transform: translateX(-6px); }
+  to   { opacity: 1; transform: translateX(0); }
+}
+.fup-chip:nth-child(1) { animation-delay: 60ms; }
+.fup-chip:nth-child(2) { animation-delay: 120ms; }
+.fup-chip:nth-child(3) { animation-delay: 180ms; }
+
+/* Image-generated tint */
+.fups.image-fups { border-color: rgba(129,140,248,0.25); }
+.fups.image-fups .fups-toggle { color: #818cf8; }
+.fups.image-fups .fup-chip:hover {
+  background: rgba(129,140,248,0.08);
+  color: #c7d2fe;
+}
+.fups.image-fups .fup-chip-arrow { color: #818cf8; }
+
+/* Mobile */
 @media (max-width: 480px) {
-  .fup-chip { 
-    font-size:12.5px; 
-    padding:9px 14px; 
-    max-width:calc(100% - 16px); 
-    -webkit-line-clamp:2;
-  }
+  .fup-chip { font-size: 12.5px; padding: 10px 12px; }
+  .fup-chip:hover { padding-left: 16px; }
 }
 
 /* Scroll-to-bottom button */

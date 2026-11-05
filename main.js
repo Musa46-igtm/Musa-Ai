@@ -5947,21 +5947,69 @@ function renderFollowups({ kind = 'chat', label = null, suggestions, lastAi }) {
   if (!suggestions || !suggestions.length || !lastAi) return;
   const safe = suggestions.map(s => String(s).trim()).filter(Boolean).slice(0, 3);
   if (!safe.length) return;
+
   const wrap = document.createElement('div');
   wrap.className = 'fups' + (kind === 'image' ? ' image-fups' : '');
   wrap.setAttribute('data-kind', kind);
-  
+
+  /* ── Toggle header ── */
+  const toggle = document.createElement('button');
+  toggle.className = 'fups-toggle';
+  toggle.setAttribute('aria-expanded', 'false');
+  toggle.innerHTML = `
+    <span class="fups-toggle-label">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+        <circle cx="12" cy="12" r="10"/><path d="M12 8v4m0 4h.01"/>
+      </svg>
+      ${label || 'Follow-up suggestions'}
+    </span>
+    <svg class="fups-chevron" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+      <polyline points="6 9 12 15 18 9"/>
+    </svg>`;
+
+  /* ── Collapsible body ── */
   const body = document.createElement('div');
   body.className = 'fups-body';
+
+  const inner = document.createElement('div');
+  inner.className = 'fups-body-inner';
+
+  const list = document.createElement('div');
+  list.className = 'fups-list';
+
   safe.forEach(s => {
     const chip = document.createElement('button');
     chip.className = 'fup-chip';
     chip.setAttribute('data-kind', kind);
-    chip.textContent = s;
-    chip.onclick = () => { if (busy) return; const inp = $('inp'); if (inp) { inp.value = s; autoResize(inp); } wrap.remove(); doSend(); };
-    body.appendChild(chip);
+    chip.innerHTML = `<span class="fup-chip-text">${s}</span>
+      <svg class="fup-chip-arrow" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+        <line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/>
+      </svg>`;
+    chip.onclick = () => {
+      if (busy) return;
+      const inp = $('inp');
+      if (inp) { inp.value = s; autoResize(inp); }
+      wrap.remove();
+      doSend();
+    };
+    list.appendChild(chip);
   });
+
+  inner.appendChild(list);
+  body.appendChild(inner);
+  wrap.appendChild(toggle);
   wrap.appendChild(body);
+
+  /* ── Toggle open/close ── */
+  toggle.onclick = () => {
+    const isOpen = wrap.classList.toggle('open');
+    toggle.setAttribute('aria-expanded', String(isOpen));
+  };
+
+  /* Start open by default */
+  wrap.classList.add('open');
+  toggle.setAttribute('aria-expanded', 'true');
+
   lastAi.appendChild(wrap);
 }
 
