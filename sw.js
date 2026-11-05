@@ -1,7 +1,7 @@
 /* Musa AI service worker — makes the app installable and gives it an
    offline-capable app shell. Only same-origin assets are cached; Puter,
    Google Fonts, CDNs and every API call always go straight to the network. */
-const CACHE = 'musa-ai-v7';
+const CACHE = 'musa-ai-v8';
 const SHELL = [
   './',
   './index.html',

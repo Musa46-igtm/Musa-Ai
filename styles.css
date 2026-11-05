@@ -1059,7 +1059,7 @@ body[data-theme="light"] .msg-prose pre { background:#2d2c2a; }
   bottom: calc(100% + 8px);
   left: 0;
   min-width: 280px;
-  max-width: min(420px, 90vw);
+  max-width: min(420px, calc(100vw - 32px));
   background: var(--bg-2);
   border: 1px solid var(--border-md);
   border-radius: var(--r-md);

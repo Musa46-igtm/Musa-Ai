@@ -2560,7 +2560,8 @@ async function callAI(userMsg, imgDataUrl, isRegen = false) {
       try { if (getSetting('autospeak', false)) speakText(text); } catch {}
     }
     applyCode($('chat').querySelector('.msg.ai:last-child .msg-prose'));
-    addFollowups(effText).catch(() => {});
+    const followupTarget = $('chat').querySelector('.msg.ai:last-child .msg-body');
+    addFollowups(effText, followupTarget).catch(() => {});
     trackUsage(userMsg.length, text.length);
     saveChat().catch(e => devLog('saveChat failed: ' + (e && e.message || e), 'err'));
     /* Quietly mine this exchange for durable facts (throttled, mini model). */
@@ -5580,6 +5581,7 @@ $('sbGalleryBtn').onclick = () => openGallery();
    Shares the chip UI with text follow-ups but asks image-forward questions. */
 async function addImageFollowups(desc) {
   if (!getSetting('followups', true)) return;
+  const lastAi = $('chat').querySelector('.msg.ai:last-child .msg-body');
   try {
     const res = await puter.ai.chat([
       { role:'system', content:'The user just generated the image described below. Suggest 3 short follow-up actions they might want next: variations, edits, style changes, or scenes to extend it. Return ONLY a JSON array of 3 strings. No markdown, no preamble.' },
@@ -5593,8 +5595,7 @@ async function addImageFollowups(desc) {
     const match = raw.match(/\[[\s\S]*?\]/);
     if (!match) return;
     const suggestions = JSON.parse(match[0]);
-    if (!Array.isArray(suggestions)) return;
-    const lastAi = $('chat').querySelector('.msg.ai:last-child .msg-body');
+    if (!Array.isArray(suggestions) || !lastAi?.isConnected) return;
     renderFollowups({ kind: 'image', suggestions, lastAi });
   } catch(e) { devLog('Image followup gen failed: ' + e.message, 'err'); }
 }
@@ -5982,10 +5983,19 @@ function renderFollowups({ kind = 'chat', label = null, suggestions, lastAi }) {
     chip.className = 'fup-chip';
     chip.setAttribute('role', 'option');
     chip.setAttribute('data-kind', kind);
-    chip.innerHTML = `<span class="fup-chip-text">${s}</span>
-      <svg class="fup-chip-arrow" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
-        <line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/>
-      </svg>`;
+    const text = document.createElement('span');
+    text.className = 'fup-chip-text';
+    text.textContent = s;
+    const arrow = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    arrow.setAttribute('class', 'fup-chip-arrow');
+    arrow.setAttribute('width', '13');
+    arrow.setAttribute('height', '13');
+    arrow.setAttribute('viewBox', '0 0 24 24');
+    arrow.setAttribute('fill', 'none');
+    arrow.setAttribute('stroke', 'currentColor');
+    arrow.setAttribute('stroke-width', '2.5');
+    arrow.innerHTML = '<line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/>';
+    chip.append(text, arrow);
     chip.onclick = () => {
       if (busy) return;
       const inp = $('inp');
@@ -6006,19 +6016,24 @@ function renderFollowups({ kind = 'chat', label = null, suggestions, lastAi }) {
     trigger.setAttribute('aria-expanded', String(isOpen));
   };
 
-  /* ── Close on outside click ── */
-  const closeOutside = (e) => {
-    if (!wrap.contains(e.target)) {
-      wrap.classList.remove('open');
-      trigger.setAttribute('aria-expanded', 'false');
-    }
-  };
-  document.addEventListener('click', closeOutside, { capture: true, passive: true });
-
   lastAi.appendChild(wrap);
 }
 
-async function addFollowups(aiText) {
+/* Close any open dropdown with one shared document listener, instead of
+   leaking one listener for every rendered follow-up set. */
+if (!window.__followupsOutsideClick) {
+  window.__followupsOutsideClick = true;
+  document.addEventListener('click', (e) => {
+    document.querySelectorAll('.fups.open').forEach(wrap => {
+      if (wrap.contains(e.target)) return;
+      wrap.classList.remove('open');
+      const trigger = wrap.querySelector('.fups-trigger');
+      if (trigger) trigger.setAttribute('aria-expanded', 'false');
+    });
+  }, { capture: true, passive: true });
+}
+
+async function addFollowups(aiText, lastAi) {
   if (!getSetting('followups', true)) return;
   let suggestions;
   try {
@@ -6034,8 +6049,7 @@ async function addFollowups(aiText) {
     const match = raw.match(/\[[\s\S]*?\]/);
     if (!match) return;
     suggestions = JSON.parse(match[0]);
-    if (!Array.isArray(suggestions)) return;
-    const lastAi = $('chat').querySelector('.msg.ai:last-child .msg-body');
+    if (!Array.isArray(suggestions) || !lastAi?.isConnected) return;
     renderFollowups({ kind: 'chat', suggestions, lastAi });
   } catch(e) { devLog('Followup gen failed: ' + e.message, 'err'); }
 }
