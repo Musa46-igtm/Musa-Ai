@@ -5184,7 +5184,7 @@ function removeStreaming() {
    Generated images are saved to Puter cloud storage and referenced by a
    long-lived signed URL, so chats and the gallery stay lightweight.
    ════════════════════════════════════════ */
-const IMAGE_MODEL = 'gpt-image-1';
+// IMAGE_MODEL removed - using Puter's default image model
 
 function getGallery() { return getSetting('gallery', []) || []; }
 function setGallery(list) { setSetting('gallery', list); }
@@ -5525,7 +5525,8 @@ async function generateImage(prompt, opts = {}) {
   $('chat').appendChild(pending); scrollBot(true);
 
   try {
-    const req = { model: IMAGE_MODEL, quality };
+    const req = { quality };
+    // Let Puter use its default image model - specific names may not be available
     if (opts.inputImage) req.input_image = opts.inputImage;
     const imgEl = await puter.ai.txt2img(prompt, req);
     const dataUrl = imgEl?.src;
