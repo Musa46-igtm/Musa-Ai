@@ -1055,8 +1055,9 @@ body[data-theme="light"] .msg-prose pre { background:#2d2c2a; }
 
 /* Floating dropdown panel */
 .fups-dropdown {
-  position: absolute;
-  top: calc(100% + 8px);
+  position: fixed;
+  top: 0;
+  left: 0;
   bottom: auto;
   left: 0;
   width: min(280px, calc(100vw - 32px));
@@ -1127,17 +1128,9 @@ body[data-theme="light"] .msg-prose pre { background:#2d2c2a; }
 .fup-chip-text {
   flex: 1;
   min-width: 0;
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  overflow: hidden;
-  line-clamp: 2;
-}
-@media (max-width: 600px) {
-  .fup-chip-text {
-    -webkit-line-clamp: 2;
-    line-clamp: 2;
-  }
+  white-space: normal;
+  word-break: break-word;
+  overflow-wrap: anywhere;
 }
 .fup-chip-arrow {
   flex-shrink: 0;

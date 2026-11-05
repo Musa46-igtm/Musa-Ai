@@ -6001,43 +6001,44 @@ function renderFollowups({ kind = 'chat', label = null, suggestions, lastAi }) {
       const inp = $('inp');
       if (inp) { inp.value = s; autoResize(inp); }
       wrap.remove();
+      dropdown.remove();
       doSend();
     };
     dropdown.appendChild(chip);
   });
 
   wrap.appendChild(trigger);
-  wrap.appendChild(dropdown);
+
+  const returnDropdown = () => {
+    if (dropdown.parentElement !== wrap) wrap.appendChild(dropdown);
+  };
+  wrap.returnDropdown = returnDropdown;
+  dropdown.__followupWrap = wrap;
 
   /* ── Toggle open/close ── */
   trigger.onclick = (e) => {
     e.stopPropagation();
     const isOpen = wrap.classList.toggle('open');
     trigger.setAttribute('aria-expanded', String(isOpen));
-    if (!isOpen) return;
+    if (!isOpen) { returnDropdown(); return; }
 
-    /* Keep the panel anchored below its pill, clamped horizontally inside
-       the viewport, and constrained to the space available underneath. */
+    document.body.appendChild(dropdown);
     const positionDropdown = () => {
-      const wrapRect = wrap.getBoundingClientRect();
       const triggerRect = trigger.getBoundingClientRect();
-      const gap = 8;
       const margin = 16;
+      const gap = 8;
       const panelWidth = Math.min(280, window.innerWidth - margin * 2);
-      const viewportLeft = margin;
-      const viewportRight = window.innerWidth - margin;
-      const wantedLeft = wrapRect.left;
-      const clampedLeft = Math.max(viewportLeft, Math.min(wantedLeft, viewportRight - panelWidth));
+      const left = Math.max(margin, Math.min(triggerRect.left, window.innerWidth - margin - panelWidth));
+      const top = triggerRect.bottom + gap;
+      const maxHeight = Math.max(120, Math.min(320, window.innerHeight - top - margin));
       dropdown.style.width = panelWidth + 'px';
-      dropdown.style.left = (clampedLeft - wrapRect.left) + 'px';
-      const availableBelow = window.innerHeight - triggerRect.bottom - gap - margin;
-      dropdown.style.maxHeight = Math.max(120, Math.min(320, availableBelow)) + 'px';
+      dropdown.style.left = left + 'px';
+      dropdown.style.top = top + 'px';
+      dropdown.style.bottom = 'auto';
+      dropdown.style.maxHeight = maxHeight + 'px';
     };
 
-    /* If the pill is too close to the bottom edge, scroll it upward so the
-       downward panel has room instead of flipping above it. */
-    const triggerBottom = trigger.getBoundingClientRect().bottom;
-    if (window.innerHeight - triggerBottom < 180) {
+    if (window.innerHeight - trigger.getBoundingClientRect().bottom < 180) {
       wrap.scrollIntoView({ block: 'center', behavior: 'smooth' });
       setTimeout(positionDropdown, 180);
     } else {
@@ -6054,8 +6055,10 @@ if (!window.__followupsOutsideClick) {
   window.__followupsOutsideClick = true;
   document.addEventListener('click', (e) => {
     document.querySelectorAll('.fups.open').forEach(wrap => {
-      if (wrap.contains(e.target)) return;
+      const targetDropdown = e.target.closest?.('.fups-dropdown');
+      if (wrap.contains(e.target) || targetDropdown?.__followupWrap === wrap) return;
       wrap.classList.remove('open');
+      if (wrap.returnDropdown) wrap.returnDropdown();
       const trigger = wrap.querySelector('.fups-trigger');
       if (trigger) trigger.setAttribute('aria-expanded', 'false');
     });
