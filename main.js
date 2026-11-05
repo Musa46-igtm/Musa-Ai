@@ -648,6 +648,7 @@ function setTempChat(on) {
   if (sw) sw.classList.toggle('on', on);
   const note = $('tempNote');
   if (note) note.classList.toggle('on', on);
+  renderHistory();
   try { syncProfileUI(); } catch {}
   closeSb();
   if (wasInChat && on) toast('Temporary chat on — nothing from here will be saved');
@@ -1793,7 +1794,12 @@ function setMenuIcon(state, dir) {
   }
   if (dir && b.dataset.dir !== dir) b.dataset.dir = dir;
 }
-function openSb() { $('sidebar').classList.add('open'); $('sbOverlay').classList.add('on'); setMenuIcon('close'); }
+function openSb() {
+  $('sidebar').classList.add('open'); $('sbOverlay').classList.add('on'); setMenuIcon('close');
+  /* The temporary row is rebuilt from the live session, never from storage —
+     refresh it the moment you look, so its title and count are honest. */
+  if (tempChat) refreshHistory();
+}
 function closeSb() { $('sidebar').classList.remove('open'); $('sbOverlay').classList.remove('on'); setMenuIcon('menu'); }
 $('menuBtn').onclick = openSb;
 $('sbClose').onclick = closeSb;
@@ -1890,21 +1896,44 @@ $('sbOverlay').onclick = closeSb;
 
 /* ════════════════════════════════════════
    MIND MAP FOCUS MODE
-   An open mind map owns the page. Until it is closed, taps, drags, scrolls and
-   keys that land outside the map container do nothing — so panning the map can
-   never drag out the drawer, scroll the chat or click something behind it.
+   The container only takes the page over while a finger is actually on it. A
+   gesture that STARTS inside the map keeps everything landing outside from doing
+   anything for as long as it is held — so panning can never drag out the drawer,
+   scroll the chat or click something behind it. Let go, without touching the map,
+   and the rest of the page lives again: taps, swipes and scrolls outside all work
+   normally even with the map still open.
    ════════════════════════════════════════ */
 (function mindMapFocus() {
-  let on = false;
+  const DOWN  = ['pointerdown', 'mousedown', 'touchstart'];
+  const UP    = ['pointerup', 'pointercancel', 'mouseup', 'touchend', 'touchcancel'];
+  const TRAIL = ['click', 'dblclick', 'contextmenu'];
+  const COOL  = 150;    /* the click a mouse fires right as the button comes up */
+  const STUCK = 25000;  /* a held gesture must never be able to lock the page */
+
   const inMap = t => !!(t && t.nodeType === 1 && t.closest('.mind-map-wrap.on'));
-  /* The Mind Map toggle stays live — it is how you close the map. */
-  const isToggle = t => !!(t && t.nodeType === 1 && t.closest('.mm-btn'));
+  
+  /* Check if a touch/pointer event's current position is over an open mind map */
+  const pointInMap = e => {
+    if (!e) return false;
+    const x = e.clientX ?? (e.touches?.[0]?.clientX) ?? (e.changedTouches?.[0]?.clientX);
+    const y = e.clientY ?? (e.touches?.[0]?.clientY) ?? (e.changedTouches?.[0]?.clientY);
+    if (x === undefined || y === undefined) return false;
+    const el = document.elementFromPoint(x, y);
+    return !!(el && el.closest && el.closest('.mind-map-wrap.on'));
+  };
+
+  let on = false;
+  let live = false;   /* a gesture that began on an open map is still down */
+  let cool = 0;       /* ms until which that gesture's trailing click stays dead */
+  let since = 0;      /* when live went true, for the stuck watchdog */
 
   function sync() {
     const next = !!document.querySelector('.mind-map-wrap.on');
     if (next === on) return;
     on = next;
     document.body.classList.toggle('mm-open', on);
+    /* Closing the map always hands the page straight back. */
+    if (!on) { live = false; cool = 0; }
   }
 
   function closeAllMaps() {
@@ -1917,18 +1946,59 @@ $('sbOverlay').onclick = closeSb;
     sync();
   }
 
-  function guard(e) {
-    if (!on) return;
-    const t = e.target;
-    if (!t || t.nodeType !== 1) return;
-    if (inMap(t) || isToggle(t)) return;
+  function stop(e) {
     e.stopPropagation();
     if (e.cancelable) e.preventDefault();
   }
 
-  ['pointerdown', 'mousedown', 'touchstart', 'touchmove', 'click', 'dblclick',
-   'wheel', 'contextmenu', 'keydown'].forEach(type => {
+  function guard(e) {
+    const t = e.target;
+    if (!t || t.nodeType !== 1) return;
+
+    /* Ending a gesture is never blocked — it only hands the page back, with a
+       short grace for the click a mouse fires after letting go. */
+    if (UP.includes(e.type)) {
+      if (live) { live = false; cool = performance.now() + COOL; }
+      return;
+    }
+
+    /* For DOWN events: only lock if the gesture STARTS on the map */
+    if (DOWN.includes(e.type)) {
+      if (inMap(t)) { live = true; since = performance.now(); cool = 0; }
+      return;
+    }
+
+    /* For MOVE events (touchmove, mousemove, wheel): only block if the
+       CURRENT pointer position is over the map. This allows the page to work
+       normally when the finger/cursor leaves the map container. */
+    if (e.type === 'touchmove' || e.type === 'mousemove' || e.type === 'wheel') {
+      if (!pointInMap(e)) return; // finger/cursor not on map -> let page handle it
+      /* Finger/cursor IS on map -> ensure live is true so the map gets the gesture */
+      if (!live) { live = true; since = performance.now(); }
+      return; // don't stop() - let the map's own handlers process the move
+    }
+
+    /* For trailing clicks (TRAIL): block only during the cool-down after a
+       map gesture ends, and only if the click lands on the map. */
+    const trail = TRAIL.includes(e.type) && performance.now() < cool;
+    if (trail && inMap(t)) { stop(e); return; }
+
+    /* Outside the container, with no active map gesture -> page works normally */
+  }
+
+  /* Register only the events we need to intercept */
+  DOWN.concat(UP, TRAIL).forEach(type => {
     document.addEventListener(type, guard, { capture: true, passive: false });
+  });
+  /* Move/wheel need special handling - check current pointer position */
+  ['touchmove', 'mousemove', 'wheel'].forEach(type => {
+    document.addEventListener(type, guard, { capture: true, passive: false });
+  });
+
+  /* Nothing holds the page hostage across a tab switch or a lost focus. */
+  window.addEventListener('blur', () => { live = false; cool = 0; });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) { live = false; cool = 0; }
   });
 
   /* Escape always gets you out. */
@@ -2465,6 +2535,9 @@ async function callAI(userMsg, imgDataUrl, isRegen = false) {
     removeTyping();
     removeStreaming();
     setBusy(false);
+    /* Temporary conversations never reach the store, so nothing else repaints
+       their sidebar row — do it here once the reply is in. */
+    if (tempChat) refreshHistory();
   }
 
   /* Helper: push + render the final AI message (post-gen side effects) */
@@ -3460,12 +3533,88 @@ function chatGroup(c) {
   return 'Older';
 }
 
+/* ── Temporary: a live-only section ──────────────────────────────────────────
+   Temporary conversations are never persisted, so the sidebar can't read them
+   back from anywhere. Instead the running session gets its own group built
+   straight from chatMsgs on every render: no id, no timestamp, nothing that
+   could outlive a reload. Turn the app off and both the chat and this row are
+   gone, which is exactly the promise. */
+function tempSessionTitle() {
+  const first = (chatMsgs || []).find(m => m && m.role === 'user' && m.text);
+  return first ? titleText(first.text) : 'Temporary chat';
+}
+
+function tempHistoryRow(title) {
+  const msgs = chatMsgs || [];
+  const count = msgs.length;
+  const started = (msgs[0] && msgs[0].ts) || null;
+  const el = document.createElement('div');
+  el.className = 'sb-item temp active';
+  el.title = 'Temporary chat — nothing here is saved or synced';
+  el.innerHTML = `
+    <span class="sb-item-icon">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 22h14"/><path d="M5 2h14"/><path d="M17 22v-4.1a2 2 0 0 0-.6-1.4L12 12l-4.4 4.4a2 2 0 0 0-.6 1.4V22"/><path d="M7 2v4.1a2 2 0 0 0 .6 1.4L12 12l4.4-4.4A2 2 0 0 0 17 6.1V2"/></svg>
+    </span>
+    <div class="sb-titles">
+      <div class="sb-title">${esc(title)}</div>
+      <div class="sb-meta">
+        <span>${count ? relativeTime(started) : 'not started'}</span>
+        ${count ? '<span>' + count + ' msgs</span>' : ''}
+        <span class="sb-temp-tags">
+          <span class="sb-temp-tag" data-tooltip="Not saved to disk">Not saved</span>
+          <span class="sb-temp-tag" data-tooltip="Not synced to cloud">Not synced</span>
+          <span class="sb-temp-tag" data-tooltip="Clears when you exit">Clears on exit</span>
+        </span>
+      </div>
+    </div>`;
+  /* It is always the session you are already in — the row just takes you back. */
+  el.onclick = () => { showChat(false); closeSb(); };
+  return el;
+}
+
+function tempGroupHeader() {
+  const h = document.createElement('div');
+  h.className = 'sb-group sb-group-temp';
+  h.innerHTML = `
+    <div class="sb-temp-header">
+      <span class="sb-temp-label">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 22h14"/><path d="M5 2h14"/><path d="M17 22v-4.1a2 2 0 0 0-.6-1.4L12 12l-4.4 4.4a2 2 0 0 0-.6 1.4V22"/><path d="M7 2v4.1a2 2 0 0 0 .6 1.4L12 12l4.4-4.4A2 2 0 0 0 17 6.1V2"/></svg>
+        Temporary
+      </span>
+      <div class="sb-temp-badges">
+        <span class="sb-temp-badge" title="Not saved to disk">Not saved</span>
+        <span class="sb-temp-badge" title="Not synced to cloud">Not synced</span>
+        <span class="sb-temp-badge" title="Clears when you exit">Clears on exit</span>
+      </div>
+    </div>
+    <div class="sb-temp-hint">This conversation lives in memory only</div>
+  `;
+  return h;
+}
+
+/* Re-render the sidebar without losing whatever is in the search box. */
+function refreshHistory() {
+  const box = $('sbSearchInput');
+  renderHistory(box ? box.value.trim().toLowerCase() : '');
+}
+
 function renderHistory(filter='') {
-  if (!user) return;
-  const d = store();
   const list = $('histList');
+  if (!list) return;
   renderFolderBar();
-  if (!d.chats.length) {
+  /* The Temporary group sits above everything else while a session is running,
+     and survives search — it is a special area, not a saved conversation. */
+  const tempEl = tempChat ? tempHistoryRow(tempSessionTitle()) : null;
+  if (!user) {
+    list.innerHTML = '';
+    if (tempEl) {
+      list.appendChild(tempGroupHeader());
+      list.appendChild(tempEl);
+    }
+    return;
+  }
+  const d = store();
+  if (!d.chats.length && !tempEl) {
     list.innerHTML = '<div class="sb-empty">No conversations yet.<br>Start a new chat above.</div>';
     return;
   }
@@ -3479,13 +3628,17 @@ function renderHistory(filter='') {
     c.title.toLowerCase().includes(filter) ||
     (c.msgs && c.msgs.some(m => m.text && m.text.toLowerCase().includes(filter)))
   );
-  if (!sorted.length) {
+  if (!sorted.length && !tempEl) {
     list.innerHTML = filter
       ? '<div class="sb-empty">No results found.</div>'
       : '<div class="sb-empty">Nothing in this folder yet.</div>';
     return;
   }
   list.innerHTML = '';
+  if (tempEl) {
+    list.appendChild(tempGroupHeader());
+    list.appendChild(tempEl);
+  }
   let lastGroup = '';
   sorted.forEach((c, i) => {
     const group = chatGroup(c);
@@ -5416,6 +5569,7 @@ async function generateImage(prompt, opts = {}) {
   } finally {
     window.__aiRunning = false;
     setBusy(false);
+    if (tempChat) refreshHistory();
   }
 }
 
@@ -6602,6 +6756,7 @@ async function doSend() {
     if (tempChat) {
       /* Temporary chat: a private session id, nothing written to disk. */
       chatId = 'temp_' + Date.now().toString(36);
+      renderHistory();
     } else {
       chatId = Date.now().toString();
       const d = store();

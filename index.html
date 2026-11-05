@@ -27,7 +27,7 @@
 <script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="./styles.css?v=20261104a">
+<link rel="stylesheet" href="./styles.css?v=20261105a">
 <!-- BUMP THE ?v= NUMBER every time you change styles.css so browsers/devices
      stop serving a stale cached copy (this was why the laptop showed unstyled modals,
      and why phones kept showing the narrow/broken Settings layout for weeks after it
@@ -259,9 +259,19 @@
   </header>
 
   <div class="temp-banner" id="tempBanner">
-    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/></svg>
-    <span class="temp-banner-txt">Temporary chat — this conversation won't be saved or synced.</span>
-    <button class="temp-banner-end" id="tempBannerEndBtn">End temporary chat</button>
+    <div class="temp-card-top">
+      <span class="temp-card-badge">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 22h14"/><path d="M5 2h14"/><path d="M17 22v-4.1a2 2 0 0 0-.6-1.4L12 12l-4.4 4.4a2 2 0 0 0-.6 1.4V22"/><path d="M7 2v4.1a2 2 0 0 0 .6 1.4L12 12l4.4-4.4A2 2 0 0 0 17 6.1V2"/></svg>
+        Temporary
+      </span>
+      <span class="temp-card-chips">
+        <span class="temp-chip">not saved</span>
+        <span class="temp-chip">not synced</span>
+        <span class="temp-chip">clears on exit</span>
+      </span>
+      <button class="temp-banner-end" id="tempBannerEndBtn">End</button>
+    </div>
+    <p class="temp-card-txt">Nothing sent in here is written to disk or mirrored to your cloud — this conversation lives in memory for this tab only.</p>
   </div>
 
   <div class="root-banner" id="rootBanner">
@@ -623,7 +633,7 @@
   </div>
 </div>
 
-<script src="./main.js?v=20261104a"></script>
+<script src="./main.js?v=20261105a"></script>
 
 <script>
 /* Register the service worker so Musa AI can be installed as an app.

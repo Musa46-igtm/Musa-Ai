@@ -630,15 +630,32 @@ header {
   box-shadow:inset 0 0 0 1px rgba(245,158,11,0.25);
 }
 .temp-banner {
-  display:none; align-items:center; gap:9px; padding:7px 16px;
-  background:color-mix(in srgb, #3b2f0a 55%, var(--bg-1));
-  color:#fbbf24; border-bottom:1px solid rgba(245,158,11,0.25);
-  font-size:12.5px; font-weight:600; letter-spacing:.01em;
-  flex-shrink:0; animation:msgIn 0.38s var(--ease) both;
+  display:none; flex-direction:column; gap:6px; flex-shrink:0;
+  margin:4px 12px 0; padding:10px 12px;
+  background:linear-gradient(180deg, rgba(245,158,11,0.13), rgba(245,158,11,0.05));
+  border:1px solid rgba(245,158,11,0.3);
+  border-left:3px solid var(--amber);
+  border-radius:12px;
+  color:#fbbf24;
+  animation:msgIn 0.38s var(--ease) both;
 }
 .temp-banner.on { display:flex; }
-.temp-banner svg { flex-shrink:0; }
-.temp-banner-txt { flex:1; min-width:0; }
+.temp-card-top { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+.temp-card-badge {
+  display:inline-flex; align-items:center; gap:6px; flex-shrink:0;
+  font-size:11.5px; font-weight:800; letter-spacing:.07em; text-transform:uppercase;
+}
+.temp-card-badge svg { flex-shrink:0; }
+.temp-card-chips { display:flex; align-items:center; gap:5px; flex-wrap:wrap; flex:1; min-width:0; }
+.temp-chip {
+  font-size:9px; font-weight:800; letter-spacing:.06em; text-transform:uppercase;
+  padding:2px 7px; border-radius:99px; white-space:nowrap;
+  background:rgba(245,158,11,0.15); border:1px solid rgba(245,158,11,0.35); color:#fbbf24;
+}
+.temp-card-txt {
+  margin:0; font-size:11.5px; line-height:1.5; font-weight:500;
+  color:rgba(251,191,36,0.82); letter-spacing:0;
+}
 .temp-banner-end {
   flex-shrink:0; background:rgba(245,158,11,0.14); border:1px solid rgba(245,158,11,0.3);
   color:var(--amber); border-radius:99px; padding:4px 12px; font-size:11.5px; font-weight:700;
@@ -1676,6 +1693,97 @@ body.ai-busy .reaction-tray { opacity:0 !important; pointer-events:none !importa
 }
 .sb-mode-tag.dev  { background:rgba(96,165,250,.14); color:#60a5fa; border-color:rgba(96,165,250,.35); }
 .sb-mode-tag.root { background:rgba(239,68,68,.14); color:#f87171; border-color:rgba(239,68,68,.35); }
+.sb-mode-tag.temp { background:rgba(245,158,11,.16); color:#fbbf24; border-color:rgba(245,158,11,.4); }
+
+/* The Temporary section: its own group, its own tag, its own tint. The row is
+   built in memory from the live session and never read back from storage. */
+/* Enhanced temporary chat section — a distinct special area with clear tags */
+.sb-group-temp {
+  border-radius: var(--r-md);
+  background: linear-gradient(135deg, rgba(245,158,11,.08), rgba(245,158,11,.03));
+  border: 1px solid rgba(245,158,11,.25);
+  padding: 10px 12px;
+  margin: 8px 4px 4px;
+  overflow: hidden;
+}
+.sb-temp-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.sb-temp-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #fbbf24;
+  font-weight: 600;
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.sb-temp-label svg {
+  flex-shrink: 0;
+  opacity: 0.9;
+}
+.sb-temp-badges {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.sb-temp-badge {
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: #fbbf24;
+  background: rgba(245,158,11,.15);
+  border: 1px solid rgba(245,158,11,.35);
+  border-radius: 99px;
+  padding: 2px 8px;
+  white-space: nowrap;
+}
+.sb-temp-hint {
+  margin-top: 8px;
+  font-size: 11px;
+  color: rgba(245,158,11,.7);
+  font-style: italic;
+}
+
+.sb-item.temp {
+  background: rgba(245,158,11,.07);
+  box-shadow: inset 0 0 0 1px rgba(245,158,11,.22);
+  border-radius: var(--r-sm);
+  margin: 0 4px 4px;
+}
+.sb-item.temp .sb-title { color:#fbbf24; }
+.sb-item.temp .sb-item-icon { color:var(--amber); }
+.sb-item.temp .sb-item-icon svg { width:14px; height:14px; }
+.sb-item.temp .sb-meta { color:rgba(245,158,11,.75); }
+.sb-item.temp.active { background:rgba(245,158,11,.13); }
+.sb-item.temp.active:not(.pinned)::before { background:var(--amber); }
+.sb-item.temp:hover { background:rgba(245,158,11,.14); color:var(--text-0); }
+
+/* Temp tags in the row meta */
+.sb-temp-tags {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+  margin-top: 4px;
+}
+.sb-temp-tag {
+  font-size: 8.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #fbbf24;
+  background: rgba(245,158,11,.12);
+  border: 1px solid rgba(245,158,11,.3);
+  border-radius: 99px;
+  padding: 1px 7px;
+  cursor: help;
+}
 
 /* ══════ CONTINUE BUTTON ══════ */
 .act-continue svg { transition:transform var(--dur); }
@@ -2289,8 +2397,9 @@ body[data-theme="light"] .prof-avatar { background:linear-gradient(135deg, #2e2c
    MUST stay in MOBILE SETTINGS OVERRIDES at the end of this file — placed
    after the desktop rail rules, otherwise the rail wins by source order. */
 @media (max-width: 767px) {
-  .temp-banner { padding:7px 12px; font-size:12px; }
+  .temp-banner { margin:4px 10px 0; padding:9px 11px; }
   .temp-banner-end { padding:4px 10px; font-size:11px; }
+  .temp-card-txt { font-size:11px; }
 }
 
 /* ══════════ SETTINGS NAV RAIL + PAGES ══════════ */
