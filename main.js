@@ -5948,38 +5948,39 @@ function renderFollowups({ kind = 'chat', label = null, suggestions, lastAi }) {
   const safe = suggestions.map(s => String(s).trim()).filter(Boolean).slice(0, 3);
   if (!safe.length) return;
 
+  /* ── Outer wrapper (position:relative anchor) ── */
   const wrap = document.createElement('div');
   wrap.className = 'fups' + (kind === 'image' ? ' image-fups' : '');
   wrap.setAttribute('data-kind', kind);
 
-  /* ── Toggle header ── */
-  const toggle = document.createElement('button');
-  toggle.className = 'fups-toggle';
-  toggle.setAttribute('aria-expanded', 'false');
-  toggle.innerHTML = `
-    <span class="fups-toggle-label">
-      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
-        <circle cx="12" cy="12" r="10"/><path d="M12 8v4m0 4h.01"/>
-      </svg>
-      ${label || 'Follow-up suggestions'}
-    </span>
-    <svg class="fups-chevron" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+  /* ── Trigger pill button ── */
+  const trigger = document.createElement('button');
+  trigger.className = 'fups-trigger';
+  trigger.setAttribute('aria-haspopup', 'listbox');
+  trigger.setAttribute('aria-expanded', 'false');
+  trigger.innerHTML = `
+    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+      <circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/>
+    </svg>
+    ${label || 'Followups'}
+    <svg class="fups-chevron" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
       <polyline points="6 9 12 15 18 9"/>
     </svg>`;
 
-  /* ── Collapsible body ── */
-  const body = document.createElement('div');
-  body.className = 'fups-body';
+  /* ── Floating dropdown ── */
+  const dropdown = document.createElement('div');
+  dropdown.className = 'fups-dropdown';
+  dropdown.setAttribute('role', 'listbox');
 
-  const inner = document.createElement('div');
-  inner.className = 'fups-body-inner';
-
-  const list = document.createElement('div');
-  list.className = 'fups-list';
+  const hdr = document.createElement('div');
+  hdr.className = 'fups-dropdown-header';
+  hdr.textContent = 'Suggested follow-ups';
+  dropdown.appendChild(hdr);
 
   safe.forEach(s => {
     const chip = document.createElement('button');
     chip.className = 'fup-chip';
+    chip.setAttribute('role', 'option');
     chip.setAttribute('data-kind', kind);
     chip.innerHTML = `<span class="fup-chip-text">${s}</span>
       <svg class="fup-chip-arrow" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
@@ -5992,23 +5993,27 @@ function renderFollowups({ kind = 'chat', label = null, suggestions, lastAi }) {
       wrap.remove();
       doSend();
     };
-    list.appendChild(chip);
+    dropdown.appendChild(chip);
   });
 
-  inner.appendChild(list);
-  body.appendChild(inner);
-  wrap.appendChild(toggle);
-  wrap.appendChild(body);
+  wrap.appendChild(trigger);
+  wrap.appendChild(dropdown);
 
   /* ── Toggle open/close ── */
-  toggle.onclick = () => {
+  trigger.onclick = (e) => {
+    e.stopPropagation();
     const isOpen = wrap.classList.toggle('open');
-    toggle.setAttribute('aria-expanded', String(isOpen));
+    trigger.setAttribute('aria-expanded', String(isOpen));
   };
 
-  /* Start open by default */
-  wrap.classList.add('open');
-  toggle.setAttribute('aria-expanded', 'true');
+  /* ── Close on outside click ── */
+  const closeOutside = (e) => {
+    if (!wrap.contains(e.target)) {
+      wrap.classList.remove('open');
+      trigger.setAttribute('aria-expanded', 'false');
+    }
+  };
+  document.addEventListener('click', closeOutside, { capture: true, passive: true });
 
   lastAi.appendChild(wrap);
 }
