@@ -1167,9 +1167,9 @@ body[data-theme="light"] .msg-prose pre { background:#2d2c2a; }
 }
 .fups.image-fups .fup-chip-arrow { color: #818cf8; }
 
-/* Mobile: open upward but constrain width */
+/* Mobile: keep the menu within the viewport and never widen past the screen */
 @media (max-width: 480px) {
-  .fups-dropdown { min-width: 240px; }
+  .fups-dropdown { width: calc(100vw - 32px); max-width: calc(100vw - 32px); }
   .fup-chip { font-size: 12.5px; padding: 10px 12px; }
   .fup-chip:hover { padding-left: 16px; }
 }

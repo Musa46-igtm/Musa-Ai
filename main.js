@@ -6014,6 +6014,35 @@ function renderFollowups({ kind = 'chat', label = null, suggestions, lastAi }) {
     e.stopPropagation();
     const isOpen = wrap.classList.toggle('open');
     trigger.setAttribute('aria-expanded', String(isOpen));
+    if (!isOpen) return;
+
+    /* Keep the panel anchored below its pill, clamped horizontally inside
+       the viewport, and constrained to the space available underneath. */
+    const positionDropdown = () => {
+      const wrapRect = wrap.getBoundingClientRect();
+      const triggerRect = trigger.getBoundingClientRect();
+      const gap = 8;
+      const margin = 16;
+      const panelWidth = Math.min(280, window.innerWidth - margin * 2);
+      const viewportLeft = margin;
+      const viewportRight = window.innerWidth - margin;
+      const wantedLeft = wrapRect.left;
+      const clampedLeft = Math.max(viewportLeft, Math.min(wantedLeft, viewportRight - panelWidth));
+      dropdown.style.width = panelWidth + 'px';
+      dropdown.style.left = (clampedLeft - wrapRect.left) + 'px';
+      const availableBelow = window.innerHeight - triggerRect.bottom - gap - margin;
+      dropdown.style.maxHeight = Math.max(120, Math.min(320, availableBelow)) + 'px';
+    };
+
+    /* If the pill is too close to the bottom edge, scroll it upward so the
+       downward panel has room instead of flipping above it. */
+    const triggerBottom = trigger.getBoundingClientRect().bottom;
+    if (window.innerHeight - triggerBottom < 180) {
+      wrap.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      setTimeout(positionDropdown, 180);
+    } else {
+      requestAnimationFrame(positionDropdown);
+    }
   };
 
   lastAi.appendChild(wrap);
