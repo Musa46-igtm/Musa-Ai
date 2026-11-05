@@ -1056,21 +1056,24 @@ body[data-theme="light"] .msg-prose pre { background:#2d2c2a; }
 /* Floating dropdown panel */
 .fups-dropdown {
   position: absolute;
-  bottom: calc(100% + 8px);
+  top: calc(100% + 8px);
+  bottom: auto;
   left: 0;
-  min-width: 280px;
+  width: min(280px, calc(100vw - 32px));
   max-width: min(420px, calc(100vw - 32px));
+  max-height: min(320px, 55vh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
   background: var(--bg-2);
   border: 1px solid var(--border-md);
   border-radius: var(--r-md);
   box-shadow: 0 8px 32px rgba(0,0,0,0.45), 0 2px 8px rgba(0,0,0,0.3);
   z-index: 200;
-  overflow: hidden;
   /* Animate open/close via scale + opacity */
-  transform-origin: bottom left;
+  transform-origin: top left;
   pointer-events: none;
   opacity: 0;
-  transform: scale(0.95) translateY(4px);
+  transform: scale(0.95) translateY(-4px);
   transition: opacity var(--dur) var(--ease),
               transform var(--dur) var(--ease);
 }
@@ -1092,12 +1095,13 @@ body[data-theme="light"] .msg-prose pre { background:#2d2c2a; }
   user-select: none;
 }
 
-/* Individual suggestion rows — full text, no clamp */
+/* Individual suggestion rows */
 .fup-chip {
   display: flex;
   align-items: flex-start;
   gap: 10px;
   padding: 11px 14px;
+  min-height: 44px;
   font-size: 13px;
   color: var(--text-1);
   cursor: pointer;
@@ -1108,7 +1112,6 @@ body[data-theme="light"] .msg-prose pre { background:#2d2c2a; }
   line-height: 1.5;
   width: 100%;
   box-sizing: border-box;
-  /* Full text — no cut-off ever */
   white-space: normal;
   word-break: break-word;
   overflow-wrap: anywhere;
@@ -1121,7 +1124,21 @@ body[data-theme="light"] .msg-prose pre { background:#2d2c2a; }
   color: var(--text-0);
   padding-left: 18px;
 }
-.fup-chip-text { flex: 1; min-width: 0; }
+.fup-chip-text {
+  flex: 1;
+  min-width: 0;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  line-clamp: 2;
+}
+@media (max-width: 600px) {
+  .fup-chip-text {
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+  }
+}
 .fup-chip-arrow {
   flex-shrink: 0;
   margin-top: 2px;
