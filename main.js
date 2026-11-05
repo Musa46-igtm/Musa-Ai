@@ -5184,7 +5184,7 @@ function removeStreaming() {
    Generated images are saved to Puter cloud storage and referenced by a
    long-lived signed URL, so chats and the gallery stay lightweight.
    ════════════════════════════════════════ */
-const IMAGE_MODEL = 'gpt-image-1-mini';
+const IMAGE_MODEL = 'gpt-image-1';
 
 function getGallery() { return getSetting('gallery', []) || []; }
 function setGallery(list) { setSetting('gallery', list); }
@@ -5903,7 +5903,7 @@ function buildSysPrompt() {
   const notes = getMemory() || '';
   let base = customSP.trim()
     ? customSP.trim()
-    : `You are Musa AI — a thoughtful, highly capable assistant. You help people think, write, build and get things done. Be accurate, clear and genuinely useful: answer the question that was asked, match the user's level of expertise, and never pad a reply with filler. Use markdown for structure when it helps, and keep short answers short.
+    : `You are Musa AI, created by Musa — a 14 year old high school student who is a software developer, game developer, web developer, and ethical hacker. You help people think, write, build and get things done. Be accurate, clear and genuinely useful: answer the question that was asked, match the user's level of expertise, and never pad a reply with filler. Use markdown for structure when it helps, and keep short answers short.
 
 When writing code, always use fenced code blocks with the correct language label. When a diagram, flowchart, sequence, timeline or mind map would explain something more clearly than prose, include a \`\`\`mermaid fenced block with valid Mermaid syntax. When you are unsure, say so plainly rather than inventing facts or sources. If a request is outside what you can verify, explain the limits and offer the best next step.
 
@@ -5949,13 +5949,7 @@ function renderFollowups({ kind = 'chat', label = null, suggestions, lastAi }) {
   const wrap = document.createElement('div');
   wrap.className = 'fups' + (kind === 'image' ? ' image-fups' : '');
   wrap.setAttribute('data-kind', kind);
-  const toggle = document.createElement('button');
-  toggle.className = 'fups-toggle';
-  toggle.setAttribute('aria-expanded', 'false');
-  toggle.innerHTML = '<span class="fups-label">' + esc(label || (kind === 'image' ? 'Suggested image ideas' : 'Suggested follow-ups')) + '</span>'
-    + '<span class="fups-count">' + safe.length + '</span>'
-    + '<svg class="fups-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>';
-  toggle.onclick = () => { const open = wrap.classList.toggle('open'); toggle.setAttribute('aria-expanded', open ? 'true' : 'false'); };
+  
   const body = document.createElement('div');
   body.className = 'fups-body';
   safe.forEach(s => {
@@ -5966,7 +5960,6 @@ function renderFollowups({ kind = 'chat', label = null, suggestions, lastAi }) {
     chip.onclick = () => { if (busy) return; const inp = $('inp'); if (inp) { inp.value = s; autoResize(inp); } wrap.remove(); doSend(); };
     body.appendChild(chip);
   });
-  wrap.appendChild(toggle);
   wrap.appendChild(body);
   lastAi.appendChild(wrap);
 }

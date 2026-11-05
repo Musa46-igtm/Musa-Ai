@@ -630,38 +630,37 @@ header {
   box-shadow:inset 0 0 0 1px rgba(245,158,11,0.25);
 }
 .temp-banner {
-  display:none; flex-direction:column; gap:6px; flex-shrink:0;
-  margin:4px 12px 0; padding:10px 12px;
-  background:linear-gradient(180deg, rgba(245,158,11,0.13), rgba(245,158,11,0.05));
-  border:1px solid rgba(245,158,11,0.3);
+  display:none; flex-shrink:0;
+  margin:4px 12px 0; padding:8px 12px;
+  background:rgba(245,158,11,0.08);
+  border:1px solid rgba(245,158,11,0.2);
   border-left:3px solid var(--amber);
-  border-radius:12px;
+  border-radius:10px;
   color:#fbbf24;
-  animation:msgIn 0.38s var(--ease) both;
+  animation:msgIn 0.3s var(--ease) both;
 }
 .temp-banner.on { display:flex; }
-.temp-card-top { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+.temp-card-top { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
 .temp-card-badge {
   display:inline-flex; align-items:center; gap:6px; flex-shrink:0;
-  font-size:11.5px; font-weight:800; letter-spacing:.07em; text-transform:uppercase;
+  font-size:11px; font-weight:700; letter-spacing:.05em;
 }
-.temp-card-badge svg { flex-shrink:0; }
-.temp-card-chips { display:flex; align-items:center; gap:5px; flex-wrap:wrap; flex:1; min-width:0; }
+.temp-card-badge svg { flex-shrink:0; opacity:0.9; }
+.temp-card-chips { display:flex; align-items:center; gap:4px; flex-wrap:wrap; flex:1; min-width:0; }
 .temp-chip {
-  font-size:9px; font-weight:800; letter-spacing:.06em; text-transform:uppercase;
-  padding:2px 7px; border-radius:99px; white-space:nowrap;
-  background:rgba(245,158,11,0.15); border:1px solid rgba(245,158,11,0.35); color:#fbbf24;
-}
-.temp-card-txt {
-  margin:0; font-size:11.5px; line-height:1.5; font-weight:500;
-  color:rgba(251,191,36,0.82); letter-spacing:0;
+  font-size:8.5px; font-weight:700; letter-spacing:.04em;
+  padding:1px 7px; border-radius:99px; white-space:nowrap;
+  background:rgba(245,158,11,0.12); border:1px solid rgba(245,158,11,0.25); color:#fbbf24;
 }
 .temp-banner-end {
-  flex-shrink:0; background:rgba(245,158,11,0.14); border:1px solid rgba(245,158,11,0.3);
-  color:var(--amber); border-radius:99px; padding:4px 12px; font-size:11.5px; font-weight:700;
+  flex-shrink:0; background:transparent; border:none; color:var(--amber);
+  width:28px; height:28px; border-radius:50%;
+  display:flex; align-items:center; justify-content:center;
   cursor:pointer; transition:background var(--dur), transform var(--dur);
+  font-size:11.5px; font-weight:700; line-height:1;
 }
-.temp-banner-end:hover { background:rgba(245,158,11,0.24); transform:translateY(-1px); }
+.temp-banner-end:hover { background:rgba(245,158,11,0.15); transform:scale(1.1); }
+.temp-banner-end svg { width:14px; height:14px; stroke-width:2.5; }
 
 /* ══════ CHAT ══════ */
 #chatWrap {
@@ -1004,39 +1003,25 @@ body[data-theme="light"] .msg-prose pre { background:#2d2c2a; }
 #devExportBtn:hover, #devClearBtn:hover { background:var(--bg-hover); }
 
 
-/* Follow-up suggestions — a compact, expandable menu (secondary to the reply) */
+/* Follow-up suggestions — flat chips (no toggle, always visible) */
 .fups { margin-top:14px; }
-.fups-toggle {
-  display:inline-flex; align-items:center; gap:6px;
-  background:transparent; border:none; padding:3px 2px;
-  color:var(--text-2); font-size:12.5px; font-weight:600; cursor:pointer;
-  letter-spacing:.01em; transition:color var(--dur);
-}
-.fups-toggle:hover { color:var(--text-1); }
-.fups-toggle .fups-label { white-space:nowrap; }
-.fups-count {
-  font-size:10.5px; font-weight:700; padding:0 6px; border-radius:99px;
-  background:var(--bg-3); color:var(--text-2); line-height:16px;
-}
-.fups-chev { width:11px; height:11px; color:var(--text-3); transition:transform 0.3s var(--ease); }
-.fups.open .fups-chev { transform:rotate(180deg); }
 .fups-body {
   display:flex; flex-wrap:wrap; gap:6px;
-  max-height:0; opacity:0; overflow:hidden; margin-top:0;
-  transform:translateY(-4px);
-  transition:max-height 0.34s var(--ease), opacity 0.32s var(--ease), transform 0.32s var(--ease), margin-top 0.32s var(--ease);
 }
-.fups.open .fups-body { max-height:180px; opacity:1; transform:none; margin-top:9px; }
 .fup-chip {
   background:var(--bg-2); border:1px solid var(--border); border-radius:99px;
-  padding:5px 12px; font-size:12.5px; color:var(--text-1); cursor:pointer;
-  transition:background var(--dur), color var(--dur);
+  padding:6px 12px; font-size:12.5px; color:var(--text-1); cursor:pointer;
+  transition:background var(--dur), color var(--dur), border-color var(--dur);
+  white-space:normal; word-break:break-word; max-width:100%;
+  min-width:0; text-align:left;
 }
 .fup-chip:hover { background:var(--accent-soft); border-color:var(--accent); color:var(--text-0); }
 /* Image-generated follow-ups carry their own visual + data identity */
-.fups.image-fups .fups-toggle { color:#818cf8; }
-.fups.image-fups .fups-count { background:rgba(129,140,248,0.14); color:#a5b4fc; }
 .fups.image-fups .fup-chip:hover { border-color:#818cf8; background:rgba(129,140,248,0.12); color:#c7d2fe; }
+/* Ensure chips don't overflow on mobile */
+@media (max-width: 480px) {
+  .fup-chip { font-size:11.5px; padding:5px 10px; }
+}
 
 /* Scroll-to-bottom button */
 #scrollToBottomBtn {
@@ -2397,9 +2382,10 @@ body[data-theme="light"] .prof-avatar { background:linear-gradient(135deg, #2e2c
    MUST stay in MOBILE SETTINGS OVERRIDES at the end of this file — placed
    after the desktop rail rules, otherwise the rail wins by source order. */
 @media (max-width: 767px) {
-  .temp-banner { margin:4px 10px 0; padding:9px 11px; }
-  .temp-banner-end { padding:4px 10px; font-size:11px; }
-  .temp-card-txt { font-size:11px; }
+  .temp-banner { margin:4px 8px 0; padding:7px 10px; }
+  .temp-banner-end { width:24px; height:24px; }
+  .temp-card-badge { font-size:10px; }
+  .temp-chip { font-size:8px; padding:1px 6px; }
 }
 
 /* ══════════ SETTINGS NAV RAIL + PAGES ══════════ */
