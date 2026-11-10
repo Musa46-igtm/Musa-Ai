@@ -1,0 +1,223 @@
+/* ══════ HEADER ══════ */
+header {
+  height:56px; min-height:56px; display:flex; align-items:center;
+  justify-content:space-between; padding:0 16px;
+  background:color-mix(in srgb, var(--bg-0) 72%, transparent);
+  backdrop-filter:blur(18px) saturate(1.4);
+  -webkit-backdrop-filter:blur(18px) saturate(1.4);
+  border-bottom:1px solid color-mix(in srgb, var(--text-0) 8%, transparent);
+  box-shadow:0 10px 30px -22px rgba(0,0,0,0.6);
+  flex-shrink:0; position:relative; z-index:20;
+}
+#menuBtn { background:var(--bg-2); border:1px solid var(--border-md); color:var(--text-0); cursor:pointer; padding:8px; display:none; border-radius:8px; transition: background var(--dur), border-color var(--dur), color var(--dur); margin-right: 12px; }
+#menuBtn:hover { background:var(--bg-hover); }
+#menuBtn[data-state="arrow"] { color:var(--accent); border-color:color-mix(in srgb, var(--accent) 50%, var(--border-md)); }
+@media(max-width:767px) { #menuBtn { display:flex; align-items:center; justify-content:center; } }
+
+/* ── Morphing menu icon: hamburger → directional arrow → close X ──────────
+   The three glyphs are stacked and cross-faded by [data-state]. The arrow
+   flips via [data-dir], which JS writes while the sidebar is being dragged. */
+.mb-ico { position:relative; width:18px; height:18px; display:block; }
+.mb-i { position:absolute; inset:0; margin:auto; display:block; opacity:0; pointer-events:none;
+        transition:opacity .16s var(--ease), transform .28s var(--ease); }
+.mb-menu  { transform:scale(.6); }
+.mb-arrow { transform:translateX(-7px) scale(.78); }
+.mb-close { transform:rotate(-100deg) scale(.6); }
+#menuBtn[data-state="menu"]  .mb-menu  { opacity:1; transform:none; }
+#menuBtn[data-state="arrow"] .mb-arrow { opacity:1; transform:none; }
+#menuBtn[data-state="arrow"][data-dir="left"] .mb-arrow { transform:scaleX(-1); }
+#menuBtn[data-state="close"] .mb-close { opacity:1; transform:none; }
+
+/* While the drawer is dragged or held open, the header sits above it so the
+   morphing button stays visible and tappable. The rest of the header steps
+   aside and the bar goes transparent, so only the button reads as floating
+   over the panel instead of a whole bar laid across it. */
+@media(max-width:767px){
+  body.sb-dragging header, body.sb-open header {
+    z-index:210; background:transparent; backdrop-filter:none; -webkit-backdrop-filter:none;
+    border-bottom-color:transparent; box-shadow:none;
+  }
+  body.sb-dragging .hdr-center, body.sb-open .hdr-center,
+  body.sb-dragging .hdr-actions, body.sb-open .hdr-actions {
+    opacity:0; visibility:hidden; pointer-events:none;
+  }
+  /* Slide the panel's own top row right so its logo clears the floating
+     button; the floating X replaces #sbClose as the close control. */
+  body.sb-dragging .sb-top, body.sb-open .sb-top { padding-left:54px; transition:padding-left .2s var(--ease); }
+  body.sb-dragging #sbClose, body.sb-open #sbClose { display:none; }
+}
+
+.mode-chip {
+  display:flex; align-items:center; gap:6px; font-size:12px; font-weight:600;
+  padding:4px 10px; border-radius:99px; border:1px solid var(--border-md);
+  color:var(--text-2); background:var(--bg-2); transition:all var(--dur);
+  letter-spacing:.03em;
+}
+.mode-chip.norm  { color:var(--green); border-color:rgba(34,197,94,0.3); background:rgba(34,197,94,0.08); }
+.mode-chip.dev   { color:var(--cyan);  border-color:rgba(6,182,212,0.3);  background:rgba(6,182,212,0.08); }
+.mode-chip.root  { color:var(--red);   border-color:rgba(239,68,68,0.3);  background:rgba(239,68,68,0.08); }
+
+.model-pick { position:relative; display:flex; align-items:center; }
+.model-btn {
+  display:flex; align-items:center; gap:7px; background:var(--bg-2);
+  border:1px solid var(--border-md); border-radius:var(--r-lg); padding:6px 14px 6px 10px;
+  color:var(--text-0); font-size:14px; font-weight:500; cursor:pointer;
+  transition:background var(--dur), border-color var(--dur);
+}
+.model-btn:hover { background:var(--bg-3); }
+.model-dot { width:7px; height:7px; border-radius:50%; flex-shrink:0; }
+.model-dot.gpt    { background:#19c37d; }
+.model-dot.openai { background:#19c37d; }
+.model-dot.musa   { background:var(--accent); }
+.model-dot.claude,
+.model-dot.anthropic { background:#d97757; }
+.model-dot.gemini,
+.model-dot.google { background:#4285f4; }
+.model-dot.deepseek { background:#4d6bfe; }
+.model-dot.meta,
+.model-dot.llama { background:#0866ff; }
+.model-dot.mistral { background:#ff7000; }
+.model-dot.xai { background:#c9c9c9; }
+.model-dot.other { background:var(--text-3); }
+/* Rate-limited model styling */
+.model-opt.limited { opacity:0.45; }
+.model-opt.limited .model-opt-sub::after { content:' · restoring soon'; color:var(--amber); }
+.model-chevron { color:var(--text-2); margin-left:2px; transition:transform .28s var(--ease), color var(--dur); }
+#modelBtn[aria-expanded="true"] .model-chevron { transform:rotate(180deg); color:var(--accent); }
+
+.model-drop {
+  position:absolute; top:calc(100% + 8px); left:50%; transform:translateX(-50%);
+  background:var(--bg-2); border:1px solid var(--border-md); border-radius:var(--r-md);
+  padding:0; width:320px; max-width:calc(100vw - 24px); box-shadow:0 12px 40px rgba(0,0,0,0.5);
+  display:none; flex-direction:column; z-index:100; overflow:hidden;
+}
+.model-drop.on { display:flex; animation:popIn 0.28s var(--ease) both; }
+.model-search-wrap {
+  display:flex; align-items:center; gap:8px; padding:9px 12px;
+  border-bottom:1px solid var(--border); background:var(--bg-2);
+}
+.model-search-ico { color:var(--text-3); flex-shrink:0; }
+.model-search {
+  flex:1; min-width:0; border:none; outline:none; background:transparent;
+  color:var(--text-0); font:inherit; font-size:13px; padding:2px 0;
+}
+.model-search::placeholder { color:var(--text-3); }
+.model-list {
+  max-height:320px; overflow-y:auto; overscroll-behavior:contain;
+  padding:8px; display:flex; flex-direction:column; gap:5px;
+}
+.model-opt {
+  display:flex; align-items:center; gap:10px; width:100%; padding:12px;
+  border:none; background:transparent; border-radius:var(--r-xs);
+  cursor:pointer; text-align:left; font-family:inherit;
+  font-size:13.5px; color:var(--text-0); transition:background var(--dur);
+}
+.model-opt:hover { background:var(--bg-hover-strong); }
+.model-opt.selected { background:var(--accent-soft); }
+.model-opt-main { display:flex; flex-direction:column; gap:1px; min-width:0; flex:1; }
+.model-opt-name { font-weight:500; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.model-opt-sub { font-size:11.5px; color:var(--text-2); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.model-opt-check { margin-left:auto; color:var(--accent); display:flex; flex-shrink:0; }
+.model-opt-check svg { width:15px; height:15px; }
+.model-opt-right { margin-left:auto; font-size:11px; color:var(--text-2); font-weight:500; }
+.model-empty { padding:20px 12px; text-align:center; color:var(--text-3); font-size:12.5px; }
+.model-foot {
+  display:flex; align-items:center; justify-content:space-between; gap:8px;
+  padding:8px 12px; border-top:1px solid var(--border);
+  font-size:11px; color:var(--text-3);
+}
+.model-refresh {
+  border:none; background:transparent; color:var(--accent);
+  font:inherit; font-size:11px; font-weight:600; cursor:pointer;
+  padding:2px 5px; border-radius:4px; transition:background var(--dur);
+}
+.model-refresh:hover { background:var(--accent-soft); }
+.model-refresh:disabled { opacity:.5; cursor:default; }
+.seg-btn.pref-model-btn { border:1px solid var(--border-md); background:var(--bg-3); color:var(--text-1); }
+.seg-btn.pref-model-btn:hover { background:var(--bg-2); color:var(--text-0); }
+
+/* Voice engine selector in settings */
+/* flex:1 rather than width:50% — a fixed 50% each plus the container's gap
+   overflowed the pill, which under flex-wrap would have stacked the two. */
+.seg#profVoiceEngine { display: flex; }
+.seg#profVoiceEngine .seg-btn { flex:1; width:auto; justify-content:center; }
+.seg#profVoiceEngine .seg-btn:hover { background:var(--bg-hover); }
+#naturalVoiceRow, #deviceVoiceRow { transition:opacity var(--dur), height var(--dur), margin var(--dur); overflow:hidden; }
+#naturalVoiceRow.hidden, #deviceVoiceRow.hidden { display:none; }
+#ttsVoiceSelect, #voiceSelect { width:100%; }
+
+.hdr-actions { display:flex; gap:6px; align-items:center; position:relative; }
+.hdr-menu {
+  position:absolute; right:0; top:calc(100% + 10px); min-width:214px;
+  background:var(--bg-1); border:1px solid var(--border-md);
+  border-radius:var(--r-md); padding:8px; z-index:60;
+  box-shadow:0 18px 44px -18px rgba(0,0,0,.7), 0 2px 8px rgba(0,0,0,.25);
+  display:none; flex-direction:column; gap:5px;
+}
+.hdr-menu.on { display:flex; animation:popIn .16s var(--ease) both; }
+.hdr-menu-item {
+  display:flex; align-items:center; gap:10px; width:100%;
+  padding:11px 12px; border:none; background:transparent; color:var(--text-1);
+  font-size:13.5px; font-weight:500; text-align:left; cursor:pointer;
+  border-radius:var(--r-sm); transition:background var(--dur), color var(--dur);
+}
+.hdr-menu-item:hover, .hdr-menu-item:focus-visible {
+  background:var(--bg-hover-strong); color:var(--text-0); outline:none;
+}
+.hdr-menu-item svg { color:var(--text-2); flex-shrink:0; }
+.hdr-menu-item:hover svg { color:var(--text-1); }
+.hdr-menu-sep { height:1px; background:var(--border); margin:5px 6px; }
+.privacy-sheet p { font-size:14px; line-height:1.65; color:var(--text-1); margin-bottom:14px; }
+.privacy-sheet p strong { color:var(--text-0); font-weight:600; }
+.privacy-sheet .privacy-note { font-size:13px; color:var(--text-2); margin-bottom:0; }
+.hdr-btn {
+  background:transparent; border:none; color:var(--text-1); cursor:pointer;
+  width:34px; height:34px; border-radius:var(--r-sm); display:flex;
+  align-items:center; justify-content:center; transition:background var(--dur), color var(--dur);
+}
+.hdr-btn:hover { background:var(--bg-hover-strong); color:var(--text-0); }
+.hdr-btn.active { color:var(--accent); }
+/* The kebab rotates 90° into a horizontal ellipsis while its menu is open —
+   no extra chevron needed, so the tight mobile header row keeps its width. */
+#moreBtn .ico-kebab { transition:transform .28s var(--ease), color var(--dur); }
+#moreBtn[aria-expanded="true"] .ico-kebab { transform:rotate(90deg); color:var(--accent); }
+
+/* Temporary-chat header state & banner */
+.hdr-btn.temp { color:var(--text-2); }
+.hdr-btn.temp.on {
+  color:var(--amber); background:rgba(245,158,11,0.12);
+  box-shadow:inset 0 0 0 1px rgba(245,158,11,0.25);
+}
+.temp-banner {
+  display:none; flex-shrink:0;
+  margin:4px 12px 0; padding:8px 12px;
+  background:rgba(245,158,11,0.08);
+  border:1px solid rgba(245,158,11,0.2);
+  border-left:3px solid var(--amber);
+  border-radius:10px;
+  color:#fbbf24;
+  animation:msgIn 0.3s var(--ease) both;
+}
+.temp-banner.on { display:flex; }
+.temp-card-top { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+.temp-card-badge {
+  display:inline-flex; align-items:center; gap:6px; flex-shrink:0;
+  font-size:11px; font-weight:700; letter-spacing:.05em;
+}
+.temp-card-badge svg { flex-shrink:0; opacity:0.9; }
+.temp-card-chips { display:flex; align-items:center; gap:4px; flex-wrap:wrap; flex:1; min-width:0; }
+.temp-chip {
+  font-size:8.5px; font-weight:700; letter-spacing:.04em;
+  padding:1px 7px; border-radius:99px; white-space:nowrap;
+  background:rgba(245,158,11,0.12); border:1px solid rgba(245,158,11,0.25); color:#fbbf24;
+}
+.temp-banner-end {
+  flex-shrink:0; background:transparent; border:none; color:var(--amber);
+  width:28px; height:28px; border-radius:50%;
+  display:flex; align-items:center; justify-content:center;
+  cursor:pointer; transition:background var(--dur), transform var(--dur);
+  font-size:11.5px; font-weight:700; line-height:1;
+}
+.temp-banner-end:hover { background:rgba(245,158,11,0.15); transform:scale(1.1); }
+.temp-banner-end svg { width:14px; height:14px; stroke-width:2.5; }
+

@@ -61,6 +61,103 @@ let _limitCache = null, _limitCacheTs = 0, _limitInFlight = false;
 const LIMIT_NET_MIN_MS = 30000;
 
 /* ════════════════════════════════════════
+   PURE HELPERS  (no DOM, no network)
+   Kept side-effect free so tests/ can load this file on its own and exercise
+   the logic that is easiest to break: escaping, metadata, cloud sizing and
+   the merge/tombstone rules. Everything else in the app can call these —
+   classic-script function declarations are hoisted across the bundle.
+   ════════════════════════════════════════ */
+function esc(s) {
+  return String(s)
+    .replace(/&/g,'&amp;')
+    .replace(/</g,'&lt;')
+    .replace(/>/g,'&gt;')
+    .replace(/"/g,'&quot;');
+}
+
+function relativeTime(iso) {
+  const diff = Date.now() - new Date(iso).getTime();
+  const m = Math.floor(diff / 60000);
+  const h = Math.floor(m / 60);
+  const d = Math.floor(h / 24);
+  if (m < 1)  return 'Just now';
+  if (m < 60) return `${m}m ago`;
+  if (h < 24) return `${h}h ago`;
+  if (d < 7)  return `${d}d ago`;
+  return new Date(iso).toLocaleDateString([], {month:'short', day:'numeric'});
+}
+
+function nextMidnight() { const n = new Date(); n.setUTCHours(24, 0, 0, 0); return n.getTime(); }
+
+const IDX_VERSION = 2;
+
+function utf8Len(s) { try { return new TextEncoder().encode(s).length; } catch { return s.length; } }
+function metaOf(c) {
+  if (!c || !c.id) return null;
+  return {
+    id: c.id, title: c.title, ts: c.ts,
+    updatedAt: +c.updatedAt || 0, tone: c.tone, mode: c.mode,
+    folder: c.folder || null, pinned: !!c.pinned,
+    msgCount: (c.msgs || []).length,
+    hasBranches: !!(c.branches && c.branches.length),
+  };
+}
+function sigOf(c) { const m = metaOf(c); return m ? JSON.stringify(m) : ''; }
+function buildIndex(d) {
+  return {
+    v: IDX_VERSION,
+    updatedAt: d.updatedAt || Date.now(),
+    deleted: d.deleted || [],
+    folders: d.folders || [],
+    chats: (d.chats || []).map(metaOf).filter(Boolean),
+  };
+}
+/* A chat body must fit one KV value. If inline images push it over the cap,
+   drop the oldest image payloads from the cloud copy first (text and the newest
+   images stay). Local storage keeps the untouched version. */
+function fitChatForCloud(chat) {
+  if (!chat || !chat.id) return chat;
+  if (utf8Len(JSON.stringify(chat)) <= 380 * 1024) return chat;
+  let copy;
+  try { copy = JSON.parse(JSON.stringify(chat)); } catch { return chat; }
+  for (let i = 0; i < copy.msgs.length - 1; i++) {
+    if (utf8Len(JSON.stringify(copy)) <= 380 * 1024) break;
+    const m = copy.msgs[i];
+    if (typeof m.img === 'string' && m.img.startsWith('data:')) m.img = '';
+    if (m.image && typeof m.image.url === 'string' && m.image.url.startsWith('data:')) m.image.url = '';
+  }
+  /* Still too large (an exceptionally long text thread): keep the most recent
+     messages so the chat remains usable elsewhere. */
+  if (utf8Len(JSON.stringify(copy)) > 380 * 1024) {
+    copy.msgs = copy.msgs.slice(-60);
+    copy.truncated = true;
+  }
+  return copy;
+}
+function mergeStore(local, remote) {
+  local = local || { chats: [] };
+  remote = remote || { chats: [] };
+  if (!Array.isArray(local.chats)) local.chats = [];
+  if (!Array.isArray(remote.chats)) remote.chats = [];
+  // Union the tombstone sets so a delete on EITHER side wins everywhere.
+  const deleted = new Set([...(local.deleted || []), ...(remote.deleted || [])]);
+  const byId = {};
+  local.chats.forEach(c => { if (c && c.id) byId[c.id] = c; });
+  remote.chats.forEach(c => {
+    if (!c || !c.id || deleted.has(c.id)) return;
+    const lu = byId[c.id] ? (+byId[c.id].updatedAt || new Date(byId[c.id].ts || 0).getTime()) : -1;
+    const ru = +c.updatedAt || new Date(c.ts || 0).getTime();
+    if (!byId[c.id] || ru > lu) { byId[c.id] = c; }
+  });
+  const chats = Object.values(byId).filter(c => !deleted.has(c.id));
+  const folders = {};
+  [...(remote.folders || []), ...(local.folders || [])].forEach(f => { if (f && f.id) folders[f.id] = f; });
+  return { chats, deleted: [...deleted], folders: Object.values(folders) };
+}
+function isLegacyStore(remote) {
+  return !!(remote && !remote.v && Array.isArray(remote.chats));
+}
+/* ════════════════════════════════════════
    USAGE TRACKING
    ════════════════════════════════════════ */
 const USAGE_DAILY_LIMIT = 100; /* soft visual limit — Puter free tier is ~100 GPT-4o calls/day */
@@ -79,7 +176,7 @@ function usageKey() {
    shared by every device regardless of local timezone. Stored inside the
    cloud-synced usage object so all devices show the SAME "Resets in"
    countdown. (Local midnight would split devices across timezones.) */
-function nextMidnight() { const n = new Date(); n.setUTCHours(24, 0, 0, 0); return n.getTime(); }
+
 
 /* One-time migration (guarded PER USER) from the old LOCAL-date usage keys,
    plus permanent housekeeping: any stored usage entry from a PAST UTC day is
@@ -428,15 +525,11 @@ const CHAOS_PROMPTS = [
 /* ════════════════════════════════════════
    UTILITIES
    ════════════════════════════════════════ */
-function esc(s) {
-  return String(s)
-    .replace(/&/g,'&amp;')
-    .replace(/</g,'&lt;')
-    .replace(/>/g,'&gt;')
-    .replace(/"/g,'&quot;');
-}
-
-function sanitizeHtml(html) {
+/* Legacy allowlist-free cleaner. Kept as an offline/failed-vendor fallback so
+   the app still renders safely if DOMPurify is unavailable. DOMPurify (vendored
+   under ./vendor) is the primary path: it understands mXSS, SVG/MathML
+   namespaces, and URI smuggling that this walker cannot. */
+function sanitizeHtmlFallback(html) {
   const template = document.createElement('template');
   template.innerHTML = String(html || '');
   const blocked = new Set(['SCRIPT', 'STYLE', 'IFRAME', 'OBJECT', 'EMBED', 'FORM', 'INPUT', 'BUTTON']);
@@ -449,7 +542,7 @@ function sanitizeHtml(html) {
       const value = attr.value.trim();
       if (name.startsWith('on') || name === 'srcdoc') {
         node.removeAttribute(attr.name);
-      } else if ((name === 'href' || name === 'src') && /^(javascript|data:text\/html)/i.test(value)) {
+      } else if ((name === 'href' || name === 'src' || name === 'xlink:href') && /^(javascript|data:text\/html)/i.test(value)) {
         node.removeAttribute(attr.name);
       }
     }
@@ -459,21 +552,101 @@ function sanitizeHtml(html) {
   return template.innerHTML;
 }
 
+let _purifyHooked = false;
+function sanitizeHtml(html) {
+  const raw = String(html || '');
+  const purifier = window.DOMPurify;
+  if (!purifier || typeof purifier.sanitize !== 'function') {
+    return sanitizeHtmlFallback(raw);
+  }
+  if (!_purifyHooked && typeof purifier.addHook === 'function') {
+    _purifyHooked = true;
+    purifier.addHook('afterSanitizeAttributes', node => {
+      if (node.tagName === 'A') node.setAttribute('rel', 'noopener noreferrer');
+    });
+  }
+  return purifier.sanitize(raw, {
+    FORBID_TAGS: ['script','style','iframe','object','embed','form','input','button'],
+    FORBID_ATTR: ['srcdoc'],
+    ALLOW_DATA_ATTR: true,
+  });
+}
+
 function renderMarkdown(text) {
   const raw = window.marked ? marked.parse(String(text || '')) : esc(text).replace(/\n/g, '<br>');
   return sanitizeHtml(raw);
 }
 
-function relativeTime(iso) {
-  const diff = Date.now() - new Date(iso).getTime();
-  const m = Math.floor(diff / 60000);
-  const h = Math.floor(m / 60);
-  const d = Math.floor(h / 24);
-  if (m < 1)  return 'Just now';
-  if (m < 60) return `${m}m ago`;
-  if (h < 24) return `${h}h ago`;
-  if (d < 7)  return `${d}d ago`;
-  return new Date(iso).toLocaleDateString([], {month:'short', day:'numeric'});
+/* ── Dialog + focus helpers ────────────────────────────────────────────────
+   Overlays in this app are divs toggled by display/class. These helpers give
+   them real dialog behaviour without changing how they look: remember where
+   focus came from, move it inside, keep Tab contained, and restore it on
+   close. ARIA attributes live in index.html; this keeps them in sync. */
+const _dialogStack = [];
+const _FOCUSABLE = 'a[href],button:not([disabled]),textarea:not([disabled]),input:not([disabled]):not([type="hidden"]),select:not([disabled]),[tabindex]:not([tabindex="-1"])';
+
+function focusablesIn(root) {
+  if (!root) return [];
+  return [...root.querySelectorAll(_FOCUSABLE)]
+    .filter(el => el.offsetWidth || el.offsetHeight || el.getClientRects().length);
+}
+
+function dialogOpen(el) {
+  if (!el) return;
+  if (!el.hasAttribute('tabindex')) el.setAttribute('tabindex', '-1');
+  el.setAttribute('aria-hidden', 'false');
+  const returnTo = document.activeElement;
+  _dialogStack.push({ el, returnTo });
+  requestAnimationFrame(() => {
+    const first = focusablesIn(el)[0];
+    try { (first || el).focus({ preventScroll: true }); } catch {}
+  });
+}
+
+function dialogClose(el) {
+  if (!el) return;
+  const i = _dialogStack.findIndex(d => d.el === el);
+  if (i !== -1) {
+    const { returnTo } = _dialogStack.splice(i, 1)[0];
+    if (returnTo && returnTo !== document.body && typeof returnTo.focus === 'function') {
+      try { returnTo.focus({ preventScroll: true }); } catch {}
+    }
+  }
+  el.setAttribute('aria-hidden', 'true');
+}
+
+/* Keep Tab inside whichever dialog is on top of the stack. Runs in capture
+   phase so it wins over any handler inside the dialog. */
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Tab' || !_dialogStack.length) return;
+  const top = _dialogStack[_dialogStack.length - 1].el;
+  const items = focusablesIn(top);
+  if (!items.length) { e.preventDefault(); try { top.focus({ preventScroll: true }); } catch {} return; }
+  const first = items[0], last = items[items.length - 1];
+  const active = document.activeElement;
+  if (e.shiftKey) {
+    if (active === first || !top.contains(active)) { e.preventDefault(); last.focus(); }
+  } else if (active === last || !top.contains(active)) {
+    e.preventDefault(); first.focus();
+  }
+}, true);
+
+/* Icon-only buttons usually carry a title but no accessible name. Copy the
+   title across when there is no other label, so screen readers announce them. */
+function ensureAccessibleNames(root) {
+  (root || document).querySelectorAll('button, a[href], [role="button"]').forEach(el => {
+    if (el.hasAttribute('aria-label') || el.hasAttribute('aria-labelledby')) return;
+    if ((el.textContent || '').trim()) return;
+    const label = el.getAttribute('title');
+    if (label) el.setAttribute('aria-label', label);
+  });
+}
+
+function markToastLive(t, type) {
+  const assertive = type === 'err' || type === 'error' || type === 'red';
+  t.setAttribute('role', assertive ? 'alert' : 'status');
+  t.setAttribute('aria-live', assertive ? 'assertive' : 'polite');
+  t.setAttribute('aria-atomic', 'true');
 }
 
 function toast(msg, type='', dur=3000, _source='toast', action=null) {
@@ -482,6 +655,7 @@ function toast(msg, type='', dur=3000, _source='toast', action=null) {
     document.querySelectorAll('.toast').forEach(t => { t.classList.remove('on'); t.remove(); });
     const t = document.createElement('div');
     t.className = 'toast' + (type ? ' ' + type : '');
+    markToastLive(t, type);
     const label = document.createElement('span');
     label.textContent = msg;
     t.appendChild(label);
@@ -500,6 +674,7 @@ function toast(msg, type='', dur=3000, _source='toast', action=null) {
     document.querySelectorAll('.toast').forEach(t => { t.classList.remove('on'); t.remove(); });
     const t = document.createElement('div');
     t.className = 'toast' + (type ? ' ' + type : '');
+    markToastLive(t, type);
     t.textContent = msg;
     t.style.pointerEvents = 'none';
     document.body.appendChild(t);
@@ -668,10 +843,13 @@ function openProfile() {
   m.classList.add('on');
   m.scrollTop = 0;
   try { document.body.style.overflow = 'hidden'; } catch {}
+  dialogOpen(m);
 }
 
 function closeProfile() {
-  const m = $('profileModal'); if (m) m.classList.remove('on');
+  const m = $('profileModal');
+  if (m && m.classList.contains('on')) dialogClose(m);
+  if (m) m.classList.remove('on');
   try { document.body.style.overflow = ''; } catch {}
 }
 function syncProfileUI() {
@@ -933,9 +1111,12 @@ function openOnboarding() {
   const m = $('onboardOverlay'); if (!m) return;
   m.classList.add('on');
   try { document.body.style.overflow = 'hidden'; } catch {}
+  dialogOpen(m);
 }
 function closeOnboarding() {
-  const m = $('onboardOverlay'); if (m) m.classList.remove('on');
+  const m = $('onboardOverlay');
+  if (m && m.classList.contains('on')) dialogClose(m);
+  if (m) m.classList.remove('on');
   try {
     if (!$('profileModal')?.classList.contains('on')) document.body.style.overflow = '';
   } catch {}
@@ -1061,31 +1242,9 @@ async function cloudDel(key) {
    becomes a small index (metadata, folders, tombstones) that every device
    can pull cheaply on each sync tick.
    Local storage still keeps the full store for instant/offline reads. */
-const IDX_VERSION = 2;
 let _chatPushSigs = new Map();
 let _cloudSeedTried = false;
 function chatCloudKey(id) { return 'musa_chat_' + (user || 'anon') + '_' + id; }
-function utf8Len(s) { try { return new TextEncoder().encode(s).length; } catch { return s.length; } }
-function metaOf(c) {
-  if (!c || !c.id) return null;
-  return {
-    id: c.id, title: c.title, ts: c.ts,
-    updatedAt: +c.updatedAt || 0, tone: c.tone, mode: c.mode,
-    folder: c.folder || null, pinned: !!c.pinned,
-    msgCount: (c.msgs || []).length,
-    hasBranches: !!(c.branches && c.branches.length),
-  };
-}
-function sigOf(c) { const m = metaOf(c); return m ? JSON.stringify(m) : ''; }
-function buildIndex(d) {
-  return {
-    v: IDX_VERSION,
-    updatedAt: d.updatedAt || Date.now(),
-    deleted: d.deleted || [],
-    folders: d.folders || [],
-    chats: (d.chats || []).map(metaOf).filter(Boolean),
-  };
-}
 function cloudPushIndex(d) {
   if (!user || !window.puter || typeof puter.kv?.set !== 'function') return;
   const idx = buildIndex(d);
@@ -1098,28 +1257,6 @@ function cloudPushIndex(d) {
     idx.chats = ranked;
   }
   cloudPush('musa2_' + user, idx);
-}
-/* A chat body must also fit one KV value. If inline images push it over the
-   cap, drop the oldest image payloads from the cloud copy first (text and
-   the newest images stay). Local storage keeps the untouched version. */
-function fitChatForCloud(chat) {
-  if (!chat || !chat.id) return chat;
-  if (utf8Len(JSON.stringify(chat)) <= 380 * 1024) return chat;
-  let copy;
-  try { copy = JSON.parse(JSON.stringify(chat)); } catch { return chat; }
-  for (let i = 0; i < copy.msgs.length - 1; i++) {
-    if (utf8Len(JSON.stringify(copy)) <= 380 * 1024) break;
-    const m = copy.msgs[i];
-    if (typeof m.img === 'string' && m.img.startsWith('data:')) m.img = '';
-    if (m.image && typeof m.image.url === 'string' && m.image.url.startsWith('data:')) m.image.url = '';
-  }
-  /* Still too large (an exceptionally long text thread): keep the most
-     recent messages so the chat remains usable elsewhere. */
-  if (utf8Len(JSON.stringify(copy)) > 380 * 1024) {
-    copy.msgs = copy.msgs.slice(-60);
-    copy.truncated = true;
-  }
-  return copy;
 }
 function queueChatPush(c, force = false) {
   if (!c || !c.id || !user) return;
@@ -1147,26 +1284,6 @@ async function pushChatsBatched(chats) {
    Merge priority is `updatedAt` (not `ts`) so a later title/message edit always
    wins — this fixes the "Naming…" bug where a title update had the same `ts` as
    the initial push and lost the merge. */
-function mergeStore(local, remote) {
-  local = local || { chats: [] };
-  remote = remote || { chats: [] };
-  if (!Array.isArray(local.chats)) local.chats = [];
-  if (!Array.isArray(remote.chats)) remote.chats = [];
-  // Union the tombstone sets so a delete on EITHER side wins everywhere.
-  const deleted = new Set([...(local.deleted || []), ...(remote.deleted || [])]);
-  const byId = {};
-  local.chats.forEach(c => { if (c && c.id) byId[c.id] = c; });
-  remote.chats.forEach(c => {
-    if (!c || !c.id || deleted.has(c.id)) return;
-    const lu = byId[c.id] ? (+byId[c.id].updatedAt || new Date(byId[c.id].ts || 0).getTime()) : -1;
-    const ru = +c.updatedAt || new Date(c.ts || 0).getTime();
-    if (!byId[c.id] || ru > lu) { byId[c.id] = c; }
-  });
-  const chats = Object.values(byId).filter(c => !deleted.has(c.id));
-  const folders = {};
-  [...(remote.folders || []), ...(local.folders || [])].forEach(f => { if (f && f.id) folders[f.id] = f; });
-  return { chats, deleted: [...deleted], folders: Object.values(folders) };
-}
 /* Cheap "did anything change?" probe: a tiny version counter in KV.
    Polling this (instead of pulling the whole store) keeps cross-device
    sync snappy without hammering Puter on every tick. */
@@ -1183,9 +1300,6 @@ function bumpCloudVersion() {
   _localRev = Date.now();
   cloudPush('musa_rev_' + user, { rev: _localRev });
   broadcastChange(); // tell same-browser tabs to pull now
-}
-function isLegacyStore(remote) {
-  return !!(remote && !remote.v && Array.isArray(remote.chats));
 }
 /* One-time upgrade from the old "everything in one KV value" layout. */
 async function migrateLegacyRemote(remote, local, isLive) {
@@ -3898,7 +4012,7 @@ function fileExt(name) { return (name.split('.').pop() || '').toLowerCase(); }
 
 async function extractPdfText(f) {
   if (!window.pdfjsLib) throw new Error('PDF reader not loaded');
-  pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+  pdfjsLib.GlobalWorkerOptions.workerSrc = new URL('./vendor/pdfjs/pdf.worker.min.js', document.baseURI).href;
   const buf = await f.arrayBuffer();
   const pdf = await pdfjsLib.getDocument({ data: buf }).promise;
   let out = '';
@@ -6960,12 +7074,14 @@ function openModal(title, bodyHtml, onClose) {
   const ov = $('modalOverlay');
   ov.style.display = 'flex';
   ov._onClose = onClose || null;
+  dialogOpen(ov);
 }
 function closeModal() {
   const ov = $('modalOverlay');
   if (ov._onClose) ov._onClose();
   ov.style.display = 'none';
   $('modalBody').innerHTML = '';
+  dialogClose(ov);
 }
 $('modalClose').onclick = closeModal;
 $('modalOverlay').onclick = e => { if (e.target === $('modalOverlay')) closeModal(); };
@@ -7194,6 +7310,8 @@ window.deleteCapsule = function(idx) {
    BOOT
    ════════════════════════════════════════ */
 boot();
+/* Give icon-only controls an accessible name from their tooltip. */
+ensureAccessibleNames();
 setInterval(checkCapsules, 10000);
 /* Live countdown ticker: update capsule countdowns every second */
 setInterval(updateCapsuleCountdowns, 1000);

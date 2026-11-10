@@ -1,0 +1,223 @@
+/* ══════ NOTIFICATION INBOX ══════ */
+#notifInbox { font-family: inherit; }
+#notifInbox .n-item { display:flex; gap:10px; padding:10px 12px; border-radius:var(--r-md); border:1px solid var(--border); background:var(--bg-1); margin-bottom:8px; transition:background var(--dur); cursor:pointer; }
+#notifInbox .n-item:hover { background:var(--bg-hover); }
+#notifInbox .n-item.unseen { border-left:3px solid var(--accent); }
+#notifInbox .n-item .n-time { font-size:11px; color:var(--text-3); white-space:nowrap; margin-top:2px; }
+#notifInbox .n-item .n-body { flex:1; }
+#notifInbox .n-item .n-msg { font-size:13px; color:var(--text-0); line-height:1.35; }
+#notifInbox .n-item .n-meta { display:flex; gap:6px; align-items:center; margin-top:4px; }
+#notifInbox .n-item .n-type { font-size:10px; text-transform:uppercase; letter-spacing:0.06em; padding:2px 6px; border-radius:99px; background:var(--bg-hover-strong); color:var(--text-2); }
+#notifInbox .n-empty { text-align:center; color:var(--text-3); font-size:13px; padding:40px 10px; }
+.badge { display:inline-flex; align-items:center; justify-content:center; min-width:16px; height:16px; padding:0 4px; border-radius:99px; background:var(--accent); color:#fff; font-size:10px; font-weight:700; margin-left:4px; }
+
+@keyframes slideInRight { from { transform:translateX(30px); opacity:0; } to { transform:translateX(0); opacity:1; } }
+
+/* Time Capsule */
+.tc-card {
+  background: var(--bg-1); border: 1px solid var(--border-md); border-radius: var(--r-lg);
+  padding: 30px; margin: 24px 0; border-left: 5px solid var(--accent);
+  box-shadow: 0 8px 32px rgba(0,0,0,0.2);
+}
+.tc-meta { font-size: 12px; color: var(--text-2); margin-bottom: 12px; display: flex; align-items: center; gap: 8px; }
+.tc-body { font-size: 16px; line-height: 1.6; font-style: italic; color: var(--text-0); }
+
+/* ══════ ROOT MODE BANNER ══════ */
+.root-banner {
+  display:none; align-items:center; gap:8px; padding:7px 16px;
+  background:rgba(239,68,68,0.12); border-bottom:1px solid rgba(239,68,68,0.25);
+  font-size:12.5px; color:var(--red); font-weight:600; flex-shrink:0;
+}
+.root-banner.on { display:flex; }
+.root-banner svg { flex-shrink:0; }
+
+/* ══════ DEV PANEL ══════ */
+.dev-panel {
+  display:none; background:var(--bg-1); border-top:1px solid var(--border);
+  padding:0; font-size:12px; font-family:var(--mono);
+  color:var(--cyan); flex-shrink:0; max-height:180px; overflow:hidden;
+  line-height:1.6;
+}
+.dev-panel.on { display:flex; flex-direction:column; }
+.dev-hdr { display:flex; align-items:center; justify-content:space-between; padding:8px 12px; border-bottom:1px solid var(--border); gap:8px; flex-shrink:0; }
+.dev-title { font-weight:700; color:var(--text-1); font-family:inherit; }
+.dev-actions { display:flex; gap:6px; align-items:center; }
+#devSearchInput { background:var(--bg-2); border:1px solid var(--border); color:var(--text-0); padding:4px 8px; border-radius:var(--r-xs); font-size:11px; width:140px; }
+.dev-log { opacity:.7; padding:8px 12px; overflow-y:auto; flex:1; }
+.dev-log.err { color:var(--red); opacity:1; }
+.dev-log.ok  { color:var(--green); opacity:1; }
+.dev-log .d-line { padding:2px 0; border-bottom:1px solid var(--border); }
+.dev-log .d-time { color:var(--text-3); margin-right:6px; }
+.dev-log .d-msg { color:var(--text-0); }
+.dev-log .d-type { font-size:10px; text-transform:uppercase; letter-spacing:0.04em; opacity:0.7; margin-left:6px; }
+#devExportBtn, #devClearBtn { background:transparent; border:1px solid var(--border); color:var(--text-1); font-size:11px; padding:3px 8px; border-radius:var(--r-xs); cursor:pointer; transition:background var(--dur); }
+#devExportBtn:hover, #devClearBtn:hover { background:var(--bg-hover); }
+
+
+/* ══════════════════════════════════════
+   Follow-up suggestions — floating dropdown
+   ══════════════════════════════════════ */
+
+/* Wrapper sits inline after the AI reply */
+.fups {
+  position: relative;
+  display: inline-flex;
+  margin-top: 14px;
+  animation: fups-in var(--dur) var(--ease) both;
+}
+@keyframes fups-in {
+  from { opacity: 0; transform: translateY(4px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+/* The pill trigger button */
+.fups-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 13px;
+  border-radius: 999px;
+  border: 1px solid var(--border-md);
+  background: var(--bg-2);
+  color: var(--text-1);
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  user-select: none;
+  white-space: nowrap;
+  transition: background var(--dur-fast), border-color var(--dur-fast),
+              color var(--dur-fast), box-shadow var(--dur-fast);
+}
+.fups-trigger:hover {
+  background: var(--bg-3);
+  border-color: var(--accent);
+  color: var(--text-0);
+  box-shadow: 0 2px 10px rgba(0,0,0,0.25);
+}
+.fups-trigger svg { flex-shrink: 0; }
+.fups-chevron {
+  flex-shrink: 0;
+  transition: transform var(--dur) var(--ease);
+  opacity: .6;
+}
+.fups.open .fups-chevron { transform: rotate(180deg); }
+
+/* Floating dropdown panel */
+.fups-dropdown {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 0;
+  min-width: 280px;
+  max-width: min(420px, 90vw);
+  background: var(--bg-2);
+  border: 1px solid var(--border-md);
+  border-radius: var(--r-md);
+  box-shadow: 0 8px 32px rgba(0,0,0,0.45), 0 2px 8px rgba(0,0,0,0.3);
+  z-index: 200;
+  overflow: hidden;
+  /* Animate open/close via scale + opacity */
+  transform-origin: bottom left;
+  pointer-events: none;
+  opacity: 0;
+  transform: scale(0.95) translateY(4px);
+  transition: opacity var(--dur) var(--ease),
+              transform var(--dur) var(--ease);
+}
+.fups.open .fups-dropdown {
+  pointer-events: auto;
+  opacity: 1;
+  transform: scale(1) translateY(0);
+}
+
+/* Dropdown header label */
+.fups-dropdown-header {
+  padding: 9px 14px 7px;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: .07em;
+  text-transform: uppercase;
+  color: var(--text-3);
+  border-bottom: 1px solid var(--border);
+  user-select: none;
+}
+
+/* Individual suggestion rows — full text, no clamp */
+.fup-chip {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 11px 14px;
+  font-size: 13px;
+  color: var(--text-1);
+  cursor: pointer;
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  line-height: 1.5;
+  width: 100%;
+  box-sizing: border-box;
+  /* Full text — no cut-off ever */
+  white-space: normal;
+  word-break: break-word;
+  overflow-wrap: anywhere;
+  transition: background var(--dur-fast), color var(--dur-fast),
+              padding-left var(--dur-fast);
+}
+.fup-chip:last-child { border-bottom: none; }
+.fup-chip:hover {
+  background: var(--bg-hover-strong);
+  color: var(--text-0);
+  padding-left: 18px;
+}
+.fup-chip-text { flex: 1; min-width: 0; }
+.fup-chip-arrow {
+  flex-shrink: 0;
+  margin-top: 2px;
+  opacity: 0;
+  transform: translateX(-4px);
+  transition: opacity var(--dur-fast), transform var(--dur-fast);
+  color: var(--accent);
+}
+.fup-chip:hover .fup-chip-arrow {
+  opacity: 1;
+  transform: translateX(0);
+}
+
+/* Image-generated tint */
+.fups.image-fups .fups-trigger {
+  border-color: rgba(129,140,248,0.4);
+  color: #a5b4fc;
+}
+.fups.image-fups .fups-trigger:hover {
+  border-color: #818cf8;
+  background: rgba(129,140,248,0.12);
+}
+.fups.image-fups .fup-chip:hover {
+  background: rgba(129,140,248,0.08);
+  color: #c7d2fe;
+}
+.fups.image-fups .fup-chip-arrow { color: #818cf8; }
+
+/* Mobile: open upward but constrain width */
+@media (max-width: 480px) {
+  .fups-dropdown { min-width: 240px; }
+  .fup-chip { font-size: 12.5px; padding: 10px 12px; }
+  .fup-chip:hover { padding-left: 16px; }
+}
+
+/* Scroll-to-bottom button */
+#scrollToBottomBtn {
+  position:absolute; bottom:16px; right:20px;
+  width:36px; height:36px; border-radius:50%; background:var(--bg-3);
+  border:1px solid var(--border-md); color:var(--text-1);
+  display:none; align-items:center; justify-content:center;
+  cursor:pointer; z-index:50;
+  box-shadow:0 4px 16px rgba(0,0,0,0.4);
+  transition:opacity var(--dur), transform var(--dur), background var(--dur);
+  animation:popIn 0.28s var(--ease) both;
+}
+#scrollToBottomBtn.on { display:flex; }
+#scrollToBottomBtn:hover { background:var(--bg-4); transform:translateY(-2px); }
+#scrollToBottomBtn svg { width:16px; height:16px; pointer-events:none; }
+

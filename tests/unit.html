@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Musa AI — unit tests</title>
+<style>
+  body{font:14px/1.5 ui-monospace,monospace;background:#0b0e1a;color:#e8eaf6;padding:24px;max-width:900px;margin:0 auto}
+  h1{font-size:18px}
+  .row{padding:6px 10px;border-radius:6px;margin:4px 0;display:flex;gap:10px;align-items:flex-start}
+  .ok{background:#122a1c;color:#7ee2a8}
+  .fail{background:#2a1216;color:#ff9aa2}
+  .name{flex:1}
+  .err{white-space:pre-wrap;color:#ffb3ba;font-size:12px}
+  #summary{margin-top:18px;font-weight:700}
+  #summary.bad{color:#ff9aa2}
+</style>
+</head>
+<body>
+<h1>Musa AI — pure helper specs</h1>
+<p>Open this page from a static server (e.g. <code>npx serve .</code>) — it loads
+the same <code>src/js/00-pure.js</code> and <code>tests/specs.js</code> that CI runs.</p>
+<div id="results"></div>
+<div id="summary">Running…</div>
+
+<script src="../src/js/00-pure.js"></script>
+<script src="./specs.js"></script>
+<script>
+(function () {
+  const results = document.getElementById('results');
+  let passed = 0, failed = 0;
+
+  const test = (name, fn) => {
+    const row = document.createElement('div');
+    row.className = 'row';
+    try {
+      fn();
+      passed++;
+      row.classList.add('ok');
+      row.innerHTML = '<span>✓</span><span class="name"></span>';
+      row.lastChild.textContent = name;
+    } catch (err) {
+      failed++;
+      row.classList.add('fail');
+      const n = document.createElement('span'); n.className = 'name'; n.textContent = name;
+      const e = document.createElement('div'); e.className = 'err'; e.textContent = err && err.message || String(err);
+      row.append('✗', n, e);
+    }
+    results.appendChild(row);
+  };
+
+  const assert = {
+    equal(a, b, msg) {
+      if (a !== b) throw new Error((msg ? msg + ': ' : '') + JSON.stringify(a) + ' !== ' + JSON.stringify(b));
+    },
+    notEqual(a, b, msg) {
+      if (a === b) throw new Error((msg ? msg + ': ' : '') + 'expected values to differ');
+    },
+    ok(v, msg) { if (!v) throw new Error(msg || 'expected truthy value'); },
+    deepEqual(a, b, msg) {
+      const x = JSON.stringify(a), y = JSON.stringify(b);
+      if (x !== y) throw new Error((msg ? msg + ': ' : '') + x + ' !== ' + y);
+    },
+  };
+
+  musaSpecs(window, test, assert);
+
+  const summary = document.getElementById('summary');
+  summary.textContent = failed ? `${failed} failed · ${passed} passed` : `all ${passed} specs passed`;
+  summary.className = failed ? 'bad' : '';
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,347 @@
+/* ══════ BRANCH SWITCHER ══════ */
+#branchBar {
+  display:none; align-items:center; gap:6px; padding:6px 16px;
+  background:var(--bg-1); border-bottom:1px solid var(--border);
+  overflow-x:auto; flex-shrink:0; scrollbar-width:none;
+}
+#branchBar::-webkit-scrollbar { display:none; }
+#branchBar.on { display:flex; }
+.branch-pill {
+  display:flex; align-items:center; gap:5px;
+  padding:4px 11px; border-radius:99px; border:1px solid var(--border-md);
+  background:var(--bg-2); color:var(--text-2); font-size:12px; font-weight:500;
+  cursor:pointer; white-space:nowrap; flex-shrink:0;
+  transition:background var(--dur), color var(--dur);
+}
+.branch-pill:hover { background:var(--bg-3); color:var(--text-0); }
+.branch-pill.active {
+  background:var(--accent-soft); border-color:var(--accent);
+  color:var(--accent); font-weight:600;
+}
+.branch-pill-dot { width:6px; height:6px; border-radius:50%; background:currentColor; flex-shrink:0; }
+.branch-del {
+  width:14px; height:14px; border-radius:50%; background:transparent; border:none;
+  color:currentColor; cursor:pointer; display:flex; align-items:center; justify-content:center;
+  opacity:0; transition:opacity var(--dur), background var(--dur); padding:0; flex-shrink:0;
+  font-size:13px; line-height:1;
+}
+.branch-pill:hover .branch-del { opacity:.6; }
+.branch-del:hover { opacity:1 !important; background:rgba(239,68,68,0.15); color:var(--red); }
+.branch-add {
+  width:26px; height:26px; border-radius:50%; border:1.5px dashed var(--border-md);
+  background:transparent; color:var(--text-2); cursor:pointer; display:flex;
+  align-items:center; justify-content:center; flex-shrink:0;
+  transition:border-color var(--dur), color var(--dur), background var(--dur);
+  font-size:16px; line-height:1;
+}
+.branch-add:hover { border-color:var(--accent); color:var(--accent); background:var(--accent-soft); }
+.branch-label { font-size:11px; color:var(--text-3); white-space:nowrap; flex-shrink:0; padding:0 4px; }
+
+/* Fork point marker inside chat */
+.fork-marker {
+  display:flex; align-items:center; gap:10px; padding:6px 20px; margin:4px 0;
+  justify-content:center;
+}
+.fork-marker-line { flex:1; height:1px; max-width:340px; background:linear-gradient(90deg, transparent, var(--border-md), transparent); }
+.fork-marker-badge {
+  display:flex; align-items:center; gap:5px; padding:3px 10px;
+  background:var(--bg-2); border:1px solid var(--border-md); border-radius:99px;
+  font-size:11px; color:var(--text-2); white-space:nowrap;
+}
+
+/* Branch button in message actions */
+.act-branch { color:var(--cyan) !important; }
+
+/* Shared-root messages in branch view — dimmed to show they are the common prefix */
+.msg.shared-root { opacity:0.55; pointer-events:none; }
+.msg.shared-root .msg-actions { display:none !important; }
+
+/* ══════ MESSAGE REACTIONS ══════ */
+.reaction-tray {
+  display:flex; align-items:center; gap:3px; flex-wrap:wrap;
+  margin-top:5px; min-height:0; opacity:0; transition:opacity 0.18s ease;
+}
+.msg:hover .reaction-tray { opacity:1; }
+body.ai-busy .reaction-tray { opacity:0 !important; pointer-events:none !important; }
+.reaction-pill {
+  display:inline-flex; align-items:center; gap:3px;
+  background:transparent; border:1px solid var(--border);
+  border-radius:6px; padding:2px 7px; font-size:12.5px; cursor:pointer;
+  transition:background 0.2s, border-color 0.2s; user-select:none; line-height:1.4;
+}
+.reaction-pill:hover { background:var(--bg-3); border-color:var(--border-md); }
+.reaction-pill.mine { background:var(--accent-soft); border-color:var(--accent); }
+.reaction-pill .r-count { font-size:10.5px; font-weight:600; color:var(--text-2); }
+.reaction-add-btn {
+  display:inline-flex; align-items:center; justify-content:center;
+  width:24px; height:24px; border-radius:50%; border:1.5px dashed var(--border-md);
+  background:transparent; color:var(--text-3); cursor:pointer; font-size:14px;
+  transition:border-color var(--dur), color var(--dur), background var(--dur);
+  opacity:0; transition:opacity var(--dur), border-color var(--dur);
+  flex-shrink:0; line-height:1;
+}
+.msg:hover .reaction-add-btn { opacity:1; }
+.reaction-add-btn:hover { border-color:var(--accent); color:var(--accent); background:var(--accent-soft); }
+
+.reaction-picker {
+  position:absolute; z-index:300; bottom:calc(100% + 6px);
+  background:var(--bg-2); border:1px solid var(--border-md);
+  border-radius:var(--r-md); padding:6px 8px;
+  display:flex; gap:4px; box-shadow:0 8px 24px rgba(0,0,0,0.4);
+  animation:popIn 0.28s var(--ease) both;
+}
+.reaction-picker button {
+  background:transparent; border:none; font-size:20px; cursor:pointer;
+  padding:4px 5px; border-radius:var(--r-xs); line-height:1;
+  transition:background var(--dur), transform 80ms;
+}
+.reaction-picker button:hover { background:var(--bg-hover-strong); transform:scale(1.2); }
+/* Emoji you already picked on this message read as "chosen". */
+.reaction-picker button.on { background:var(--accent-soft); box-shadow:inset 0 0 0 1px var(--accent); }
+
+/* ── Sidebar generating indicator ── */
+.sb-item.generating .sb-title { opacity:0.7; }
+.sb-item.generating .sb-item-icon { position:relative; }
+.sb-item.generating .sb-item-icon::after {
+  content:''; position:absolute; top:-3px; right:-5px;
+  width:6px; height:6px; background:var(--accent); border-radius:50%;
+  animation:sbDot 1.2s ease-in-out infinite;
+}
+@keyframes sbDot { 0%,100%{opacity:0.2;transform:scale(0.7)} 50%{opacity:1;transform:scale(1)} }
+
+/* ── Saving-to-memory indicator ── */
+.memory-saving {
+  display:flex; align-items:center; gap:8px; padding:10px 14px;
+  background:rgba(99,102,241,0.1); border:1px solid rgba(99,102,241,0.22);
+  border-radius:var(--r-md); font-size:13px; color:#a5b4fc;
+  animation:msgIn 0.38s var(--ease) both;
+}
+.memory-saving-dots { display:flex; gap:4px; }
+.memory-saving-dots span {
+  width:5px; height:5px; border-radius:50%; background:#a5b4fc;
+  animation:memDot 1.2s ease-in-out infinite;
+}
+.memory-saving-dots span:nth-child(2){animation-delay:0.2s}
+.memory-saving-dots span:nth-child(3){animation-delay:0.4s}
+@keyframes memDot{0%,80%,100%{opacity:0.2;transform:scale(0.7)}40%{opacity:1;transform:scale(1)}}
+
+/* memory flash banner */
+.memory-flash {
+  display:flex; align-items:center; gap:7px; padding:7px 14px;
+  background:rgba(34,197,94,0.12); border:1px solid rgba(34,197,94,0.25);
+  border-radius:var(--r-md); margin-top:8px; font-size:12.5px;
+  color:var(--green); animation:msgIn 0.38s var(--ease) both;
+}
+.memory-flash svg { flex-shrink:0; }
+
+/* ══════ SLASH COMMANDS ══════ */
+#slashMenu {
+  position:absolute; bottom:calc(100% + 8px); left:12px; right:12px;
+  background:var(--bg-2); border:1px solid var(--border-md);
+  border-radius:var(--r-md); box-shadow:0 8px 32px rgba(0,0,0,0.5);
+  z-index:400; overflow:hidden; animation:popIn 0.28s var(--ease) both;
+  display:none;
+}
+#slashMenu.on { display:block; }
+.slash-hdr {
+  padding:7px 14px; font-size:11px; color:var(--accent); font-weight:600;
+  letter-spacing:.08em; text-transform:uppercase; border-bottom:1px solid var(--border);
+}
+.slash-mode {
+  font-size:9px; font-weight:600; letter-spacing:.04em; text-transform:uppercase;
+  color:var(--text-3); background:var(--bg-3); border:1px solid var(--border);
+  padding:1px 6px; border-radius:4px; flex-shrink:0;
+}
+.slash-empty {
+  padding:12px 14px; font-size:12px; color:var(--text-2); line-height:1.5;
+}
+/* the "all" tag is now unused in DOM but kept for safety */
+.slash-item {
+  display:flex; align-items:center; gap:10px; padding:9px 14px; cursor:pointer;
+  transition:background var(--dur);
+}
+.slash-item:hover, .slash-item.focused { background:var(--bg-hover-strong); }
+.slash-icon { font-size:16px; width:20px; flex-shrink:0; text-align:center; }
+.slash-name { font-size:13px; font-weight:600; color:var(--text-0); }
+.slash-desc { font-size:12px; color:var(--text-2); margin-left:auto; }
+.slash-kbd { font-size:10px; color:var(--text-3); background:var(--bg-3); padding:1px 5px; border-radius:4px; font-family:var(--mono); }
+
+/* ══════ USAGE METER ══════ */
+.usage-widget {
+  margin: 0 12px 8px; padding: 10px 12px;
+  background: var(--bg-2); border: 1px solid var(--border);
+  border-radius: var(--r-md); flex-shrink: 0;
+}
+.usage-hdr {
+  display: flex; align-items: center; justify-content: space-between;
+  margin-bottom: 7px;
+}
+.usage-title { font-size: 11px; font-weight: 600; color: var(--text-2); letter-spacing: .06em; text-transform: uppercase; }
+.usage-reset { font-size: 10.5px; color: var(--text-3); }
+.usage-bar-track {
+  height: 4px; background: var(--bg-4); border-radius: 99px; overflow: hidden; margin-bottom: 6px;
+}
+.usage-bar-fill {
+  height: 100%; border-radius: 99px; background: var(--accent);
+  transition: width 0.5s var(--ease), background 0.4s;
+  max-width: 100%;
+}
+.usage-bar-fill.warn  { background: var(--amber); }
+.usage-bar-fill.over  { background: var(--red); }
+.usage-stats {
+  display: flex; justify-content: space-between; align-items: center;
+}
+.usage-stat { font-size: 11px; color: var(--text-2); }
+.usage-stat strong { color: var(--text-0); font-weight: 600; }
+
+/* ══════ RATE-LIMIT COUNTDOWN ══════ */
+.rate-restore-chip {
+  display: inline-flex; align-items: center; gap: 5px;
+  font-size: 10px; color: var(--amber); font-weight: 600;
+  background: rgba(245,158,11,0.1); border: 1px solid rgba(245,158,11,0.25);
+  border-radius: 99px; padding: 2px 7px; margin-left: 4px;
+  white-space: nowrap; letter-spacing: .02em;
+}
+.rate-restore-chip svg { flex-shrink: 0; }
+
+/* ══════ TIME CAPSULE ENHANCEMENTS ══════ */
+.tc-pending-item {
+  display: flex; flex-direction: column; gap: 6px;
+  padding: 10px 12px; background: var(--bg-2);
+  border-radius: var(--r-sm); margin-bottom: 6px;
+  border: 1px solid var(--border);
+  transition: border-color var(--dur);
+}
+.tc-pending-item:hover { border-color: var(--border-md); }
+.tc-pending-top { display: flex; align-items: center; gap: 10px; }
+.tc-pending-text {
+  flex: 1; font-size: 13px; color: var(--text-0);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.tc-pending-time { font-size: 11px; color: var(--amber); white-space: nowrap; font-weight: 600; flex-shrink: 0; }
+.tc-progress-track {
+  height: 3px; background: var(--bg-4); border-radius: 99px; overflow: hidden;
+}
+.tc-progress-fill {
+  height: 100%; border-radius: 99px;
+  background: linear-gradient(90deg, var(--amber), var(--accent));
+  transition: width 1s linear;
+}
+.tc-delivery-date { font-size: 10.5px; color: var(--text-3); }
+.tc-del-btn {
+  flex-shrink: 0; background: transparent; border: none;
+  color: var(--text-3); cursor: pointer; padding: 3px;
+  border-radius: 4px; display: flex; align-items: center;
+  transition: color var(--dur), background var(--dur);
+}
+.tc-del-btn:hover { color: var(--red); background: rgba(239,68,68,0.1); }
+
+/* Capsule arrival banner */
+.capsule-arrival {
+  position: fixed; top: 70px; left: 50%; transform: translateX(-50%) translateY(-10px);
+  z-index: 3000; background: var(--bg-2); border: 1px solid var(--accent);
+  border-radius: var(--r-lg); padding: 18px 22px; max-width: 420px;
+  width: calc(100% - 40px); box-shadow: 0 12px 48px rgba(0,0,0,0.5);
+  animation: capsuleArrival 0.4s var(--spring) both;
+}
+@keyframes capsuleArrival {
+  from { opacity: 0; transform: translateX(-50%) translateY(-20px) scale(0.94); }
+  to   { opacity: 1; transform: translateX(-50%) translateY(0) scale(1); }
+}
+.capsule-arrival-tag {
+  font-size: 11px; font-weight: 700; color: var(--accent); letter-spacing: .08em;
+  text-transform: uppercase; margin-bottom: 6px; display: flex; align-items: center; gap: 6px;
+}
+.capsule-arrival-text { font-size: 14px; color: var(--text-0); line-height: 1.55; margin-bottom: 6px; }
+.capsule-arrival-meta { font-size: 11px; color: var(--text-2); }
+.capsule-arrival-close {
+  position: absolute; top: 10px; right: 12px; background: transparent; border: none;
+  color: var(--text-2); cursor: pointer; font-size: 18px; line-height: 1; padding: 2px 4px;
+  border-radius: 4px; transition: background var(--dur);
+}
+.capsule-arrival-close:hover { background: var(--bg-hover-strong); }
+
+/* ══════ RESPONSIVE ══════ */
+@media(max-width:560px) {
+  .msg { padding:6px 12px; }
+  .input-zone { padding:8px 12px 16px; padding-bottom:max(16px,env(safe-area-inset-bottom,16px)); }
+  .msg.user .msg-body { max-width:92%; }
+  header { padding: 0 8px; gap: 4px; }
+  #menuBtn { margin-right: 4px; width: 32px; height: 32px; padding: 6px; }
+  .hdr-center { gap: 6px !important; min-width: 0; flex: 1; }
+  .model-btn { padding: 5px 9px; font-size: 12.5px; gap: 4px; min-width: 0; }
+  #modelLabel { max-width: 88px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .mode-chip { font-size: 10px; padding: 3px 7px; flex-shrink: 0; }
+  .hdr-actions { gap: 4px; flex-shrink: 0; }
+  .hdr-btn { width: 32px; height: 32px; }
+  .qa-grid { grid-template-columns: 1fr; }
+  /* The picker is wider than the header button — anchor it to the viewport
+     so it can never hang off the right edge on small phones. */
+  .model-drop {
+    position: fixed; left: 12px; right: 12px; top: calc(60px + env(safe-area-inset-top, 0px));
+    width: auto; max-width: none; transform: none;
+  }
+  .model-list { max-height: calc(100dvh - 230px); }
+}
+
+/* ── Quick Actions (AI-suggested, no card grid) ── */
+.qa-intro { font-size:13px; color:var(--text-2); line-height:1.5; margin-bottom:16px; }
+.qa-intro b { color:var(--accent); }
+.qa-suggest-list { display:flex; flex-direction:column; gap:8px; margin-top:14px; }
+.qa-suggest {
+  display:flex; align-items:center; justify-content:space-between; gap:12px;
+  width:100%; text-align:left; cursor:pointer;
+  background:var(--bg-3); border:1px solid var(--border); border-radius:var(--r-md);
+  padding:12px 14px; transition:background var(--dur), border-color var(--dur), transform var(--dur);
+}
+.qa-suggest:hover { background:var(--bg-4); border-color:var(--border-md); transform:translateY(-1px); }
+.qa-suggest-title { font-size:13px; font-weight:600; color:var(--text-0); }
+.qa-suggest-use { font-size:11px; color:var(--accent); font-weight:600; white-space:nowrap; display:inline-flex; align-items:center; gap:3px; }
+.qa-suggest-use svg { width:11px; height:11px; }
+.qa-ai-head { display:flex; align-items:center; gap:9px; margin:18px 2px 4px; font-size:12.5px; color:var(--text-2); }
+.qa-ai-head::before, .qa-ai-head::after { content:''; flex:1; height:1px; background:var(--border-md); }
+.qa-ai-head::before { max-width:0; }
+.qa-spinner {
+  width:13px; height:13px; border-radius:50%;
+  border:2px solid var(--border-md); border-top-color:var(--accent);
+  animation:qaSpin .7s linear infinite; flex-shrink:0;
+}
+@keyframes qaSpin { to { transform:rotate(360deg); } }
+.qa-more {
+  margin-top:16px; width:100%; padding:12px; border-radius:var(--r-md);
+  background:var(--accent-soft); border:1px solid var(--border-md); color:var(--text-0);
+  font-size:13px; font-weight:600; cursor:pointer; transition:background var(--dur), transform var(--dur);
+  display:flex; align-items:center; justify-content:center; gap:7px;
+}
+.qa-more svg { width:13px; height:13px; flex:none; }
+.qa-more:hover { background:var(--accent-glow); transform:translateY(-1px); }
+
+/* ── Keyboard shortcuts panel ── */
+.sc-list { display:flex; flex-direction:column; gap:6px; }
+.sc-row {
+  display:flex; align-items:center; justify-content:space-between; gap:14px;
+  padding:11px 14px; border:1px solid var(--border); border-radius:var(--r-md);
+  background:var(--bg-3); transition:background var(--dur), border-color var(--dur);
+}
+.sc-row:hover { background:var(--bg-4); border-color:var(--border-md); }
+.sc-row:last-child { border-bottom:1px solid var(--border); }
+.sc-keys {
+  font-family:var(--mono); font-size:12px; color:var(--accent);
+  background:var(--bg-1); padding:4px 10px; border-radius:6px; white-space:nowrap;
+  border:1px solid var(--border-md);
+}
+.sc-desc { font-size:13px; color:var(--text-1); text-align:right; }
+.sc-foot { margin-top:14px; font-size:12px; color:var(--text-2); line-height:1.5; }
+.sc-foot b { color:var(--accent); }
+
+/* ── Input hint (slash suggestions) ── */
+.input-foot { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+.input-hint {
+  font-size:11px; color:var(--text-3); display:flex; align-items:center; gap:5px;
+  user-select:none;
+}
+.input-hint kbd {
+  font-family:var(--mono); font-size:10px; background:var(--bg-3);
+  border:1px solid var(--border); border-radius:4px; padding:1px 5px; color:var(--text-2);
+}
+

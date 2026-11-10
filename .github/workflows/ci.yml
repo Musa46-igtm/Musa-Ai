@@ -1,0 +1,21 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Rebuild from src/
+        run: bash tools/build.sh
+      - name: Unit specs
+        run: node --test tests/run.mjs
+      - name: Committed artifacts must match src/
+        run: git diff --exit-code -- main.js styles.css index.html sw.js

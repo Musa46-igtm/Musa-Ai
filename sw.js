@@ -1,7 +1,9 @@
-/* Musa AI service worker — makes the app installable and gives it an
-   offline-capable app shell. Only same-origin assets are cached; Puter,
-   Google Fonts, CDNs and every API call always go straight to the network. */
-const CACHE = 'musa-ai-v7';
+/* Musa AI service worker — makes the app installable and gives it a real
+   offline-capable app shell. Only same-origin assets are cached; Puter and
+   every API call always go straight to the network. Every rendering library
+   and font is now same-origin (./vendor), so the UI, markdown, code, maths,
+   diagrams and PDFs all work from the cache with no connection. */
+const CACHE = 'musa-ai-e9e50fc501';
 const SHELL = [
   './',
   './index.html',
@@ -12,12 +14,29 @@ const SHELL = [
   './icon-512.png',
   './icon-maskable-512.png',
   './apple-touch-icon.png',
+  /* Vendored rendering libraries — pinned in-repo, so precaching them is
+     safe and makes the first offline visit complete. */
+  './vendor/marked/marked.umd.min.js',
+  './vendor/highlight/github-dark.min.css',
+  './vendor/highlight/highlight.min.js',
+  './vendor/dompurify/purify.min.js',
+  './vendor/mermaid/mermaid.min.js',
+  './vendor/pdfjs/pdf.min.js',
+  './vendor/pdfjs/pdf.worker.min.js',
+  './vendor/katex/katex.min.css',
+  './vendor/katex/katex.min.js',
+  './vendor/katex/auto-render.min.js',
+  './vendor/fonts/fonts.css',
+  /* Font files are referenced by fonts.css and cached on first use by the
+     cache-first asset handler below (keeps install small). */
 ];
 
 self.addEventListener('install', e => {
   e.waitUntil(
     caches.open(CACHE)
-      .then(c => c.addAll(SHELL))
+      /* add() per file instead of addAll(): one missing optional asset must
+         not discard the entire precache (addAll is all-or-nothing). */
+      .then(c => Promise.allSettled(SHELL.map(url => c.add(url))))
       .then(() => self.skipWaiting())
       .catch(() => self.skipWaiting())
   );

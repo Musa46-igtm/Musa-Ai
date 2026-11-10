@@ -1,0 +1,72 @@
+/* ══════════ TYPOGRAPHY & ICON SYSTEM ══════════
+   Levels: L1 titles 700 · L2 setting names 600 · L3 descriptions 400 +
+   secondary color · L4 metadata small + quiet. Contrast, not bulk. */
+/* L1 — settings page titles (accordion headers serve this role on mobile). */
+.prof-page-head { padding:20px 0 2px; }
+.prof-page-title { font-size:21px; font-weight:700; letter-spacing:-0.02em; color:var(--text-0); }
+.prof-page-sub { font-size:13.5px; font-weight:400; color:var(--text-2); margin-top:4px; line-height:1.5; }
+
+/* L2 — setting names carry distinctly more weight than their hints. */
+.pref-label { font-weight:600; }
+.prof-sec-title { padding-bottom:10px; }
+
+/* Recent list — bold and elegant, never huge and loud. */
+.sb-title { line-height:1.35; }
+.sb-item.active .sb-title { font-weight:700; }
+.sb-meta { font-size:11.5px; }
+
+/* Profile menu identity hierarchy — name strong, account secondary. */
+.sb-uname { font-weight:600; }
+
+/* Menus scan fast when items are medium, not regular. */
+.ctx-opt { font-weight:500; }
+.fup-chip { font-weight:500; }
+
+/* Button hierarchy — primary semibold, secondary medium. */
+.ob-btn.ghost { font-weight:500; }
+.edit-msg-cancel { font-weight:500; }
+
+/* Metadata floor — quiet but never strenuous to read. */
+.prof-note { font-size:12px; }
+.prof-about { font-size:12px; }
+.input-foot { font-size:12px; }
+
+/* Icon weight tiers — stroke-width is a CSS property, so tiers stay
+   consistent without touching every inline SVG. Fill-based glyphs
+   (dots, logo marks) are unaffected since they paint no stroke.
+   Regular = default 2 · Strong = interface actions · Small = optical
+   compensation so 13px glyphs read at the same weight as 16px ones. */
+.hdr-btn svg { stroke-width:2.15; }
+.in-btn svg { stroke-width:2.15; }
+.pref-click svg { stroke-width:2.15; }
+.sb-item-icon svg { stroke-width:2.3; }
+
+/* ══════════ GLOBAL MOTION SYSTEM — smooth transitions site-wide ══════════ */
+/* 1. Theme cross-fade: recolor the chrome smoothly instead of snapping. */
+body { transition:background-color .45s var(--ease), color .45s var(--ease); }
+#sidebar { transition:transform 0.4s var(--ease), background-color .45s var(--ease), border-color .45s var(--ease); }
+#main { transition:background-color .45s var(--ease); }
+
+/* 2. Tactile press feedback on buttons (transform added to existing transitions). */
+.hdr-btn { transition:background var(--dur), color var(--dur), box-shadow var(--dur), transform .16s var(--ease); }
+.hdr-btn:active { transform:scale(.96); }
+.in-btn { transition:background var(--dur), color var(--dur), transform .16s var(--ease); }
+.in-btn:active { transform:scale(.96); }
+.sb-dots { transition:opacity var(--dur), background var(--dur), transform .16s var(--ease); }
+.sb-dots:active { transform:scale(.94); }
+.prof-back { transition:background var(--dur), transform .16s var(--ease); }
+.prof-back:active { transform:scale(.98); }
+.seg-btn { transition:background var(--dur), color var(--dur), box-shadow var(--dur), transform .16s var(--ease); }
+.seg-btn:active { transform:scale(.97); }
+
+.sb-new:active { transform:translateY(0) scale(.98); }
+
+/* 3. Chat-switch cross-fade (driven by beginChatSwitch in main.js). */
+#chat { transition:opacity .34s var(--ease); }
+#chat.switching { opacity:0; }
+#chat.switching .msg { animation:none; }
+
+/* 4. Settings page rises gently as it opens. */
+#profileModal.on .prof-card { animation:pageRise .45s var(--ease) both; }
+@keyframes pageRise { from { opacity:0; transform:translateY(14px); } to { opacity:1; transform:none; } }
+

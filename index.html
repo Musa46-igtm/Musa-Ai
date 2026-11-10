@@ -17,23 +17,26 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Musa AI">
+<!-- Puter is the one dependency that must stay remote: it brokers sign-in and
+     model calls, which need the network by definition. Everything else is
+     vendored under ./vendor (pinned, same-origin, offline-capable). -->
 <script src="https://js.puter.com/v2/"></script>
-<script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/styles/github-dark.min.css">
-<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/highlight.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
-<script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="./styles.css?v=20261105b">
-<!-- BUMP THE ?v= NUMBER every time you change styles.css so browsers/devices
-     stop serving a stale cached copy (this was why the laptop showed unstyled modals,
-     and why phones kept showing the narrow/broken Settings layout for weeks after it
-     was fixed — the service worker serves assets cache-first, so an unbumped ?v=
-     means the device NEVER sees the new file). Bump main.js's ?v= the same way.
-     sw.js's CACHE name must be bumped too, or old copies are never purged. -->
+<script src="./vendor/marked/marked.umd.min.js"></script>
+<link rel="stylesheet" href="./vendor/highlight/github-dark.min.css">
+<script src="./vendor/highlight/highlight.min.js"></script>
+<script src="./vendor/dompurify/purify.min.js"></script>
+<script src="./vendor/mermaid/mermaid.min.js"></script>
+<script src="./vendor/pdfjs/pdf.min.js"></script>
+<link rel="stylesheet" href="./vendor/katex/katex.min.css">
+<script src="./vendor/katex/katex.min.js"></script>
+<script src="./vendor/katex/auto-render.min.js"></script>
+<link rel="stylesheet" href="./vendor/fonts/fonts.css">
+<link rel="stylesheet" href="./styles.css?v=1a46c774aa">
+<!-- The ?v= values below are generated: tools/build.sh hashes main.js and
+     styles.css and rewrites them here, and derives sw.js's CACHE name from the
+     same hashes. Do not edit them by hand — edit src/ and run the build. This
+     replaces the old manual bumping that left phones on a stale styles.css for
+     weeks because the service worker serves assets cache-first. -->
 </head>
 <!-- on-welcome: hides the main chat composer while the welcome screen is up
      (the welcome overlay is pointer-events:none, so without this the hidden
@@ -422,7 +425,7 @@
 </div>
 
 <!-- MODAL -->
-<div id="modalOverlay" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.6);z-index:2000;backdrop-filter:blur(4px);align-items:center;justify-content:center;padding:20px;">
+<div id="modalOverlay" role="dialog" aria-modal="true" aria-labelledby="modalTitle" aria-hidden="true" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.6);z-index:2000;backdrop-filter:blur(4px);align-items:center;justify-content:center;padding:20px;">
   <div id="modalBox" style="background:var(--bg-2);border:1px solid var(--border-md);border-radius:var(--r-lg);width:100%;max-width:500px;max-height:80vh;display:flex;flex-direction:column;overflow:hidden;animation:popIn 0.15s var(--ease) both;">
     <div style="display:flex;align-items:center;justify-content:space-between;padding:16px 20px;border-bottom:1px solid var(--border);flex-shrink:0;">
       <span id="modalTitle" style="font-size:15px;font-weight:700;letter-spacing:-0.02em;"></span>
@@ -433,7 +436,7 @@
 </div>
 
 <!-- PROFILE & SETTINGS — full-window page, not a modal -->
-<div id="profileModal" style="position:fixed;inset:0;z-index:2100;background:var(--bg-0);overflow-y:auto;">
+<div id="profileModal" role="dialog" aria-modal="true" aria-label="Profile and settings" aria-hidden="true" style="position:fixed;inset:0;z-index:2100;background:var(--bg-0);overflow-y:auto;">
   <div class="prof-card">
     <div class="prof-hdr">
       <button class="prof-back" id="profClose" title="Back to chat">
@@ -611,7 +614,7 @@
             </div>
             <div class="prof-sec">
               <div class="prof-sec-title">About Musa AI</div>
-              <div class="prof-about">Musa AI — a private, single-file assistant. Made with care. Chat data syncs to your cloud; conversations in temporary mode never do.</div>
+              <div class="prof-about">Musa AI — a private, zero-backend assistant. Made with care. Chat data syncs to your cloud; conversations in temporary mode never do.</div>
             </div>
           </div>
 
@@ -622,7 +625,7 @@
 </div>
 
 <!-- FIRST-RUN ONBOARDING TOUR -->
-<div id="onboardOverlay">
+<div id="onboardOverlay" role="dialog" aria-modal="true" aria-label="Welcome tour" aria-hidden="true">
   <div class="ob-card">
     <button class="ob-skip" id="obSkip" title="Skip tour">Skip</button>
     <div class="ob-body" id="obBody"></div>
@@ -634,7 +637,7 @@
   </div>
 </div>
 
-<script src="./main.js?v=20261105a"></script>
+<script src="./main.js?v=60bba6c3d8"></script>
 
 <script>
 /* Register the service worker so Musa AI can be installed as an app.

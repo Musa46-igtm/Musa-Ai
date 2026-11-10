@@ -1,0 +1,68 @@
+/* ══════════ MOBILE SETTINGS OVERRIDES — KEEP THIS BLOCK LAST ══════════
+   At equal specificity the LATER rule wins. The desktop rail rules above
+   used to beat these (nav stuck visible, pages stuck hidden on phones).
+   Nothing settings-related may come after this block.
+   Placed AFTER the PREMIUM BUTTON SYSTEM and RECONCILIATION blocks so
+   mobile-specific settings styles win over the premium glassmorphism. */
+@media (max-width: 767px) {
+  .prof-layout { flex-direction:column; gap:0; align-items:stretch; justify-content:flex-start; width:100%; min-width:0; }
+  /* No rail, no page names — one combined settings list. */
+  .prof-nav { display:none !important; }
+  .prof-page-head { display:none !important; }
+  .prof-pages { display:block; padding-bottom:12px; width:100%; min-width:0; margin:0; }
+  .prof-page {
+    display:block !important; max-height:none !important; opacity:1 !important;
+    overflow:visible; border-bottom:none; transition:none; animation:none; width:100%; min-width:0;
+  }
+  .prof-page.on { animation:none !important; }
+  .prof-page .prof-sec {
+    background:var(--bg-1);
+    border-radius:18px; padding:4px 16px; margin-bottom:16px;
+    width:100%; box-sizing:border-box;
+  }
+  .prof-page .prof-sec-title { padding:12px 0 4px; }
+  .prof-page .pref-row + .pref-row { border-top:1px solid var(--border); }
+  .field-save { width:100%; padding:12px 18px; }
+  .mem-item { background:var(--bg-0); }
+  /* Stack ALL rows in settings on mobile — label above control.
+     Switch rows (with .sw) stay inline via override below. */
+  .prof-page .pref-row {
+    flex-direction:column; align-items:stretch; gap:10px;
+    width:100%; box-sizing:border-box; margin:0;
+  }
+  .prof-page .pref-row-h { width:100%; margin:0; }
+  /* Switch rows: keep inline on mobile (label left, toggle right) */
+  .prof-page .pref-row:has(.sw) {
+    flex-direction:row; align-items:center; justify-content:space-between; gap:10px;
+    width:100%;
+  }
+  .prof-page .pref-row:has(.sw) .pref-row-h { width:auto; margin:0; }
+  /* .sw is an inline-flex button, so width:auto collapses the track to its
+     2px border — the absolutely-positioned knob then hangs past the right
+     edge of the screen (and an .on switch scrolled the page sideways).
+     Give the track an explicit size instead. */
+  .prof-page .pref-row:has(.sw) .sw {
+    width:48px; height:28px; flex:0 0 auto; padding:0;
+    max-width:none; align-self:center; margin:0;
+  }
+  .field-select, .field-range { max-width:none; width:100%; box-sizing:border-box; margin:0; }
+  /* Segmented controls: full width, wrap if needed */
+  .prof-page .seg { width:100%; max-width:100%; gap:4px; padding:4px; box-sizing:border-box; flex-wrap:wrap; margin:0; }
+  .prof-page .seg-btn {
+    flex:1 1 auto; min-width:0; font-size:12px; font-weight:600; gap:5px; padding:11px 7px;
+    white-space:normal; text-align:center; margin:0;
+  }
+  .field-input { max-width:none; width:100%; box-sizing:border-box; margin:0; }
+  .prof-card {
+    padding:0 16px calc(40px + env(safe-area-inset-bottom, 0px));
+    max-width:none; margin:0; width:100%; box-sizing:border-box;
+  }
+  .prof-hdr { margin:0 -16px; padding-left:16px; padding-right:16px; }
+  .prof-identity { padding:24px 0 4px; }
+  .prof-avatar { width:52px; height:52px; font-size:22px; }
+  .prof-name { font-size:19px; }
+  .prof-sec { padding:20px 0 10px; margin:0; }
+  /* 44px+ touch targets on settings rows. */
+  .pref-row { padding:13px 0; margin:0; }
+  .tone-grid { justify-content:flex-start; }
+}

@@ -69,7 +69,7 @@ Sign in with Google and your chats, memory, settings and usage sync live across 
 
 ## Built with
 
-`Vanilla JS` · `HTML5` · `CSS3` · [**Puter.js**](https://puter.com) · `marked` · `highlight.js` · `mermaid` · `pdf.js`
+`Vanilla JS` · `HTML5` · `CSS3` · [**Puter.js**](https://puter.com) · `marked` · `DOMPurify` · `highlight.js` · `mermaid` · `PDF.js` · `KaTeX`
 
 ## Privacy & security
 
@@ -80,13 +80,34 @@ Your data lives in your Puter account, not on a server we run:
 - **`noindex`** — the app stays out of search results.
 - **Temporary chats** — sessions that are never written to local or cloud storage.
 - **Per-chat cloud storage** — chats are stored separately so no single record can exceed Puter's KV limits.
+- **Sanitised rendering** — every model reply passes through DOMPurify before it reaches the DOM.
+- **Pinned, local dependencies** — marked, DOMPurify, highlight.js, Mermaid, PDF.js, KaTeX and both fonts are vendored under `vendor/` and loaded same-origin. Only Puter.js is remote, because auth and model calls need the network.
 
 ## Development
 
-It's a static site. Open `index.html` with any static server, or use the Vercel configuration in the repo:
+The deployed site is still plain static files — no build step is required to serve it.
+Sources are split into ordered fragments so the codebase is reviewable:
+
+```
+src/js/*.js      → concatenated into main.js
+src/css/*.css    → concatenated into styles.css
+vendor/          → pinned third-party libraries (see vendor/NOTICE.md)
+tests/           → pure-helper specs (Node + browser)
+```
+
+`tools/build.sh` concatenates the fragments, then derives the `?v=` cache-busters in
+`index.html` and the service-worker cache name from content hashes — so a deploy can
+never pin a device to stale JS/CSS again.
 
 ```bash
-npx serve .
+bash tools/build.sh      # rebuild main.js, styles.css, ?v= values and SW cache name
+bash tools/check.sh      # rebuild + run unit specs (needs Node) + stale-artifact check
+npx serve .              # preview at http://localhost:3000
 ```
+
+Run the specs with `node --test tests/run.mjs`, or open `tests/unit.html` from a static
+server. GitHub Actions runs the same checks on every push.
+
+> Node is only needed for the tests; the build itself is plain `bash` + `cat`.
 
 Created by **Musa** — a software, web and game developer who likes building fast, private tools.
