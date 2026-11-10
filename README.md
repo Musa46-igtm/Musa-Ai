@@ -100,13 +100,14 @@ tests/           → pure-helper specs (Node + browser)
 never pin a device to stale JS/CSS again.
 
 ```bash
-bash tools/build.sh      # rebuild main.js, styles.css, ?v= values and SW cache name
-bash tools/check.sh      # rebuild + run unit specs (needs Node) + stale-artifact check
-npx serve .              # preview at http://localhost:3000
+npm run build            # = bash tools/build.sh
+npm test                 # pure-helper specs (also: open tests/unit.html)
+npm run check            # rebuild + specs + fail if committed artifacts are stale
+npm run serve            # preview at http://localhost:3000
 ```
 
-Run the specs with `node --test tests/run.mjs`, or open `tests/unit.html` from a static
-server. GitHub Actions runs the same checks on every push.
+`npm run build` needs only `bash` + `cat`; Node is only required for the specs.
+GitHub Actions runs the same checks on every push.
 
 > Node is only needed for the tests; the build itself is plain `bash` + `cat`.
 

@@ -14,8 +14,8 @@ jobs:
         with:
           node-version: 22
       - name: Rebuild from src/
-        run: bash tools/build.sh
+        run: npm run build
       - name: Unit specs
-        run: node --test tests/run.mjs
+        run: npm test
       - name: Committed artifacts must match src/
         run: git diff --exit-code -- main.js styles.css index.html sw.js
