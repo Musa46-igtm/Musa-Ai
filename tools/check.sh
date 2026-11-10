@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Local/CI gate: rebuild, run unit specs, and fail if the committed artifacts
-# are stale or the source split no longer reproduces the bundle.
+# Local/CI gate: regenerate the tags, run unit specs, and fail if the committed
+# index.html/sw.js are stale relative to src/.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -13,6 +13,6 @@ else
 fi
 
 if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
-  git diff --exit-code -- main.js styles.css index.html sw.js
-  echo "artifacts are up to date"
+  git diff --exit-code -- index.html sw.js
+  echo "generated asset wiring is up to date"
 fi

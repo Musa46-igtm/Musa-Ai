@@ -85,30 +85,30 @@ Your data lives in your Puter account, not on a server we run:
 
 ## Development
 
-The deployed site is still plain static files — no build step is required to serve it.
-Sources are split into ordered fragments so the codebase is reviewable:
+The deployed site is plain static files. The browser loads the source fragments
+directly from `src/` — there is no bundle:
 
 ```
-src/js/*.js      → concatenated into main.js
-src/css/*.css    → concatenated into styles.css
+src/js/*.js      → served as individual <script> tags, in lexical order
+src/css/*.css    → served as individual <link> tags, in lexical order
 vendor/          → pinned third-party libraries (see vendor/NOTICE.md)
 tests/           → pure-helper specs (Node + browser)
 ```
 
-`tools/build.sh` concatenates the fragments, then derives the `?v=` cache-busters in
-`index.html` and the service-worker cache name from content hashes — so a deploy can
-never pin a device to stale JS/CSS again.
+`tools/build.sh` writes those tags into `index.html` in lexical order with a
+per-file content hash (`?v=`), mirrors the list into the service-worker shell,
+and derives the SW cache name from every source file. Adding a fragment is just
+a matter of dropping it in `src/` and rerunning the build; the generated blocks
+are marked with `build:*` comments, so do not edit them by hand.
 
 ```bash
-npm run build            # = bash tools/build.sh
-npm test                 # pure-helper specs (also: open tests/unit.html)
-npm run check            # rebuild + specs + fail if committed artifacts are stale
-npm run serve            # preview at http://localhost:3000
+bash tools/build.sh      # regenerate asset tags, hashes and SW cache name
+node --test tests/run.mjs  # pure-helper specs (also: open tests/unit.html)
+bash tools/check.sh      # build + specs + fail if index.html/sw.js are stale
+npx serve .              # preview at http://localhost:3000
 ```
 
-`npm run build` needs only `bash` + `cat`; Node is only required for the specs.
+The build needs only `bash` and `coreutils`; Node is only required for the tests.
 GitHub Actions runs the same checks on every push.
-
-> Node is only needed for the tests; the build itself is plain `bash` + `cat`.
 
 Created by **Musa** — a software, web and game developer who likes building fast, private tools.

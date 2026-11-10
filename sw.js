@@ -3,17 +3,51 @@
    every API call always go straight to the network. Every rendering library
    and font is now same-origin (./vendor), so the UI, markdown, code, maths,
    diagrams and PDFs all work from the cache with no connection. */
-const CACHE = 'musa-ai-e9e50fc501';
+const CACHE = 'musa-ai-d6f8bfa5cb';
 const SHELL = [
   './',
   './index.html',
-  './styles.css',
-  './main.js',
   './manifest.webmanifest',
   './icon-192.png',
   './icon-512.png',
   './icon-maskable-512.png',
   './apple-touch-icon.png',
+  /* Source fragments, regenerated in load order by tools/build.sh. */
+  /* build:src */
+  './src/css/00-base.css?v=6209362e',
+  './src/css/01-auth.css?v=9c70c08c',
+  './src/css/02-layout-sidebar.css?v=91f1613d',
+  './src/css/03-header.css?v=169e542a',
+  './src/css/04-chat-input.css?v=6c095867',
+  './src/css/05-chat-extras.css?v=bc57fc10',
+  './src/css/06-interactions.css?v=e04b61c2',
+  './src/css/07-images.css?v=090b964f',
+  './src/css/08-panels.css?v=8d19fbda',
+  './src/css/09-mobile-toasts.css?v=ba25ec6b',
+  './src/css/10-docs-settings.css?v=5d22e8f1',
+  './src/css/11-typography-motion.css?v=b97f0a89',
+  './src/css/12-onboarding.css?v=5ce9f9d3',
+  './src/css/13-extras.css?v=70fbba2f',
+  './src/css/14-mobile-overrides.css?v=3503bfa6',
+  './src/js/00-polyfills-state.js?v=64fb81f0',
+  './src/js/00-pure.js?v=4c840916',
+  './src/js/01-usage-model-catalog.js?v=8b15c661',
+  './src/js/02-utils-devlog.js?v=c3ea6cc3',
+  './src/js/03-temp-chat-onboarding.js?v=d11386fd',
+  './src/js/04-storage-sync-settings.js?v=ecf781b2',
+  './src/js/05-auth-sidebar-mindmap.js?v=b98c210d',
+  './src/js/06-theme-model-selector.js?v=5ef010a0',
+  './src/js/07-tone-branches-history.js?v=4746507d',
+  './src/js/08-search-menus.js?v=f3bfd582',
+  './src/js/09-input-voice-attach.js?v=fcc1d81c',
+  './src/js/10-render-message.js?v=d0c808b0',
+  './src/js/11-mindmap-speech-typing.js?v=9db80710',
+  './src/js/12-images-docs-artifacts.js?v=e8ae92ed',
+  './src/js/13-prompts-followups-send.js?v=69752c5b',
+  './src/js/14-shortcuts-memory.js?v=882db27f',
+  './src/js/15-commands-send-capsule.js?v=066c466a',
+  './src/js/16-modals-boot.js?v=34249e82',
+  /* /build:src */
   /* Vendored rendering libraries — pinned in-repo, so precaching them is
      safe and makes the first offline visit complete. */
   './vendor/marked/marked.umd.min.js',
@@ -71,12 +105,11 @@ self.addEventListener('fetch', e => {
     return;
   }
 
-  /* Static same-origin assets: cache-first for instant loads — but CSS and JS
-     are revalidated in the background, so a deployed fix reaches the device on
-     the NEXT visit even when the ?v= cache-buster was forgotten. Without that,
-     an unbumped ?v= pins a device to whatever copy it cached first: that is
-     exactly how phones stayed stuck on a months-old broken styles.css through
-     a dozen commits that had already fixed it. */
+  /* Static same-origin assets: cache-first for instant loads. The shell list
+     precaches the exact ?v=-tagged URLs printed in index.html, and tools/build.sh
+     changes CACHE whenever any source changes, so a deploy starts from a fresh
+     cache instead of serving the previous generation. CSS/JS are also revalidated
+     in the background as extra insurance. */
   const live = /\.(?:css|js)$/.test(url.pathname);
   e.respondWith(
     caches.match(req).then(hit => {

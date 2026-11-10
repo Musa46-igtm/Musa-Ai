@@ -31,12 +31,26 @@
 <script src="./vendor/katex/katex.min.js"></script>
 <script src="./vendor/katex/auto-render.min.js"></script>
 <link rel="stylesheet" href="./vendor/fonts/fonts.css">
-<link rel="stylesheet" href="./styles.css?v=1a46c774aa">
-<!-- The ?v= values below are generated: tools/build.sh hashes main.js and
-     styles.css and rewrites them here, and derives sw.js's CACHE name from the
-     same hashes. Do not edit them by hand — edit src/ and run the build. This
-     replaces the old manual bumping that left phones on a stale styles.css for
-     weeks because the service worker serves assets cache-first. -->
+<!-- The blocks below are generated from src/ by tools/build.sh: one tag per
+     source fragment, in load order, each with a content-hash ?v= so browsers
+     never keep a stale copy. Add files to src/, run the build, commit. -->
+<!-- build:css -->
+  <link rel="stylesheet" href="./src/css/00-base.css?v=6209362e">
+  <link rel="stylesheet" href="./src/css/01-auth.css?v=9c70c08c">
+  <link rel="stylesheet" href="./src/css/02-layout-sidebar.css?v=91f1613d">
+  <link rel="stylesheet" href="./src/css/03-header.css?v=169e542a">
+  <link rel="stylesheet" href="./src/css/04-chat-input.css?v=6c095867">
+  <link rel="stylesheet" href="./src/css/05-chat-extras.css?v=bc57fc10">
+  <link rel="stylesheet" href="./src/css/06-interactions.css?v=e04b61c2">
+  <link rel="stylesheet" href="./src/css/07-images.css?v=090b964f">
+  <link rel="stylesheet" href="./src/css/08-panels.css?v=8d19fbda">
+  <link rel="stylesheet" href="./src/css/09-mobile-toasts.css?v=ba25ec6b">
+  <link rel="stylesheet" href="./src/css/10-docs-settings.css?v=5d22e8f1">
+  <link rel="stylesheet" href="./src/css/11-typography-motion.css?v=b97f0a89">
+  <link rel="stylesheet" href="./src/css/12-onboarding.css?v=5ce9f9d3">
+  <link rel="stylesheet" href="./src/css/13-extras.css?v=70fbba2f">
+  <link rel="stylesheet" href="./src/css/14-mobile-overrides.css?v=3503bfa6">
+<!-- /build:css -->
 </head>
 <!-- on-welcome: hides the main chat composer while the welcome screen is up
      (the welcome overlay is pointer-events:none, so without this the hidden
@@ -637,7 +651,26 @@
   </div>
 </div>
 
-<script src="./main.js?v=60bba6c3d8"></script>
+<!-- build:js -->
+  <script src="./src/js/00-polyfills-state.js?v=64fb81f0"></script>
+  <script src="./src/js/00-pure.js?v=4c840916"></script>
+  <script src="./src/js/01-usage-model-catalog.js?v=8b15c661"></script>
+  <script src="./src/js/02-utils-devlog.js?v=c3ea6cc3"></script>
+  <script src="./src/js/03-temp-chat-onboarding.js?v=d11386fd"></script>
+  <script src="./src/js/04-storage-sync-settings.js?v=ecf781b2"></script>
+  <script src="./src/js/05-auth-sidebar-mindmap.js?v=b98c210d"></script>
+  <script src="./src/js/06-theme-model-selector.js?v=5ef010a0"></script>
+  <script src="./src/js/07-tone-branches-history.js?v=4746507d"></script>
+  <script src="./src/js/08-search-menus.js?v=f3bfd582"></script>
+  <script src="./src/js/09-input-voice-attach.js?v=fcc1d81c"></script>
+  <script src="./src/js/10-render-message.js?v=d0c808b0"></script>
+  <script src="./src/js/11-mindmap-speech-typing.js?v=9db80710"></script>
+  <script src="./src/js/12-images-docs-artifacts.js?v=e8ae92ed"></script>
+  <script src="./src/js/13-prompts-followups-send.js?v=69752c5b"></script>
+  <script src="./src/js/14-shortcuts-memory.js?v=882db27f"></script>
+  <script src="./src/js/15-commands-send-capsule.js?v=066c466a"></script>
+  <script src="./src/js/16-modals-boot.js?v=34249e82"></script>
+<!-- /build:js -->
 
 <script>
 /* Register the service worker so Musa AI can be installed as an app.
