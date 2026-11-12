@@ -95,7 +95,7 @@ directly from `src/` — there is no bundle:
 src/js/*.js      → served as individual <script> tags, in lexical order
 src/css/*.css    → served as individual <link> tags, in lexical order
 vendor/          → pinned third-party libraries (see vendor/NOTICE.md)
-tests/           → pure-helper specs (Node + browser)
+tests/           → pure-helper + jsdom sanitizer/backup specs
 ```
 
 `tools/build.sh` writes those tags into `index.html` in lexical order with a
