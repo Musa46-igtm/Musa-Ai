@@ -36,6 +36,19 @@ function openSettingsPage(key) {
   document.querySelectorAll('.prof-page').forEach(p => p.classList.toggle('on', p.id === 'pg-' + key));
   const m2 = $('profileModal'); if (m2) m2.scrollTop = 0;
 }
+
+/* Accent palettes: one attribute drives the whole app's highlight colour. */
+const ACCENTS = ['sand', 'ocean', 'violet', 'rose', 'emerald', 'amber'];
+function applyAccent(name) {
+  const key = ACCENTS.includes(name) ? name : 'sand';
+  if (key === 'sand') document.body.removeAttribute('data-accent');
+  else document.body.setAttribute('data-accent', key);
+  document.querySelectorAll('.accent-dot').forEach(b => {
+    const on = b.dataset.accent === key;
+    b.classList.toggle('on', on);
+    b.setAttribute('aria-checked', on ? 'true' : 'false');
+  });
+}
 function openProfile() {
   const m = $('profileModal'); if (!m) return;
   syncProfileUI();
@@ -61,6 +74,7 @@ function syncProfileUI() {
   if (av) av.textContent = (display.trim()[0] || 'U').toUpperCase();
   ringSeg('profMode', 'seg-btn', data => data.dataset.mode, currentMode);
   ringSeg('profDensity', 'seg-btn', data => data.dataset.density, getSetting('density', 'comfortable'));
+  applyAccent(getSetting('accent', 'sand'));
   ringSw('swMotion', !!getSetting('reducemotion', false));
   ringSw('swDraftWarn', !!getSetting('draftwarn', true));
   ringSw('swAutospeak', !!getSetting('autospeak', false));
@@ -202,6 +216,15 @@ function initProfileModal() {
     document.body.classList.toggle('compact', want === 'compact');
     ringSeg('profDensity', 'seg-btn', data => data.dataset.density, want);
     toast(want === 'compact' ? 'Compact density' : 'Comfortable density');
+  });
+  /* Accent palette */
+  const accentBox = $('accentSwatches');
+  if (accentBox) accentBox.addEventListener('click', e => {
+    const b = e.target.closest('.accent-dot'); if (!b) return;
+    const name = b.dataset.accent;
+    applyAccent(name);
+    setSetting('accent', name);
+    toast('Accent updated', 'ok');
   });
   /* Reduce motion */
   $('swMotion').onclick = () => {

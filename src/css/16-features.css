@@ -1,0 +1,109 @@
+/* ═══════════════════════════════════════════════════════════════
+   FEATURES — accent palettes, the swatch row and Focus mode.
+
+   Accent colours override the two theme defaults:
+     dark   → pastel accent on a dark canvas
+     light  → saturated accent on a light canvas
+   The attribute is set by applyAccent() and mirrored through settings.
+   ═══════════════════════════════════════════════════════════════ */
+
+body[data-accent="ocean"] {
+  --accent: #7dd3fc;
+  --accent-soft: rgba(125, 211, 252, 0.14);
+  --accent-glow: rgba(125, 211, 252, 0.35);
+}
+body[data-accent="violet"] {
+  --accent: #c4b5fd;
+  --accent-soft: rgba(196, 181, 253, 0.14);
+  --accent-glow: rgba(196, 181, 253, 0.35);
+}
+body[data-accent="rose"] {
+  --accent: #fda4af;
+  --accent-soft: rgba(253, 164, 175, 0.14);
+  --accent-glow: rgba(253, 164, 175, 0.35);
+}
+body[data-accent="emerald"] {
+  --accent: #6ee7b7;
+  --accent-soft: rgba(110, 231, 183, 0.14);
+  --accent-glow: rgba(110, 231, 183, 0.35);
+}
+body[data-accent="amber"] {
+  --accent: #fcd34d;
+  --accent-soft: rgba(252, 211, 77, 0.14);
+  --accent-glow: rgba(252, 211, 77, 0.35);
+}
+
+body[data-theme="light"][data-accent="ocean"] {
+  --accent: #0369a1;
+  --accent-soft: rgba(3, 105, 161, 0.12);
+  --accent-glow: rgba(3, 105, 161, 0.3);
+}
+body[data-theme="light"][data-accent="violet"] {
+  --accent: #7c3aed;
+  --accent-soft: rgba(124, 58, 237, 0.12);
+  --accent-glow: rgba(124, 58, 237, 0.3);
+}
+body[data-theme="light"][data-accent="rose"] {
+  --accent: #e11d48;
+  --accent-soft: rgba(225, 29, 72, 0.12);
+  --accent-glow: rgba(225, 29, 72, 0.3);
+}
+body[data-theme="light"][data-accent="emerald"] {
+  --accent: #047857;
+  --accent-soft: rgba(4, 120, 87, 0.12);
+  --accent-glow: rgba(4, 120, 87, 0.3);
+}
+body[data-theme="light"][data-accent="amber"] {
+  --accent: #b45309;
+  --accent-soft: rgba(180, 83, 9, 0.12);
+  --accent-glow: rgba(180, 83, 9, 0.3);
+}
+
+/* ── Accent swatch row ────────────────────────────────────────── */
+.accent-swatches {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex-wrap: wrap;
+}
+.accent-dot {
+  width: 25px;
+  height: 25px;
+  padding: 0;
+  border-radius: 50%;
+  cursor: pointer;
+  background: var(--sw);
+  border: 1px solid rgba(127, 127, 127, 0.35);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28);
+  transition: transform 0.16s var(--ease), box-shadow 0.2s var(--ease);
+}
+.accent-dot:hover { transform: scale(1.12); }
+.accent-dot.on {
+  transform: scale(1.05);
+  box-shadow: 0 0 0 2px var(--bg-0), 0 0 0 4px var(--sw);
+}
+.accent-dot:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+/* ── Focus mode: slide the desktop rail away and give the chat room ── */
+@media (min-width: 768px) {
+  #sidebar {
+    transition: transform 0.42s var(--ease),
+                margin-left 0.45s var(--ease),
+                background-color 0.34s var(--ease),
+                border-color 0.34s var(--ease);
+  }
+  body.focus-mode #sidebar {
+    margin-left: calc(-1 * var(--sidebar-w));
+    border-right-color: transparent;
+  }
+  body.focus-mode #chat .msg-inner {
+    max-width: 840px;
+  }
+}
+
+body.focus-mode #moreFocusBtn {
+  color: var(--accent);
+}

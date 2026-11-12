@@ -5,16 +5,25 @@ function openModal(title, bodyHtml, onClose) {
   $('modalTitle').textContent = title;
   $('modalBody').innerHTML = bodyHtml;
   const ov = $('modalOverlay');
+  if (ov._closeTimer) { clearTimeout(ov._closeTimer); ov._closeTimer = null; }
+  ov.classList.remove('closing');
   ov.style.display = 'flex';
   ov._onClose = onClose || null;
   dialogOpen(ov);
 }
 function closeModal() {
   const ov = $('modalOverlay');
-  if (ov._onClose) ov._onClose();
-  ov.style.display = 'none';
-  $('modalBody').innerHTML = '';
+  if (ov.style.display === 'none' || ov.classList.contains('closing')) return;
+  if (ov._onClose) { const fn = ov._onClose; ov._onClose = null; fn(); }
   dialogClose(ov);
+  const finish = () => {
+    ov.classList.remove('closing');
+    ov.style.display = 'none';
+    $('modalBody').innerHTML = '';
+  };
+  if (prefersReducedMotion()) { finish(); return; }
+  ov.classList.add('closing');
+  ov._closeTimer = setTimeout(() => { ov._closeTimer = null; finish(); }, 160);
 }
 $('modalClose').onclick = closeModal;
 $('modalOverlay').onclick = e => { if (e.target === $('modalOverlay')) closeModal(); };

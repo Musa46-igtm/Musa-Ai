@@ -7,9 +7,13 @@ document.addEventListener('keydown', e => {
     if (!busy) { _modeLocked = false; chatId = null; chatMsgs = []; $('chat').innerHTML = ''; showWelcome(); }
   }
   if ((e.metaKey || e.ctrlKey) && e.key === '/') { e.preventDefault(); $('inp').focus(); }
-  if ((e.metaKey || e.ctrlKey) && e.key === 'f') {
+  if ((e.metaKey || e.ctrlKey) && !e.shiftKey && e.key === 'f') {
     e.preventDefault();
     if (!busy) openGlobalSearch(($('sbSearchInput') && $('sbSearchInput').value.trim()) || '');
+  }
+  if ((e.metaKey || e.ctrlKey) && e.shiftKey && e.key.toLowerCase() === 'f') {
+    e.preventDefault();
+    setFocusMode(!document.body.classList.contains('focus-mode'));
   }
   if ((e.metaKey || e.ctrlKey) && e.key === 'b') { e.preventDefault(); $('menuBtn').click(); }
 });
@@ -19,6 +23,7 @@ document.addEventListener('keydown', e => {
 const SHORTCUTS = [
   { keys:'⌘/Ctrl + K', desc:'Start a new chat' },
   { keys:'⌘/Ctrl + F', desc:'Search all chats' },
+  { keys:'⌘/Ctrl + Shift + F', desc:'Toggle focus mode' },
   { keys:'⌘/Ctrl + B', desc:'Toggle sidebar' },
   { keys:'⌘/Ctrl + /', desc:'Focus the input box' },
   { keys:'Enter', desc:'Send message' },

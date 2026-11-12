@@ -4,7 +4,7 @@
    and font is same-origin (./vendor). Text, markdown, code and maths work
    offline from a fresh install; Mermaid and PDF.js are cached the first time
    they are used. */
-const CACHE = 'musa-ai-56e7dc4677';
+const CACHE = 'musa-ai-9036b76c11';
 const SHELL = [
   './',
   './index.html',
@@ -30,24 +30,26 @@ const SHELL = [
   './src/css/12-onboarding.css?v=19cad112',
   './src/css/13-extras.css?v=c04a9588',
   './src/css/14-mobile-overrides.css?v=d29d0f7b',
+  './src/css/15-motion.css?v=495d40f1',
+  './src/css/16-features.css?v=32598b41',
   './src/js/00-polyfills-state.js?v=64fb81f0',
   './src/js/00-pure.js?v=4c840916',
   './src/js/01-usage-model-catalog.js?v=8b15c661',
-  './src/js/02-utils-devlog.js?v=ba7cdd71',
-  './src/js/03-temp-chat-onboarding.js?v=ccc96f0a',
-  './src/js/04-storage-sync-settings.js?v=1aeb4940',
-  './src/js/05-auth-sidebar-mindmap.js?v=b98c210d',
-  './src/js/06-theme-model-selector.js?v=5ef010a0',
+  './src/js/02-utils-devlog.js?v=65e6bb80',
+  './src/js/03-temp-chat-onboarding.js?v=d369943c',
+  './src/js/04-storage-sync-settings.js?v=2953bdee',
+  './src/js/05-auth-sidebar-mindmap.js?v=47696781',
+  './src/js/06-theme-model-selector.js?v=5c5e2159',
   './src/js/07-tone-branches-history.js?v=8a727bca',
-  './src/js/08-search-menus.js?v=a2d162e0',
+  './src/js/08-search-menus.js?v=daf82047',
   './src/js/09-input-voice-attach.js?v=6197ddd3',
   './src/js/10-render-message.js?v=d0c808b0',
   './src/js/11-mindmap-speech-typing.js?v=9db80710',
   './src/js/12-images-docs-artifacts.js?v=e06c972f',
   './src/js/13-prompts-followups-send.js?v=69752c5b',
-  './src/js/14-shortcuts-memory.js?v=b5c16e2f',
+  './src/js/14-shortcuts-memory.js?v=a73e87c0',
   './src/js/15-commands-send-capsule.js?v=50fc62fb',
-  './src/js/16-modals-boot.js?v=34249e82',
+  './src/js/16-modals-boot.js?v=cd089094',
   /* /build:src */
   /* Vendored rendering libraries — pinned in-repo, so precaching them is
      safe and keeps the text/code/maths experience complete offline. */

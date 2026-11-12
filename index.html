@@ -51,6 +51,8 @@
   <link rel="stylesheet" href="./src/css/12-onboarding.css?v=19cad112">
   <link rel="stylesheet" href="./src/css/13-extras.css?v=c04a9588">
   <link rel="stylesheet" href="./src/css/14-mobile-overrides.css?v=d29d0f7b">
+  <link rel="stylesheet" href="./src/css/15-motion.css?v=495d40f1">
+  <link rel="stylesheet" href="./src/css/16-features.css?v=32598b41">
 <!-- /build:css -->
 </head>
 <!-- on-welcome: hides the main chat composer while the welcome screen is up
@@ -102,6 +104,10 @@
   <div class="ctx-opt" id="ctxRename">
     <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
     Rename
+  </div>
+  <div class="ctx-opt" id="ctxDuplicate">
+    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+    Duplicate
   </div>
   <div class="ctx-opt" id="ctxMove">
     <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
@@ -250,6 +256,10 @@
         <button class="hdr-menu-item" id="themeBtn" role="menuitem">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
           <span id="themeMenuItemLabel">Toggle theme</span>
+        </button>
+        <button class="hdr-menu-item" id="moreFocusBtn" role="menuitem" aria-pressed="false">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/></svg>
+          <span id="focusMenuItemLabel">Focus mode</span>
         </button>
         <button class="hdr-menu-item" id="quickActionsBtn" role="menuitem">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3h7v7H3z"/><path d="M14 3h7v7h-7z"/><path d="M14 14h7v7h-7z"/><path d="M3 14h7v7H3z"/></svg>
@@ -441,7 +451,7 @@
 
 <!-- MODAL -->
 <div id="modalOverlay" role="dialog" aria-modal="true" aria-labelledby="modalTitle" aria-hidden="true" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.6);z-index:2000;backdrop-filter:blur(4px);align-items:center;justify-content:center;padding:20px;">
-  <div id="modalBox" style="background:var(--bg-2);border:1px solid var(--border-md);border-radius:var(--r-lg);width:100%;max-width:500px;max-height:80vh;display:flex;flex-direction:column;overflow:hidden;animation:popIn 0.15s var(--ease) both;">
+  <div id="modalBox" style="background:var(--bg-2);border:1px solid var(--border-md);border-radius:var(--r-lg);width:100%;max-width:500px;max-height:80vh;display:flex;flex-direction:column;overflow:hidden;">
     <div style="display:flex;align-items:center;justify-content:space-between;padding:16px 20px;border-bottom:1px solid var(--border);flex-shrink:0;">
       <span id="modalTitle" style="font-size:15px;font-weight:700;letter-spacing:-0.02em;"></span>
       <button id="modalClose" style="background:transparent;border:none;color:var(--text-2);font-size:20px;cursor:pointer;line-height:1;padding:2px 6px;border-radius:var(--r-xs);transition:background var(--dur);" onmouseover="this.style.background='var(--bg-hover-strong)'" onmouseout="this.style.background='transparent'">×</button>
@@ -505,6 +515,17 @@
                 <div class="seg" id="profDensity">
                   <button class="seg-btn" data-density="comfortable">Comfortable</button>
                   <button class="seg-btn" data-density="compact">Compact</button>
+                </div>
+              </div>
+              <div class="pref-row">
+                <div class="pref-row-h"><span class="pref-label">Accent colour</span><span class="pref-hint">Highlights, actions and focus rings</span></div>
+                <div class="accent-swatches" id="accentSwatches" role="radiogroup" aria-label="Accent colour">
+                  <button type="button" class="accent-dot" data-accent="sand" style="--sw:#e6e0d3" role="radio" aria-checked="true" aria-label="Sand" title="Sand"></button>
+                  <button type="button" class="accent-dot" data-accent="ocean" style="--sw:#7dd3fc" role="radio" aria-checked="false" aria-label="Ocean" title="Ocean"></button>
+                  <button type="button" class="accent-dot" data-accent="violet" style="--sw:#c4b5fd" role="radio" aria-checked="false" aria-label="Violet" title="Violet"></button>
+                  <button type="button" class="accent-dot" data-accent="rose" style="--sw:#fda4af" role="radio" aria-checked="false" aria-label="Rose" title="Rose"></button>
+                  <button type="button" class="accent-dot" data-accent="emerald" style="--sw:#6ee7b7" role="radio" aria-checked="false" aria-label="Emerald" title="Emerald"></button>
+                  <button type="button" class="accent-dot" data-accent="amber" style="--sw:#fcd34d" role="radio" aria-checked="false" aria-label="Amber" title="Amber"></button>
                 </div>
               </div>
               <div class="pref-row">
@@ -666,21 +687,21 @@
   <script src="./src/js/00-polyfills-state.js?v=64fb81f0"></script>
   <script src="./src/js/00-pure.js?v=4c840916"></script>
   <script src="./src/js/01-usage-model-catalog.js?v=8b15c661"></script>
-  <script src="./src/js/02-utils-devlog.js?v=ba7cdd71"></script>
-  <script src="./src/js/03-temp-chat-onboarding.js?v=ccc96f0a"></script>
-  <script src="./src/js/04-storage-sync-settings.js?v=1aeb4940"></script>
-  <script src="./src/js/05-auth-sidebar-mindmap.js?v=b98c210d"></script>
-  <script src="./src/js/06-theme-model-selector.js?v=5ef010a0"></script>
+  <script src="./src/js/02-utils-devlog.js?v=65e6bb80"></script>
+  <script src="./src/js/03-temp-chat-onboarding.js?v=d369943c"></script>
+  <script src="./src/js/04-storage-sync-settings.js?v=2953bdee"></script>
+  <script src="./src/js/05-auth-sidebar-mindmap.js?v=47696781"></script>
+  <script src="./src/js/06-theme-model-selector.js?v=5c5e2159"></script>
   <script src="./src/js/07-tone-branches-history.js?v=8a727bca"></script>
-  <script src="./src/js/08-search-menus.js?v=a2d162e0"></script>
+  <script src="./src/js/08-search-menus.js?v=daf82047"></script>
   <script src="./src/js/09-input-voice-attach.js?v=6197ddd3"></script>
   <script src="./src/js/10-render-message.js?v=d0c808b0"></script>
   <script src="./src/js/11-mindmap-speech-typing.js?v=9db80710"></script>
   <script src="./src/js/12-images-docs-artifacts.js?v=e06c972f"></script>
   <script src="./src/js/13-prompts-followups-send.js?v=69752c5b"></script>
-  <script src="./src/js/14-shortcuts-memory.js?v=b5c16e2f"></script>
+  <script src="./src/js/14-shortcuts-memory.js?v=a73e87c0"></script>
   <script src="./src/js/15-commands-send-capsule.js?v=50fc62fb"></script>
-  <script src="./src/js/16-modals-boot.js?v=34249e82"></script>
+  <script src="./src/js/16-modals-boot.js?v=cd089094"></script>
 <!-- /build:js -->
 
 <script>

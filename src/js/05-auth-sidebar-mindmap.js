@@ -6,6 +6,8 @@ async function boot() {
   try {
     document.body.classList.toggle('compact', getSetting('density', 'comfortable') === 'compact');
     document.body.classList.toggle('reduce-motion', !!getSetting('reducemotion', false));
+    applyAccent(getSetting('accent', 'sand'));
+    setFocusMode(!!getSetting('focusmode', false), true, false);
   } catch {}
 
   /* Always verify the live Puter session — never trust the cache alone.

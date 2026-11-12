@@ -475,7 +475,7 @@ async function pullSettingsUsage() {
     /* Sync all other user settings that are pushed to cloud but not handled above.
        These are simple last-write-wins values (no timestamp in localStorage). */
     for (const base of [
-      'density', 'reducemotion', 'followups', 'autotitle', 'draftwarn', 'autospeak',
+      'density', 'accent', 'focusmode', 'reducemotion', 'followups', 'autotitle', 'draftwarn', 'autospeak',
       'voiceEngine', 'voiceRate', 'voiceURI', 'ttsVoice', 'nickname',
       'tone', 'chaos', 'activeBranch', 'memlearning'
     ]) {
@@ -487,6 +487,10 @@ async function pullSettingsUsage() {
           if (base === 'density') {
             document.body.classList.toggle('compact', remote === 'compact');
             ringSeg('profDensity', 'seg-btn', d => d.dataset.density, remote);
+          } else if (base === 'accent') {
+            applyAccent(remote);
+          } else if (base === 'focusmode') {
+            setFocusMode(!!remote, true, false);
           } else if (base === 'reducemotion') {
             document.body.classList.toggle('reduce-motion', !!remote);
             ringSw('swMotion', !!remote);

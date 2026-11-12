@@ -112,6 +112,24 @@ function dialogClose(el) {
   el.setAttribute('aria-hidden', 'true');
 }
 
+/* Motion helpers. The CSS layer handles the animation; these only decide
+   whether it is appropriate to run and keep the View Transitions API behind
+   a graceful fallback for browsers (or users) that don't want it. */
+function prefersReducedMotion() {
+  try {
+    if (document.body.classList.contains('reduce-motion')) return true;
+    return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  } catch { return false; }
+}
+function withViewTransition(apply) {
+  if (prefersReducedMotion() || typeof document.startViewTransition !== 'function') {
+    apply();
+    return null;
+  }
+  try { return document.startViewTransition(apply); }
+  catch { apply(); return null; }
+}
+
 /* Keep Tab inside whichever dialog is on top of the stack. Runs in capture
    phase so it wins over any handler inside the dialog. */
 document.addEventListener('keydown', e => {

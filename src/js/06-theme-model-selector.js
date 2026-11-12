@@ -16,7 +16,7 @@ function effectiveTheme(choice) {
 }
 async function setThemeChoice(choice, silent) {
   if (!['dark', 'light', 'system'].includes(choice)) choice = 'dark';
-  document.body.setAttribute('data-theme', effectiveTheme(choice));
+  withViewTransition(() => document.body.setAttribute('data-theme', effectiveTheme(choice)));
   const payload = { v: choice, ts: Date.now() };
   setSetting('theme', payload); // update localStorage via per-user key
   await cloudPush(userKey('theme'), payload); // AWAIT the cloud write
@@ -37,6 +37,21 @@ try {
 } catch {}
 $('themeBtn').onclick = toggleTheme;
 
+/* Focus mode hides the desktop sidebar so the conversation gets the whole
+   window. It is a per-device ergonomic switch, but it persists per user and
+   rides along with the other synced preferences. */
+function setFocusMode(on, silent, persist = true) {
+  const active = !!on;
+  document.body.classList.toggle('focus-mode', active);
+  if (persist) setSetting('focusmode', active);
+  if (active && typeof closeSb === 'function') closeSb();
+  const lbl = $('focusMenuItemLabel');
+  if (lbl) lbl.textContent = active ? 'Exit focus mode' : 'Focus mode';
+  const btn = $('moreFocusBtn');
+  if (btn) btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+  if (!silent) toast(active ? 'Focus mode on' : 'Focus mode off');
+}
+
 /* Header overflow menu — keeps the top bar to model · mode · temp · more. */
 (function initMoreMenu() {
   const btn = $('moreBtn'), menu = $('moreMenu');
@@ -52,6 +67,8 @@ $('themeBtn').onclick = toggleTheme;
         const choice = storedThemeChoice();
         lbl.textContent = choice === 'system' ? 'Theme: system' : choice === 'light' ? 'Theme: light' : 'Theme: dark';
       }
+      const fl = $('focusMenuItemLabel');
+      if (fl) fl.textContent = document.body.classList.contains('focus-mode') ? 'Exit focus mode' : 'Focus mode';
     }
   };
   document.addEventListener('click', e => { if (!menu.contains(e.target) && !btn.contains(e.target)) close(); });
@@ -59,6 +76,8 @@ $('themeBtn').onclick = toggleTheme;
   $('moreGalleryBtn').onclick = () => { close(); openGallery(); };
   $('moreCapsuleBtn').onclick = () => { close(); const b = $('sbTimeCapsuleBtn'); if (b) b.click(); };
   $('moreInstallBtn').onclick = () => { close(); const b = $('sbInstallBtn'); if (b) b.click(); };
+  const focusItem = $('moreFocusBtn');
+  if (focusItem) focusItem.onclick = () => { close(); setFocusMode(!document.body.classList.contains('focus-mode')); };
   ['themeBtn', 'quickActionsBtn', 'shortcutsBtn'].forEach(id => {
     const el = $(id); if (el) el.addEventListener('click', close);
   });

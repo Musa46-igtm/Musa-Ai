@@ -482,6 +482,23 @@ $('ctxRename').onclick = () => {
   };
 };
 
+$('ctxDuplicate').onclick = () => {
+  const id = ctxTarget; closeCtx(); if (!id) return;
+  const d = store();
+  const src = d.chats.find(c => c.id === id);
+  if (!src) { toast('Chat no longer exists.', 'err'); return; }
+  const copy = JSON.parse(JSON.stringify(src));
+  copy.id = String(Date.now()) + Math.random().toString(36).slice(2, 5);
+  copy.title = (src.title || 'Chat') + ' (copy)';
+  copy.pinned = false;
+  copy.ts = new Date().toISOString();
+  copy.updatedAt = Date.now();
+  d.chats.unshift(copy);
+  save(d);
+  renderHistory();
+  toast('Chat duplicated', 'ok');
+};
+
 $('ctxMove').onclick = () => {
   const id = ctxTarget; closeCtx(); if (!id) return;
   openFolderPicker(id);
