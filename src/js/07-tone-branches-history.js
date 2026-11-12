@@ -241,7 +241,7 @@ function saveBranchesToStore() {
   d.chats[i].branches = branches.map(br => ({ ...br }));
   d.chats[i].branchCounter = branchCounter;
   d.chats[i].updatedAt = Date.now(); // so branch changes sync across devices
-  save(d); syncUp();
+  save(d);
 }
 
 /* Load branch data from store */
@@ -652,7 +652,7 @@ function createFolder(name) {
   if (exists) return exists.id;
   const f = { id: 'f' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), name };
   d.folders.push(f);
-  save(d); syncUp();
+  save(d);
   return f.id;
 }
 
@@ -675,7 +675,7 @@ function deleteFolder(id) {
   const d = store();
   d.folders = d.folders.filter(x => x.id !== id);
   d.chats.forEach(c => { if (c.folder === id) delete c.folder; });
-  save(d); syncUp();
+  save(d);
   if (activeFolder === id) activeFolder = null;
   renderHistory();
   toast('Folder deleted', 'ok');
@@ -687,7 +687,7 @@ function moveChatToFolder(chatId, folderId) {
   if (!c) return;
   if (folderId) c.folder = folderId; else delete c.folder;
   c.updatedAt = Date.now();
-  save(d); syncUp();
+  save(d);
   renderHistory();
   toast(folderId ? 'Moved to ' + folderName(folderId) : 'Removed from folder', 'ok');
 }

@@ -568,8 +568,6 @@ function broadcastToast(msg, type='') {
 function broadcastDevLog(msg, type='') {
   if (_bc) { try { _bc.postMessage({ type: 'devlog', msg, type }); } catch {} }
 }
-function syncUp()   { /* chats are now mirrored to cloud via cloudPush in save() */ }
-function syncDown() { return cloudSyncUser(); }
 
 /* ════════════════════════════════════════
    PER-USER CLOUD-BACKED SETTINGS

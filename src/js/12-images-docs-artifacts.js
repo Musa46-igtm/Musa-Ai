@@ -3,7 +3,6 @@
    Generated images are saved to Puter cloud storage and referenced by a
    long-lived signed URL, so chats and the gallery stay lightweight.
    ════════════════════════════════════════ */
-const IMAGE_MODEL = 'nano-banana'; // Gemini 2.0 Flash Experimental
 
 function getGallery() { return getSetting('gallery', []) || []; }
 function setGallery(list) { setSetting('gallery', list); }
@@ -325,7 +324,7 @@ function patchStoredImageMessage(genChatId, ts, msg) {
     if (ci === -1) return;
     const list = d.chats[ci].msgs || [];
     const mi = list.findIndex(m => m.ts === ts);
-    if (mi !== -1) { list[mi] = msg; d.chats[ci].msgs = list; d.chats[ci].updatedAt = Date.now(); save(d); syncUp(); }
+    if (mi !== -1) { list[mi] = msg; d.chats[ci].msgs = list; d.chats[ci].updatedAt = Date.now(); save(d); }
   } catch { /* non-fatal */ }
 }
 

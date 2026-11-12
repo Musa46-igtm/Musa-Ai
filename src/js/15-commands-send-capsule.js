@@ -170,7 +170,7 @@ async function doSend() {
         chatId = Date.now().toString();
         const d = store();
         d.chats.push({ id:chatId, title:'Memory saved', msgs:[...chatMsgs], ts:new Date().toISOString(), updatedAt:Date.now(), tone:currentTone, mode:currentMode });
-        save(d); syncUp(); renderHistory();
+        save(d); renderHistory();
       } else { await saveChat(); }
     } else {
       const alreadyText = `That's already in your memory! Here's what I know:\n\n> ${memItem}`;
@@ -239,13 +239,13 @@ async function doSend() {
       chatId = Date.now().toString();
       const d = store();
       d.chats.push({ id:chatId, title:'Naming…', msgs:[...chatMsgs], ts:new Date().toISOString(), updatedAt:Date.now(), tone:currentTone, mode:currentMode });
-      save(d); syncUp(); renderHistory();
+      save(d); renderHistory();
     }
     if (!tempChat && getSetting('autotitle', true)) genTitle(showVal).then(t => {
       const d2 = store();
       const i = d2.chats.findIndex(c => c.id === chatId);
       if (i !== -1) {
-        d2.chats[i].title = t; d2.chats[i].updatedAt = Date.now(); save(d2); syncUp();
+        d2.chats[i].title = t; d2.chats[i].updatedAt = Date.now(); save(d2);
         const titleEl = document.querySelector(`.sb-item[data-id="${chatId}"] .sb-title`);
         if (titleEl) {
           let j = 0;
@@ -328,7 +328,7 @@ function checkCapsules() {
       chatId = Date.now().toString();
       const d = store();
       d.chats.push({ id: chatId, title: 'Time Capsule', msgs: [{ role: 'user', text: c.text, tone: 'default', ts }], ts, updatedAt: Date.now(), tone: currentTone, mode: currentMode });
-      save(d); syncUp(); renderHistory();
+      save(d); renderHistory();
       chatMsgs = [{ role: 'user', text: c.text, tone: 'default', ts }];
       /* Pass the capsule text inside the prompt so the AI actually has the
          message content to reflect on (callAI injects this into the request). */

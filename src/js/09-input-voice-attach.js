@@ -325,7 +325,7 @@ async function saveChat() {
       d.chats[i].branchCounter = branchCounter;
     }
     d.chats[i].updatedAt = Date.now(); // so a later edit wins the cross-device merge
-    save(d); syncUp(); renderHistory();
+    save(d); renderHistory();
   }
 }
 

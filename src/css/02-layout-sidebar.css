@@ -89,7 +89,6 @@
   display:flex; align-items:center; gap:4px; margin-top:3px;
   font-size:11px; color:var(--text-3); white-space:nowrap; overflow:hidden;
 }
-.sb-meta .sb-msgs { overflow:hidden; text-overflow:ellipsis; }
 .sb-dots {
   flex-shrink:0; background:transparent; border:none; color:var(--text-2);
   padding:3px 5px; border-radius:6px; cursor:pointer; opacity:0;
@@ -139,13 +138,6 @@
   font-size:12px; font-weight:700; color:var(--bg-0);
 }
 .sb-uname { flex:1; font-size:14px; font-weight:500; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.sb-profile-menu {
-  position:absolute; bottom:calc(100% + 6px); left:12px; right:12px;
-  background:var(--bg-3); border:1px solid var(--border-md); border-radius:var(--r-md);
-  padding:8px; box-shadow: 0 16px 48px rgba(0,0,0,0.5), 0 0 0 1px var(--border);
-  display:none; flex-direction:column; gap:5px; backdrop-filter: blur(12px);
-}
-.sb-profile-menu.on { display:flex; }
 .pm-item {
   padding:11px 12px; border-radius:var(--r-xs); cursor:pointer; font-size:14px;
   color:var(--text-0); display:flex; align-items:center; gap:10px; transition:background var(--dur);
@@ -153,7 +145,6 @@
 .pm-item:hover { background:var(--bg-hover-strong); }
 .pm-item.active { background:var(--accent-soft); }
 .pm-item.red { color:var(--red); }
-.pm-item.mode-active { opacity:0.5; pointer-events:none; cursor:default; filter:grayscale(1); }
 .mode-dot { width:8px; height:8px; border-radius:50%; flex-shrink:0; }
 .mode-dot.norm { background:var(--green); }
 .mode-dot.dev  { background:var(--cyan); }

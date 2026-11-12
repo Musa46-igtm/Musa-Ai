@@ -83,7 +83,7 @@ footer{text-align:center;color:#6b727c;font-size:12px;padding:28px 20px;border-t
     if (!url) url = path;
     const dd = store();
     const cc = dd.chats.find(x => x.id === id);
-    if (cc) { cc.shareUrl = url; cc.updatedAt = Date.now(); save(dd); syncUp(); }
+    if (cc) { cc.shareUrl = url; cc.updatedAt = Date.now(); save(dd); }
     openShareModal(chat.title, url);
   } catch (e) {
     devLog('Share failed: ' + e.message, 'err');
@@ -458,7 +458,7 @@ $('ctxPin').onclick = () => {
   if (!ctxTarget) { closeCtx(); return; }
   const d = store();
   const idx = d.chats.findIndex(c => c.id === ctxTarget);
-  if (idx !== -1) { d.chats[idx].pinned = !d.chats[idx].pinned; save(d); syncUp(); }
+  if (idx !== -1) { d.chats[idx].pinned = !d.chats[idx].pinned; save(d); }
   closeCtx(); renderHistory();
 };
 
@@ -472,7 +472,7 @@ $('ctxRename').onclick = () => {
   function commit() {
     const nv = inp.value.trim() || old;
     const d = store(), idx = d.chats.findIndex(c => c.id === id);
-    if (idx !== -1) { d.chats[idx].title = nv; d.chats[idx].updatedAt = Date.now(); save(d); syncUp(); }
+    if (idx !== -1) { d.chats[idx].title = nv; d.chats[idx].updatedAt = Date.now(); save(d); }
     renderHistory();
   }
   inp.onblur = commit;

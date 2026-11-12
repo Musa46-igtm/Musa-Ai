@@ -114,7 +114,6 @@
 /* Same mark everywhere else (sidebar, welcome, assistant avatar). The inline
    stroke presentation attribute is overridden here so the M always shows. */
 .sb-logo svg path:nth-child(2),
-.w-logo-wrap svg path:nth-child(2),
 .ai-av svg path:nth-child(2) { stroke: var(--accent); }
 
 @media(max-width:520px) {

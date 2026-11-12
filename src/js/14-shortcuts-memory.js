@@ -210,17 +210,6 @@ function saveToMemory(item) {
   return true;
 }
 
-/* Show green memory-saved flash below a message */
-function showMemoryFlash(row, item) {
-  const body = row.querySelector('.msg-body');
-  if (!body) return;
-  const flash = document.createElement('div');
-  flash.className = 'memory-flash';
-  flash.innerHTML = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg> Saved to memory: <em style="font-style:normal;font-weight:600;margin-left:3px;">${esc(item.length > 60 ? item.slice(0,60)+'…' : item)}</em>`;
-  body.appendChild(flash);
-  setTimeout(() => { flash.style.opacity='0'; flash.style.transition='opacity 0.5s'; setTimeout(() => flash.remove(), 500); }, 4000);
-}
-
 /* ════════════════════════════════════════
    AUTOMATIC CROSS-CHAT MEMORY
    Learns durable facts from every exchange and keeps them until the user

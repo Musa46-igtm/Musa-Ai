@@ -127,22 +127,6 @@ body[data-theme="light"] .msg-prose pre { background:#2d2c2a; }
 @keyframes blink { 0%,100% { opacity:1; } 50% { opacity:0; } }
 .cursor { display:inline-block; width:2px; height:1em; background:var(--accent); margin-left:2px; vertical-align:text-bottom; animation:blink 1s step-end infinite; border-radius:1px; }
 
-/* Thinking block */
-.thinking-block {
-  background:var(--bg-2); border:1px solid var(--border); border-radius:var(--r-md);
-  margin-bottom:12px; overflow:hidden;
-}
-.thinking-hdr {
-  padding:10px 14px; display:flex; align-items:center; gap:8px;
-  font-size:13px; color:var(--text-2); cursor:pointer; user-select:none;
-  transition:background var(--dur);
-}
-.thinking-hdr:hover { background:var(--bg-3); }
-.thinking-dot { width:6px; height:6px; border-radius:50%; background:var(--amber); animation:pulse 1.2s ease-in-out infinite; }
-@keyframes pulse { 0%,100% { opacity:1; transform:scale(1); } 50% { opacity:.5; transform:scale(.7); } }
-.thinking-body { padding:0 14px 12px; font-size:13px; color:var(--text-2); line-height:1.6; display:none; }
-.thinking-block.expanded .thinking-body { display:block; }
-
 /* Loading dots */
 .typing-row { display:flex; align-items:center; gap:8px; padding:6px 0; }
 .dot-anim span {
@@ -152,13 +136,6 @@ body[data-theme="light"] .msg-prose pre { background:#2d2c2a; }
 .dot-anim span:nth-child(2) { animation-delay:.15s; }
 .dot-anim span:nth-child(3) { animation-delay:.3s; }
 @keyframes dotBounce { 0%,80%,100% { transform:translateY(0); opacity:.4; } 40% { transform:translateY(-6px); opacity:1; } }
-
-/* File preview */
-.file-pill {
-  display:inline-flex; align-items:center; gap:7px;
-  background:var(--bg-3); border:1px solid var(--border); border-radius:var(--r-sm);
-  padding:6px 10px; font-size:12.5px; color:var(--text-1); margin-bottom:8px;
-}
 
 /* ══════ INPUT ══════ */
 .input-zone {
@@ -273,8 +250,6 @@ body[data-theme="light"] .msg-prose pre { background:#2d2c2a; }
 .toast.ok  { --toast-accent: var(--green); }
 .toast-action { margin-left:10px; font-size:11px; text-decoration:underline; opacity:0.85; }
 .toast-action:hover { opacity:1; }
-#notifSoundBtn.muted { opacity:0.45; }
-#notifSoundBtn.muted svg { stroke: var(--text-3); }
 .presence-dot { width:8px; height:8px; border-radius:50%; background:var(--accent); margin-left:8px; box-shadow:0 0 0 0 rgba(0,0,0,0); animation: presencePulse 1.8s ease-out infinite; }
 .presence-dot.on { background:var(--green); }
 .presence-dot.off { background:var(--text-3); animation:none; }

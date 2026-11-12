@@ -28,23 +28,23 @@ header {
 #menuBtn[data-state="arrow"][data-dir="left"] .mb-arrow { transform:scaleX(-1); }
 #menuBtn[data-state="close"] .mb-close { opacity:1; transform:none; }
 
-/* While the drawer is dragged or held open, the header sits above it so the
-   morphing button stays visible and tappable. The rest of the header steps
-   aside and the bar goes transparent, so only the button reads as floating
-   over the panel instead of a whole bar laid across it. */
+/* While the drawer is dragged, the header sits above it so the morphing
+   button stays visible and tappable. The rest of the header steps aside and
+   the bar goes transparent, so only the button reads as floating over the
+   panel instead of a whole bar laid across it. */
 @media(max-width:767px){
-  body.sb-dragging header, body.sb-open header {
+  body.sb-dragging header {
     z-index:210; background:transparent; backdrop-filter:none; -webkit-backdrop-filter:none;
     border-bottom-color:transparent; box-shadow:none;
   }
-  body.sb-dragging .hdr-center, body.sb-open .hdr-center,
-  body.sb-dragging .hdr-actions, body.sb-open .hdr-actions {
+  body.sb-dragging .hdr-center,
+  body.sb-dragging .hdr-actions {
     opacity:0; visibility:hidden; pointer-events:none;
   }
   /* Slide the panel's own top row right so its logo clears the floating
      button; the floating X replaces #sbClose as the close control. */
-  body.sb-dragging .sb-top, body.sb-open .sb-top { padding-left:54px; transition:padding-left .2s var(--ease); }
-  body.sb-dragging #sbClose, body.sb-open #sbClose { display:none; }
+  body.sb-dragging .sb-top { padding-left:54px; transition:padding-left .2s var(--ease); }
+  body.sb-dragging #sbClose { display:none; }
 }
 
 .mode-chip {
@@ -119,7 +119,6 @@ header {
 .model-opt-sub { font-size:11.5px; color:var(--text-2); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .model-opt-check { margin-left:auto; color:var(--accent); display:flex; flex-shrink:0; }
 .model-opt-check svg { width:15px; height:15px; }
-.model-opt-right { margin-left:auto; font-size:11px; color:var(--text-2); font-weight:500; }
 .model-empty { padding:20px 12px; text-align:center; color:var(--text-3); font-size:12.5px; }
 .model-foot {
   display:flex; align-items:center; justify-content:space-between; gap:8px;
