@@ -1,0 +1,193 @@
+/* DOM-level tests for the rendering path — the place XSS regressions would
+   actually show up. These run the real vendored DOMPurify + Marked against the
+   real src/js functions inside jsdom, not a reimplementation.
+
+   jsdom is a dev-only dependency and is not committed. Locally:
+       MUSA_JSDOM_DIR=~/.musa-test-deps node --test tests/dom.test.mjs
+   or just `node --test tests/dom.test.mjs` after installing it anywhere on
+   NODE_PATH-style reach; CI installs it with `npm install --no-save jsdom`.
+   When jsdom is unavailable outside CI the suite is skipped, so the plain
+   `bash tools/check.sh` path keeps working without network access. */
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const read = rel => fs.readFileSync(path.join(root, rel), 'utf8');
+
+async function loadJsdom() {
+  try { return await import('jsdom'); } catch { /* fall through */ }
+  const dirs = [
+    process.env.MUSA_JSDOM_DIR,
+    path.join(os.homedir(), '.musa-test-deps'),
+  ].filter(Boolean);
+  for (const dir of dirs) {
+    try {
+      const req = createRequire(path.join(dir, 'package.json'));
+      return req('jsdom');
+    } catch { /* try the next location */ }
+  }
+  return null;
+}
+
+const jsdom = await loadJsdom();
+if (!jsdom) {
+  if (process.env.CI) {
+    throw new Error('jsdom is required in CI (npm install --no-save jsdom@26)');
+  }
+  test('DOM sanitizer specs (skipped: jsdom not installed)', { skip: 'install jsdom to run these' });
+} else {
+  const dom = new jsdom.JSDOM('<!doctype html><html><head></head><body></body></html>', {
+    runScripts: 'outside-only',
+    url: 'https://musa.test/',
+    pretendToBeVisual: true,
+  });
+  const win = dom.window;
+
+  /* Same order as index.html: third-party globals first, then our fragments. */
+  win.eval(read('vendor/marked/marked.umd.min.js'));
+  win.eval(read('vendor/dompurify/purify.min.js'));
+  win.eval(read('src/js/00-pure.js'));
+  win.eval(read('src/js/02-utils-devlog.js'));
+  win.eval(read('src/js/04-storage-sync-settings.js'));
+
+  const sanitize = html => win.sanitizeHtml(html);
+  const markdown = text => win.renderMarkdown(text);
+
+  function fragment(html) {
+    const box = win.document.createElement('div');
+    box.innerHTML = html;
+    return box;
+  }
+
+  function assertSafe(html, label) {
+    const box = fragment(html);
+    assert.equal(box.querySelector('script'), null, label + ': <script> survived');
+    for (const el of box.querySelectorAll('*')) {
+      for (const attr of el.attributes) {
+        assert.ok(!/^on/i.test(attr.name), label + ': event handler ' + attr.name + ' survived');
+        assert.ok(!/^\s*javascript:/i.test(attr.value), label + ': javascript: URI survived in ' + attr.name);
+      }
+    }
+  }
+
+  test('markdown still renders formatting, tables and fenced code', () => {
+    const md = markdown('**bold** and `code`\n\n| a | b |\n| - | - |\n| 1 | 2 |\n\n```js\nconst x = "<script>";\n```');
+    assert.match(md, /<strong>bold<\/strong>/);
+    assert.match(md, /<code>code<\/code>/);
+    assert.match(md, /<table>/);
+    assert.match(md, /<pre><code class="language-js">/);
+    assert.match(md, /&lt;script&gt;/);
+    assert.doesNotMatch(md, /<script/i);
+  });
+
+  test('raw script tags and event handlers are removed', () => {
+    const out = sanitize('<p>ok</p><script>window.pwned=1</script><img src="x" onerror="window.pwned=1">');
+    assert.match(out, /<p>ok<\/p>/);
+    assertSafe(out, 'basic XSS');
+  });
+
+  test('javascript: URLs are removed from links and markdown', () => {
+    assertSafe(sanitize('<a href="javascript:alert(1)">x</a>'), 'anchor');
+    assertSafe(markdown('[click](javascript:alert(1))'), 'markdown link');
+  });
+
+  test('SVG xlink javascript: payloads are removed', () => {
+    assertSafe(sanitize('<svg><a xlink:href="javascript:alert(1)">x</a></svg>'), 'svg xlink');
+  });
+
+  test('iframe/object/embed/style and srcdoc are removed', () => {
+    const out = sanitize('<iframe srcdoc="<script>alert(1)</script>"></iframe><object data="x"></object><embed src="x"><style>body{display:none}</style><p>ok</p>');
+    assert.match(out, /<p>ok<\/p>/);
+    const box = fragment(out);
+    assert.equal(box.querySelector('iframe, object, embed, style'), null);
+    assertSafe(out, 'embedded content');
+  });
+
+  test('mutation-XSS style payloads do not survive', () => {
+    const payload = '<math><mtext><table><mglyph><style><!--</style><img src=x onerror=alert(1)>';
+    assertSafe(sanitize(payload), 'mXSS');
+  });
+
+  test('external links get rel=noopener noreferrer', () => {
+    const box = fragment(sanitize('<a href="https://example.com">x</a>'));
+    const rel = box.querySelector('a').getAttribute('rel') || '';
+    assert.match(rel, /noopener/);
+    assert.match(rel, /noreferrer/);
+  });
+
+  test('data: images and data-* attributes are preserved', () => {
+    const out = sanitize('<img src="data:image/png;base64,iVBORw0KGgo=" alt="x"><div data-chat-id="42">y</div>');
+    const box = fragment(out);
+    assert.equal(box.querySelector('img').getAttribute('src'), 'data:image/png;base64,iVBORw0KGgo=');
+    assert.equal(box.querySelector('div').getAttribute('data-chat-id'), '42');
+  });
+
+  test('backup parser accepts full and legacy shapes and drops junk', () => {
+    const full = win.parseBackup(JSON.stringify({
+      app: 'musa-ai',
+      schema: 1,
+      data: {
+        chats: [
+          { id: 'a', title: 'Keep', msgs: [{ role: 'user', text: 'hi' }] },
+          { id: 'b', msgs: [{ role: 'assistant', text: 'yo' }, { oops: true }] },
+          { id: 'c', title: 'Empty', msgs: [{ role: 'user' }] },
+          null,
+        ],
+        folders: [{ id: 'f1', name: 'Work' }, { id: 2, name: 'bad' }],
+      },
+    }));
+    assert.deepEqual(Array.from(full.chats, c => c.id), ['a', 'b']);
+    assert.equal(full.chats[1].title, 'Untitled chat');
+    assert.equal(full.chats[0].msgs.length, 1);
+    assert.equal(full.chats[1].msgs.length, 1);
+    assert.equal(full.folders.length, 1);
+    assert.equal(full.folders[0].id, 'f1');
+    assert.equal(full.folders[0].name, 'Work');
+
+    const legacy = win.parseBackup(JSON.stringify({ chats: [{ id: 'z', msgs: [{ text: 'x' }] }] }));
+    assert.equal(legacy.chats.length, 1);
+    assert.equal(legacy.chats[0].title, 'Untitled chat');
+  });
+
+  test('backup parser refuses files that are not Musa backups', () => {
+    assert.throws(() => win.parseBackup('not json'), /not valid JSON/);
+    assert.throws(() => win.parseBackup('{"foo":1}'), /not a Musa AI backup/);
+    assert.throws(() => win.parseBackup('{"chats":[]}'), /no usable chats/);
+  });
+
+  test('backup payload round-trips through the parser', () => {
+    win.user = 'tester';
+    win.localStorage.setItem('musa2_tester', JSON.stringify({
+      chats: [{ id: 'a', title: 'T', msgs: [{ role: 'user', text: 'hi' }] }],
+      folders: [{ id: 'f', name: 'F' }],
+    }));
+    const parsed = win.parseBackup(JSON.stringify(win.backupPayload()));
+    assert.equal(parsed.chats.length, 1);
+    assert.equal(parsed.chats[0].title, 'T');
+    assert.equal(parsed.folders.length, 1);
+    assert.equal(parsed.folders[0].id, 'f');
+    assert.equal(parsed.folders[0].name, 'F');
+  });
+
+  test('fallback walker is safe when DOMPurify is unavailable', () => {
+    const saved = win.DOMPurify;
+    win.DOMPurify = undefined;
+    let out;
+    try {
+      out = sanitize('<p>ok</p><script>alert(1)</script><style>x</style><iframe src="https://x"></iframe>'
+        + '<img src=x onerror=alert(1)><a href="javascript:alert(1)">j</a>'
+        + '<svg><a xlink:href="javascript:alert(1)">s</a></svg>');
+    } finally {
+      win.DOMPurify = saved;
+    }
+    assert.match(out, /<p>ok<\/p>/);
+    assert.doesNotMatch(out, /<script|<style|<iframe/i);
+    assertSafe(out, 'fallback');
+    assert.match(fragment(out).querySelector('a').getAttribute('rel') || '', /noopener/);
+  });
+}

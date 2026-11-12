@@ -7,11 +7,22 @@ const MAX_DOCS = 5;
 
 function fileExt(name) { return (name.split('.').pop() || '').toLowerCase(); }
 
-async function extractPdfText(f) {
-  if (!window.pdfjsLib) throw new Error('PDF reader not loaded');
+async function ensurePdfJs() {
+  if (!window.pdfjsLib) {
+    try { await loadScriptOnce('./vendor/pdfjs/pdf.min.js'); }
+    catch { throw new Error('PDF reader could not be loaded — connect once to cache it'); }
+  }
+  if (!window.pdfjsLib) throw new Error('PDF reader failed to load');
   pdfjsLib.GlobalWorkerOptions.workerSrc = new URL('./vendor/pdfjs/pdf.worker.min.js', document.baseURI).href;
+  return window.pdfjsLib;
+}
+
+async function extractPdfText(f) {
+  /* PDF.js is ~1.4 MB and only needed for PDF attachments, so it loads here
+     rather than on first paint. */
+  const lib = await ensurePdfJs();
   const buf = await f.arrayBuffer();
-  const pdf = await pdfjsLib.getDocument({ data: buf }).promise;
+  const pdf = await lib.getDocument({ data: buf }).promise;
   let out = '';
   const pages = Math.min(pdf.numPages, 60);
   for (let p = 1; p <= pages; p++) {

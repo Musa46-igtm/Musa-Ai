@@ -1,9 +1,10 @@
 /* Musa AI service worker — makes the app installable and gives it a real
    offline-capable app shell. Only same-origin assets are cached; Puter and
    every API call always go straight to the network. Every rendering library
-   and font is now same-origin (./vendor), so the UI, markdown, code, maths,
-   diagrams and PDFs all work from the cache with no connection. */
-const CACHE = 'musa-ai-d6f8bfa5cb';
+   and font is same-origin (./vendor). Text, markdown, code and maths work
+   offline from a fresh install; Mermaid and PDF.js are cached the first time
+   they are used. */
+const CACHE = 'musa-ai-9af936ddea';
 const SHELL = [
   './',
   './index.html',
@@ -32,37 +33,37 @@ const SHELL = [
   './src/js/00-polyfills-state.js?v=64fb81f0',
   './src/js/00-pure.js?v=4c840916',
   './src/js/01-usage-model-catalog.js?v=8b15c661',
-  './src/js/02-utils-devlog.js?v=c3ea6cc3',
-  './src/js/03-temp-chat-onboarding.js?v=d11386fd',
-  './src/js/04-storage-sync-settings.js?v=ecf781b2',
+  './src/js/02-utils-devlog.js?v=ba7cdd71',
+  './src/js/03-temp-chat-onboarding.js?v=ccc96f0a',
+  './src/js/04-storage-sync-settings.js?v=c5bbc4c2',
   './src/js/05-auth-sidebar-mindmap.js?v=b98c210d',
   './src/js/06-theme-model-selector.js?v=5ef010a0',
   './src/js/07-tone-branches-history.js?v=4746507d',
-  './src/js/08-search-menus.js?v=f3bfd582',
-  './src/js/09-input-voice-attach.js?v=fcc1d81c',
+  './src/js/08-search-menus.js?v=1d30bbbe',
+  './src/js/09-input-voice-attach.js?v=ede8be49',
   './src/js/10-render-message.js?v=d0c808b0',
   './src/js/11-mindmap-speech-typing.js?v=9db80710',
-  './src/js/12-images-docs-artifacts.js?v=e8ae92ed',
+  './src/js/12-images-docs-artifacts.js?v=a10d552f',
   './src/js/13-prompts-followups-send.js?v=69752c5b',
   './src/js/14-shortcuts-memory.js?v=882db27f',
   './src/js/15-commands-send-capsule.js?v=066c466a',
   './src/js/16-modals-boot.js?v=34249e82',
   /* /build:src */
   /* Vendored rendering libraries — pinned in-repo, so precaching them is
-     safe and makes the first offline visit complete. */
+     safe and keeps the text/code/maths experience complete offline. */
   './vendor/marked/marked.umd.min.js',
   './vendor/highlight/github-dark.min.css',
   './vendor/highlight/highlight.min.js',
   './vendor/dompurify/purify.min.js',
-  './vendor/mermaid/mermaid.min.js',
-  './vendor/pdfjs/pdf.min.js',
-  './vendor/pdfjs/pdf.worker.min.js',
   './vendor/katex/katex.min.css',
   './vendor/katex/katex.min.js',
   './vendor/katex/auto-render.min.js',
   './vendor/fonts/fonts.css',
-  /* Font files are referenced by fonts.css and cached on first use by the
-     cache-first asset handler below (keeps install small). */
+  /* Mermaid (~3.5 MB) and PDF.js (~1.4 MB) are intentionally NOT precached:
+     they are lazy-loaded on first use and cached by the runtime asset handler
+     below. That keeps the first load and install small. */
+  /* Font files are referenced by fonts.css and cached on first use (keeps
+     install small). */
 ];
 
 self.addEventListener('install', e => {

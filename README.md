@@ -32,7 +32,7 @@ Sign in with Google and your chats, memory, settings and usage sync live across 
 | **Modes** | Everyday · Developer · Deep Research | **Mind Maps** | Any answer becomes an interactive canvas graphic |
 | **Follow-ups** | Smart suggestion chips under each reply | **Reactions** | React to any message |
 | **Edit & resend** | Rework a prompt and re-run the thread | **Dev Log** | Searchable, cloud-synced debug console |
-| **Live sync** | Chats, settings, presence & usage across devices | **Export** | Save a chat or everything as Markdown |
+| **Live sync** | Chats, settings, presence & usage across devices | **Export & backup** | Save a chat as Markdown, or download a restorable JSON backup of every chat and folder |
 | **Themes** | Dark / Light + adjustable font size | **Shortcuts** | Keyboard-first, with a searchable command menu |
 | **Installable** | Add to home screen — works like a native app | **Usage meter** | Daily calls & tokens with reset countdown |
 
@@ -81,7 +81,10 @@ Your data lives in your Puter account, not on a server we run:
 - **Temporary chats** — sessions that are never written to local or cloud storage.
 - **Per-chat cloud storage** — chats are stored separately so no single record can exceed Puter's KV limits.
 - **Sanitised rendering** — every model reply passes through DOMPurify before it reaches the DOM.
+- **Hardened headers** — `vercel.json` sets a Content-Security-Policy (scripts only from this origin and Puter.js), `frame-ancestors 'none'`, `nosniff`, a strict referrer policy and a minimal Permissions-Policy.
+- **Backups you own** — Data controls can export every chat and folder as JSON and merge it back later; quota pressure is surfaced instead of failing silently.
 - **Pinned, local dependencies** — marked, DOMPurify, highlight.js, Mermaid, PDF.js, KaTeX and both fonts are vendored under `vendor/` and loaded same-origin. Only Puter.js is remote, because auth and model calls need the network.
+- **Lazy heavy libraries** — Mermaid (~3.5 MB) and PDF.js (~1.4 MB) only load when a diagram or PDF actually appears, so the first paint stays light. The service worker caches them on first use for offline access.
 
 ## Development
 
@@ -110,5 +113,19 @@ npx serve .              # preview at http://localhost:3000
 
 The build needs only `bash` and `coreutils`; Node is only required for the tests.
 GitHub Actions runs the same checks on every push.
+
+### DOM / sanitizer tests
+
+`tests/dom.test.mjs` runs the real vendored DOMPurify, Marked and the real
+`src/js` rendering functions inside jsdom, covering script injection, event
+handlers, `javascript:` URLs, SVG payloads and mXSS. jsdom is a dev-only
+dependency and is not committed; outside CI the suite skips when it is absent.
+
+```bash
+npm install --no-save --no-package-lock jsdom@26   # once, in this directory
+node --test tests/dom.test.mjs
+# or point at an install kept outside the repo:
+MUSA_JSDOM_DIR="$HOME/.musa-test-deps" node --test tests/dom.test.mjs
+```
 
 Created by **Musa** — a software, web and game developer who likes building fast, private tools.

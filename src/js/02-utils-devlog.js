@@ -53,6 +53,27 @@ function renderMarkdown(text) {
   return sanitizeHtml(raw);
 }
 
+/* Lazily pull in a same-origin script the first time a feature needs it. The
+   promise is shared so concurrent callers (e.g. several diagrams in one reply)
+   never inject the file twice. Cached by the service worker after first use. */
+const _scriptPromises = Object.create(null);
+function loadScriptOnce(src) {
+  if (_scriptPromises[src]) return _scriptPromises[src];
+  _scriptPromises[src] = new Promise((resolve, reject) => {
+    const s = document.createElement('script');
+    s.src = src;
+    s.async = true;
+    s.onload = () => resolve();
+    s.onerror = () => {
+      delete _scriptPromises[src];
+      s.remove();
+      reject(new Error('Could not load ' + src));
+    };
+    document.head.appendChild(s);
+  });
+  return _scriptPromises[src];
+}
+
 /* ── Dialog + focus helpers ────────────────────────────────────────────────
    Overlays in this app are divs toggled by display/class. These helpers give
    them real dialog behaviour without changing how they look: remember where

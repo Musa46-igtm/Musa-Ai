@@ -571,3 +571,31 @@ $('profExportAll').onclick = () => {
   toast('All chats exported!', 'ok');
 };
 
+$('profExportJson').onclick = () => {
+  if (downloadBackup()) toast('Full backup downloaded', 'ok');
+  refreshStorageUsage();
+};
+
+$('profImportJson').onclick = () => $('importFile').click();
+$('importFile').onchange = async e => {
+  const input = e.target;
+  const file = input.files && input.files[0];
+  input.value = '';
+  if (!file) return;
+  if (file.size > 50 * 1024 * 1024) { toast('Backup is too large (limit 50 MB)', 'err'); return; }
+  try {
+    const data = parseBackup(await file.text());
+    const ok = confirm('Merge ' + data.chats.length + ' chat' + (data.chats.length === 1 ? '' : 's')
+      + ' from this backup? Existing chats are kept; the newest copy of each chat wins.');
+    if (!ok) return;
+    const res = applyBackup(data);
+    renderHistory();
+    loadBranchesFromStore();
+    renderActiveChat();
+    refreshStorageUsage();
+    toast('Restored ' + res.chats + ' chat' + (res.chats === 1 ? '' : 's'), 'ok');
+  } catch (err) {
+    toast(err && err.message ? err.message : 'Import failed', 'err');
+  }
+};
+

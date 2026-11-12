@@ -13,18 +13,110 @@ function save(d) {
        saves. The images remain visible until reload; cloud copies are
        trimmed separately per chat. */
     devLog('Local storage full — trimming old inline images', 'warn');
+    let slimmed = false;
     try {
       const slim = { ...d, chats: d.chats.map(c => ({
         ...c,
         msgs: (c.msgs || []).map(m => (m && typeof m.img === 'string' && m.img.startsWith('data:')) ? { ...m, img: '' } : m),
       })) };
       localStorage.setItem('musa2_' + user, JSON.stringify(slim));
+      slimmed = true;
     } catch { /* still full — keep the in-memory copy */ }
+    warnQuota(!slimmed);
   }
   cloudPushIndex(d);
   (d.chats || []).forEach(c => queueChatPush(c));
   bumpCloudVersion(); // signal other devices/tabs that something changed
   broadcastChange(); // instant same-browser notification
+}
+
+/* Surface quota pressure instead of failing silently. Rate-limited so a burst
+   of saves doesn't stack toasts. */
+let _quotaNoticeAt = 0;
+function warnQuota(severe) {
+  const now = Date.now();
+  if (now - _quotaNoticeAt < 60000) return;
+  _quotaNoticeAt = now;
+  try {
+    toast(severe
+      ? 'Local storage is full — download a backup, then delete old chats'
+      : 'Local storage was full — older inline images were trimmed from the local copy',
+    severe ? 'err' : 'warn', 6000);
+  } catch {}
+}
+
+/* True localStorage bytes for this account's chats (UTF-16 code units). */
+function chatStoreBytes() {
+  if (!user) return 0;
+  try { return (localStorage.getItem('musa2_' + user) || '').length * 2; }
+  catch { return 0; }
+}
+
+function refreshStorageUsage() {
+  const el = $('storageUsage');
+  if (!el) return;
+  const b = chatStoreBytes();
+  if (!b) { el.textContent = 'No local chat cache yet.'; return; }
+  const size = b < 1024 ? '<1 KB' : b < 1048576 ? Math.round(b / 1024) + ' KB' : (b / 1048576).toFixed(1) + ' MB';
+  el.textContent = 'Local chat cache: ' + size
+    + '. Browsers usually allow about 5 MB; if it fills up, download a backup and delete old chats.';
+}
+
+/* ── Full backup / restore (chats + folders) ─────────────────────────────── */
+function backupPayload() {
+  const d = store();
+  return {
+    app: 'musa-ai',
+    schema: 1,
+    exportedAt: new Date().toISOString(),
+    data: {
+      chats: d.chats || [],
+      folders: d.folders || [],
+      updatedAt: d.updatedAt || Date.now(),
+    },
+  };
+}
+
+function downloadBackup() {
+  const d = store();
+  if (!d.chats || !d.chats.length) { toast('No chats to back up'); return false; }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(backupPayload(), null, 2)], { type: 'application/json' }));
+  a.download = 'musa_backup_' + new Date().toISOString().slice(0, 10) + '.json';
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  return true;
+}
+
+function parseBackup(text) {
+  let raw;
+  try { raw = JSON.parse(text); }
+  catch { throw new Error('That file is not valid JSON'); }
+  const payload = raw && raw.data && Array.isArray(raw.data.chats) ? raw.data : raw;
+  if (!payload || !Array.isArray(payload.chats)) throw new Error('That is not a Musa AI backup');
+  /* Keep only well-formed chats/messages so a hand-edited or corrupt file
+     cannot break rendering after a restore. */
+  const chats = payload.chats
+    .filter(c => c && typeof c.id === 'string' && Array.isArray(c.msgs))
+    .map(c => ({
+      ...c,
+      title: typeof c.title === 'string' && c.title.trim() ? c.title : 'Untitled chat',
+      msgs: c.msgs.filter(m => m && typeof m.text === 'string'),
+    }))
+    .filter(c => c.msgs.length);
+  if (!chats.length) throw new Error('The backup contains no usable chats');
+  const folders = Array.isArray(payload.folders)
+    ? payload.folders.filter(f => f && typeof f.id === 'string' && typeof f.name === 'string')
+    : [];
+  return { chats, folders };
+}
+
+function applyBackup(data) {
+  /* Import is additive: tombstones from the file are ignored so restoring a
+     backup can never delete chats that exist on this account. */
+  const merged = mergeStore(store(), { chats: data.chats, folders: data.folders || [], deleted: [] });
+  save(merged);
+  return { chats: data.chats.length, total: merged.chats.length };
 }
 
 /* ════════════════════════════════════════

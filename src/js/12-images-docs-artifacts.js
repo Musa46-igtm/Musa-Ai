@@ -664,6 +664,20 @@ document.addEventListener('keydown', e => {
    ```mermaid fenced blocks are swapped for rendered SVG. Diagrams are
    re-rendered when the theme changes so they always match the UI.
    ════════════════════════════════════════ */
+let _mermaidLoading = null;
+function ensureMermaid() {
+  if (window.mermaid) return Promise.resolve(true);
+  if (_mermaidLoading) return _mermaidLoading;
+  _mermaidLoading = loadScriptOnce('./vendor/mermaid/mermaid.min.js')
+    .then(() => !!window.mermaid)
+    .catch(e => {
+      devLog('Mermaid load failed: ' + (e && e.message || e), 'warn');
+      _mermaidLoading = null; // allow a retry on the next diagram
+      return false;
+    });
+  return _mermaidLoading;
+}
+
 function initMermaid() {
   if (!window.mermaid) return false;
   const dark = document.body.getAttribute('data-theme') !== 'light';
@@ -679,16 +693,18 @@ function initMermaid() {
 }
 
 async function renderMermaid(container) {
-  if (!window.mermaid) return;
   const codes = container.querySelectorAll('pre > code.language-mermaid, pre > code.lang-mermaid');
   if (!codes.length) return;
+  /* The 3.5 MB library is only fetched when a reply actually contains a
+     diagram. Until then the fenced block simply stays as highlighted code. */
+  if (!(await ensureMermaid())) return;
   if (!initMermaid()) return;
   for (const code of codes) {
     const pre = code.closest('pre');
-    if (!pre || pre.dataset.mermaidBusy) continue;
+    if (!pre || !pre.isConnected || pre.dataset.mermaidBusy) continue;
     pre.dataset.mermaidBusy = '1';
     const src = code.textContent.trim();
-    if (!src) continue;
+    if (!src) { delete pre.dataset.mermaidBusy; continue; }
     try {
       const { svg } = await mermaid.render('mmd_' + Math.random().toString(36).slice(2, 9), src);
       const wrap = document.createElement('div');
@@ -704,9 +720,10 @@ async function renderMermaid(container) {
 }
 
 async function refreshMermaid() {
-  if (!window.mermaid) return;
-  if (!initMermaid()) return;
   const wraps = document.querySelectorAll('.mermaid-diagram[data-src]');
+  if (!wraps.length) return;
+  if (!(await ensureMermaid())) return;
+  if (!initMermaid()) return;
   for (const wrap of wraps) {
     try {
       const { svg } = await mermaid.render('mmd_' + Math.random().toString(36).slice(2, 9), wrap.dataset.src);

@@ -25,8 +25,9 @@
 <link rel="stylesheet" href="./vendor/highlight/github-dark.min.css">
 <script src="./vendor/highlight/highlight.min.js"></script>
 <script src="./vendor/dompurify/purify.min.js"></script>
-<script src="./vendor/mermaid/mermaid.min.js"></script>
-<script src="./vendor/pdfjs/pdf.min.js"></script>
+<!-- Mermaid (~3.5 MB) and PDF.js (~1.4 MB) are lazy-loaded on first use by
+     loadScriptOnce() in src/js/02-utils-devlog.js, so they don't delay the
+     first paint. The service worker caches them after that first use. -->
 <link rel="stylesheet" href="./vendor/katex/katex.min.css">
 <script src="./vendor/katex/katex.min.js"></script>
 <script src="./vendor/katex/auto-render.min.js"></script>
@@ -602,6 +603,16 @@
                 <div class="pref-row-h"><span class="pref-label">Export all chats</span><span class="pref-hint">Markdown of every conversation</span></div>
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--text-2)" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
               </div>
+              <div class="pref-row pref-click" id="profExportJson">
+                <div class="pref-row-h"><span class="pref-label">Download full backup</span><span class="pref-hint">JSON with chats and folders — restorable</span></div>
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--text-2)" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+              </div>
+              <div class="pref-row pref-click" id="profImportJson">
+                <div class="pref-row-h"><span class="pref-label">Restore from backup</span><span class="pref-hint">Merge a JSON backup into this account</span></div>
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--text-2)" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+              </div>
+              <input type="file" id="importFile" accept="application/json,.json" hidden>
+              <div class="prof-note" id="storageUsage"></div>
             </div>
             <div class="prof-sec">
               <div class="prof-sec-title danger">Danger zone</div>
@@ -655,17 +666,17 @@
   <script src="./src/js/00-polyfills-state.js?v=64fb81f0"></script>
   <script src="./src/js/00-pure.js?v=4c840916"></script>
   <script src="./src/js/01-usage-model-catalog.js?v=8b15c661"></script>
-  <script src="./src/js/02-utils-devlog.js?v=c3ea6cc3"></script>
-  <script src="./src/js/03-temp-chat-onboarding.js?v=d11386fd"></script>
-  <script src="./src/js/04-storage-sync-settings.js?v=ecf781b2"></script>
+  <script src="./src/js/02-utils-devlog.js?v=ba7cdd71"></script>
+  <script src="./src/js/03-temp-chat-onboarding.js?v=ccc96f0a"></script>
+  <script src="./src/js/04-storage-sync-settings.js?v=c5bbc4c2"></script>
   <script src="./src/js/05-auth-sidebar-mindmap.js?v=b98c210d"></script>
   <script src="./src/js/06-theme-model-selector.js?v=5ef010a0"></script>
   <script src="./src/js/07-tone-branches-history.js?v=4746507d"></script>
-  <script src="./src/js/08-search-menus.js?v=f3bfd582"></script>
-  <script src="./src/js/09-input-voice-attach.js?v=fcc1d81c"></script>
+  <script src="./src/js/08-search-menus.js?v=1d30bbbe"></script>
+  <script src="./src/js/09-input-voice-attach.js?v=ede8be49"></script>
   <script src="./src/js/10-render-message.js?v=d0c808b0"></script>
   <script src="./src/js/11-mindmap-speech-typing.js?v=9db80710"></script>
-  <script src="./src/js/12-images-docs-artifacts.js?v=e8ae92ed"></script>
+  <script src="./src/js/12-images-docs-artifacts.js?v=a10d552f"></script>
   <script src="./src/js/13-prompts-followups-send.js?v=69752c5b"></script>
   <script src="./src/js/14-shortcuts-memory.js?v=882db27f"></script>
   <script src="./src/js/15-commands-send-capsule.js?v=066c466a"></script>

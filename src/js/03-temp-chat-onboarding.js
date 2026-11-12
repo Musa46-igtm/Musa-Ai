@@ -39,6 +39,7 @@ function openSettingsPage(key) {
 function openProfile() {
   const m = $('profileModal'); if (!m) return;
   syncProfileUI();
+  refreshStorageUsage();
   m.classList.add('on');
   m.scrollTop = 0;
   try { document.body.style.overflow = 'hidden'; } catch {}

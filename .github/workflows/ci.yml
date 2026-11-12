@@ -15,7 +15,9 @@ jobs:
           node-version: 22
       - name: Rebuild from src/
         run: bash tools/build.sh
-      - name: Unit specs
-        run: node --test tests/run.mjs
+      - name: Install DOM test dependency (dev-only, not committed)
+        run: npm install --no-save --no-audit --no-fund --no-package-lock jsdom@26
+      - name: Unit + sanitizer specs
+        run: node --test tests/run.mjs tests/dom.test.mjs
       - name: Committed asset wiring must match src/
         run: git diff --exit-code -- index.html sw.js
