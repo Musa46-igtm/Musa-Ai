@@ -84,7 +84,7 @@ Your data lives in your Puter account, not on a server we run:
 - **Hardened headers** — `vercel.json` sets a Content-Security-Policy (scripts only from this origin and Puter.js), `frame-ancestors 'none'`, `nosniff`, a strict referrer policy and a minimal Permissions-Policy.
 - **Backups you own** — Data controls can export every chat and folder as JSON and merge it back later; quota pressure is surfaced instead of failing silently.
 - **Pinned, local dependencies** — marked, DOMPurify, highlight.js, Mermaid, PDF.js, KaTeX and both fonts are vendored under `vendor/` and loaded same-origin. Only Puter.js is remote, because auth and model calls need the network.
-- **Lazy heavy libraries** — Mermaid (~3.5 MB) and PDF.js (~1.4 MB) only load when a diagram or PDF actually appears, so the first paint stays light. The service worker caches them on first use for offline access.
+- **Lazy heavy libraries** — Mermaid (~3.5 MB), PDF.js (~1.4 MB) and KaTeX (~300 KB) only load when a diagram, PDF or maths expression actually appears, so the first paint stays light. The service worker caches them on first use for offline access.
 
 ## Development
 
@@ -130,8 +130,8 @@ into two generated files:
 
 The static page therefore loads **one** JS file. Vite removes that classic
 script tag from `dist/index.html` and loads the module entry instead, so the app
-never runs twice. The fragment files are still emitted for source parity/debugging
-and are copied into `dist/`, but no HTML page executes them individually.
+never runs twice. The fragment files are still emitted for source parity/debugging, but only the
+generated ESM entry ships in `dist/`; no HTML page executes them individually.
 The earlier `src/*.ts` foundation modules (`auth.ts`, `chat.ts`, …) remain in the
 repo as references; they are no longer imported by `main.ts`, so no unused
 initialisers or duplicate handlers ship.

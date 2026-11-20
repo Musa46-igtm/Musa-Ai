@@ -31,7 +31,7 @@
   opacity:0; transition:opacity var(--dur-fast), background var(--dur-fast), transform var(--dur-instant); padding:0; flex-shrink:0;
   font-size:13px; line-height:1;
 }
-.branch-pill:hover .branch-del { opacity:.6; }
+.branch-pill:hover .branch-del, .branch-pill:focus-within .branch-del { opacity:.6; }
 .branch-del:hover { opacity:1 !important; background:var(--red-soft); color:var(--red); transform:scale(1.1); }
 .branch-add {
   width:26px; height:26px; border-radius:50%; border:1.5px dashed var(--border-md);
@@ -89,7 +89,8 @@ body.ai-busy .reaction-tray { opacity:0 !important; pointer-events:none !importa
   opacity:0; transition:opacity var(--dur-fast), border-color var(--dur-fast);
   flex-shrink:0; line-height:1;
 }
-.msg:hover .reaction-add-btn { opacity:1; }
+.msg:hover .reaction-add-btn, .msg:focus-within .reaction-add-btn { opacity:1; }
+.msg:focus-within .reaction-tray { opacity:1; }
 .reaction-add-btn:hover { border-color:var(--accent); color:var(--accent); background:var(--accent-soft); transform:scale(1.1); }
 .reaction-add-btn:active { transform:scale(0.9); }
 

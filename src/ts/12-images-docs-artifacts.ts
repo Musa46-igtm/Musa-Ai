@@ -564,19 +564,28 @@ $('sbInstallBtn').onclick = async () => {
    CODE BLOCKS
    ════════════════════════════════════════ */
 function typesetMath(container) {
-  if (!container || typeof window.renderMathInElement !== 'function') return;
-  try {
-    renderMathInElement(container, {
-      delimiters: [
-        { left: '$$', right: '$$', display: true },
-        { left: '\\[', right: '\\]', display: true },
-        { left: '$', right: '$', display: false },
-        { left: '\\(', right: '\\)', display: false },
-      ],
-      ignoredTags: ['script', 'noscript', 'style', 'textarea', 'pre', 'code', 'option'],
-      throwOnError: false,
-    });
-  } catch { /* leave raw text if KaTeX fails */ }
+  if (!container) return;
+  /* Avoid loading KaTeX for messages with no maths at all. */
+  if (!/\$|\\\(|\\\[/.test(container.textContent || '')) return;
+
+  const run = () => {
+    if (typeof window.renderMathInElement !== 'function') return;
+    try {
+      renderMathInElement(container, {
+        delimiters: [
+          { left: '$$', right: '$$', display: true },
+          { left: '\\[', right: '\\]', display: true },
+          { left: '$', right: '$', display: false },
+          { left: '\\(', right: '\\)', display: false },
+        ],
+        ignoredTags: ['script', 'noscript', 'style', 'textarea', 'pre', 'code', 'option'],
+        throwOnError: false,
+      });
+    } catch { /* leave raw text if KaTeX fails */ }
+  };
+
+  if (typeof window.renderMathInElement === 'function') { run(); return; }
+  ensureKaTeX().then(run).catch(() => {});
 }
 
 function applyCode(container) {

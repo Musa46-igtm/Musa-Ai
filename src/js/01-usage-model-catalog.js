@@ -104,7 +104,15 @@ function getUsage() {
     const k = usageKey();
     if (!k)
         return { calls: 0, tokens: 0, resetAt: nextMidnight() };
-    const raw = JSON.parse(localStorage.getItem(k) || '{}');
+    let raw;
+    try {
+        raw = JSON.parse(localStorage.getItem(k) || '{}');
+    }
+    catch {
+        raw = {};
+    }
+    if (!raw || typeof raw !== 'object')
+        raw = {};
     return {
         calls: raw.calls || 0,
         tokens: raw.tokens || 0,

@@ -8,11 +8,11 @@ const root = __dirname;
 /**
  * The deployed site is still the classic static build: index.html loads one
  * `src/js` bundle and the `src/css` stylesheets directly. Those files are not
- * ES modules, so Vite cannot bundle them. Copy them verbatim into dist; the
- * compiled TypeScript entry in dist/index.html replaces the classic bundle.
+ * ES modules, so Vite cannot bundle them. CSS is copied verbatim into dist;
+ * the compiled TypeScript entry in dist/index.html replaces the classic app,
+ * so the generated fragments are deliberately NOT copied into dist.
  */
 const legacyAssets = [
-  'src/js',
   'manifest.webmanifest',
   'sw.js',
   'robots.txt',
@@ -138,9 +138,25 @@ export default defineConfig({
         mode: 'development',
         globPatterns: ['**/*.{js,css,html,png,svg,woff2,json,webmanifest}'],
         // These are lazy-loaded on first use by the app itself (see sw.js).
-        globIgnores: ['**/mermaid.min.js', '**/pdf*.js', '**/*.map'],
+        globIgnores: [
+          '**/src/js/**',
+          '**/vendor/katex/**',
+          '**/vendor/fonts/files/**',
+          '**/mermaid.min.js',
+          '**/pdf*.js',
+          '**/*.map',
+        ],
         navigateFallback: 'index.html',
         runtimeCaching: [
+          {
+            // Lazy vendor assets: KaTeX and font files are cached after first use.
+            urlPattern: /\/vendor\/(?:katex|fonts)\/.*/i,
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'vendor-lazy-assets',
+              expiration: { maxEntries: 60, maxAgeSeconds: 60 * 60 * 24 * 30 },
+            },
+          },
           {
             urlPattern: /^https:\/\/js\.puter\.com\/.*/i,
             handler: 'NetworkFirst',

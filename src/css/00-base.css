@@ -1,4 +1,6 @@
 :root {
+  color-scheme: dark;
+
   /* ═══════════════════════════════════════════
      MODERN COLOR SYSTEM — OKLCH for perceptual uniformity
      All accent colors defined in OKLCH so they adapt to any theme
@@ -58,8 +60,8 @@
   --bg-hover-strong: oklch(1 0 0 / 0.08);
   --text-0: oklch(0.96 0 0);
   --text-1: oklch(0.78 0 0);
-  --text-2: oklch(0.55 0 0);
-  --text-3: oklch(0.38 0 0);
+  --text-2: oklch(0.62 0 0);
+  --text-3: oklch(0.57 0 0);
   --border: oklch(1 0 0 / 0.06);
   --border-md: oklch(1 0 0 / 0.10);
   --r-xs: 6px;
@@ -129,6 +131,8 @@
 }
 
 body[data-theme="light"] {
+  color-scheme: light;
+
   /* ═══════════════════════════════════════════
      LIGHT THEME — OKLCH based
      ══════════════════════════════════════════ */
@@ -142,7 +146,7 @@ body[data-theme="light"] {
   --text-0: oklch(0.12 0 0);
   --text-1: oklch(0.32 0 0);
   --text-2: oklch(0.48 0 0);
-  --text-3: oklch(0.68 0 0);
+  --text-3: oklch(0.55 0 0);
   --border: oklch(0 0 0 / 0.06);
   --border-md: oklch(0 0 0 / 0.10);
   --glass-bg: oklch(0 0 0 / 0.03);

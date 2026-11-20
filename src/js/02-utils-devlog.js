@@ -77,6 +77,27 @@ function loadScriptOnce(src) {
     });
     return _scriptPromises[src];
 }
+/* KaTeX is only needed when a message actually contains maths. Load the CSS
+   and both scripts once on demand; callers keep rendering raw text if it fails. */
+let _katexPromise = null;
+function ensureKaTeX() {
+    if (typeof window.renderMathInElement === 'function')
+        return Promise.resolve();
+    if (_katexPromise)
+        return _katexPromise;
+    _katexPromise = (async () => {
+        if (!document.querySelector('link[data-musa-katex]')) {
+            const link = document.createElement('link');
+            link.rel = 'stylesheet';
+            link.href = './vendor/katex/katex.min.css';
+            link.dataset.musaKatex = '1';
+            document.head.appendChild(link);
+        }
+        await loadScriptOnce('./vendor/katex/katex.min.js');
+        await loadScriptOnce('./vendor/katex/auto-render.min.js');
+    })().catch(e => { _katexPromise = null; throw e; });
+    return _katexPromise;
+}
 /* ── Dialog + focus helpers ────────────────────────────────────────────────
    Overlays in this app are divs toggled by display/class. These helpers give
    them real dialog behaviour without changing how they look: remember where
@@ -93,10 +114,15 @@ function focusablesIn(root) {
 function dialogOpen(el) {
     if (!el)
         return;
+    let returnTo = document.activeElement;
+    const existing = _dialogStack.findIndex(d => d.el === el);
+    if (existing !== -1) {
+        returnTo = _dialogStack[existing].returnTo;
+        _dialogStack.splice(existing, 1);
+    }
     if (!el.hasAttribute('tabindex'))
         el.setAttribute('tabindex', '-1');
     el.setAttribute('aria-hidden', 'false');
-    const returnTo = document.activeElement;
     _dialogStack.push({ el, returnTo });
     requestAnimationFrame(() => {
         const first = focusablesIn(el)[0];

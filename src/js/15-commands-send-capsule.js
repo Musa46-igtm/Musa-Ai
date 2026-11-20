@@ -259,15 +259,16 @@ async function doSend() {
             save(d);
             renderHistory();
         }
+        const sentChatId = chatId;
         if (!tempChat && getSetting('autotitle', true))
             genTitle(showVal).then(t => {
                 const d2 = store();
-                const i = d2.chats.findIndex(c => c.id === chatId);
+                const i = d2.chats.findIndex(c => c.id === sentChatId);
                 if (i !== -1) {
                     d2.chats[i].title = t;
                     d2.chats[i].updatedAt = Date.now();
                     save(d2);
-                    const titleEl = document.querySelector(`.sb-item[data-id="${chatId}"] .sb-title`);
+                    const titleEl = document.querySelector(`.sb-item[data-id="${sentChatId}"] .sb-title`);
                     if (titleEl) {
                         let j = 0;
                         const itv = setInterval(() => {

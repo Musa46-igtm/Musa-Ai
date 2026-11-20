@@ -1,8 +1,19 @@
 /* ════════════════════════════════════════
    STORAGE
    ════════════════════════════════════════ */
-function store() { if (!user)
-    return { chats: [] }; return JSON.parse(localStorage.getItem('musa2_' + user) || '{"chats":[]}'); }
+function store() {
+    if (!user)
+        return { chats: [] };
+    try {
+        const raw = localStorage.getItem('musa2_' + user);
+        const data = raw ? JSON.parse(raw) : { chats: [] };
+        return data && typeof data === 'object' && Array.isArray(data.chats) ? data : { chats: [] };
+    }
+    catch {
+        /* Corrupt or unreadable local store must not stop the app from booting. */
+        return { chats: [] };
+    }
+}
 function save(d) {
     if (!user)
         return;
@@ -675,13 +686,14 @@ function tombstoneChat(id) {
    device show up here without a reload. Runs every 15s while signed in.
    Reuses the same non-blocking cloud path; never interrupts the UI.
    ════════════════════════════════════════ */
+const LIVE_SYNC_MS = 10000;
 let _liveSyncTimer = null;
 let _bc = null;
 function startLiveSync() {
     stopLiveSync();
-    // Cross-device: cheap 3s version poll (only pulls the full store when the
-    // cloud version changed) — fast enough to feel "instant" without hammering Puter.
-    _liveSyncTimer = setInterval(pollCloud, 3000);
+    // Cross-device: cheap 10s version poll (only pulls the full store when the
+    // cloud version changed). BroadcastChannel still makes same-browser tabs instant.
+    _liveSyncTimer = setInterval(pollCloud, LIVE_SYNC_MS);
     // Same-browser (two tabs/windows on this machine): truly instant via BroadcastChannel.
     if (typeof BroadcastChannel !== 'undefined') {
         try {
@@ -692,10 +704,10 @@ function startLiveSync() {
                     await pullSettingsUsage();
                 }
                 else if (e.data && e.data.type === 'toast') {
-                    toast(e.data.msg, e.data.type || '');
+                    toast(e.data.msg, e.data.toastType || '');
                 }
                 else if (e.data && e.data.type === 'devlog') {
-                    devLog(e.data.msg, e.data.type || '');
+                    devLog(e.data.msg, e.data.toastType || '');
                 }
             };
         }
@@ -727,19 +739,17 @@ function broadcastChange() {
     }
 }
 function broadcastToast(msg, type = '') {
-    // @ts-ignore legacy object literal intentionally repeats `type`
     if (_bc) {
         try {
-            _bc.postMessage({ type: 'toast', msg, type });
+            _bc.postMessage({ type: 'toast', msg, toastType: type });
         }
         catch { }
     }
 }
 function broadcastDevLog(msg, type = '') {
-    // @ts-ignore legacy object literal intentionally repeats `type`
     if (_bc) {
         try {
-            _bc.postMessage({ type: 'devlog', msg, type });
+            _bc.postMessage({ type: 'devlog', msg, toastType: type });
         }
         catch { }
     }
@@ -761,8 +771,13 @@ function getSetting(base, fallback) {
 }
 function setSetting(base, value) {
     const k = userKey(base);
-    localStorage.setItem(k, JSON.stringify(value));
-    cloudPush(k, value); // mirror to cloud
+    try {
+        localStorage.setItem(k, JSON.stringify(value));
+    }
+    catch {
+        warnQuota(true);
+    }
+    cloudPush(k, value); // mirror to cloud even if local storage is full
 }
 /* Migrate the old global memory / system-prompt keys into the new per-user cloud store */
 function migrateLegacySettings() {

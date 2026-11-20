@@ -288,7 +288,15 @@ function getUsage() {
     const k = usageKey();
     if (!k)
         return { calls: 0, tokens: 0, resetAt: nextMidnight() };
-    const raw = JSON.parse(localStorage.getItem(k) || '{}');
+    let raw;
+    try {
+        raw = JSON.parse(localStorage.getItem(k) || '{}');
+    }
+    catch {
+        raw = {};
+    }
+    if (!raw || typeof raw !== 'object')
+        raw = {};
     return {
         calls: raw.calls || 0,
         tokens: raw.tokens || 0,
@@ -642,6 +650,27 @@ function loadScriptOnce(src) {
     });
     return _scriptPromises[src];
 }
+/* KaTeX is only needed when a message actually contains maths. Load the CSS
+   and both scripts once on demand; callers keep rendering raw text if it fails. */
+let _katexPromise = null;
+function ensureKaTeX() {
+    if (typeof window.renderMathInElement === 'function')
+        return Promise.resolve();
+    if (_katexPromise)
+        return _katexPromise;
+    _katexPromise = (async () => {
+        if (!document.querySelector('link[data-musa-katex]')) {
+            const link = document.createElement('link');
+            link.rel = 'stylesheet';
+            link.href = './vendor/katex/katex.min.css';
+            link.dataset.musaKatex = '1';
+            document.head.appendChild(link);
+        }
+        await loadScriptOnce('./vendor/katex/katex.min.js');
+        await loadScriptOnce('./vendor/katex/auto-render.min.js');
+    })().catch(e => { _katexPromise = null; throw e; });
+    return _katexPromise;
+}
 /* ── Dialog + focus helpers ────────────────────────────────────────────────
    Overlays in this app are divs toggled by display/class. These helpers give
    them real dialog behaviour without changing how they look: remember where
@@ -658,10 +687,15 @@ function focusablesIn(root) {
 function dialogOpen(el) {
     if (!el)
         return;
+    let returnTo = document.activeElement;
+    const existing = _dialogStack.findIndex(d => d.el === el);
+    if (existing !== -1) {
+        returnTo = _dialogStack[existing].returnTo;
+        _dialogStack.splice(existing, 1);
+    }
     if (!el.hasAttribute('tabindex'))
         el.setAttribute('tabindex', '-1');
     el.setAttribute('aria-hidden', 'false');
-    const returnTo = document.activeElement;
     _dialogStack.push({ el, returnTo });
     requestAnimationFrame(() => {
         const first = focusablesIn(el)[0];
@@ -1460,8 +1494,19 @@ $('backToNormBtn').onclick = () => setMode('norm');
 /* ════════════════════════════════════════
    STORAGE
    ════════════════════════════════════════ */
-function store() { if (!user)
-    return { chats: [] }; return JSON.parse(localStorage.getItem('musa2_' + user) || '{"chats":[]}'); }
+function store() {
+    if (!user)
+        return { chats: [] };
+    try {
+        const raw = localStorage.getItem('musa2_' + user);
+        const data = raw ? JSON.parse(raw) : { chats: [] };
+        return data && typeof data === 'object' && Array.isArray(data.chats) ? data : { chats: [] };
+    }
+    catch {
+        /* Corrupt or unreadable local store must not stop the app from booting. */
+        return { chats: [] };
+    }
+}
 function save(d) {
     if (!user)
         return;
@@ -2134,13 +2179,14 @@ function tombstoneChat(id) {
    device show up here without a reload. Runs every 15s while signed in.
    Reuses the same non-blocking cloud path; never interrupts the UI.
    ════════════════════════════════════════ */
+const LIVE_SYNC_MS = 10000;
 let _liveSyncTimer = null;
 let _bc = null;
 function startLiveSync() {
     stopLiveSync();
-    // Cross-device: cheap 3s version poll (only pulls the full store when the
-    // cloud version changed) — fast enough to feel "instant" without hammering Puter.
-    _liveSyncTimer = setInterval(pollCloud, 3000);
+    // Cross-device: cheap 10s version poll (only pulls the full store when the
+    // cloud version changed). BroadcastChannel still makes same-browser tabs instant.
+    _liveSyncTimer = setInterval(pollCloud, LIVE_SYNC_MS);
     // Same-browser (two tabs/windows on this machine): truly instant via BroadcastChannel.
     if (typeof BroadcastChannel !== 'undefined') {
         try {
@@ -2151,10 +2197,10 @@ function startLiveSync() {
                     await pullSettingsUsage();
                 }
                 else if (e.data && e.data.type === 'toast') {
-                    toast(e.data.msg, e.data.type || '');
+                    toast(e.data.msg, e.data.toastType || '');
                 }
                 else if (e.data && e.data.type === 'devlog') {
-                    devLog(e.data.msg, e.data.type || '');
+                    devLog(e.data.msg, e.data.toastType || '');
                 }
             };
         }
@@ -2186,19 +2232,17 @@ function broadcastChange() {
     }
 }
 function broadcastToast(msg, type = '') {
-    // @ts-ignore legacy object literal intentionally repeats `type`
     if (_bc) {
         try {
-            _bc.postMessage({ type: 'toast', msg, type });
+            _bc.postMessage({ type: 'toast', msg, toastType: type });
         }
         catch { }
     }
 }
 function broadcastDevLog(msg, type = '') {
-    // @ts-ignore legacy object literal intentionally repeats `type`
     if (_bc) {
         try {
-            _bc.postMessage({ type: 'devlog', msg, type });
+            _bc.postMessage({ type: 'devlog', msg, toastType: type });
         }
         catch { }
     }
@@ -2220,8 +2264,13 @@ function getSetting(base, fallback) {
 }
 function setSetting(base, value) {
     const k = userKey(base);
-    localStorage.setItem(k, JSON.stringify(value));
-    cloudPush(k, value); // mirror to cloud
+    try {
+        localStorage.setItem(k, JSON.stringify(value));
+    }
+    catch {
+        warnQuota(true);
+    }
+    cloudPush(k, value); // mirror to cloud even if local storage is full
 }
 /* Migrate the old global memory / system-prompt keys into the new per-user cloud store */
 function migrateLegacySettings() {
@@ -5780,6 +5829,10 @@ function updatePinnedBar() {
     if (!bar)
         return;
     const pins = chatMsgs.filter(m => m && m.pinned);
+    const sig = String(pins.length);
+    if (bar.dataset.pinnedSig === sig)
+        return;
+    bar.dataset.pinnedSig = sig;
     if (!pins.length) {
         bar.classList.remove('on');
         bar.innerHTML = '';
@@ -7386,21 +7439,33 @@ $('sbInstallBtn').onclick = async () => {
    CODE BLOCKS
    ════════════════════════════════════════ */
 function typesetMath(container) {
-    if (!container || typeof window.renderMathInElement !== 'function')
+    if (!container)
         return;
-    try {
-        renderMathInElement(container, {
-            delimiters: [
-                { left: '$$', right: '$$', display: true },
-                { left: '\\[', right: '\\]', display: true },
-                { left: '$', right: '$', display: false },
-                { left: '\\(', right: '\\)', display: false },
-            ],
-            ignoredTags: ['script', 'noscript', 'style', 'textarea', 'pre', 'code', 'option'],
-            throwOnError: false,
-        });
+    /* Avoid loading KaTeX for messages with no maths at all. */
+    if (!/\$|\\\(|\\\[/.test(container.textContent || ''))
+        return;
+    const run = () => {
+        if (typeof window.renderMathInElement !== 'function')
+            return;
+        try {
+            renderMathInElement(container, {
+                delimiters: [
+                    { left: '$$', right: '$$', display: true },
+                    { left: '\\[', right: '\\]', display: true },
+                    { left: '$', right: '$', display: false },
+                    { left: '\\(', right: '\\)', display: false },
+                ],
+                ignoredTags: ['script', 'noscript', 'style', 'textarea', 'pre', 'code', 'option'],
+                throwOnError: false,
+            });
+        }
+        catch { /* leave raw text if KaTeX fails */ }
+    };
+    if (typeof window.renderMathInElement === 'function') {
+        run();
+        return;
     }
-    catch { /* leave raw text if KaTeX fails */ }
+    ensureKaTeX().then(run).catch(() => { });
 }
 function applyCode(container) {
     container.querySelectorAll('pre').forEach(pre => {
@@ -7659,7 +7724,7 @@ function renderFollowups({ kind = 'chat', label = null, suggestions, lastAi }) {
     <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
       <circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/>
     </svg>
-    ${label || 'Followups'}
+    ${esc(label || 'Followups')}
     <svg class="fups-chevron" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
       <polyline points="6 9 12 15 18 9"/>
     </svg>`;
@@ -7676,7 +7741,7 @@ function renderFollowups({ kind = 'chat', label = null, suggestions, lastAi }) {
         chip.className = 'fup-chip';
         chip.setAttribute('role', 'option');
         chip.setAttribute('data-kind', kind);
-        chip.innerHTML = `<span class="fup-chip-text">${s}</span>
+        chip.innerHTML = `<span class="fup-chip-text">${esc(s)}</span>
       <svg class="fup-chip-arrow" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
         <line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/>
       </svg>`;
@@ -8626,15 +8691,16 @@ async function doSend() {
             save(d);
             renderHistory();
         }
+        const sentChatId = chatId;
         if (!tempChat && getSetting('autotitle', true))
             genTitle(showVal).then(t => {
                 const d2 = store();
-                const i = d2.chats.findIndex(c => c.id === chatId);
+                const i = d2.chats.findIndex(c => c.id === sentChatId);
                 if (i !== -1) {
                     d2.chats[i].title = t;
                     d2.chats[i].updatedAt = Date.now();
                     save(d2);
-                    const titleEl = document.querySelector(`.sb-item[data-id="${chatId}"] .sb-title`);
+                    const titleEl = document.querySelector(`.sb-item[data-id="${sentChatId}"] .sb-title`);
                     if (titleEl) {
                         let j = 0;
                         const itv = setInterval(() => {

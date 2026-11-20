@@ -25,24 +25,21 @@
 <link rel="stylesheet" href="./vendor/highlight/github-dark.min.css">
 <script src="./vendor/highlight/highlight.min.js"></script>
 <script src="./vendor/dompurify/purify.min.js"></script>
-<!-- Mermaid (~3.5 MB) and PDF.js (~1.4 MB) are lazy-loaded on first use by
-     loadScriptOnce() in src/js/02-utils-devlog.js, so they don't delay the
-     first paint. The service worker caches them after that first use. -->
-<link rel="stylesheet" href="./vendor/katex/katex.min.css">
-<script src="./vendor/katex/katex.min.js"></script>
-<script src="./vendor/katex/auto-render.min.js"></script>
+<!-- Mermaid (~3.5 MB), PDF.js (~1.4 MB) and KaTeX (~300 KB) are lazy-loaded on
+     first use by the app, so they don't delay the first paint. The service
+     worker caches them after that first use. -->
 <link rel="stylesheet" href="./vendor/fonts/fonts.css">
 <!-- The blocks below are generated from src/ by tools/build.sh: one tag per
      source fragment, in load order, each with a content-hash ?v= so browsers
      never keep a stale copy. Add files to src/, run the build, commit. -->
 <!-- build:css -->
-  <link rel="stylesheet" href="./src/css/00-base.css?v=81683bb7">
+  <link rel="stylesheet" href="./src/css/00-base.css?v=8a86f66f">
   <link rel="stylesheet" href="./src/css/01-auth.css?v=9d09f131">
-  <link rel="stylesheet" href="./src/css/02-layout-sidebar.css?v=bf967305">
-  <link rel="stylesheet" href="./src/css/03-header.css?v=37116206">
+  <link rel="stylesheet" href="./src/css/02-layout-sidebar.css?v=ef7fe25f">
+  <link rel="stylesheet" href="./src/css/03-header.css?v=c1a35afa">
   <link rel="stylesheet" href="./src/css/04-chat-input.css?v=b1b6c22c">
   <link rel="stylesheet" href="./src/css/05-chat-extras.css?v=545b6c0f">
-  <link rel="stylesheet" href="./src/css/06-interactions.css?v=19b1a6b2">
+  <link rel="stylesheet" href="./src/css/06-interactions.css?v=d660e20b">
   <link rel="stylesheet" href="./src/css/07-images.css?v=6d3a389f">
   <link rel="stylesheet" href="./src/css/08-panels.css?v=d2ad00f0">
   <link rel="stylesheet" href="./src/css/09-mobile-toasts.css?v=58d65e67">
@@ -52,7 +49,7 @@
   <link rel="stylesheet" href="./src/css/13-extras.css?v=c04a9588">
   <link rel="stylesheet" href="./src/css/14-mobile-overrides.css?v=d29d0f7b">
   <link rel="stylesheet" href="./src/css/15-motion.css?v=495d40f1">
-  <link rel="stylesheet" href="./src/css/16-features.css?v=32598b41">
+  <link rel="stylesheet" href="./src/css/16-features.css?v=b3504a1f">
 <!-- /build:css -->
 </head>
 <!-- on-welcome: hides the main chat composer while the welcome screen is up
@@ -60,7 +57,26 @@
      composer below it stays clickable). JS toggles it in showWelcome/showChat. -->
 <body data-theme="dark" class="on-welcome">
 <script>/* Apply saved theme instantly — prevents flash of wrong theme */
-(function(){var t=localStorage.getItem('musa_theme')||'dark';document.body.setAttribute('data-theme',t);})();
+(function(){
+  var t='dark', found=false, newest=-1;
+  try {
+    for (var i=0;i<localStorage.length;i++) {
+      var k=localStorage.key(i)||'';
+      if (k.indexOf('musa_theme_')!==0) continue;
+      var v; try { v=JSON.parse(localStorage.getItem(k)||'{}'); } catch(e){ v=null; }
+      var ts=(v && typeof v.ts==='number')?v.ts:0;
+      if (v && v.v && ts>=newest) { newest=ts; t=v.v; found=true; }
+    }
+    if (!found) t=localStorage.getItem('musa_theme')||'dark';
+  } catch(e) {
+    try { t=localStorage.getItem('musa_theme')||'dark'; } catch(_){}
+  }
+  if (t==='system') {
+    try { t=window.matchMedia('(prefers-color-scheme: light)').matches?'light':'dark'; }
+    catch(e){ t='dark'; }
+  }
+  document.body.setAttribute('data-theme',(t==='light'||t==='dark')?t:'dark');
+})();
 </script>
 
 <!-- AUTH SCREEN -->
@@ -684,7 +700,7 @@
 </div>
 
 <!-- build:js -->
-  <script src="./src/js/app.bundle.js?v=a3883148"></script>
+  <script src="./src/js/app.bundle.js?v=66537c70"></script>
 <!-- /build:js -->
 
 <script>

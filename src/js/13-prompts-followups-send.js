@@ -66,7 +66,7 @@ function renderFollowups({ kind = 'chat', label = null, suggestions, lastAi }) {
     <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
       <circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/>
     </svg>
-    ${label || 'Followups'}
+    ${esc(label || 'Followups')}
     <svg class="fups-chevron" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
       <polyline points="6 9 12 15 18 9"/>
     </svg>`;
@@ -83,7 +83,7 @@ function renderFollowups({ kind = 'chat', label = null, suggestions, lastAi }) {
         chip.className = 'fup-chip';
         chip.setAttribute('role', 'option');
         chip.setAttribute('data-kind', kind);
-        chip.innerHTML = `<span class="fup-chip-text">${s}</span>
+        chip.innerHTML = `<span class="fup-chip-text">${esc(s)}</span>
       <svg class="fup-chip-arrow" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
         <line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/>
       </svg>`;

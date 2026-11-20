@@ -73,7 +73,7 @@
   position:absolute; left:10px; top:50%; transform:translateY(-50%);
   color:var(--text-3); pointer-events:none; transition:color var(--dur-fast);
 }
-.sb-search input:focus + .sb-search-icon { color:var(--accent); }
+.sb-search:focus-within .sb-search-icon { color:var(--accent); }
 
 .sb-section { padding:8px 12px 6px; font-size:11.5px; color:var(--text-2); font-weight:600; letter-spacing:.08em; text-transform:uppercase; }
 .sb-list { flex:1; overflow-y:auto; padding:0 8px 8px; min-height:0; scroll-behavior:auto; }
@@ -109,7 +109,7 @@
   padding:3px 5px; border-radius:6px; cursor:pointer; opacity:0;
   transition:opacity var(--dur-fast), background var(--dur-fast), transform var(--dur-instant); display:flex; align-items:center;
 }
-.sb-item:hover .sb-dots, .sb-item.active .sb-dots { opacity:1; }
+.sb-item:hover .sb-dots, .sb-item.active .sb-dots, .sb-item:focus-within .sb-dots { opacity:1; }
 .sb-dots:hover { background:var(--bg-hover-strong); color:var(--text-0); transform:scale(1.1); }
 .sb-dots:active { transform:scale(0.9); }
 .sb-rename-input {

@@ -4,7 +4,7 @@
    and font is same-origin (./vendor). Text, markdown, code and maths work
    offline from a fresh install; Mermaid and PDF.js are cached the first time
    they are used. */
-const CACHE = 'musa-ai-756d99f19c';
+const CACHE = 'musa-ai-0ad8171a58';
 const SHELL = [
   './',
   './index.html',
@@ -15,13 +15,13 @@ const SHELL = [
   './apple-touch-icon.png',
   /* Source fragments, regenerated in load order by tools/build.sh. */
   /* build:src */
-  './src/css/00-base.css?v=81683bb7',
+  './src/css/00-base.css?v=8a86f66f',
   './src/css/01-auth.css?v=9d09f131',
-  './src/css/02-layout-sidebar.css?v=bf967305',
-  './src/css/03-header.css?v=37116206',
+  './src/css/02-layout-sidebar.css?v=ef7fe25f',
+  './src/css/03-header.css?v=c1a35afa',
   './src/css/04-chat-input.css?v=b1b6c22c',
   './src/css/05-chat-extras.css?v=545b6c0f',
-  './src/css/06-interactions.css?v=19b1a6b2',
+  './src/css/06-interactions.css?v=d660e20b',
   './src/css/07-images.css?v=6d3a389f',
   './src/css/08-panels.css?v=d2ad00f0',
   './src/css/09-mobile-toasts.css?v=58d65e67',
@@ -31,8 +31,8 @@ const SHELL = [
   './src/css/13-extras.css?v=c04a9588',
   './src/css/14-mobile-overrides.css?v=d29d0f7b',
   './src/css/15-motion.css?v=495d40f1',
-  './src/css/16-features.css?v=32598b41',
-  './src/js/app.bundle.js?v=a3883148',
+  './src/css/16-features.css?v=b3504a1f',
+  './src/js/app.bundle.js?v=66537c70',
   /* /build:src */
   /* Vendored rendering libraries — pinned in-repo, so precaching them is
      safe and keeps the text/code/maths experience complete offline. */
@@ -40,13 +40,9 @@ const SHELL = [
   './vendor/highlight/github-dark.min.css',
   './vendor/highlight/highlight.min.js',
   './vendor/dompurify/purify.min.js',
-  './vendor/katex/katex.min.css',
-  './vendor/katex/katex.min.js',
-  './vendor/katex/auto-render.min.js',
   './vendor/fonts/fonts.css',
-  /* Mermaid (~3.5 MB) and PDF.js (~1.4 MB) are intentionally NOT precached:
-     they are lazy-loaded on first use and cached by the runtime asset handler
-     below. That keeps the first load and install small. */
+  /* Mermaid, PDF.js and KaTeX are intentionally NOT precached: they are
+     lazy-loaded on first use and cached by the runtime handler below. */
   /* Font files are referenced by fonts.css and cached on first use (keeps
      install small). */
 ];

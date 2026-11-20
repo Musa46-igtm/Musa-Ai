@@ -199,6 +199,10 @@ function updatePinnedBar() {
     if (!bar)
         return;
     const pins = chatMsgs.filter(m => m && m.pinned);
+    const sig = String(pins.length);
+    if (bar.dataset.pinnedSig === sig)
+        return;
+    bar.dataset.pinnedSig = sig;
     if (!pins.length) {
         bar.classList.remove('on');
         bar.innerHTML = '';

@@ -173,6 +173,9 @@ function updatePinnedBar() {
   const bar = $('pinnedBar');
   if (!bar) return;
   const pins = chatMsgs.filter(m => m && m.pinned);
+  const sig = String(pins.length);
+  if (bar.dataset.pinnedSig === sig) return;
+  bar.dataset.pinnedSig = sig;
   if (!pins.length) { bar.classList.remove('on'); bar.innerHTML = ''; return; }
   bar.classList.add('on');
   bar.innerHTML = `<span class="branch-label">${ICON_PIN} Pinned</span>`;

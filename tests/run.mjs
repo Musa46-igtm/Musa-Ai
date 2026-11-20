@@ -100,7 +100,8 @@ test('Vite config injects the ESM entry and strips the classic bundle', () => {
   const config = read('../vite.config.ts');
   assert.match(config, /src="\/src\/main\.ts"/, 'TS entry is not injected into the Vite build');
   assert.ok(config.includes('src\\/js\\/'), 'Vite build would execute classic src/js scripts twice');
-  assert.match(config, /'src\/js'/, 'classic fragments would be missing from dist');
+  assert.doesNotMatch(config, /'src\/js'/, 'unused classic fragments should not ship in dist');
+  assert.ok(config.includes("'**/src/js/**'"), 'classic JS must be ignored by the Vite precache');
   assert.match(config, /'vendor'/, 'vendored libraries would be missing from dist');
 
   const main = read('../src/main.ts');

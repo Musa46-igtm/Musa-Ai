@@ -59,6 +59,16 @@ body[data-theme="light"][data-accent="amber"] {
   --accent-glow: rgba(180, 83, 9, 0.3);
 }
 
+/* Sand is the default accent and has no data-accent attribute. Its dark-theme
+   pastel is invisible on the light canvas, so give light mode a readable one. */
+body[data-theme="light"] { --accent-on: oklch(0.99 0 0); }
+body[data-theme="light"]:not([data-accent]) {
+  --accent: #6b6252;
+  --accent-strong: #4b4438;
+  --accent-soft: rgba(107, 98, 82, 0.12);
+  --accent-glow: rgba(107, 98, 82, 0.3);
+}
+
 /* ── Accent swatch row ────────────────────────────────────────── */
 .accent-swatches {
   display: flex;

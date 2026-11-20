@@ -190,4 +190,22 @@ if (!jsdom) {
     assertSafe(out, 'fallback');
     assert.match(fragment(out).querySelector('a').getAttribute('rel') || '', /noopener/);
   });
+
+  test('KaTeX is loaded on demand and only once', async () => {
+    const loads = [];
+    win.renderMathInElement = undefined;
+    win.loadScriptOnce = async src => {
+      loads.push(src);
+      if (src.includes('auto-render')) win.renderMathInElement = () => {};
+    };
+
+    await win.ensureKaTeX();
+    await win.ensureKaTeX();
+
+    assert.deepEqual(loads, [
+      './vendor/katex/katex.min.js',
+      './vendor/katex/auto-render.min.js',
+    ]);
+    assert.ok(win.document.querySelector('link[data-musa-katex]'));
+  });
 }
