@@ -1,0 +1,9054 @@
+/* Musa AI classic bundle — generated from 18 TypeScript ports.
+   Do not edit. Run npm run build:classic. */
+/* ════════════════════════════════════════
+   POLYFILLS
+   ════════════════════════════════════════ */
+if (!Array.prototype.findLastIndex) {
+    Array.prototype.findLastIndex = function (fn) {
+        for (let i = this.length - 1; i >= 0; i--) {
+            if (fn(this[i], i, this))
+                return i;
+        }
+        return -1;
+    };
+}
+if (!CanvasRenderingContext2D.prototype.roundRect) {
+    CanvasRenderingContext2D.prototype.roundRect = function (x, y, w, h, r) {
+        r = Math.min(r, w / 2, h / 2);
+        this.beginPath();
+        this.moveTo(x + r, y);
+        this.lineTo(x + w - r, y);
+        this.arcTo(x + w, y, x + w, y + r, r);
+        this.lineTo(x + w, y + h - r);
+        this.arcTo(x + w, y + h, x + w - r, y + h, r);
+        this.lineTo(x + r, y + h);
+        this.arcTo(x, y + h, x, y + h - r, r);
+        this.lineTo(x, y + r);
+        this.arcTo(x, y, x + r, y, r);
+        this.closePath();
+        return this;
+    };
+}
+/* ════════════════════════════════════════
+   STATE
+   ════════════════════════════════════════ */
+let user = null, chatId = null, chatMsgs = [], busy = false;
+let abortRequested = false, _stopSignal = null;
+let selectedModel = 'gpt-5.4-nano';
+let _modelRetryDepth = 0;
+let currentTone = 'default';
+let chaosMode = false;
+let imageMode = false;
+let ctxTarget = null;
+let attachments = [];
+let currentMode = 'norm';
+let tempChat = false;
+/* True while the active mode was adopted from the open chat. Remote/cloud
+   mode updates must not override it, or opening a Dev chat would snap back
+   to the remembered (norm) mode on the next 3s/15s sync. Cleared by an
+   explicit user switch. */
+let _modeLocked = false;
+let activeFolder = null;
+/* SpeechRecognition polyfill — defined early so welcome screen voice input can use it */
+const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+/* Usage Limit Cache */
+let _limitCache = null, _limitCacheTs = 0, _limitInFlight = false;
+/* Network fetches of the model limits are throttled to this floor no matter
+   how often renderUsageMeter is called. pollCloud() runs every 3s and used to
+   hit Puter's getLimits() on every tick (force bypassed the 30s cache), which
+   was a steady source of lag spikes on slow connections. The DOM countdown is
+   still refreshed on every call — only the network round trip is rate-limited. */
+const LIMIT_NET_MIN_MS = 30000;
+
+/* ════════════════════════════════════════
+   PURE HELPERS  (no DOM, no network)
+   Kept side-effect free so tests/ can load this file on its own and exercise
+   the logic that is easiest to break: escaping, metadata, cloud sizing and
+   the merge/tombstone rules. Everything else in the app can call these —
+   classic-script function declarations are hoisted across the bundle.
+   ════════════════════════════════════════ */
+function esc(s) {
+    return String(s)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+}
+function relativeTime(iso) {
+    const diff = Date.now() - new Date(iso).getTime();
+    const m = Math.floor(diff / 60000);
+    const h = Math.floor(m / 60);
+    const d = Math.floor(h / 24);
+    if (m < 1)
+        return 'Just now';
+    if (m < 60)
+        return `${m}m ago`;
+    if (h < 24)
+        return `${h}h ago`;
+    if (d < 7)
+        return `${d}d ago`;
+    return new Date(iso).toLocaleDateString([], { month: 'short', day: 'numeric' });
+}
+function nextMidnight() { const n = new Date(); n.setUTCHours(24, 0, 0, 0); return n.getTime(); }
+const IDX_VERSION = 2;
+function utf8Len(s) { try {
+    return new TextEncoder().encode(s).length;
+}
+catch {
+    return s.length;
+} }
+function metaOf(c) {
+    if (!c || !c.id)
+        return null;
+    return {
+        id: c.id, title: c.title, ts: c.ts,
+        updatedAt: +c.updatedAt || 0, tone: c.tone, mode: c.mode,
+        folder: c.folder || null, pinned: !!c.pinned,
+        msgCount: (c.msgs || []).length,
+        hasBranches: !!(c.branches && c.branches.length),
+    };
+}
+function sigOf(c) { const m = metaOf(c); return m ? JSON.stringify(m) : ''; }
+function buildIndex(d) {
+    return {
+        v: IDX_VERSION,
+        updatedAt: d.updatedAt || Date.now(),
+        deleted: d.deleted || [],
+        folders: d.folders || [],
+        chats: (d.chats || []).map(metaOf).filter(Boolean),
+    };
+}
+/* A chat body must fit one KV value. If inline images push it over the cap,
+   drop the oldest image payloads from the cloud copy first (text and the newest
+   images stay). Local storage keeps the untouched version. */
+function fitChatForCloud(chat) {
+    if (!chat || !chat.id)
+        return chat;
+    if (utf8Len(JSON.stringify(chat)) <= 380 * 1024)
+        return chat;
+    let copy;
+    try {
+        copy = JSON.parse(JSON.stringify(chat));
+    }
+    catch {
+        return chat;
+    }
+    for (let i = 0; i < copy.msgs.length - 1; i++) {
+        if (utf8Len(JSON.stringify(copy)) <= 380 * 1024)
+            break;
+        const m = copy.msgs[i];
+        if (typeof m.img === 'string' && m.img.startsWith('data:'))
+            m.img = '';
+        if (m.image && typeof m.image.url === 'string' && m.image.url.startsWith('data:'))
+            m.image.url = '';
+    }
+    /* Still too large (an exceptionally long text thread): keep the most recent
+       messages so the chat remains usable elsewhere. */
+    if (utf8Len(JSON.stringify(copy)) > 380 * 1024) {
+        copy.msgs = copy.msgs.slice(-60);
+        copy.truncated = true;
+    }
+    return copy;
+}
+function mergeStore(local, remote) {
+    local = local || { chats: [] };
+    remote = remote || { chats: [] };
+    if (!Array.isArray(local.chats))
+        local.chats = [];
+    if (!Array.isArray(remote.chats))
+        remote.chats = [];
+    // Union the tombstone sets so a delete on EITHER side wins everywhere.
+    const deleted = new Set([...(local.deleted || []), ...(remote.deleted || [])]);
+    const byId = {};
+    local.chats.forEach(c => { if (c && c.id)
+        byId[c.id] = c; });
+    remote.chats.forEach(c => {
+        if (!c || !c.id || deleted.has(c.id))
+            return;
+        const lu = byId[c.id] ? (+byId[c.id].updatedAt || new Date(byId[c.id].ts || 0).getTime()) : -1;
+        const ru = +c.updatedAt || new Date(c.ts || 0).getTime();
+        if (!byId[c.id] || ru > lu) {
+            byId[c.id] = c;
+        }
+    });
+    // @ts-ignore legacy classic-script port
+    const chats = Object.values(byId).filter(c => !deleted.has(c.id));
+    const folders = {};
+    [...(remote.folders || []), ...(local.folders || [])].forEach(f => { if (f && f.id)
+        folders[f.id] = f; });
+    return { chats, deleted: [...deleted], folders: Object.values(folders) };
+}
+function isLegacyStore(remote) {
+    return !!(remote && !remote.v && Array.isArray(remote.chats));
+}
+
+/* ════════════════════════════════════════
+   USAGE TRACKING
+   ════════════════════════════════════════ */
+const USAGE_DAILY_LIMIT = 100; /* soft visual limit — Puter free tier is ~100 GPT-4o calls/day */
+function usageKey() {
+    if (!user)
+        return null;
+    /* UTC date — NOT local. Two devices in different timezones must share the
+       SAME daily key, otherwise each builds musa_usage_v2_<user>_<localdate>
+       and never merges (this was why phone showed 1 msg and laptop 17). */
+    const d = new Date();
+    const dateStr = d.getUTCFullYear() + '-' + (d.getUTCMonth() + 1) + '-' + d.getUTCDate();
+    return 'musa_usage_v2_' + user + '_' + dateStr;
+}
+/* Epoch ms of the next UTC midnight — the authoritative daily reset boundary,
+   shared by every device regardless of local timezone. Stored inside the
+   cloud-synced usage object so all devices show the SAME "Resets in"
+   countdown. (Local midnight would split devices across timezones.) */
+/* One-time migration (guarded PER USER) from the old LOCAL-date usage keys,
+   plus permanent housekeeping: any stored usage entry from a PAST UTC day is
+   deleted so yesterday's counter can never leak into today's key.
+   (Old behaviour re-merged the MAX of every previous day into today's key on
+   each boot — that's why the counter appeared to never reset: yesterday's 70
+   showed up even after 2 new messages.) */
+function migrateLocalUsage() {
+    if (!user)
+        return;
+    const prefix = 'musa_usage_v2_' + user + '_';
+    const utcKey = usageKey();
+    const today = utcKey.slice(prefix.length);
+    /* Always prune past-day keys for this user (walk backwards because we
+       remove items while iterating localStorage). */
+    let staleRemoved = false;
+    for (let i = localStorage.length - 1; i >= 0; i--) {
+        const k = localStorage.key(i);
+        if (!k || !k.startsWith(prefix) || k === utcKey)
+            continue;
+        if (k.slice(prefix.length) !== today) {
+            localStorage.removeItem(k);
+            staleRemoved = true;
+        }
+    }
+    /* Run the legacy fold only ONCE per user — never again after the first fix. */
+    const flagKey = 'musa_usage_migrated_v2_' + user;
+    if (localStorage.getItem(flagKey))
+        return;
+    localStorage.setItem(flagKey, '1');
+    let best = null;
+    for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (!k || !k.startsWith(prefix) || k === utcKey)
+            continue;
+        if (k.slice(prefix.length) !== today)
+            continue; // never reuse another day
+        try {
+            const rec = JSON.parse(localStorage.getItem(k) || '{}');
+            if (!rec || typeof rec !== 'object')
+                continue;
+            if (!best)
+                best = { calls: 0, tokens: 0, resetAt: 0 };
+            best.calls = Math.max(best.calls, rec.calls || 0);
+            best.tokens = Math.max(best.tokens, rec.tokens || 0);
+            best.resetAt = Math.max(best.resetAt, rec.resetAt || 0);
+        }
+        catch { }
+    }
+    /* Replace today's entry with the SAME-DAY leftover instead of merging on
+       top of the old bug's inflated number. If there's no same-day record,
+       drop today's key entirely so the counter starts fresh — its value was
+       inflated by the old bug. */
+    if (best) {
+        localStorage.setItem(utcKey, JSON.stringify({
+            calls: best.calls,
+            tokens: best.tokens,
+            resetAt: best.resetAt || nextMidnight()
+        }));
+        window.__usageNeedsCloudFix = true;
+    }
+    else if (staleRemoved) {
+        localStorage.removeItem(utcKey);
+        window.__usageNeedsCloudFix = true;
+    }
+}
+/* One-time cloud fix: the bug's inflated number was also mirrored to the
+   cloud for today. Overwrite today's cloud record with the corrected value
+   once (runs only after the local migration above flagged it). */
+async function pushUsageCorrection() {
+    if (!user || !window.__usageNeedsCloudFix)
+        return;
+    window.__usageNeedsCloudFix = false;
+    try {
+        const k = usageKey();
+        if (!k)
+            return;
+        const local = getUsage();
+        const val = { calls: local.calls, tokens: local.tokens, resetAt: local.resetAt || nextMidnight() };
+        await cloudPush(k, val);
+        bumpCloudVersion();
+        renderUsageMeter(true);
+    }
+    catch { /* cloud unavailable — local fix still applies */ }
+}
+function getUsage() {
+    const k = usageKey();
+    if (!k)
+        return { calls: 0, tokens: 0, resetAt: nextMidnight() };
+    const raw = JSON.parse(localStorage.getItem(k) || '{}');
+    return {
+        calls: raw.calls || 0,
+        tokens: raw.tokens || 0,
+        resetAt: (typeof raw.resetAt === 'number' && raw.resetAt > Date.now()) ? raw.resetAt : nextMidnight()
+    };
+}
+function trackUsage(inputChars, outputChars) {
+    const k = usageKey();
+    if (!k)
+        return;
+    const u = getUsage();
+    u.calls += 1;
+    /* rough token estimate: 4 chars ≈ 1 token */
+    u.tokens += Math.round((inputChars + outputChars) / 4);
+    u.resetAt = u.resetAt || nextMidnight(); // lock in this day's reset boundary
+    localStorage.setItem(k, JSON.stringify(u));
+    /* Mirror daily usage to the cloud so it's viewable across devices.
+       Keyed per-day (usageKey already includes the date) so two devices
+       just need to merge their shares when they pull.
+       DO A READ-MERGE-WRITE, not a blind push: Puter KV is last-write-wins,
+       so a plain push from a device with fewer calls would OVERWRITE the
+       cloud with its lower number and the other device's usage would be
+       lost. Merge (max) against whatever the cloud currently holds first. */
+    (async () => {
+        try {
+            const remote = await cloudPull(k);
+            const base = (remote && typeof remote === 'object') ? remote : {};
+            const merged = {
+                calls: Math.max(u.calls, base.calls || 0),
+                tokens: Math.max(u.tokens, base.tokens || 0),
+                resetAt: Math.max(u.resetAt, base.resetAt || 0) || nextMidnight()
+            };
+            cloudPush(k, merged);
+            bumpCloudVersion(); // let other devices pull usage live
+            // adopt the merged value locally too so this device shows the union
+            localStorage.setItem(k, JSON.stringify(merged));
+        }
+        catch {
+            cloudPush(k, u);
+            bumpCloudVersion();
+        }
+        renderUsageMeter();
+    })();
+}
+/* Pull a remote day's usage and merge it with local (max of each field
+   so concurrent device usage is additive without double-counting). */
+async function syncUsageFromCloud() {
+    const k = usageKey();
+    if (!k)
+        return;
+    try {
+        const remote = await cloudPull(k);
+        if (!remote || typeof remote !== 'object')
+            return;
+        const local = getUsage();
+        const merged = {
+            calls: Math.max(local.calls, remote.calls || 0),
+            tokens: Math.max(local.tokens, remote.tokens || 0),
+            // reset boundary = later of the two, so both devices land on the same day
+            resetAt: Math.max(local.resetAt || 0, remote.resetAt || 0) || nextMidnight()
+        };
+        /* Use the larger count — additive-counting across devices isn't
+           perfectly accurate but never loses data and never double counts. */
+        localStorage.setItem(k, JSON.stringify(merged));
+        /* Propagate the authoritative boundary back to the cloud so the OTHER
+           device converges to the SAME reset time. Without this, the device that
+           pushed last keeps its own number and the two stay split (this was the
+           cause of the laptop=9h/phone=1h mismatch across timezones). Only push
+           when we actually have a later boundary than the cloud currently holds. */
+        if (merged.resetAt > (remote.resetAt || 0)) {
+            cloudPush(k, merged);
+            bumpCloudVersion();
+        }
+        renderUsageMeter();
+    }
+    catch { /* cloud unavailable — keep local */ }
+}
+function resetTimeStr() {
+    const u = getUsage();
+    const resetAt = u.resetAt || nextMidnight();
+    const diff = Math.max(0, resetAt - Date.now());
+    const h = Math.floor(diff / 3600000);
+    const m = Math.floor((diff % 3600000) / 60000);
+    if (h === 0)
+        return `Resets in ${m}m`;
+    return `Resets in ${h}h ${m}m`;
+}
+async function renderUsageMeter(force = false) {
+    const u = getUsage();
+    const callsEl = document.getElementById('usageCallsVal');
+    const tokensEl = document.getElementById('usageTokensVal');
+    const barEl = document.getElementById('usageBarFill');
+    const resetEl = document.getElementById('usageResetTime');
+    if (!callsEl)
+        return;
+    // Fetch real limits from Puter
+    let pct = Math.min(100, (u.calls / USAGE_DAILY_LIMIT) * 100);
+    if (user && window.puter) {
+        const now = Date.now();
+        try {
+            /* `force` re-renders from cache immediately, but the network round trip
+               is always rate-limited to LIMIT_NET_MIN_MS and never runs twice at
+               once — see the note where LIMIT_NET_MIN_MS is declared. */
+            const wantNet = !_limitInFlight && (now - _limitCacheTs >= LIMIT_NET_MIN_MS);
+            if (wantNet) {
+                _limitInFlight = true;
+                try {
+                    _limitCache = await puter.ai.getLimits();
+                }
+                catch (e) {
+                    /* Stamp the clock even on failure so a dead endpoint is retried at
+                       the normal 30s cadence instead of on every 3s tick. */
+                    devLog('getLimits failed: ' + (e && e.message || e), 'warn');
+                }
+                finally {
+                    _limitCacheTs = Date.now();
+                    _limitInFlight = false;
+                }
+            }
+            const limits = _limitCache;
+            const modelLimit = limits ? limits[selectedModel] : null;
+            if (modelLimit) {
+                pct = Math.min(100, (1 - (modelLimit.remaining / modelLimit.limit)) * 100);
+                /* If the currently-selected model is out of quota, trigger the fallback
+                   — but never yank the model out from under an in-flight response. */
+                if (modelLimit.remaining === 0 && !busy)
+                    markModelLimited(selectedModel);
+            }
+        }
+        catch (e) { /* fallback to local count */ }
+    }
+    callsEl.textContent = u.calls;
+    tokensEl.textContent = u.tokens >= 1000 ? (u.tokens / 1000).toFixed(1) + 'k' : u.tokens;
+    const callsUnit = document.getElementById('usageCallsUnit');
+    if (callsUnit)
+        callsUnit.textContent = u.calls === 1 ? 'message' : 'messages';
+    const tokensUnit = document.getElementById('usageTokensUnit');
+    if (tokensUnit)
+        tokensUnit.textContent = u.tokens === 1 ? 'token' : 'tokens';
+    barEl.style.width = pct + '%';
+    barEl.className = 'usage-bar-fill' + (pct >= 90 ? ' over' : pct >= 65 ? ' warn' : '');
+    if (resetEl)
+        resetEl.textContent = resetTimeStr();
+}
+/* ── BRANCH STATE ──
+   branches: array of { id, name, forkIndex, msgs }
+   forkIndex = the index into the parent (main) msgs at which this branch diverges.
+   activeBranch = null means we're on main thread. Otherwise = branch id. */
+let branches = []; // all branches for current chat
+let activeBranch = null; // null = main, else branch id
+let branchCounter = 0; // monotonically increasing for naming
+const $ = (id) => document.getElementById(id);
+/* Legacy label map — keeps old persisted chats readable. Live model names
+   come from the Puter catalog (see modelEntry/modelLabel). */
+const MODELS = {
+    'gpt-4o': { label: 'GPT-4o', dot: 'gpt' },
+    'gpt-4o-mini': { label: 'GPT-4o Mini', dot: 'musa' },
+    'gpt-5.4-nano': { label: 'GPT-5.4 Nano', dot: 'gpt' },
+};
+/* Cheap model for background tasks: titles, memory mining, follow-up
+   suggestions. Kept separate from the user's chosen chat model. */
+const UTILITY_MODEL = 'gpt-5.4-nano';
+/* How each working mode presents itself. The storage keys (norm/dev/root)
+   stay stable so existing chats keep their mode; only the language changed. */
+const MODE_META = {
+    norm: { label: 'Everyday', chip: 'EVERYDAY', short: 'Everyday', desc: 'Balanced help for everyday tasks' },
+    dev: { label: 'Developer', chip: 'DEVELOPER', short: 'Developer', desc: 'Code, systems and debugging' },
+    root: { label: 'Deep Research', chip: 'DEEP', short: 'Deep Research', desc: 'Thorough analysis and long-form reasoning' },
+};
+function modeLabel(m) { return (MODE_META[m] || MODE_META.norm).label; }
+function modeChip(m) { return (MODE_META[m] || MODE_META.norm).chip; }
+/* ════════════════════════════════════════
+   MODEL CATALOG
+   The live list comes from puter.ai.listModels(); this curated set is the
+   offline/fallback view and defines the recommended order.
+   ════════════════════════════════════════ */
+const MODEL_FALLBACK = [
+    { id: 'gpt-5.4-nano', name: 'GPT-5.4 Nano', provider: 'openai', context: 128000 },
+    { id: 'gpt-5.5', name: 'GPT-5.5', provider: 'openai', context: 400000 },
+    { id: 'gpt-5.6-luna', name: 'GPT-5.6 Luna', provider: 'openai', context: 400000 },
+    { id: 'claude-sonnet-5', name: 'Claude Sonnet 5', provider: 'claude', context: 200000 },
+    { id: 'claude-opus-4-8', name: 'Claude Opus 4.8', provider: 'claude', context: 200000 },
+    { id: 'gemini-3.5-flash-lite', name: 'Gemini 3.5 Flash Lite', provider: 'gemini', context: 1000000 },
+    { id: 'deepseek-chat', name: 'DeepSeek Chat', provider: 'deepseek', context: 66000 },
+];
+const RECOMMENDED_IDS = ['gpt-5.4-nano', 'gpt-5.5', 'gpt-5.6-luna', 'claude-sonnet-5', 'gemini-3.5-flash-lite', 'claude-opus-4-8'];
+const MODEL_BLURBS = {
+    'gpt-5.4-nano': 'Fast · everyday tasks',
+    'gpt-5.5': 'Smart · best all-round',
+    'gpt-5.6-luna': 'Smart · long context',
+    'claude-sonnet-5': 'Strong writing & code',
+    'claude-opus-4-8': 'Deepest reasoning',
+    'gemini-3.5-flash-lite': 'Fast · huge context',
+    'deepseek-chat': 'Fast · low cost',
+};
+const PROVIDER_LABEL = {
+    openai: 'OpenAI', claude: 'Anthropic', anthropic: 'Anthropic', gemini: 'Google', google: 'Google',
+    deepseek: 'DeepSeek', xai: 'xAI', meta: 'Meta', mistral: 'Mistral', openrouter: 'OpenRouter',
+    infron: 'Infron', reka: 'Reka', alibaba: 'Alibaba', qwen: 'Qwen', perplexity: 'Perplexity',
+};
+/* Every provider gets its own dot colour. Known brands keep the exact colours
+   the stylesheet already uses; anything else gets a hue hashed out of its name
+   (3600 possible tenths-of-a-degree), with a golden-angle nudge to skip any
+   slot a previous provider already claimed — so no two providers in the picker
+   can end up sharing a colour. */
+const PROVIDER_DOT = {
+    gpt: '#19c37d', openai: '#19c37d', musa: 'var(--accent)',
+    claude: '#d97757', anthropic: '#d97757',
+    gemini: '#4285f4', google: '#4285f4', deepseek: '#4d6bfe',
+    meta: '#0866ff', llama: '#0866ff', mistral: '#ff7000', xai: '#c9c9c9',
+    openrouter: '#4d6bfe', infron: '#8b5cf6', reka: '#ec4899', alibaba: '#ff6a00',
+    qwen: '#615ced', perplexity: '#20b8c4', other: 'var(--text-3)',
+};
+let _dotColor = {};
+const _dotUsed = new Set();
+function providerDotColor(provider) {
+    const p = String(provider || 'other').toLowerCase();
+    if (PROVIDER_DOT[p])
+        return PROVIDER_DOT[p];
+    if (_dotColor[p])
+        return _dotColor[p];
+    let h = 2166136261;
+    for (let i = 0; i < p.length; i++) {
+        h ^= p.charCodeAt(i);
+        h = Math.imul(h, 16777619);
+    }
+    /* 3600 possible tenths-of-a-degree; if two names ever land on the same one,
+       step around the wheel in golden-angle jumps until the slot is free. */
+    let hue = ((h >>> 0) % 3600) / 10;
+    for (let n = 0; n < 3600 && _dotUsed.has(hue.toFixed(1)); n++)
+        hue = (hue + 137.5) % 360;
+    const key = hue.toFixed(1);
+    _dotUsed.add(key);
+    return _dotColor[p] = 'hsl(' + key + ', 70%, 58%)';
+}
+let _models = [];
+let _modelsLoadedAt = 0;
+const _limitedModels = new Map(); // model id -> restore epoch ms
+function isModelLimited(id) { return _limitedModels.has(id); }
+const CHIP_DATA = {
+    norm: [
+        { icon: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/></svg>', title: 'Creative Story', sub: 'Write a sci-fi short story about Mars', p: 'Write a compelling 3-paragraph sci-fi story about the first colony on Mars discovering ancient bioluminescent life.' },
+        { icon: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3zm0 0v7"/></svg>', title: 'Recipe Idea', sub: 'Quick dinner with what I have', p: 'Give me 3 creative dinner recipes using only chicken, spinach, and pasta.' },
+        { icon: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>', title: 'Motivation', sub: 'Boost my productivity today', p: 'I feel a bit stuck today. Give me a high-energy, playful motivational pep talk and 3 tiny steps to get started.' },
+        { icon: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M9 1v3M15 1v3M9 20v3M15 20v3M20 9h3M20 15h3M1 9h3M1 15h3"/></svg>', title: 'Learn Something', sub: 'Explain Quantum Physics simply', p: 'Explain Quantum Entanglement using a metaphor about two magical spinning coins.' }
+    ],
+    dev: [
+        { icon: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>', title: 'Security Audit', sub: 'Analyze attack vectors', p: 'Perform a thorough security audit of this web architecture: React, Node.js, PostgreSQL. What attack vectors are most critical?' },
+        { icon: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>', title: 'Creative Coding', sub: 'Interactive Particle System', p: 'Write a complete HTML canvas app with a physics-based particle system that reacts to mouse movement.' },
+        { icon: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>', title: 'System Design', sub: 'Distributed Consensus', p: 'Explain how distributed systems handle consensus with Raft and Paxos, including CAP theorem trade-offs.' },
+        { icon: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>', title: 'Refactor Code', sub: 'Optimize for performance', p: 'Show me advanced patterns for optimizing React re-renders in a large-scale data dashboard.' }
+    ],
+    root: [
+        { icon: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>', title: 'Deep Dive', sub: 'Weigh both sides of an issue', p: 'Give me a structured analysis of the strongest arguments for and against remote work for early-career engineers, including the evidence and the main uncertainties.' },
+        { icon: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>', title: 'Research Brief', sub: 'Map a complex topic', p: 'Build a research brief on the state of solid-state batteries: key approaches, leading players, remaining technical barriers, and what to watch over the next three years.' },
+        { icon: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>', title: 'Strategy Memo', sub: 'Fermi paradox, analysed', p: 'Write a strategy memo comparing the leading proposed solutions to the Fermi Paradox and assess which is most defensible given current evidence.' },
+        { icon: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14.5 17.5 3 6V3h3l11.5 11.5"/><path d="m13 19 9-9"/><path d="M14.5 6.5 18 3l3 3-3 3"/><path d="M3 14l1.5-1.5"/><path d="m14 21-1-1"/></svg>', title: 'Explain Deeply', sub: 'Mechanisms, not metaphors', p: 'Explain how large language models are trained and aligned, focusing on the actual mechanisms and the open questions rather than analogies.' }
+    ]
+};
+const TONES = {
+    'default': { label: 'Default', color: 'var(--tone-default)', prompt: '' },
+    'creative': { label: 'Creative', color: 'var(--tone-creative)', prompt: 'Adopt a highly creative, imaginative, and evocative tone. Use vivid metaphors and rich descriptions.' },
+    'concise': { label: 'Concise', color: 'var(--tone-concise)', prompt: 'Be extremely concise. Provide direct answers with absolutely no filler or preamble.' },
+    'brutal': { label: 'Brutally Honest', color: 'var(--tone-brutal)', prompt: 'Be brutally honest and direct. Focus on objective facts and direct critique without politeness filters.' },
+    'playful': { label: 'Playful', color: 'var(--tone-playful)', prompt: 'Adopt a playful, witty, and humorous tone. Use puns and a lighthearted style.' }
+};
+const CHAOS_PROMPTS = [
+    "Rewrite the following message as a noir detective investigating a case. Keep the core intent but change the style and framing entirely.",
+    "Rewrite the following message as a medieval scholar from the 14th century. Use archaic language and framing.",
+    "Rewrite the following message as an alien anthropologist observing human culture. Use a clinical yet bewildered tone.",
+    "Rewrite the following message as a trickster god who enjoys metaphors and riddles.",
+    "Rewrite the following message as a time traveler from the year 2050 who is nostalgic for primitive 2024 technology."
+];
+
+/* ════════════════════════════════════════
+   UTILITIES
+   ════════════════════════════════════════ */
+/* Legacy allowlist-free cleaner. Kept as an offline/failed-vendor fallback so
+   the app still renders safely if DOMPurify is unavailable. DOMPurify (vendored
+   under ./vendor) is the primary path: it understands mXSS, SVG/MathML
+   namespaces, and URI smuggling that this walker cannot. */
+function sanitizeHtmlFallback(html) {
+    const template = document.createElement('template');
+    template.innerHTML = String(html || '');
+    const blocked = new Set(['SCRIPT', 'STYLE', 'IFRAME', 'OBJECT', 'EMBED', 'FORM', 'INPUT', 'BUTTON']);
+    const walker = document.createTreeWalker(template.content, NodeFilter.SHOW_ELEMENT);
+    const remove = [];
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        if (blocked.has(node.tagName)) {
+            remove.push(node);
+            continue;
+        }
+        for (const attr of [...node.attributes]) {
+            const name = attr.name.toLowerCase();
+            const value = attr.value.trim();
+            if (name.startsWith('on') || name === 'srcdoc') {
+                node.removeAttribute(attr.name);
+            }
+            else if ((name === 'href' || name === 'src' || name === 'xlink:href') && /^(javascript|data:text\/html)/i.test(value)) {
+                node.removeAttribute(attr.name);
+            }
+        }
+        if (node.tagName === 'A')
+            node.setAttribute('rel', 'noopener noreferrer');
+    }
+    remove.forEach(node => node.remove());
+    return template.innerHTML;
+}
+let _purifyHooked = false;
+function sanitizeHtml(html) {
+    const raw = String(html || '');
+    const purifier = window.DOMPurify;
+    if (!purifier || typeof purifier.sanitize !== 'function') {
+        return sanitizeHtmlFallback(raw);
+    }
+    if (!_purifyHooked && typeof purifier.addHook === 'function') {
+        _purifyHooked = true;
+        purifier.addHook('afterSanitizeAttributes', node => {
+            if (node.tagName === 'A')
+                node.setAttribute('rel', 'noopener noreferrer');
+        });
+    }
+    return purifier.sanitize(raw, {
+        FORBID_TAGS: ['script', 'style', 'iframe', 'object', 'embed', 'form', 'input', 'button'],
+        FORBID_ATTR: ['srcdoc'],
+        ALLOW_DATA_ATTR: true,
+    });
+}
+function renderMarkdown(text) {
+    const raw = window.marked ? marked.parse(String(text || '')) : esc(text).replace(/\n/g, '<br>');
+    return sanitizeHtml(raw);
+}
+/* Lazily pull in a same-origin script the first time a feature needs it. The
+   promise is shared so concurrent callers (e.g. several diagrams in one reply)
+   never inject the file twice. Cached by the service worker after first use. */
+const _scriptPromises = Object.create(null);
+function loadScriptOnce(src) {
+    if (_scriptPromises[src])
+        return _scriptPromises[src];
+    _scriptPromises[src] = new Promise((resolve, reject) => {
+        const s = document.createElement('script');
+        s.src = src;
+        s.async = true;
+        s.onload = () => resolve();
+        s.onerror = () => {
+            delete _scriptPromises[src];
+            s.remove();
+            reject(new Error('Could not load ' + src));
+        };
+        document.head.appendChild(s);
+    });
+    return _scriptPromises[src];
+}
+/* ── Dialog + focus helpers ────────────────────────────────────────────────
+   Overlays in this app are divs toggled by display/class. These helpers give
+   them real dialog behaviour without changing how they look: remember where
+   focus came from, move it inside, keep Tab contained, and restore it on
+   close. ARIA attributes live in index.html; this keeps them in sync. */
+const _dialogStack = [];
+const _FOCUSABLE = 'a[href],button:not([disabled]),textarea:not([disabled]),input:not([disabled]):not([type="hidden"]),select:not([disabled]),[tabindex]:not([tabindex="-1"])';
+function focusablesIn(root) {
+    if (!root)
+        return [];
+    return [...root.querySelectorAll(_FOCUSABLE)]
+        .filter(el => el.offsetWidth || el.offsetHeight || el.getClientRects().length);
+}
+function dialogOpen(el) {
+    if (!el)
+        return;
+    if (!el.hasAttribute('tabindex'))
+        el.setAttribute('tabindex', '-1');
+    el.setAttribute('aria-hidden', 'false');
+    const returnTo = document.activeElement;
+    _dialogStack.push({ el, returnTo });
+    requestAnimationFrame(() => {
+        const first = focusablesIn(el)[0];
+        try {
+            (first || el).focus({ preventScroll: true });
+        }
+        catch { }
+    });
+}
+function dialogClose(el) {
+    if (!el)
+        return;
+    const i = _dialogStack.findIndex(d => d.el === el);
+    if (i !== -1) {
+        const { returnTo } = _dialogStack.splice(i, 1)[0];
+        if (returnTo && returnTo !== document.body && typeof returnTo.focus === 'function') {
+            try {
+                returnTo.focus({ preventScroll: true });
+            }
+            catch { }
+        }
+    }
+    el.setAttribute('aria-hidden', 'true');
+}
+/* Motion helpers. The CSS layer handles the animation; these only decide
+   whether it is appropriate to run and keep the View Transitions API behind
+   a graceful fallback for browsers (or users) that don't want it. */
+function prefersReducedMotion() {
+    try {
+        if (document.body.classList.contains('reduce-motion'))
+            return true;
+        return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    }
+    catch {
+        return false;
+    }
+}
+function withViewTransition(apply) {
+    if (prefersReducedMotion() || typeof document.startViewTransition !== 'function') {
+        apply();
+        return null;
+    }
+    try {
+        return document.startViewTransition(apply);
+    }
+    catch {
+        apply();
+        return null;
+    }
+}
+/* Keep Tab inside whichever dialog is on top of the stack. Runs in capture
+   phase so it wins over any handler inside the dialog. */
+document.addEventListener('keydown', e => {
+    if (e.key !== 'Tab' || !_dialogStack.length)
+        return;
+    const top = _dialogStack[_dialogStack.length - 1].el;
+    const items = focusablesIn(top);
+    if (!items.length) {
+        e.preventDefault();
+        try {
+            top.focus({ preventScroll: true });
+        }
+        catch { }
+        return;
+    }
+    const first = items[0], last = items[items.length - 1];
+    const active = document.activeElement;
+    if (e.shiftKey) {
+        if (active === first || !top.contains(active)) {
+            e.preventDefault();
+            last.focus();
+        }
+    }
+    else if (active === last || !top.contains(active)) {
+        e.preventDefault();
+        first.focus();
+    }
+}, true);
+/* Icon-only buttons usually carry a title but no accessible name. Copy the
+   title across when there is no other label, so screen readers announce them. */
+function ensureAccessibleNames(root = document) {
+    (root || document).querySelectorAll('button, a[href], [role="button"]').forEach(el => {
+        if (el.hasAttribute('aria-label') || el.hasAttribute('aria-labelledby'))
+            return;
+        if ((el.textContent || '').trim())
+            return;
+        const label = el.getAttribute('title');
+        if (label)
+            el.setAttribute('aria-label', label);
+    });
+}
+function markToastLive(t, type) {
+    const assertive = type === 'err' || type === 'error' || type === 'red';
+    t.setAttribute('role', assertive ? 'alert' : 'status');
+    t.setAttribute('aria-live', assertive ? 'assertive' : 'polite');
+    t.setAttribute('aria-atomic', 'true');
+}
+function toast(msg, type = '', dur = 3000, _source = 'toast', action = null) {
+    broadcastToast(msg, type); // mirror to same-browser tabs instantly
+    if (action && action.label && action.handler) {
+        document.querySelectorAll('.toast').forEach(t => { t.classList.remove('on'); t.remove(); });
+        const t = document.createElement('div');
+        t.className = 'toast' + (type ? ' ' + type : '');
+        markToastLive(t, type);
+        const label = document.createElement('span');
+        label.textContent = msg;
+        t.appendChild(label);
+        t.style.pointerEvents = 'auto';
+        t.style.cursor = 'pointer';
+        const act = document.createElement('span');
+        act.className = 'toast-action';
+        act.textContent = action.label;
+        act.addEventListener('click', e => { e.stopPropagation(); action.handler(); });
+        t.appendChild(act);
+        t.addEventListener('click', () => { action.handler(); });
+        document.body.appendChild(t);
+        requestAnimationFrame(() => requestAnimationFrame(() => t.classList.add('on')));
+        setTimeout(() => { t.classList.remove('on'); setTimeout(() => t.remove(), 420); }, dur);
+    }
+    else {
+        document.querySelectorAll('.toast').forEach(t => { t.classList.remove('on'); t.remove(); });
+        const t = document.createElement('div');
+        t.className = 'toast' + (type ? ' ' + type : '');
+        markToastLive(t, type);
+        t.textContent = msg;
+        t.style.pointerEvents = 'none';
+        document.body.appendChild(t);
+        requestAnimationFrame(() => requestAnimationFrame(() => t.classList.add('on')));
+        setTimeout(() => { t.classList.remove('on'); setTimeout(() => t.remove(), 420); }, dur);
+    }
+}
+/* ════════════════════════════════════════
+   DEV LOG + NOTIFICATION LOG
+   ════════════════════════════════════════ */
+/* Notifications removed from Musa-Ai per 2026-07-16 whitelist. Dev log stays local-only. */
+function devLog(msg, type = '', _source = 'devlog') {
+    if (currentMode !== 'dev' && currentMode !== 'root')
+        return;
+    broadcastDevLog(msg, type); // mirror to same-browser tabs instantly
+    const entry = { msg, type, ts: Date.now() };
+    const log = getDevLog();
+    log.unshift(entry);
+    if (log.length > 500)
+        log.length = 500;
+    setDevLog(log);
+    const p = $('devLogList');
+    if (!p)
+        return;
+    const line = document.createElement('div');
+    line.className = 'd-line dev-log ' + (type || '');
+    const d = new Date(entry.ts);
+    const time = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    line.innerHTML = `<span class="d-time">${escapeHtml(time)}</span><span class="d-msg">${escapeHtml(msg)}</span>${type ? `<span class="d-type">${escapeHtml(type)}</span>` : ''}`;
+    p.insertBefore(line, p.firstChild);
+    p.scrollTop = 0;
+}
+function getDevLog() { return getSetting('devlog', []); }
+function setDevLog(v) { localStorage.setItem(userKey('devlog'), JSON.stringify(v)); }
+function escapeHtml(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+/* Dev log helpers */
+function renderDevLogFromStore() {
+    const log = getDevLog();
+    const p = $('devLogList');
+    if (!p)
+        return;
+    const q = ($('devSearchInput')?.value || '').trim().toLowerCase();
+    p.innerHTML = '';
+    const filtered = q ? log.filter(e => (e.msg + ' ' + (e.type || '')).toLowerCase().includes(q)) : log;
+    if (!filtered.length) {
+        p.innerHTML = '<div class="dev-log" style="color:var(--text-3)">No entries</div>';
+        return;
+    }
+    const frag = document.createDocumentFragment();
+    filtered.slice(0, 200).forEach(e => {
+        const d = new Date(e.ts);
+        const time = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+        const line = document.createElement('div');
+        line.className = 'd-line dev-log ' + (e.type || '');
+        line.innerHTML = `<span class="d-time">${escapeHtml(time)}</span><span class="d-msg">${escapeHtml(e.msg)}</span>${e.type ? `<span class="d-type">${escapeHtml(e.type)}</span>` : ''}`;
+        frag.appendChild(line);
+    });
+    p.appendChild(frag);
+}
+function exportDevLog() {
+    const log = getDevLog();
+    if (!log.length) {
+        toast('Dev log is empty', 'err');
+        return;
+    }
+    const lines = log.map(e => {
+        const d = new Date(e.ts);
+        const time = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+        return `[${time}] [${(e.type || 'info').toUpperCase()}] ${e.msg}`;
+    }).join('\n');
+    const blob = new Blob([lines], { type: 'text/plain' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'devlog_' + new Date().toISOString().slice(0, 10) + '.txt';
+    a.click();
+    toast('Dev log exported', 'ok');
+}
+function clearDevLog() {
+    setDevLog([]);
+    renderDevLogFromStore();
+    bumpCloudVersion();
+    cloudPush(userKey('devlog'), []);
+    toast('Dev log cleared', 'ok');
+}
+/* MODE SYSTEM */
+/* Apply a mode to the app. `resetChat` clears the open conversation and
+   returns to the welcome screen (used for user-initiated switches);
+   `persist` pushes the choice to local storage + cloud (skip when merely
+   mirroring a change that originated on another device). */
+function applyMode(m, { resetChat = true, persist = true, remember = persist, lock = false } = {}) {
+    if (!['norm', 'dev', 'root'].includes(m))
+        m = 'norm';
+    currentMode = m;
+    _modeLocked = !!lock;
+    if (remember) {
+        try {
+            localStorage.setItem('musa_mode_' + (user || 'anon'), m);
+        }
+        catch { }
+    }
+    if (persist)
+        setSetting('mode', m); // push mode to cloud for cross-device sync
+    updateModeUI(m);
+    if (resetChat) {
+        chatId = null;
+        chatMsgs = [];
+        if ($('chat'))
+            $('chat').innerHTML = '';
+        showWelcome();
+    }
+    return m;
+}
+function setMode(m) {
+    if (currentMode === m) {
+        closeSb();
+        return;
+    }
+    /* Never switch modes mid-generation — the in-flight stream would land in
+       the freshly-cleared conversation. */
+    if (busy) {
+        toast('Wait for the current response to finish, then switch modes.', 'err');
+        closeSb();
+        return;
+    }
+    /* Switching modes starts a fresh chat (matches the original behaviour).
+       The open chat keeps its own mode stamped in storage, so re-opening it
+       later auto-restores that mode — it is never hijacked by the active one. */
+    applyMode(m, { resetChat: true, persist: true });
+    /* One log entry per actual mode switch (kept out of updateModeUI, which
+       runs on boot/sync/chat-open and would spam the log). */
+    if (m === 'dev' || m === 'root')
+        devLog('Entered ' + m.toUpperCase() + ' mode', 'ok');
+    /* Drop any pending attachments so the new mode starts from a clean slate. */
+    attachments = [];
+    if ($('attachPreview')) {
+        $('attachPreview').classList.remove('has');
+        $('attachPreview').innerHTML = '';
+    }
+    if (typeof updateSendBtn === 'function')
+        updateSendBtn();
+    const labels = { norm: 'Everyday mode', dev: 'Developer mode — code and systems', root: 'Deep Research mode — thorough analysis' };
+    toast(labels[m] || modeLabel(m));
+    closeSb();
+}
+
+/* ════════════════════════════════════════
+   TEMPORARY CHAT
+   Conversations in temporary mode are never persisted — no recent entry,
+   no cloud mirror, nothing on disk. Switching it on or off always starts a
+   fresh conversation.
+   ════════════════════════════════════════ */
+function setTempChat(on) {
+    if (busy) {
+        toast('Wait for the current response to finish.', 'err');
+        return;
+    }
+    tempChat = !!on;
+    try {
+        on ? localStorage.setItem('musa_temp_' + (user || 'anon'), '1') : localStorage.removeItem('musa_temp_' + (user || 'anon'));
+    }
+    catch { }
+    /* Leave any open conversation — temporary is always a clean slate. */
+    const wasInChat = !!chatId;
+    _modeLocked = false;
+    chatId = null;
+    chatMsgs = [];
+    activeBranch = null;
+    branches = [];
+    if ($('chat'))
+        $('chat').innerHTML = '';
+    showWelcome();
+    const btn = $('tempChatBtn');
+    if (btn) {
+        btn.classList.toggle('on', on);
+        btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    }
+    const banner = $('tempBanner');
+    if (banner)
+        banner.classList.toggle('on', on);
+    const sw = $('swTemp');
+    if (sw)
+        sw.classList.toggle('on', on);
+    const note = $('tempNote');
+    if (note)
+        note.classList.toggle('on', on);
+    renderHistory();
+    try {
+        syncProfileUI();
+    }
+    catch { }
+    closeSb();
+    if (wasInChat && on)
+        toast('Temporary chat on — nothing from here will be saved');
+    if (wasInChat && !on)
+        toast('Temporary chat finished');
+}
+/* Desktop rail page-switcher (mobile stacks every page, so this is a no-op there). */
+function openSettingsPage(key) {
+    const pnav = $('profNav');
+    if (pnav)
+        pnav.querySelectorAll('.prof-nav-btn').forEach(x => x.classList.toggle('on', x.dataset.page === key));
+    document.querySelectorAll('.prof-page').forEach(p => p.classList.toggle('on', p.id === 'pg-' + key));
+    const m2 = $('profileModal');
+    if (m2)
+        m2.scrollTop = 0;
+}
+/* Accent palettes: one attribute drives the whole app's highlight colour. */
+const ACCENTS = ['sand', 'ocean', 'violet', 'rose', 'emerald', 'amber'];
+function applyAccent(name) {
+    const key = ACCENTS.includes(name) ? name : 'sand';
+    if (key === 'sand')
+        document.body.removeAttribute('data-accent');
+    else
+        document.body.setAttribute('data-accent', key);
+    document.querySelectorAll('.accent-dot').forEach(b => {
+        const on = b.dataset.accent === key;
+        b.classList.toggle('on', on);
+        b.setAttribute('aria-checked', on ? 'true' : 'false');
+    });
+}
+function openProfile() {
+    const m = $('profileModal');
+    if (!m)
+        return;
+    syncProfileUI();
+    refreshStorageUsage();
+    m.classList.add('on');
+    m.scrollTop = 0;
+    try {
+        document.body.style.overflow = 'hidden';
+    }
+    catch { }
+    dialogOpen(m);
+}
+function closeProfile() {
+    const m = $('profileModal');
+    if (m && m.classList.contains('on'))
+        dialogClose(m);
+    if (m)
+        m.classList.remove('on');
+    try {
+        document.body.style.overflow = '';
+    }
+    catch { }
+}
+function syncProfileUI() {
+    const nm = $('profName'), ac = $('profAcct'), av = $('profAvatar');
+    const uname = $('sbUname');
+    const display = (uname && uname.textContent && uname.textContent !== 'Loading…') ? uname.textContent : (user || 'Guest');
+    if (nm)
+        nm.textContent = display;
+    if (ac)
+        ac.textContent = user || 'Signed out';
+    if (av)
+        av.textContent = (display.trim()[0] || 'U').toUpperCase();
+    ringSeg('profMode', 'seg-btn', data => data.dataset.mode, currentMode);
+    ringSeg('profDensity', 'seg-btn', data => data.dataset.density, getSetting('density', 'comfortable'));
+    applyAccent(getSetting('accent', 'sand'));
+    ringSw('swMotion', !!getSetting('reducemotion', false));
+    ringSw('swDraftWarn', !!getSetting('draftwarn', true));
+    ringSw('swAutospeak', !!getSetting('autospeak', false));
+    fillVoiceSelect();
+    fillTtsVoiceSelect();
+    syncVoiceEngineUI();
+    const rate = $('voiceRate'), rateVal = $('voiceRateVal');
+    const rv = parseFloat(getSetting('voiceRate', 1)) || 1;
+    if (rate && document.activeElement !== rate)
+        rate.value = rv;
+    if (rateVal)
+        rateVal.textContent = rv.toFixed(1) + '×';
+    const nick = $('profNick');
+    if (nick && document.activeElement !== nick)
+        nick.value = getSetting('nickname', '') || '';
+    const sp = $('sysPromptArea');
+    if (sp && document.activeElement !== sp)
+        sp.value = getSysPrompt() || '';
+    const mn = $('memNotesArea');
+    if (mn && document.activeElement !== mn)
+        mn.value = getMemory() || '';
+    renderLearnedMemList();
+    const fv = $('profFontVal');
+    if (fv)
+        fv.textContent = (typeof _fontSize === 'number' ? _fontSize : parseInt(localStorage.getItem('musa_fontsize') || '15')) + 'px';
+    ringSw('swFollowups', !!getSetting('followups', true));
+    ringSw('swMemory', !!getSetting('memlearning', true));
+    ringSw('swAutotitle', !!getSetting('autotitle', true));
+}
+/* Highlight the currently-active choice inside a segmented control. */
+function ringSeg(containerId, btnClass, getVal, activeVal) {
+    const box = $(containerId);
+    if (!box)
+        return;
+    Array.from(box.querySelectorAll('.' + btnClass)).forEach(b => {
+        // @ts-ignore legacy classic-script port
+        b.classList.toggle('on', getVal(b) === activeVal);
+    });
+}
+function ringSw(id, on) {
+    const s = $(id);
+    if (s)
+        s.classList.toggle('on', !!on);
+}
+function initProfileModal() {
+    const m = $('profileModal');
+    if (!m)
+        return;
+    $('profClose').onclick = closeProfile;
+    document.addEventListener('keydown', e => {
+        if (e.key !== 'Escape' || !m.classList.contains('on'))
+            return;
+        /* Yield to overlays stacked above Settings. */
+        const ob = $('onboardOverlay');
+        if (ob && ob.classList.contains('on'))
+            return;
+        const mo = $('modalOverlay');
+        if (mo && mo.style.display !== 'none' && mo.style.display !== '')
+            return;
+        closeProfile();
+    });
+    $('profThemeBtn').onclick = () => { toggleTheme(); syncProfileUI(); };
+    $('profFontRow').onclick = () => { closeProfile(); openFontModal(); };
+    $('profTourRow').onclick = () => { closeProfile(); setTimeout(openOnboarding, 120); };
+    /* Settings nav rail — General / Personalization / Data controls / Account */
+    const pnav = $('profNav');
+    if (pnav)
+        pnav.addEventListener('click', e => {
+            const b = e.target.closest('.prof-nav-btn');
+            if (!b)
+                return;
+            openSettingsPage(b.dataset.page);
+        });
+    /* Personalization — nickname */
+    $('profNick').onchange = e => {
+        const v = (e.target.value || '').trim().slice(0, 40);
+        setSetting('nickname', v);
+        e.target.value = v;
+        toast(v ? 'Musa will call you ' + v : 'Nickname cleared');
+    };
+    /* Personalization — custom instructions */
+    $('sysSaveBtn').onclick = () => {
+        setSysPrompt((($('sysPromptArea') || {}).value || '').trim().slice(0, 2000));
+        toast('Instructions saved — they apply to new replies', 'ok');
+    };
+    /* Personalization — manual memory */
+    $('memNotesSave').onclick = () => {
+        setMemory((($('memNotesArea') || {}).value || '').trim().slice(0, 2000));
+        toast('Memories saved', 'ok');
+    };
+    /* Personalization — mine past chats / forget everything learned. */
+    $('memLearnBtn').onclick = async (e) => {
+        const b = e.target.closest('button') || $('memLearnBtn');
+        b.disabled = true;
+        const orig = b.textContent;
+        b.textContent = 'Learning…';
+        try {
+            await learnFromPastChats((done, total) => {
+                b.textContent = done < total ? `Learning… ${done}/${total}` : 'Finishing…';
+            });
+        }
+        catch (err) {
+            toast('Learning failed: ' + ((err && err.message) || err), 'err');
+        }
+        b.disabled = false;
+        b.textContent = orig;
+        renderLearnedMemList();
+    };
+    $('memForgetAllBtn').onclick = () => {
+        if (!getAutoMem().items.length) {
+            toast('Nothing learned yet');
+            return;
+        }
+        if (!confirm('Forget everything Musa learned from your chats?'))
+            return;
+        forgetAllAutoMemories();
+        renderLearnedMemList();
+    };
+    /* Data controls — delete all chats (tombstoned so every device drops them) */
+    $('dcDeleteAll').onclick = () => {
+        const d = store();
+        if (!d.chats.length) {
+            toast('No chats to delete');
+            return;
+        }
+        if (!confirm(`Delete all ${d.chats.length} conversations? This cannot be undone.`))
+            return;
+        if (!confirm('Last chance — permanently erase every chat on all devices?'))
+            return;
+        d.chats.map(c => c.id).forEach(tombstoneChat);
+        _modeLocked = false;
+        chatId = null;
+        chatMsgs = [];
+        const cb = $('chat');
+        if (cb)
+            cb.innerHTML = '';
+        showWelcome();
+        renderHistory();
+        toast('All chats deleted', 'ok');
+    };
+    /* Model — one picker, opened from here or the header */
+    $('profModelOpen').onclick = () => {
+        closeProfile();
+        setTimeout(openModelDrop, 160);
+    };
+    /* Mode */
+    $('profMode').addEventListener('click', e => {
+        const b = e.target.closest('.seg-btn');
+        if (!b)
+            return;
+        setMode(b.dataset.mode);
+        syncProfileUI();
+    });
+    /* NOTE: tone lives in the composer menu, theme on the header button,
+       temp chat on its header button — none of them need a settings row. */
+    /* Switches */
+    $('swFollowups').onclick = () => {
+        const v = !getSetting('followups', true);
+        setSetting('followups', v);
+        ringSw('swFollowups', v);
+        toast(v ? 'Follow-up suggestions on' : 'Follow-up suggestions off');
+    };
+    $('swAutotitle').onclick = () => {
+        const v = !getSetting('autotitle', true);
+        setSetting('autotitle', v);
+        ringSw('swAutotitle', v);
+        toast(v ? 'Auto-titling on' : 'Auto-titling off');
+    };
+    $('swMemory').onclick = () => {
+        const v = !getSetting('memlearning', true);
+        setSetting('memlearning', v);
+        ringSw('swMemory', v);
+        toast(v ? 'Background memory on' : 'Background memory off');
+        if (!v) {
+            try {
+                window.clearPendingLearnFns && clearPendingLearnFns();
+            }
+            catch { }
+        }
+    };
+    /* Density */
+    $('profDensity').addEventListener('click', e => {
+        const b = e.target.closest('.seg-btn');
+        if (!b)
+            return;
+        const want = b.dataset.density;
+        if (!want)
+            return;
+        setSetting('density', want);
+        document.body.classList.toggle('compact', want === 'compact');
+        ringSeg('profDensity', 'seg-btn', data => data.dataset.density, want);
+        toast(want === 'compact' ? 'Compact density' : 'Comfortable density');
+    });
+    /* Accent palette */
+    const accentBox = $('accentSwatches');
+    if (accentBox)
+        accentBox.addEventListener('click', e => {
+            const b = e.target.closest('.accent-dot');
+            if (!b)
+                return;
+            const name = b.dataset.accent;
+            applyAccent(name);
+            setSetting('accent', name);
+            toast('Accent updated', 'ok');
+        });
+    /* Reduce motion */
+    $('swMotion').onclick = () => {
+        const v = !getSetting('reducemotion', false);
+        setSetting('reducemotion', v);
+        document.body.classList.toggle('reduce-motion', v);
+        ringSw('swMotion', v);
+        toast(v ? 'Motion reduced' : 'Full motion');
+    };
+    /* Draft guard */
+    $('swDraftWarn').onclick = () => {
+        const v = !getSetting('draftwarn', true);
+        setSetting('draftwarn', v);
+        ringSw('swDraftWarn', v);
+        toast(v ? 'Unsent-draft warning on' : 'Unsent-draft warning off');
+    };
+    /* Voice */
+    $('swAutospeak').onclick = () => {
+        const v = !getSetting('autospeak', false);
+        setSetting('autospeak', v);
+        ringSw('swAutospeak', v);
+        toast(v ? 'Replies will be read aloud' : 'Read-aloud off');
+    };
+    $('voiceSelect').onchange = e => {
+        setSetting('voiceURI', e.target.value || '');
+        toast('Device voice updated', 'ok');
+    };
+    $('ttsVoiceSelect').onchange = e => {
+        setSetting('ttsVoice', e.target.value || 'polly:Joanna');
+        toast('Natural voice updated', 'ok');
+    };
+    $('profVoiceEngine').addEventListener('click', e => {
+        const b = e.target.closest('.seg-btn');
+        if (!b || !b.dataset.engine)
+            return;
+        setSetting('voiceEngine', b.dataset.engine);
+        syncVoiceEngineUI();
+        toast(b.dataset.engine === 'natural' ? 'Natural voices — powered by Puter' : 'Device voices — works offline');
+    });
+    $('voiceRate').oninput = e => {
+        const v = parseFloat(e.target.value) || 1;
+        setSetting('voiceRate', v);
+        const lbl = $('voiceRateVal');
+        if (lbl)
+            lbl.textContent = v.toFixed(1) + '×';
+    };
+    $('tempBannerEndBtn').onclick = () => { setTempChat(false); };
+    $('tempChatBtn').onclick = () => { setTempChat(!tempChat); };
+}
+/* Mirror the active mode onto the profile modal's mode control. */
+function ringModeSeg(m) {
+    const box = $('profMode');
+    if (!box)
+        return;
+    // @ts-ignore legacy classic-script port
+    Array.from(box.querySelectorAll('.seg-btn')).forEach(b => b.classList.toggle('on', b.dataset.mode === m));
+}
+initProfileModal();
+/* ════════════════════════════════════════
+   FIRST-RUN ONBOARDING TOUR
+   ════════════════════════════════════════ */
+const OB_SLIDES = [
+    {
+        icon: '<svg viewBox="0 0 44 44" fill="currentColor"><path d="M22 2L38.17 11.5L38.17 30.5L22 40L5.83 30.5L5.83 11.5Z"/></svg>',
+        title: 'Meet Musa AI',
+        text: 'Your private AI assistant. Chat, switch models, generate images and documents — all in one calm, fast workspace that syncs across your devices.',
+        chips: ['Latest models', 'Image generation', 'Docs & exports']
+    },
+    {
+        icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>',
+        title: 'Three modes, one assistant',
+        text: 'Pick how deep you want to go. Everyday for fast, balanced help, Developer for code and systems work, and Research for structured, thorough analysis. Each conversation remembers its own mode.',
+        chips: ['<span class="mode-dot norm"></span>Everyday', '<span class="mode-dot dev"></span>Developer', '<span class="mode-dot root"></span>Research']
+    },
+    {
+        icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 8a6 6 0 1 1 12 0"/><path d="M6 16a6 6 0 1 0 12 0"/><line x1="12" y1="8" x2="12" y2="16"/></svg>',
+        title: 'Private by choice',
+        text: 'Tap the hourglass for a temporary chat — nothing is saved, synced, or written to disk. And anything you ask Musa to remember is kept as background memory for future chats.',
+        chips: ['Temporary chats', '"Remember that…" memory']
+    },
+    {
+        icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>',
+        title: 'Work at full speed',
+        text: 'Pin chats and messages, organize with folders, retry or edit any reply, and press ? anytime to see every keyboard shortcut. Your flow, uninterrupted.',
+        chips: ['? shortcuts', 'Pins & folders', 'Edit & retry']
+    }
+];
+let _obIdx = 0;
+function obSeenKey() { return 'musa_onboarded_v1_' + (user || 'anon'); }
+function renderObSlide(dir) {
+    const s = OB_SLIDES[_obIdx];
+    const body = $('obBody');
+    if (!body)
+        return;
+    body.innerHTML = `<div class="ob-slide${dir === 'back' ? ' back' : ''}">
+    <div class="ob-icon">${s.icon}</div>
+    <div class="ob-title">${s.title}</div>
+    <div class="ob-text">${s.text}</div>
+    <div class="ob-chips">${s.chips.map(c => `<span class="ob-chip">${c}</span>`).join('')}</div>
+  </div>`;
+    const dots = $('obDots');
+    if (dots)
+        dots.innerHTML = OB_SLIDES.map((_, i) => `<button class="ob-dot${i === _obIdx ? ' on' : ''}" data-i="${i}" aria-label="Go to slide ${i + 1}"></button>`).join('');
+    dots.querySelectorAll('.ob-dot').forEach(d => d.onclick = () => {
+        const n = +d.dataset.i;
+        const direction = n < _obIdx ? 'back' : 'fwd';
+        _obIdx = n;
+        renderObSlide(direction);
+    });
+    const back = $('obBack'), next = $('obNext');
+    if (back)
+        back.classList.toggle('show', _obIdx > 0);
+    if (next)
+        next.textContent = _obIdx === OB_SLIDES.length - 1 ? 'Get started' : 'Next';
+}
+function openOnboarding() {
+    _obIdx = 0;
+    renderObSlide('fwd');
+    const m = $('onboardOverlay');
+    if (!m)
+        return;
+    m.classList.add('on');
+    try {
+        document.body.style.overflow = 'hidden';
+    }
+    catch { }
+    dialogOpen(m);
+}
+function closeOnboarding() {
+    const m = $('onboardOverlay');
+    if (m && m.classList.contains('on'))
+        dialogClose(m);
+    if (m)
+        m.classList.remove('on');
+    try {
+        if (!$('profileModal')?.classList.contains('on'))
+            document.body.style.overflow = '';
+    }
+    catch { }
+    try {
+        localStorage.setItem(obSeenKey(), '1');
+    }
+    catch { }
+}
+function maybeShowOnboarding() {
+    let seen = false;
+    try {
+        seen = localStorage.getItem(obSeenKey()) === '1';
+    }
+    catch { }
+    if (!seen)
+        setTimeout(openOnboarding, 700);
+}
+$('obNext').onclick = () => {
+    if (_obIdx < OB_SLIDES.length - 1) {
+        _obIdx++;
+        renderObSlide('fwd');
+    }
+    else
+        closeOnboarding();
+};
+$('obBack').onclick = () => { if (_obIdx > 0) {
+    _obIdx--;
+    renderObSlide('back');
+} };
+$('obSkip').onclick = closeOnboarding;
+document.addEventListener('keydown', e => {
+    const m = $('onboardOverlay');
+    if (!m || !m.classList.contains('on'))
+        return;
+    if (e.key === 'Escape')
+        closeOnboarding();
+    else if (e.key === 'ArrowRight')
+        $('obNext').click();
+    else if (e.key === 'ArrowLeft')
+        $('obBack').click();
+});
+/* Restore the last-used mode after login so switching into Dev/Root mode
+   sticks across reloads (and a fresh "new chat" boots in that mode). */
+function restoreMode() {
+    let m = 'norm';
+    try {
+        m = localStorage.getItem('musa_mode_' + (user || 'anon')) || 'norm';
+    }
+    catch { }
+    if (!['norm', 'dev', 'root'].includes(m))
+        m = 'norm';
+    currentMode = m;
+}
+function updateModeUI(m) {
+    const chip = $('modeChip');
+    chip.className = 'mode-chip ' + m;
+    chip.textContent = modeChip(m);
+    chip.title = modeLabel(m) + ' mode — ' + (MODE_META[m] || MODE_META.norm).desc;
+    $('rootBanner').classList.toggle('on', m === 'root');
+    $('backToNormBtn').style.display = m === 'norm' ? 'none' : 'flex';
+    $('backToNormBtn').title = 'Back to Everyday mode';
+    $('devPanel').classList.toggle('on', m === 'dev' || m === 'root');
+    if (m === 'dev' || m === 'root') {
+        renderDevLogFromStore();
+    }
+    ringModeSeg(m);
+    /* Update welcome screen suggestion chips if on welcome screen */
+    if (!$('welcome').classList.contains('gone')) {
+        renderWelcomeSuggestions();
+    }
+}
+$('backToNormBtn').onclick = () => setMode('norm');
+
+/* ════════════════════════════════════════
+   STORAGE
+   ════════════════════════════════════════ */
+function store() { if (!user)
+    return { chats: [] }; return JSON.parse(localStorage.getItem('musa2_' + user) || '{"chats":[]}'); }
+function save(d) {
+    if (!user)
+        return;
+    if (!d.deleted)
+        d.deleted = [];
+    d.updatedAt = Date.now(); // bump so cross-device merges prefer the latest version
+    try {
+        localStorage.setItem('musa2_' + user, JSON.stringify(d));
+    }
+    catch (e) {
+        /* Local quota is full — usually inline image data. Keep every chat and
+           every message, but drop the oldest inline images so the store still
+           saves. The images remain visible until reload; cloud copies are
+           trimmed separately per chat. */
+        devLog('Local storage full — trimming old inline images', 'warn');
+        let slimmed = false;
+        try {
+            const slim = { ...d, chats: d.chats.map(c => ({
+                    ...c,
+                    msgs: (c.msgs || []).map(m => (m && typeof m.img === 'string' && m.img.startsWith('data:')) ? { ...m, img: '' } : m),
+                })) };
+            localStorage.setItem('musa2_' + user, JSON.stringify(slim));
+            slimmed = true;
+        }
+        catch { /* still full — keep the in-memory copy */ }
+        warnQuota(!slimmed);
+    }
+    cloudPushIndex(d);
+    (d.chats || []).forEach(c => queueChatPush(c));
+    bumpCloudVersion(); // signal other devices/tabs that something changed
+    broadcastChange(); // instant same-browser notification
+}
+/* Surface quota pressure instead of failing silently. Rate-limited so a burst
+   of saves doesn't stack toasts. */
+let _quotaNoticeAt = 0;
+function warnQuota(severe) {
+    const now = Date.now();
+    if (now - _quotaNoticeAt < 60000)
+        return;
+    _quotaNoticeAt = now;
+    try {
+        toast(severe
+            ? 'Local storage is full — download a backup, then delete old chats'
+            : 'Local storage was full — older inline images were trimmed from the local copy', severe ? 'err' : 'warn', 6000);
+    }
+    catch { }
+}
+/* True localStorage bytes for this account's chats (UTF-16 code units). */
+function chatStoreBytes() {
+    if (!user)
+        return 0;
+    try {
+        return (localStorage.getItem('musa2_' + user) || '').length * 2;
+    }
+    catch {
+        return 0;
+    }
+}
+function refreshStorageUsage() {
+    const el = $('storageUsage');
+    if (!el)
+        return;
+    const b = chatStoreBytes();
+    if (!b) {
+        el.textContent = 'No local chat cache yet.';
+        return;
+    }
+    const size = b < 1024 ? '<1 KB' : b < 1048576 ? Math.round(b / 1024) + ' KB' : (b / 1048576).toFixed(1) + ' MB';
+    el.textContent = 'Local chat cache: ' + size
+        + '. Browsers usually allow about 5 MB; if it fills up, download a backup and delete old chats.';
+}
+/* ── Full backup / restore (chats + folders) ─────────────────────────────── */
+function backupPayload() {
+    const d = store();
+    return {
+        app: 'musa-ai',
+        schema: 1,
+        exportedAt: new Date().toISOString(),
+        data: {
+            chats: d.chats || [],
+            folders: d.folders || [],
+            updatedAt: d.updatedAt || Date.now(),
+        },
+    };
+}
+function downloadBackup() {
+    const d = store();
+    if (!d.chats || !d.chats.length) {
+        toast('No chats to back up');
+        return false;
+    }
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(backupPayload(), null, 2)], { type: 'application/json' }));
+    a.download = 'musa_backup_' + new Date().toISOString().slice(0, 10) + '.json';
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    return true;
+}
+function parseBackup(text) {
+    let raw;
+    try {
+        raw = JSON.parse(text);
+    }
+    catch {
+        throw new Error('That file is not valid JSON');
+    }
+    const payload = raw && raw.data && Array.isArray(raw.data.chats) ? raw.data : raw;
+    if (!payload || !Array.isArray(payload.chats))
+        throw new Error('That is not a Musa AI backup');
+    /* Keep only well-formed chats/messages so a hand-edited or corrupt file
+       cannot break rendering after a restore. */
+    const chats = payload.chats
+        .filter(c => c && typeof c.id === 'string' && Array.isArray(c.msgs))
+        .map(c => ({
+        ...c,
+        title: typeof c.title === 'string' && c.title.trim() ? c.title : 'Untitled chat',
+        msgs: c.msgs.filter(m => m && typeof m.text === 'string'),
+    }))
+        .filter(c => c.msgs.length);
+    if (!chats.length)
+        throw new Error('The backup contains no usable chats');
+    const folders = Array.isArray(payload.folders)
+        ? payload.folders.filter(f => f && typeof f.id === 'string' && typeof f.name === 'string')
+        : [];
+    return { chats, folders };
+}
+function applyBackup(data) {
+    /* Import is additive: tombstones from the file are ignored so restoring a
+       backup can never delete chats that exist on this account. */
+    const merged = mergeStore(store(), { chats: data.chats, folders: data.folders || [], deleted: [] });
+    save(merged);
+    return { chats: data.chats.length, total: merged.chats.length };
+}
+/* ════════════════════════════════════════
+   CLOUD SYNC  (Puter KV — per-user key/value)
+   localStorage is the fast cache + offline fallback.
+   KV is the source of truth across devices.
+   All cloud ops are fully non-blocking & swallowed — they can NEVER
+   break the send path or the UI.
+
+   Deletion across devices uses TOMBSTONES: each store carries a
+   `deleted` array of chat ids. An id in `deleted` on ANY device means
+   that chat is gone everywhere. This prevents the classic union-merge
+   "resurrection" bug where a deleted chat reappears after sync.
+   ════════════════════════════════════════ */
+function cloudPush(key, value) {
+    try {
+        if (!window.puter || typeof puter.kv?.set !== 'function')
+            return Promise.resolve();
+        return Promise.resolve(puter.kv.set(key, value)).catch(e => {
+            devLog('cloudPush failed: ' + (e && e.message || e), 'warn');
+        });
+    }
+    catch (e) {
+        devLog('cloudPush sync error: ' + (e && e.message || e), 'warn');
+        return Promise.resolve();
+    }
+}
+async function cloudPull(key) {
+    try {
+        if (!window.puter || typeof puter.kv?.get !== 'function')
+            return null;
+        return await Promise.resolve(puter.kv.get(key));
+    }
+    catch {
+        return null;
+    }
+}
+async function cloudDel(key) {
+    try {
+        if (!window.puter || typeof puter.kv?.del !== 'function')
+            return null;
+        return await Promise.resolve(puter.kv.del(key));
+    }
+    catch {
+        return null;
+    }
+}
+/* ── Sharded chat storage ──────────────────────────────────────────────
+   A single Puter KV value is capped at ~400 KB, which one image-heavy chat
+   can exceed. Chats therefore live in their own keys, and `musa2_<user>`
+   becomes a small index (metadata, folders, tombstones) that every device
+   can pull cheaply on each sync tick.
+   Local storage still keeps the full store for instant/offline reads. */
+let _chatPushSigs = new Map();
+let _cloudSeedTried = false;
+function chatCloudKey(id) { return 'musa_chat_' + (user || 'anon') + '_' + id; }
+function cloudPushIndex(d) {
+    if (!user || !window.puter || typeof puter.kv?.set !== 'function')
+        return;
+    const idx = buildIndex(d);
+    let size = utf8Len(JSON.stringify(idx));
+    if (size > 380 * 1024) {
+        /* Enormous libraries: keep pinned + most recent metadata, never bodies. */
+        const ranked = idx.chats.slice().sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || (+b.updatedAt || 0) - (+a.updatedAt || 0));
+        while (ranked.length && utf8Len(JSON.stringify({ ...idx, chats: ranked })) > 380 * 1024)
+            ranked.pop();
+        idx.chats = ranked;
+    }
+    cloudPush('musa2_' + user, idx);
+}
+function queueChatPush(c, force = false) {
+    if (!c || !c.id || !user)
+        return;
+    if (!window.puter || typeof puter.kv?.set !== 'function')
+        return;
+    const sig = sigOf(c);
+    if (!force && _chatPushSigs.get(c.id) === sig)
+        return;
+    _chatPushSigs.set(c.id, sig);
+    cloudPush(chatCloudKey(c.id), fitChatForCloud(c));
+}
+function seedPushSigs(d) {
+    _chatPushSigs = new Map();
+    (d.chats || []).forEach(c => { if (c && c.id)
+        _chatPushSigs.set(c.id, sigOf(c)); });
+}
+/* Initial upload of many chats — batched so Puter isn't flooded. */
+async function pushChatsBatched(chats) {
+    const list = (chats || []).filter(c => c && c.id);
+    for (let i = 0; i < list.length; i += 4) {
+        await Promise.all(list.slice(i, i + 4).map(c => cloudPush(chatCloudKey(c.id), fitChatForCloud(c))));
+        if (i + 4 < list.length)
+            await new Promise(r => setTimeout(r, 120));
+    }
+    list.forEach(c => _chatPushSigs.set(c.id, sigOf(c)));
+}
+/* Union-merge a local store with a remote one, respecting deletions on both sides.
+   Merge priority is `updatedAt` (not `ts`) so a later title/message edit always
+   wins — this fixes the "Naming…" bug where a title update had the same `ts` as
+   the initial push and lost the merge. */
+/* Cheap "did anything change?" probe: a tiny version counter in KV.
+   Polling this (instead of pulling the whole store) keeps cross-device
+   sync snappy without hammering Puter on every tick. */
+let _localRev = 0;
+async function cloudRev() {
+    try {
+        if (!window.puter || typeof puter.kv?.get !== 'function')
+            return null;
+        const v = await Promise.resolve(puter.kv.get('musa_rev_' + user));
+        return (v && (typeof v === 'object' ? v.rev : v)) || 0;
+    }
+    catch {
+        return null;
+    }
+}
+function bumpCloudVersion() {
+    // Use a monotonic timestamp so two devices never produce a colliding version.
+    _localRev = Date.now();
+    cloudPush('musa_rev_' + user, { rev: _localRev });
+    broadcastChange(); // tell same-browser tabs to pull now
+}
+/* One-time upgrade from the old "everything in one KV value" layout. */
+async function migrateLegacyRemote(remote, local, isLive) {
+    const merged = mergeStore(local, remote);
+    // @ts-ignore legacy classic-script port
+    merged.chats.forEach(c => { if (!c.updatedAt)
+        c.updatedAt = Date.parse(c.ts || 0) || Date.now(); });
+    // @ts-ignore legacy classic-script port
+    merged.updatedAt = Date.now();
+    try {
+        localStorage.setItem('musa2_' + user, JSON.stringify(merged));
+    }
+    catch { }
+    if (!_cloudSeedTried) {
+        _cloudSeedTried = true;
+        cloudPushIndex(merged);
+        await pushChatsBatched(merged.chats);
+        devLog('Chats migrated to per-chat cloud storage', 'ok');
+    }
+    purgeAutoMemoryForChats(merged.deleted || []);
+    if (isLive) {
+        renderHistory();
+        loadBranchesFromStore();
+        renderActiveChat();
+    }
+}
+/* Fill in chat bodies for metadata rows discovered on first login. Batched
+   so a large library doesn't stall or flood Puter. */
+let _hydratingChats = false;
+async function hydrateMissingChats(ids) {
+    if (_hydratingChats || !ids || !ids.length)
+        return;
+    _hydratingChats = true;
+    try {
+        for (let i = 0; i < ids.length; i += 4) {
+            const batch = ids.slice(i, i + 4);
+            const bodies = await Promise.all(batch.map(id => cloudPull(chatCloudKey(id))));
+            const d = store();
+            let any = false, activeHydrated = false;
+            bodies.forEach(b => {
+                if (!b || !b.id || !Array.isArray(b.msgs))
+                    return;
+                const idx = d.chats.findIndex(c => c && c.id === b.id);
+                if (idx === -1)
+                    return;
+                const cur = d.chats[idx];
+                const curEmpty = !(cur.msgs && cur.msgs.length);
+                if (curEmpty || (+b.updatedAt || 0) >= (+cur.updatedAt || 0)) {
+                    d.chats[idx] = b;
+                    any = true;
+                    if (b.id === chatId)
+                        activeHydrated = true;
+                }
+                _chatPushSigs.set(b.id, sigOf(b));
+            });
+            if (any) {
+                try {
+                    localStorage.setItem('musa2_' + user, JSON.stringify(d));
+                }
+                catch { }
+                renderHistory();
+                if (activeHydrated && chatId && !busy && !chatMsgs.length) {
+                    const cur = d.chats.find(c => c.id === chatId);
+                    if (cur) {
+                        chatMsgs = [...cur.msgs];
+                        renderActiveChat();
+                    }
+                }
+            }
+            if (i + 4 < ids.length)
+                await new Promise(r => setTimeout(r, 120));
+        }
+    }
+    finally {
+        _hydratingChats = false;
+    }
+}
+async function cloudSyncUser(isLive = false) {
+    try {
+        if (!user || !window.puter || typeof puter.kv?.get !== 'function')
+            return;
+        const local = store();
+        const remote = await cloudPull('musa2_' + user);
+        /* First run on this account: seed the cloud from local data. */
+        if (!remote || !Array.isArray(remote.chats)) {
+            if (!_cloudSeedTried) {
+                _cloudSeedTried = true;
+                cloudPushIndex(local);
+                if (local.chats.length)
+                    await pushChatsBatched(local.chats);
+            }
+            return;
+        }
+        if (isLegacyStore(remote)) {
+            await migrateLegacyRemote(remote, local, isLive);
+            return;
+        }
+        const deleted = new Set([...(local.deleted || []), ...(remote.deleted || [])]);
+        const localById = new Map();
+        (local.chats || []).forEach(c => { if (c && c.id)
+            localById.set(c.id, c); });
+        const remoteIds = new Set((remote.chats || []).map(m => m && m.id));
+        const merged = [];
+        const toHydrate = [];
+        let changed = false;
+        for (const meta of (remote.chats || [])) {
+            if (!meta || !meta.id || deleted.has(meta.id))
+                continue;
+            const mine = localById.get(meta.id);
+            const rSig = +meta.updatedAt || 0;
+            const lSig = mine ? (+mine.updatedAt || 0) : -1;
+            const remoteNewer = !mine || rSig > lSig;
+            /* A placeholder written on first login has metadata but no messages. */
+            const emptyPlaceholder = !!(mine && !(mine.msgs && mine.msgs.length) && +meta.msgCount > 0);
+            if (!remoteNewer && !emptyPlaceholder) {
+                merged.push(mine);
+                if (lSig > rSig)
+                    queueChatPush(mine);
+                continue;
+            }
+            /* A brand-new device can discover hundreds of chats at once. Pulling
+               every body synchronously would block login, so placeholders go in
+               now and the bodies hydrate in the background. */
+            if (!mine) {
+                merged.push({ ...meta, msgs: [] });
+                toHydrate.push(meta.id);
+                changed = true;
+                continue;
+            }
+            if (emptyPlaceholder) {
+                merged.push(mine);
+                toHydrate.push(meta.id);
+                continue;
+            }
+            /* Remote is newer for a chat we already have — fetch its new body. */
+            const fetched = await cloudPull(chatCloudKey(meta.id));
+            if (fetched && Array.isArray(fetched.msgs)) {
+                merged.push(fetched);
+                _chatPushSigs.set(fetched.id, sigOf(fetched));
+                changed = true;
+            }
+            else {
+                merged.push(Object.assign({}, mine, meta, { msgs: mine.msgs, branches: mine.branches }));
+                changed = true;
+            }
+        }
+        /* Local chats missing from the index: created offline or on a new device. */
+        for (const c of (local.chats || [])) {
+            if (!c || !c.id || deleted.has(c.id) || remoteIds.has(c.id))
+                continue;
+            merged.push(c);
+            queueChatPush(c);
+            changed = true;
+        }
+        const folderMap = {};
+        [...(remote.folders || []), ...(local.folders || [])].forEach(f => { if (f && f.id)
+            folderMap[f.id] = f; });
+        const out = { chats: merged, deleted: [...deleted], folders: Object.values(folderMap), updatedAt: Date.now() };
+        /* Tell the cloud about tombstones this device learned/created. */
+        const remoteDelSet = new Set(remote.deleted || []);
+        if ([...deleted].some(id => !remoteDelSet.has(id)))
+            cloudPushIndex(out);
+        const beforeMeta = JSON.stringify((local.chats || []).map(metaOf));
+        const afterMeta = JSON.stringify(merged.map(metaOf));
+        const structurallyChanged = changed || beforeMeta !== afterMeta ||
+            (local.deleted || []).length !== deleted.size ||
+            (local.folders || []).length !== Object.keys(folderMap).length;
+        if (structurallyChanged) {
+            try {
+                localStorage.setItem('musa2_' + user, JSON.stringify(out));
+            }
+            catch { }
+            purgeAutoMemoryForChats(out.deleted);
+            if (isLive) {
+                renderHistory();
+                loadBranchesFromStore();
+                renderActiveChat();
+            }
+            else {
+                devLog('Synced ' + merged.length + ' chat(s) from cloud', 'ok');
+            }
+        }
+        if (toHydrate.length)
+            hydrateMissingChats(toHydrate);
+    }
+    catch { /* cloud unavailable — stay on local */ }
+}
+/* Lightweight poll: only pull the full store when the cloud version changed. */
+let _pollBusy = false;
+async function pollCloud() {
+    /* Never stack polls — if a tick's network work outlasts the 3s interval
+       the calls pile up and the main thread queues their continuations, which
+       shows up as periodic lag spikes. */
+    if (_pollBusy)
+        return;
+    _pollBusy = true;
+    try {
+        await _pollCloudBody();
+    }
+    finally {
+        _pollBusy = false;
+    }
+}
+async function _pollCloudBody() {
+    const rev = await cloudRev();
+    if (rev === null)
+        return;
+    if (rev !== _localRev) {
+        _localRev = rev;
+        await cloudSyncUser(true);
+    }
+    /* Settings + usage mirror are lightweight per-key pulls — run them on
+       every tick so Memory / System Prompt / Capsules / Usage limits stay
+       live across devices too (they push on every edit, now they pull live). */
+    await pullSettingsUsage();
+    /* Re-render the usage meter every tick so the "Resets in" countdown
+       ticks down live (it's backed by the cloud-synced resetAt now). */
+    if (typeof renderUsageMeter === 'function')
+        renderUsageMeter(true);
+}
+/* Pull usage + per-user settings (memory, system prompt, capsules) from the
+   cloud and re-render where they changed. Cheap: a few small KV gets per tick. */
+let _lastUsageSig = '';
+async function pullSettingsUsage() {
+    if (!user || !window.puter || typeof puter.kv?.get !== 'function')
+        return;
+    try {
+        // Usage (per-day key)
+        const k = usageKey();
+        if (k) {
+            const remote = await cloudPull(k);
+            if (remote && typeof remote === 'object') {
+                const local = getUsage();
+                const merged = { calls: Math.max(local.calls, remote.calls || 0), tokens: Math.max(local.tokens, remote.tokens || 0), resetAt: Math.max(local.resetAt || 0, remote.resetAt || 0) || nextMidnight() };
+                const sig = JSON.stringify(merged);
+                if (sig !== _lastUsageSig) {
+                    _lastUsageSig = sig;
+                    localStorage.setItem(k, JSON.stringify(merged));
+                    /* Always push the merged union back to the cloud so every device
+                       converges on the max across devices. The earlier guard
+                       (only push if resetAt changed) meant a count/token-only update
+                       on an already-shared reset boundary never propagated, leaving
+                       the two devices' counters split. puter.kv is last-write-wins,
+                       so re-pushing the max is safe and is what keeps them in sync. */
+                    cloudPush(k, merged);
+                    bumpCloudVersion();
+                    renderUsageMeter(true);
+                }
+            }
+        }
+        // Per-user settings (memory, system prompt, capsules) — always re-pull;
+        // the per-key comparisons below prevent redundant writes/re-renders, and
+        // relying on the local sig would miss a CHANGE made on another device.
+        for (const base of ['theme', 'rate limit', 'mode', 'model', 'autoMemory']) {
+            const remote = await cloudPull(userKey(base));
+            if (remote === null || remote === undefined)
+                continue;
+            let local;
+            if (base === 'theme') {
+                local = getSetting('theme', null);
+                let winner = remote;
+                if (remote && typeof remote === 'object' && remote.v) {
+                    const remoteTs = remote.ts || 0;
+                    const localTs = (local && local.ts) || 0;
+                    if (remoteTs >= localTs)
+                        winner = remote;
+                    else
+                        winner = local;
+                }
+                const current = document.body.getAttribute('data-theme') || 'dark';
+                const choice = (winner && ['dark', 'light', 'system'].includes(winner.v)) ? winner.v : 'dark';
+                if (winner && winner.v)
+                    setSetting('theme', winner);
+                const eff = effectiveTheme(choice);
+                if (eff !== current)
+                    document.body.setAttribute('data-theme', eff);
+            }
+            else if (base === 'model') {
+                if (remote && modelEntry(remote) && remote !== selectedModel && !isModelLimited(remote)) {
+                    applyModelUI(remote);
+                }
+            }
+            else if (base === 'mode') {
+                /* Don't override a mode adopted from the currently open chat. */
+                if (!_modeLocked && remote && ['norm', 'dev', 'root'].includes(remote) && remote !== currentMode) {
+                    /* Mirror another device's mode without wiping this device's open chat. */
+                    applyMode(remote, { resetChat: false, persist: false, remember: true });
+                }
+            }
+            else if (base === 'rate limit') {
+                if (typeof remote === 'number' && remote !== window._remoteRateLimitMs) {
+                    window._remoteRateLimitMs = remote;
+                    renderUsageMeter(true);
+                }
+            }
+            else if (base === 'autoMemory') {
+                /* Whole-array last-write-wins (the value carries its own ts). */
+                const remoteObj = Array.isArray(remote) ? { ts: 0, items: remote }
+                    : (remote && typeof remote === 'object' ? remote : null);
+                if (remoteObj && (remoteObj.ts || 0) > (getAutoMem().ts || 0)) {
+                    localStorage.setItem(userKey('autoMemory'), JSON.stringify(remoteObj));
+                }
+            }
+        }
+        /* Sync all other user settings that are pushed to cloud but not handled above.
+           These are simple last-write-wins values (no timestamp in localStorage). */
+        for (const base of [
+            'density', 'accent', 'focusmode', 'reducemotion', 'followups', 'autotitle', 'draftwarn', 'autospeak',
+            'voiceEngine', 'voiceRate', 'voiceURI', 'ttsVoice', 'nickname',
+            'tone', 'chaos', 'activeBranch', 'memlearning'
+        ]) {
+            try {
+                const remote = await cloudPull(userKey(base));
+                if (remote !== null && remote !== undefined) {
+                    localStorage.setItem(userKey(base), JSON.stringify(remote));
+                    /* Re-apply UI-affecting settings immediately. */
+                    if (base === 'density') {
+                        document.body.classList.toggle('compact', remote === 'compact');
+                        ringSeg('profDensity', 'seg-btn', d => d.dataset.density, remote);
+                    }
+                    else if (base === 'accent') {
+                        applyAccent(remote);
+                    }
+                    else if (base === 'focusmode') {
+                        setFocusMode(!!remote, true, false);
+                    }
+                    else if (base === 'reducemotion') {
+                        document.body.classList.toggle('reduce-motion', !!remote);
+                        ringSw('swMotion', !!remote);
+                    }
+                    else if (base === 'followups')
+                        ringSw('swFollowups', !!remote);
+                    else if (base === 'autotitle')
+                        ringSw('swAutotitle', !!remote);
+                    else if (base === 'draftwarn')
+                        ringSw('swDraftWarn', !!remote);
+                    else if (base === 'autospeak')
+                        ringSw('swAutospeak', !!remote);
+                    else if (base === 'voiceEngine') {
+                        syncVoiceEngineUI();
+                        ringSeg('profVoiceEngine', 'seg-btn', d => d.dataset.engine, remote);
+                    }
+                    else if (base === 'voiceRate') {
+                        const r = $('voiceRate'), rv = $('voiceRateVal');
+                        if (r)
+                            r.value = remote;
+                        if (rv)
+                            rv.textContent = parseFloat(remote).toFixed(1) + '×';
+                    }
+                    else if (base === 'voiceURI') {
+                        const v = $('voiceSelect');
+                        if (v)
+                            v.value = remote;
+                    }
+                    else if (base === 'ttsVoice') {
+                        const v = $('ttsVoiceSelect');
+                        if (v)
+                            v.value = remote;
+                    }
+                    else if (base === 'nickname') {
+                        const n = $('profNick');
+                        if (n && document.activeElement !== n)
+                            n.value = remote;
+                    }
+                    else if (base === 'tone') {
+                        currentTone = remote;
+                        const ti = $('toneIndicator');
+                        if (ti)
+                            ti.style.background = TONES[remote]?.color || '';
+                        document.querySelectorAll('.tone-opt').forEach(o => o.classList.toggle('active', o.dataset.tone === remote));
+                    }
+                    else if (base === 'chaos') {
+                        chaosMode = !!remote;
+                        const cb = $('chaosToggleBtn');
+                        if (cb)
+                            cb.classList.toggle('active', chaosMode);
+                    }
+                    else if (base === 'activeBranch') {
+                        activeBranch = remote || null;
+                        loadBranchesFromStore();
+                        renderBranchBar();
+                    }
+                    else if (base === 'memlearning') {
+                        ringSw('swMemory', !!remote);
+                        if (!remote) {
+                            try {
+                                window.clearPendingLearnFns && clearPendingLearnFns();
+                            }
+                            catch { }
+                        }
+                    }
+                }
+            }
+            catch { /* ignore per-setting */ }
+        }
+        /* Refresh any open capsule panel when a capsule arrives from another device. */
+        if (typeof checkCapsules === 'function')
+            checkCapsules();
+    }
+    catch (e) { /* cloud unavailable — keep local */ }
+}
+/* Cross-device delete: mark the id as tombstoned everywhere, drop it
+   locally, and push immediately. The live-sync loop (below) then
+   propagates it to every other device. */
+function tombstoneChat(id) {
+    const d = store();
+    d.deleted = d.deleted || [];
+    if (!d.deleted.includes(id))
+        d.deleted.push(id);
+    d.chats = d.chats.filter(c => c.id !== id);
+    save(d);
+    cloudDel(chatCloudKey(id)); // free the chat body in the cloud too
+    _chatPushSigs.delete(id);
+    /* Forget everything the AI learned from that chat. */
+    purgeAutoMemoryForChats([id]);
+}
+/* ════════════════════════════════════════
+   LIVE SYNC  — periodic pull so chats/modes/deletes from another
+   device show up here without a reload. Runs every 15s while signed in.
+   Reuses the same non-blocking cloud path; never interrupts the UI.
+   ════════════════════════════════════════ */
+let _liveSyncTimer = null;
+let _bc = null;
+function startLiveSync() {
+    stopLiveSync();
+    // Cross-device: cheap 3s version poll (only pulls the full store when the
+    // cloud version changed) — fast enough to feel "instant" without hammering Puter.
+    _liveSyncTimer = setInterval(pollCloud, 3000);
+    // Same-browser (two tabs/windows on this machine): truly instant via BroadcastChannel.
+    if (typeof BroadcastChannel !== 'undefined') {
+        try {
+            _bc = new BroadcastChannel('musa2_sync_' + (user || 'anon'));
+            _bc.onmessage = async (e) => {
+                if (e.data && e.data.type === 'changed') {
+                    await cloudSyncUser(true);
+                    await pullSettingsUsage();
+                }
+                else if (e.data && e.data.type === 'toast') {
+                    toast(e.data.msg, e.data.type || '');
+                }
+                else if (e.data && e.data.type === 'devlog') {
+                    devLog(e.data.msg, e.data.type || '');
+                }
+            };
+        }
+        catch {
+            _bc = null;
+        }
+    }
+}
+function stopLiveSync() {
+    if (_liveSyncTimer) {
+        clearInterval(_liveSyncTimer);
+        _liveSyncTimer = null;
+    }
+    if (_bc) {
+        try {
+            _bc.close();
+        }
+        catch { }
+        _bc = null;
+    }
+}
+/* When this tab saves, tell other tabs on the SAME browser to pull now. */
+function broadcastChange() {
+    if (_bc) {
+        try {
+            _bc.postMessage({ type: 'changed' });
+        }
+        catch { }
+    }
+}
+function broadcastToast(msg, type = '') {
+    // @ts-ignore legacy object literal intentionally repeats `type`
+    if (_bc) {
+        try {
+            _bc.postMessage({ type: 'toast', msg, type });
+        }
+        catch { }
+    }
+}
+function broadcastDevLog(msg, type = '') {
+    // @ts-ignore legacy object literal intentionally repeats `type`
+    if (_bc) {
+        try {
+            _bc.postMessage({ type: 'devlog', msg, type });
+        }
+        catch { }
+    }
+}
+/* ════════════════════════════════════════
+   PER-USER CLOUD-BACKED SETTINGS
+   Memory, custom system prompt, and time capsules are now stored
+   per-user AND mirrored to Puter KV so they work across devices.
+   Old global keys (musa_notes / musa_sysprompt) are migrated once.
+   ════════════════════════════════════════ */
+function userKey(base) { return 'musa_' + base + '_' + (user || 'anon'); }
+function getSetting(base, fallback) {
+    try {
+        return JSON.parse(localStorage.getItem(userKey(base)) || JSON.stringify(fallback));
+    }
+    catch {
+        return fallback;
+    }
+}
+function setSetting(base, value) {
+    const k = userKey(base);
+    localStorage.setItem(k, JSON.stringify(value));
+    cloudPush(k, value); // mirror to cloud
+}
+/* Migrate the old global memory / system-prompt keys into the new per-user cloud store */
+function migrateLegacySettings() {
+    try {
+        const legacyNotes = localStorage.getItem('musa_notes');
+        if (legacyNotes !== null && !localStorage.getItem(userKey('notes'))) {
+            setSetting('notes', legacyNotes);
+            localStorage.removeItem('musa_notes');
+        }
+        const legacySP = localStorage.getItem('musa_sysprompt');
+        if (legacySP !== null && !localStorage.getItem(userKey('sysprompt'))) {
+            setSetting('sysprompt', legacySP);
+            localStorage.removeItem('musa_sysprompt');
+        }
+    }
+    catch { /* ignore */ }
+}
+/* Pull these settings down from the cloud on login so another device's
+   edits surface here. */
+async function syncSettingsFromCloud() {
+    if (!user)
+        return;
+    for (const base of ['notes', 'sysprompt', 'capsules', 'gallery', 'reactions']) {
+        try {
+            const remote = await cloudPull(userKey(base));
+            if (remote === null || remote === undefined)
+                continue;
+            const local = (() => { try {
+                return JSON.parse(localStorage.getItem(userKey(base)));
+            }
+            catch {
+                return null;
+            } })();
+            /* Prefer the remote value when it's "newer/more complete".
+               For notes & sysprompt: take remote if it's longer (more content).
+               For capsules: merge by id (union of both device's capsules).
+               For reactions: union of both devices, keeping the higher count per emoji. */
+            if (base === 'capsules') {
+                const a = Array.isArray(local) ? local : [];
+                const b = Array.isArray(remote) ? remote : [];
+                const byId = {};
+                a.forEach(c => byId[c.id] = c);
+                let added = 0;
+                b.forEach(c => { if (!byId[c.id]) {
+                    byId[c.id] = c;
+                    added++;
+                } });
+                const merged = Object.values(byId);
+                localStorage.setItem(userKey(base), JSON.stringify(merged));
+                if (added)
+                    devLog('Synced ' + added + ' capsule(s) from cloud', 'ok');
+            }
+            else if (base === 'reactions') {
+                const a = (local && typeof local === 'object' && !Array.isArray(local)) ? local : {};
+                const b = (remote && typeof remote === 'object' && !Array.isArray(remote)) ? remote : {};
+                const merged = {};
+                for (const k of Object.keys(a))
+                    merged[k] = Object.assign({}, a[k]);
+                let added = 0;
+                for (const k of Object.keys(b)) {
+                    const dst = merged[k] || (merged[k] = {});
+                    for (const em of Object.keys(b[k] || {})) {
+                        const n = Math.max(Number(dst[em]) || 0, Number(b[k][em]) || 0);
+                        if (n > (Number(dst[em]) || 0))
+                            added++;
+                        dst[em] = n;
+                    }
+                }
+                localStorage.setItem(userKey(base), JSON.stringify(merged));
+                if (added)
+                    devLog('Synced ' + added + ' reaction(s) from cloud', 'ok');
+            }
+            else {
+                const remoteStr = JSON.stringify(remote), localStr = JSON.stringify(local ?? '');
+                if (remoteStr.length > localStr.length) {
+                    localStorage.setItem(userKey(base), JSON.stringify(remote));
+                }
+            }
+        }
+        catch { /* cloud unavailable for this key — skip */ }
+    }
+}
+/* Convenience accessors used throughout the app */
+function getMemory() { return getSetting('notes', ''); }
+function setMemory(v) { setSetting('notes', v); }
+function getSysPrompt() { return getSetting('sysprompt', ''); }
+function setSysPrompt(v) { setSetting('sysprompt', v); }
+function getCapsules() { return getSetting('capsules', []); }
+function setCapsules(v) { setSetting('capsules', v); }
+
+/* ════════════════════════════════════════
+   AUTH
+   ════════════════════════════════════════ */
+async function boot() {
+    document.body.setAttribute('data-theme', effectiveTheme(storedThemeChoice()));
+    try {
+        document.body.classList.toggle('compact', getSetting('density', 'comfortable') === 'compact');
+        document.body.classList.toggle('reduce-motion', !!getSetting('reducemotion', false));
+        applyAccent(getSetting('accent', 'sand'));
+        setFocusMode(!!getSetting('focusmode', false), true, false);
+    }
+    catch { }
+    /* Always verify the live Puter session — never trust the cache alone.
+       The cache is only used to match the correct per-user data store AFTER
+       Puter confirms who is actually signed in. This prevents one account's
+       data from leaking into a different account's session. */
+    try {
+        const isLoggedIn = await puter.auth.isSignedIn();
+        if (isLoggedIn) {
+            const u = await puter.auth.getUser();
+            const liveId = u.username || u.email || 'User';
+            /* If the cached ID doesn't match the live session, clear stale data */
+            const cached = localStorage.getItem('musa_user_id');
+            if (cached && cached !== liveId) {
+                localStorage.removeItem('musa_user_id');
+                devLog('Stale session cleared (was ' + cached + ', now ' + liveId + ')', 'warn');
+            }
+            await authOK(liveId);
+            return;
+        }
+    }
+    catch (e) {
+        devLog('Auth check: ' + e.message, 'err');
+    }
+    /* No active Puter session — clear any stale cache and show auth screen */
+    localStorage.removeItem('musa_user_id');
+    /* Auth screen is visible by default — nothing more needed */
+}
+async function authOK(id) {
+    $('authScreen').classList.add('gone');
+    user = id;
+    localStorage.setItem('musa_user_id', id);
+    migrateLocalUsage(); // fold old local-date usage into the new UTC key
+    $('sbAvatar').textContent = id.charAt(0).toUpperCase();
+    $('sbUname').textContent = id.split('@')[0];
+    devLog('Signed in as ' + id, 'ok');
+    /* Fresh per-account push bookkeeping (accounts can be switched). */
+    _chatPushSigs = new Map();
+    _cloudSeedTried = false;
+    /* Pull latest chats from cloud first so this device reflects other devices */
+    await cloudSyncUser();
+    /* After the first sync every local chat has a known cloud signature, so
+       later saves only push what actually changed. */
+    seedPushSigs(store());
+    /* Seed our version marker from the cloud so the live poll doesn't think
+       everything changed on the first tick (and doesn't miss anything either). */
+    const r0 = await cloudRev();
+    if (r0 !== null)
+        _localRev = r0;
+    /* One-time correction: overwrite today's cloud usage if the old bug had
+       inflated it. MUST run BEFORE syncUsageFromCloud, otherwise that pull's
+       max-merge resurrects the polluted cloud value into our corrected local. */
+    await pushUsageCorrection();
+    /* Pull this device's daily usage mirror so the counter reflects other devices too */
+    await syncUsageFromCloud();
+    /* Migrate old global memory/system-prompt keys, then pull memory +
+       custom system prompt + time capsules from the cloud. */
+    migrateLegacySettings();
+    await syncSettingsFromCloud();
+    /* Begin live cross-device sync: pull chats/modes/deletes every 15s
+       so another device's changes appear here without a reload. */
+    startLiveSync();
+    renderHistory();
+    restoreMode();
+    updateModeUI(currentMode);
+    applyModelUI(getSetting('model', null));
+    /* Refresh the live catalog in the background; the cached/curated list is
+       already on screen, so this never blocks the first paint. */
+    loadModelCatalog().catch(e => devLog('Model catalog refresh failed: ' + (e && e.message || e), 'warn'));
+    /* Restore the temporary-chat preference (the conversation itself never persists). */
+    try {
+        tempChat = localStorage.getItem('musa_temp_' + (user || 'anon')) === '1';
+    }
+    catch { }
+    if (tempChat) {
+        const btn = $('tempChatBtn');
+        if (btn) {
+            btn.classList.add('on');
+            btn.setAttribute('aria-pressed', 'true');
+        }
+        const banner = $('tempBanner');
+        if (banner)
+            banner.classList.add('on');
+    }
+    setGreeting();
+    checkCapsules();
+    renderUsageMeter();
+    /* First-run onboarding tour for new accounts (once per user). */
+    try {
+        maybeShowOnboarding();
+    }
+    catch { }
+    // Repair any stuck "Naming…" titles (including the older three-dot spelling)
+    const stuckTitle = t => t === 'Naming…' || t === 'Naming...';
+    const d = store();
+    if (d.chats.some(c => stuckTitle(c.title))) {
+        (async () => {
+            for (const c of store().chats) {
+                if (stuckTitle(c.title) && c.msgs.length > 0) {
+                    const newT = await genTitle(c.msgs[0].text);
+                    const d2 = store();
+                    const idx = d2.chats.findIndex(ch => ch.id === c.id);
+                    if (idx !== -1) {
+                        d2.chats[idx].title = newT;
+                        d2.chats[idx].updatedAt = Date.now();
+                        save(d2);
+                    }
+                }
+            }
+            renderHistory();
+        })();
+    }
+}
+$('googleBtn').onclick = async () => {
+    const btn = $('googleBtn');
+    const errDiv = $('authErrMsg');
+    if (errDiv)
+        errDiv.style.display = 'none';
+    if (!window.puter || !puter.auth) {
+        if (errDiv) {
+            errDiv.textContent = 'Could not reach the sign-in service. Check your connection and reload.';
+            errDiv.style.display = 'block';
+        }
+        return;
+    }
+    btn.disabled = true;
+    btn.classList.add('loading');
+    try {
+        await puter.auth.signIn();
+        const u = await puter.auth.getUser();
+        await authOK(u.username || u.email || 'User');
+    }
+    catch (e) {
+        devLog('Google auth failed: ' + (e && e.message), 'err');
+        const msg = (e?.message || '').toLowerCase();
+        const isPopupBlocked = msg.includes('popup') || msg.includes('blocked') || msg.includes('closed') || msg.includes('cancel') || msg.includes('open');
+        const isNetwork = msg.includes('network') || msg.includes('fetch') || msg.includes('offline') || msg.includes('timeout');
+        const text = isPopupBlocked
+            ? 'Sign-in was interrupted. Allow popups for this site, then try again.'
+            : isNetwork
+                ? 'Network problem during sign-in. Check your connection and try again.'
+                : 'Sign-in failed. Please try again in a moment.';
+        if (errDiv) {
+            errDiv.textContent = text;
+            errDiv.style.display = 'block';
+        }
+        else
+            toast(text, 'err');
+    }
+    finally {
+        btn.classList.remove('loading');
+        btn.disabled = false;
+    }
+};
+$('authPrivacyBtn').addEventListener('click', () => {
+    openModal('Privacy', `
+    <div class="privacy-sheet">
+      <p><strong>Your conversations belong to you.</strong> Chats, memories and preferences are stored in your own Puter account and mirrored between your signed-in devices. Nothing is sent to a server we operate — there isn't one.</p>
+      <p><strong>Model calls</strong> go directly from your browser to the model provider through Puter. Like any AI service, prompts are processed to generate a reply; avoid sharing secrets you wouldn't share with any online assistant.</p>
+      <p><strong>Temporary chat</strong> keeps a conversation out of local storage and cloud sync entirely.</p>
+      <p><strong>Data controls</strong> in Settings let you export everything, delete every conversation, or forget what the assistant has learned.</p>
+      <p class="privacy-note">Sign out at any time from Settings → Account.</p>
+    </div>`);
+});
+/* ════════════════════════════════════════
+   SIDEBAR
+   ════════════════════════════════════════ */
+/* The hamburger morphs hamburger → directional arrow → close X. [data-state]
+   picks which glyph is shown; [data-dir] mirrors the arrow when a drag is
+   pushed back the other way. */
+function setMenuIcon(state, dir) {
+    const b = $('menuBtn');
+    if (!b)
+        return;
+    if (b.dataset.state !== state) {
+        b.dataset.state = state;
+        b.setAttribute('aria-expanded', state === 'close' ? 'true' : 'false');
+    }
+    if (dir && b.dataset.dir !== dir)
+        b.dataset.dir = dir;
+}
+function openSb() {
+    // @ts-ignore legacy classic-script port
+    $('sidebar').classList.add('open');
+    $('sbOverlay').classList.add('on');
+    setMenuIcon('close');
+    /* The temporary row is rebuilt from the live session, never from storage —
+       refresh it the moment you look, so its title and count are honest. */
+    if (tempChat)
+        refreshHistory();
+}
+// @ts-ignore legacy classic-script port
+function closeSb() { $('sidebar').classList.remove('open'); $('sbOverlay').classList.remove('on'); setMenuIcon('menu'); }
+$('menuBtn').onclick = openSb;
+$('sbClose').onclick = closeSb;
+$('sbOverlay').onclick = closeSb;
+/* Mobile drawer: a live drag that tracks the finger instead of snapping at a
+   fixed threshold. The panel follows the touch, the menu button morphs into a
+   direction-aware arrow while you drag (flipping if you push back), and it
+   settles into a close X when the drawer is open. We deliberately avoid the
+   screen edges so we never fight Android's system back gesture, and swipes
+   inside horizontally scrollable content (code blocks, tables) are ignored. */
+(function sidebarSwipe() {
+    const sb = $('sidebar'), ov = $('sbOverlay');
+    if (!sb || !ov)
+        return;
+    const isMobile = () => window.matchMedia('(max-width: 767px)').matches;
+    const inHScroll = node => {
+        for (let n = node; n && n !== document.body; n = n.parentElement) {
+            const o = getComputedStyle(n).overflowX;
+            if ((o === 'auto' || o === 'scroll') && n.scrollWidth > n.clientWidth + 4)
+                return true;
+        }
+        return false;
+    };
+    /* Rubber-band past both ends so over-dragging resists rather than overshoots. */
+    const band = v => v < 0 ? v * 0.32 : v > 1 ? 1 + (v - 1) * 0.32 : v;
+    let active = false, horizontal = false, sx = 0, sy = 0;
+    let startOpen = false, w = 264, prog = 0;
+    let dir = 'right', dirX = 0, lastX = 0, lastT = 0, vel = 0;
+    function paint(p) {
+        prog = band(p);
+        sb.style.transition = 'none';
+        sb.style.transform = 'translateX(' + ((prog - 1) * 100).toFixed(3) + '%)';
+        ov.style.transition = 'none';
+        ov.style.opacity = prog.toFixed(3);
+        /* Fully extended reads as "close"; otherwise the arrow tracks direction. */
+        // @ts-ignore legacy classic-script port
+        if (prog >= 0.995)
+            setMenuIcon('close');
+        else
+            setMenuIcon('arrow', dir);
+    }
+    /* Drop the inline styles so the CSS classes animate the rest of the way. */
+    function settle(open) {
+        sb.style.transition = '';
+        sb.style.transform = '';
+        ov.style.transition = '';
+        ov.style.opacity = '';
+        if (open)
+            openSb();
+        else
+            closeSb();
+    }
+    document.addEventListener('touchstart', e => {
+        if (!isMobile() || e.touches.length !== 1)
+            return;
+        const t = e.touches[0];
+        const open = sb.classList.contains('open');
+        /* Gestures that begin inside an open mind map belong to the map. */
+        if (e.target && e.target.closest && e.target.closest('.mind-map-wrap.on'))
+            return;
+        if (!open && inHScroll(e.target))
+            return;
+        active = true;
+        horizontal = false;
+        sx = t.clientX;
+        sy = t.clientY;
+        startOpen = open;
+        w = sb.offsetWidth || 264;
+        dir = 'right';
+        dirX = t.clientX;
+        lastX = t.clientX;
+        lastT = performance.now();
+        vel = 0;
+        prog = open ? 1 : 0;
+    }, { passive: true });
+    document.addEventListener('touchmove', e => {
+        if (!active || e.touches.length !== 1)
+            return;
+        const t = e.touches[0];
+        const dx = t.clientX - sx, dy = t.clientY - sy;
+        if (!horizontal) {
+            if (Math.abs(dx) < 12 && Math.abs(dy) < 12)
+                return;
+            if (Math.abs(dy) > Math.abs(dx)) {
+                active = false;
+                return;
+            } /* vertical scroll wins */
+            horizontal = true;
+            document.body.classList.add('sb-dragging');
+            ov.classList.add('on');
+            /* Stop the chat behind the drawer from scrolling under the finger. */
+            try {
+                e.preventDefault();
+            }
+            catch (_) { }
+        }
+        const now = performance.now();
+        const dt = Math.max(1, now - lastT);
+        vel = vel * 0.75 + ((t.clientX - lastX) / dt) * 0.25;
+        lastX = t.clientX;
+        lastT = now;
+        /* Only flip the arrow on real travel, so sensor jitter can't flicker it. */
+        if (Math.abs(t.clientX - dirX) > 2) {
+            dir = t.clientX > dirX ? 'right' : 'left';
+            dirX = t.clientX;
+        }
+        paint(startOpen ? 1 + dx / w : dx / w);
+    }, { passive: false });
+    function end() {
+        const wasDrag = horizontal;
+        active = false;
+        horizontal = false;
+        document.body.classList.remove('sb-dragging');
+        if (!wasDrag)
+            return;
+        /* A fling commits on its own direction, otherwise it's just past halfway. */
+        settle(vel > 0.45 ? true : vel < -0.45 ? false : prog > 0.5);
+    }
+    document.addEventListener('touchend', end, { passive: true });
+    document.addEventListener('touchcancel', end, { passive: true });
+})();
+/* ════════════════════════════════════════
+   MIND MAP FOCUS MODE
+   The container only takes the page over while a finger is actually on it. A
+   gesture that STARTS inside the map keeps everything landing outside from doing
+   anything for as long as it is held — so panning can never drag out the drawer,
+   scroll the chat or click something behind it. Let go, without touching the map,
+   and the rest of the page lives again: taps, swipes and scrolls outside all work
+   normally even with the map still open.
+   ════════════════════════════════════════ */
+(function mindMapFocus() {
+    const DOWN = ['pointerdown', 'mousedown', 'touchstart'];
+    const UP = ['pointerup', 'pointercancel', 'mouseup', 'touchend', 'touchcancel'];
+    const TRAIL = ['click', 'dblclick', 'contextmenu'];
+    const COOL = 150; /* the click a mouse fires right as the button comes up */
+    const STUCK = 25000; /* a held gesture must never be able to lock the page */
+    const inMap = t => !!(t && t.nodeType === 1 && t.closest('.mind-map-wrap.on'));
+    /* Check if a touch/pointer event's current position is over an open mind map */
+    const pointInMap = e => {
+        if (!e)
+            return false;
+        const x = e.clientX ?? (e.touches?.[0]?.clientX) ?? (e.changedTouches?.[0]?.clientX);
+        const y = e.clientY ?? (e.touches?.[0]?.clientY) ?? (e.changedTouches?.[0]?.clientY);
+        if (x === undefined || y === undefined)
+            return false;
+        const el = document.elementFromPoint(x, y);
+        return !!(el && el.closest && el.closest('.mind-map-wrap.on'));
+    };
+    let on = false;
+    let live = false; /* a gesture that began on an open map is still down */
+    let cool = 0; /* ms until which that gesture's trailing click stays dead */
+    let since = 0; /* when live went true, for the stuck watchdog */
+    function sync() {
+        const next = !!document.querySelector('.mind-map-wrap.on');
+        if (next === on)
+            return;
+        on = next;
+        document.body.classList.toggle('mm-open', on);
+        /* Closing the map always hands the page straight back. */
+        if (!on) {
+            live = false;
+            cool = 0;
+        }
+    }
+    function closeAllMaps() {
+        document.querySelectorAll('.mind-map-wrap.on').forEach(w => {
+            w.classList.remove('on');
+            const row = w.closest('.msg');
+            const btn = row && row.querySelector('.mm-btn');
+            if (btn)
+                btn.classList.remove('active');
+        });
+        sync();
+    }
+    function stop(e) {
+        e.stopPropagation();
+        if (e.cancelable)
+            e.preventDefault();
+    }
+    function guard(e) {
+        const t = e.target;
+        if (!t || t.nodeType !== 1)
+            return;
+        /* Ending a gesture is never blocked — it only hands the page back, with a
+           short grace for the click a mouse fires after letting go. */
+        if (UP.includes(e.type)) {
+            if (live) {
+                live = false;
+                cool = performance.now() + COOL;
+            }
+            return;
+        }
+        /* For DOWN events: only lock if the gesture STARTS on the map */
+        if (DOWN.includes(e.type)) {
+            if (inMap(t)) {
+                live = true;
+                since = performance.now();
+                cool = 0;
+            }
+            return;
+        }
+        /* For MOVE events (touchmove, mousemove, wheel): only block if the
+           CURRENT pointer position is over the map. This allows the page to work
+           normally when the finger/cursor leaves the map container. */
+        if (e.type === 'touchmove' || e.type === 'mousemove' || e.type === 'wheel') {
+            if (!pointInMap(e))
+                return; // finger/cursor not on map -> let page handle it
+            /* Finger/cursor IS on map -> ensure live is true so the map gets the gesture */
+            if (!live) {
+                live = true;
+                since = performance.now();
+            }
+            return; // don't stop() - let the map's own handlers process the move
+        }
+        /* For trailing clicks (TRAIL): block only during the cool-down after a
+           map gesture ends, and only if the click lands on the map. */
+        const trail = TRAIL.includes(e.type) && performance.now() < cool;
+        if (trail && inMap(t)) {
+            stop(e);
+            return;
+        }
+        /* Outside the container, with no active map gesture -> page works normally */
+    }
+    /* Register only the events we need to intercept */
+    DOWN.concat(UP, TRAIL).forEach(type => {
+        document.addEventListener(type, guard, { capture: true, passive: false });
+    });
+    /* Move/wheel need special handling - check current pointer position */
+    ['touchmove', 'mousemove', 'wheel'].forEach(type => {
+        document.addEventListener(type, guard, { capture: true, passive: false });
+    });
+    /* Nothing holds the page hostage across a tab switch or a lost focus. */
+    window.addEventListener('blur', () => { live = false; cool = 0; });
+    document.addEventListener('visibilitychange', () => {
+        if (document.hidden) {
+            live = false;
+            cool = 0;
+        }
+    });
+    /* Escape always gets you out. */
+    document.addEventListener('keydown', e => {
+        if (e.key !== 'Escape' || !on)
+            return;
+        e.stopPropagation();
+        if (e.cancelable)
+            e.preventDefault();
+        closeAllMaps();
+    }, { capture: true, passive: false });
+    /* Track open/close however it happens: the toggle, a removed message, a re-render. */
+    const root = document.getElementById('chat') || document.body;
+    const involvesMap = n => n.nodeType === 1 &&
+        (n.classList.contains('mind-map-wrap') || !!n.querySelector('.mind-map-wrap'));
+    new MutationObserver(list => {
+        for (const m of list) {
+            if (m.type === 'attributes' &&
+                m.target.classList && m.target.classList.contains('mind-map-wrap')) {
+                sync();
+                return;
+            }
+            if (m.type === 'childList') {
+                for (const n of m.addedNodes)
+                    if (involvesMap(n)) {
+                        sync();
+                        return;
+                    }
+                for (const n of m.removedNodes)
+                    if (involvesMap(n)) {
+                        sync();
+                        return;
+                    }
+            }
+        }
+    }).observe(root, { subtree: true, childList: true, attributes: true, attributeFilter: ['class'] });
+})();
+/* Desktop rail: collapse the sidebar to an icon strip. Device-level pref. */
+const SB_RAIL_KEY = 'musa-ui-sbRail';
+function applySbRail(on) {
+    document.body.classList.toggle('sb-rail', !!on);
+    const btn = $('sbRailBtn');
+    if (btn)
+        btn.title = on ? 'Expand sidebar' : 'Collapse sidebar';
+}
+try {
+    applySbRail(localStorage.getItem(SB_RAIL_KEY) === '1');
+}
+catch (e) { }
+$('sbRailBtn').onclick = () => {
+    const on = !document.body.classList.contains('sb-rail');
+    applySbRail(on);
+    try {
+        localStorage.setItem(SB_RAIL_KEY, on ? '1' : '0');
+    }
+    catch (e) { }
+};
+/* In the rail the tool buttons show icons only — give each a native tooltip. */
+document.querySelectorAll('#toolsSection .pm-item').forEach(it => {
+    if (!it.title)
+        it.title = (it.textContent || '').trim();
+});
+/* Sidebar search — filters the list live; Enter opens the full message search. */
+$('sbSearchInput').addEventListener('input', function () {
+    renderHistory(this.value.trim().toLowerCase());
+});
+$('sbSearchInput').addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') {
+        e.preventDefault();
+        openGlobalSearch(this.value.trim());
+    }
+    if (e.key === 'Escape') {
+        this.value = '';
+        renderHistory();
+        this.blur();
+    }
+});
+
+/* ════════════════════════════════════════
+   THEME
+   ════════════════════════════════════════ */
+/* Theme choice is 'dark' | 'light' | 'system' (follows the device). */
+function storedThemeChoice() {
+    const s = getSetting('theme', { v: 'dark', ts: 0 });
+    const v = (s && s.v) || 'dark';
+    return ['dark', 'light', 'system'].includes(v) ? v : 'dark';
+}
+function effectiveTheme(choice) {
+    if (choice === 'system') {
+        try {
+            return window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+        }
+        catch {
+            return 'dark';
+        }
+    }
+    return choice;
+}
+async function setThemeChoice(choice, silent = false) {
+    if (!['dark', 'light', 'system'].includes(choice))
+        choice = 'dark';
+    withViewTransition(() => document.body.setAttribute('data-theme', effectiveTheme(choice)));
+    const payload = { v: choice, ts: Date.now() };
+    setSetting('theme', payload); // update localStorage via per-user key
+    await cloudPush(userKey('theme'), payload); // AWAIT the cloud write
+    bumpCloudVersion(); // bump rev AFTER theme is confirmed in cloud
+    if (!silent)
+        toast(choice === 'system' ? 'Following system theme' : (choice === 'dark' ? 'Dark mode' : 'Light mode'));
+    try {
+        syncProfileUI();
+    }
+    catch { }
+}
+async function toggleTheme() {
+    const cur = storedThemeChoice();
+    const eff = document.body.getAttribute('data-theme') || 'dark';
+    await setThemeChoice(cur === 'system' ? (eff === 'dark' ? 'light' : 'dark') : (cur === 'dark' ? 'light' : 'dark'));
+}
+/* Follow the OS while the choice is System. */
+try {
+    window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
+        if (storedThemeChoice() === 'system')
+            document.body.setAttribute('data-theme', effectiveTheme('system'));
+    });
+}
+catch { }
+$('themeBtn').onclick = toggleTheme;
+/* Focus mode hides the desktop sidebar so the conversation gets the whole
+   window. It is a per-device ergonomic switch, but it persists per user and
+   rides along with the other synced preferences. */
+function setFocusMode(on, silent = false, persist = true) {
+    const active = !!on;
+    document.body.classList.toggle('focus-mode', active);
+    if (persist)
+        setSetting('focusmode', active);
+    if (active && typeof closeSb === 'function')
+        closeSb();
+    const lbl = $('focusMenuItemLabel');
+    if (lbl)
+        lbl.textContent = active ? 'Exit focus mode' : 'Focus mode';
+    const btn = $('moreFocusBtn');
+    if (btn)
+        btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+    if (!silent)
+        toast(active ? 'Focus mode on' : 'Focus mode off');
+}
+/* Header overflow menu — keeps the top bar to model · mode · temp · more. */
+(function initMoreMenu() {
+    const btn = $('moreBtn'), menu = $('moreMenu');
+    if (!btn || !menu)
+        return;
+    const close = () => { menu.classList.remove('on'); btn.setAttribute('aria-expanded', 'false'); };
+    btn.onclick = e => {
+        e.stopPropagation();
+        const on = menu.classList.toggle('on');
+        btn.setAttribute('aria-expanded', on ? 'true' : 'false');
+        if (on) {
+            const lbl = $('themeMenuItemLabel');
+            if (lbl) {
+                const choice = storedThemeChoice();
+                lbl.textContent = choice === 'system' ? 'Theme: system' : choice === 'light' ? 'Theme: light' : 'Theme: dark';
+            }
+            const fl = $('focusMenuItemLabel');
+            if (fl)
+                fl.textContent = document.body.classList.contains('focus-mode') ? 'Exit focus mode' : 'Focus mode';
+        }
+    };
+    document.addEventListener('click', e => { if (!menu.contains(e.target) && !btn.contains(e.target))
+        close(); });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape')
+        close(); });
+    $('moreGalleryBtn').onclick = () => { close(); openGallery(); };
+    $('moreCapsuleBtn').onclick = () => { close(); const b = $('sbTimeCapsuleBtn'); if (b)
+        b.click(); };
+    $('moreInstallBtn').onclick = () => { close(); const b = $('sbInstallBtn'); if (b)
+        b.click(); };
+    const focusItem = $('moreFocusBtn');
+    if (focusItem)
+        focusItem.onclick = () => { close(); setFocusMode(!document.body.classList.contains('focus-mode')); };
+    ['themeBtn', 'quickActionsBtn', 'shortcutsBtn'].forEach(id => {
+        const el = $(id);
+        if (el)
+            el.addEventListener('click', close);
+    });
+})();
+/* Keep rendered Mermaid diagrams in sync with the active theme. */
+new MutationObserver(() => refreshMermaid()).observe(document.body, { attributes: true, attributeFilter: ['data-theme'] });
+$('devSearchInput').addEventListener('input', () => renderDevLogFromStore());
+$('devExportBtn').onclick = exportDevLog;
+$('devClearBtn').onclick = clearDevLog;
+/* ════════════════════════════════════════
+   MODEL SELECTOR
+   ════════════════════════════════════════ */
+/* Single source of truth for the model UI. Call this whenever selectedModel
+   changes so the button label, dot and dropdown highlight never drift from
+   the model actually used for generation. */
+function applyModelUI(model) {
+    if (!modelEntry(model))
+        model = defaultModelId();
+    selectedModel = model;
+    const e = modelEntry(model) || { name: model, provider: 'other' };
+    if ($('modelLabel'))
+        $('modelLabel').textContent = e.name;
+    if ($('modelDot')) {
+        const dot = $('modelDot');
+        dot.className = 'model-dot ' + (e.provider || 'other');
+        dot.style.background = providerDotColor(e.provider || 'other');
+    }
+    if ($('profModelHint'))
+        $('profModelHint').textContent = e.name;
+    document.querySelectorAll('.model-opt').forEach(o => {
+        const on = o.dataset.model === model;
+        o.classList.toggle('selected', on);
+        o.setAttribute('aria-selected', on ? 'true' : 'false');
+    });
+    updateRateLimitChip();
+}
+function defaultModelId() {
+    const pref = getSetting('model', null);
+    if (pref && modelEntry(pref))
+        return pref;
+    for (const id of RECOMMENDED_IDS)
+        if (modelEntry(id))
+            return id;
+    return (_models[0] && _models[0].id) || 'gpt-5.4-nano';
+}
+function prettyModelName(id) {
+    const base = String(id).split('/').pop().replace(/:[a-z]+$/i, '');
+    return base.split(/[-_]/).map(p => {
+        if (/^(gpt|llm|ai|api|tts|stt)$/i.test(p))
+            return p.toUpperCase();
+        if (/^deepseek$/i.test(p))
+            return 'DeepSeek';
+        if (/^xai$/i.test(p))
+            return 'xAI';
+        if (/^\d/.test(p))
+            return p;
+        return p.charAt(0).toUpperCase() + p.slice(1);
+    }).join(' ');
+}
+function contextLabel(n) {
+    if (!n)
+        return '';
+    if (n >= 1000000) {
+        const v = n / 1000000;
+        return (Number.isInteger(v) ? v : v.toFixed(1)) + 'M';
+    }
+    if (n >= 1000)
+        return Math.round(n / 1000) + 'K';
+    return String(n);
+}
+function modelEntry(id) {
+    if (!id)
+        return null;
+    const m = _models.find(x => x.id === id) || MODEL_FALLBACK.find(x => x.id === id);
+    if (m)
+        return m;
+    if (MODELS[id])
+        return { id, name: MODELS[id].label, provider: id.startsWith('gpt') ? 'openai' : 'other', context: 0 };
+    return null;
+}
+function modelLabel(id) { const e = modelEntry(id); return e ? e.name : (id || 'AI'); }
+function normalizeModels(list) {
+    const seen = new Set(), out = [];
+    (Array.isArray(list) ? list : []).forEach(m => {
+        if (!m)
+            return;
+        const id = typeof m === 'string' ? m : m.id;
+        if (!id || seen.has(id))
+            return;
+        seen.add(id);
+        const rawProvider = (typeof m === 'object' && m.provider) || (String(id).includes('/') ? String(id).split('/')[0] : 'other');
+        out.push({
+            id: String(id),
+            name: (typeof m === 'object' && m.name) || prettyModelName(id),
+            provider: String(rawProvider).toLowerCase(),
+            context: (typeof m === 'object' && +m.context) || 0,
+            aliases: (typeof m === 'object' && Array.isArray(m.aliases)) ? m.aliases : [],
+        });
+    });
+    return out;
+}
+/* Seed synchronously from cache so the picker is usable on first paint. */
+try {
+    const c = JSON.parse(localStorage.getItem('musa_models_v1') || 'null');
+    _models = (c && Array.isArray(c.list) && c.list.length) ? c.list : MODEL_FALLBACK.slice();
+}
+catch {
+    _models = MODEL_FALLBACK.slice();
+}
+async function loadModelCatalog(force = false) {
+    let cachedTs = 0;
+    try {
+        cachedTs = (JSON.parse(localStorage.getItem('musa_models_v1') || 'null') || {}).ts || 0;
+    }
+    catch { }
+    const stale = force || !cachedTs || (Date.now() - cachedTs > 24 * 3600 * 1000);
+    if (stale && window.puter && puter.ai && typeof puter.ai.listModels === 'function') {
+        try {
+            const list = await puter.ai.listModels();
+            const norm = normalizeModels(list);
+            if (norm.length) {
+                _models = norm;
+                _modelsLoadedAt = Date.now();
+                try {
+                    localStorage.setItem('musa_models_v1', JSON.stringify({ ts: _modelsLoadedAt, list: norm }));
+                }
+                catch { }
+            }
+        }
+        catch (e) {
+            devLog('Model catalog unavailable — using built-in list', 'warn');
+        }
+    }
+    renderModelPicker(($('modelSearchInput') && $('modelSearchInput').value) || '');
+    if (!modelEntry(selectedModel))
+        applyModelUI(defaultModelId());
+}
+function renderModelPicker(filter = '') {
+    const listEl = $('modelList');
+    if (!listEl)
+        return;
+    const q = String(filter || '').trim().toLowerCase();
+    let entries;
+    if (q) {
+        entries = _models.filter(m => m.name.toLowerCase().includes(q) ||
+            m.id.toLowerCase().includes(q) ||
+            (PROVIDER_LABEL[m.provider] || m.provider).toLowerCase().includes(q));
+    }
+    else {
+        const rec = RECOMMENDED_IDS.map(id => _models.find(m => m.id === id)).filter(Boolean);
+        const rest = _models.filter(m => !RECOMMENDED_IDS.includes(m.id));
+        entries = [...rec, ...rest];
+    }
+    const shown = entries.slice(0, q ? 60 : 40);
+    const selIdx = shown.findIndex(m => m.id === selectedModel);
+    const tabIdx = selIdx >= 0 ? selIdx : 0;
+    const check = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>';
+    listEl.innerHTML = shown.length ? shown.map((m, i) => {
+        const sel = m.id === selectedModel;
+        const lim = isModelLimited(m.id);
+        const sub = MODEL_BLURBS[m.id] || PROVIDER_LABEL[m.provider] || m.provider;
+        return `<button type="button" class="model-opt${sel ? ' selected' : ''}${lim ? ' limited' : ''}" data-model="${esc(m.id)}" role="option" aria-selected="${sel ? 'true' : 'false'}" tabindex="${i === tabIdx ? '0' : '-1'}">
+      <span class="model-dot ${esc(m.provider)}" style="background:${providerDotColor(m.provider)}"></span>
+      <span class="model-opt-main">
+        <span class="model-opt-name">${esc(m.name)}</span>
+        <span class="model-opt-sub">${esc(sub)}${m.context ? ' · ' + contextLabel(m.context) : ''}</span>
+      </span>
+      ${sel ? `<span class="model-opt-check">${check}</span>` : ''}
+    </button>`;
+    }).join('') : '<div class="model-empty">No models match that search.</div>';
+    const count = $('modelCount');
+    if (count)
+        count.textContent = q ? `${entries.length} match${entries.length === 1 ? '' : 'es'}` : `${_models.length} models available`;
+}
+function openModelDrop() {
+    const drop = $('modelDrop'), btn = $('modelBtn');
+    if (!drop)
+        return;
+    drop.classList.add('on');
+    if (btn)
+        btn.setAttribute('aria-expanded', 'true');
+    const search = $('modelSearchInput');
+    renderModelPicker('');
+    if (search) {
+        search.value = '';
+        setTimeout(() => { try {
+            search.focus();
+        }
+        catch { } }, 40);
+    }
+}
+function closeModelDrop() {
+    const drop = $('modelDrop'), btn = $('modelBtn');
+    if (!drop)
+        return;
+    drop.classList.remove('on');
+    if (btn)
+        btn.setAttribute('aria-expanded', 'false');
+}
+$('modelBtn').onclick = e => {
+    e.stopPropagation();
+    $('modelDrop').classList.contains('on') ? closeModelDrop() : openModelDrop();
+};
+document.addEventListener('click', e => {
+    if (!$('modelDrop').contains(e.target) && !$('modelBtn').contains(e.target))
+        closeModelDrop();
+});
+$('modelDrop').addEventListener('click', e => e.stopPropagation());
+function modelOpts() {
+    const list = $('modelList');
+    return list ? Array.from(list.querySelectorAll('.model-opt')) : [];
+}
+function focusModelOpt(dir) {
+    const opts = modelOpts();
+    if (!opts.length)
+        return;
+    const i = opts.indexOf(document.activeElement);
+    const next = i === -1
+        ? (dir > 0 ? 0 : opts.length - 1)
+        : Math.min(opts.length - 1, Math.max(0, i + dir));
+    // @ts-ignore legacy classic-script port
+    opts[next].focus();
+}
+$('modelSearchInput').addEventListener('input', e => renderModelPicker(e.target.value));
+$('modelSearchInput').addEventListener('keydown', e => {
+    if (e.key === 'Escape') {
+        closeModelDrop();
+        $('modelBtn').focus();
+    }
+    if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        focusModelOpt(1);
+    }
+    if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        focusModelOpt(-1);
+    }
+    if (e.key === 'Enter') {
+        const first = $('modelList').querySelector('.model-opt');
+        if (first)
+            first.click();
+    }
+});
+$('modelList').addEventListener('keydown', e => {
+    if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        focusModelOpt(1);
+    }
+    else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        focusModelOpt(-1);
+    }
+    // @ts-ignore legacy classic-script port
+    else if (e.key === 'Home') {
+        e.preventDefault();
+        const o = modelOpts();
+        if (o[0])
+            o[0].focus();
+    }
+    // @ts-ignore legacy classic-script port
+    else if (e.key === 'End') {
+        e.preventDefault();
+        const o = modelOpts();
+        if (o.length)
+            o[o.length - 1].focus();
+    }
+    else if (e.key === 'Escape') {
+        e.preventDefault();
+        closeModelDrop();
+        $('modelBtn').focus();
+    }
+});
+document.addEventListener('focusin', e => {
+    const drop = $('modelDrop'), btn = $('modelBtn');
+    if (!drop || !btn || !drop.classList.contains('on'))
+        return;
+    if (drop.contains(e.target) || btn.contains(e.target))
+        return;
+    closeModelDrop();
+});
+$('modelRefreshBtn').onclick = async (e) => {
+    e.stopPropagation();
+    const b = $('modelRefreshBtn');
+    if (b) {
+        b.disabled = true;
+        b.textContent = 'Refreshing…';
+    }
+    await loadModelCatalog(true);
+    if (b) {
+        b.disabled = false;
+        b.textContent = 'Refresh';
+    }
+    toast('Model list refreshed', 'ok');
+};
+$('modelList').addEventListener('click', e => {
+    const opt = e.target.closest('.model-opt');
+    if (!opt)
+        return;
+    const picked = opt.dataset.model;
+    if (!modelEntry(picked))
+        return;
+    if (isModelLimited(picked)) {
+        toast(modelLabel(picked) + ' is rate-limited — restoring soon', 'err');
+        return;
+    }
+    if (busy) {
+        toast('Finish the current response first, then switch models.', 'err');
+        return;
+    }
+    applyModelUI(picked);
+    setSetting('model', selectedModel); // cross-device sync
+    closeModelDrop();
+    devLog('Model switched to ' + modelLabel(picked));
+    const saved = chatId && chatMsgs.length > 1;
+    toast(saved ? modelLabel(picked) + ' will answer your next message' : 'Model: ' + modelLabel(picked), '', 3000);
+});
+/* ── Rate-limit fallback ─────────────────────── */
+function pickFallbackModel(exclude) {
+    const seen = new Set();
+    const order = [...RECOMMENDED_IDS, ..._models.map(m => m.id)];
+    for (const id of order) {
+        if (!id || id === exclude || seen.has(id))
+            continue;
+        seen.add(id);
+        if (modelEntry(id) && !isModelLimited(id))
+            return id;
+    }
+    return null;
+}
+function markModelLimited(id) {
+    id = id || selectedModel;
+    if (!id || _limitedModels.has(id))
+        return false;
+    const restoreIn = 5 * 60 * 1000;
+    _limitedModels.set(id, Date.now() + restoreIn);
+    renderModelPicker(($('modelSearchInput') && $('modelSearchInput').value) || '');
+    const next = pickFallbackModel(id);
+    if (next) {
+        applyModelUI(next);
+        setSetting('model', selectedModel);
+        toast(modelLabel(id) + ' limit reached — switched to ' + modelLabel(next), 'err', 5500, 'toast', {
+            label: 'Retry', handler: () => { if (!isModelLimited(id)) {
+                applyModelUI(id);
+                setSetting('model', id);
+            } }
+        });
+    }
+    else {
+        toast(modelLabel(id) + ' is rate-limited — try again in a few minutes', 'err', 6000);
+    }
+    updateRateLimitChip();
+    setTimeout(() => {
+        _limitedModels.delete(id);
+        renderModelPicker(($('modelSearchInput') && $('modelSearchInput').value) || '');
+        updateRateLimitChip();
+        toast(modelLabel(id) + ' is available again', 'ok');
+    }, restoreIn);
+    return !!next;
+}
+/* Extract the core AI call logic for retry support */
+async function callAI(userMsg, imgDataUrl, isRegen = false) {
+    /* The caller (doSend / regen) already owns the busy lifecycle and sets
+       busy=true BEFORE calling us. So we must NOT early-return on busy here,
+       or the AI call would never run. Guard re-entrancy with a dedicated flag
+       instead so two generations can't overlap. */
+    if (window.__aiRunning) {
+        devLog('callAI ignored — already generating', 'warn');
+        setBusy(false);
+        return;
+    }
+    window.__aiRunning = true;
+    const sysPrompt = buildSysPrompt();
+    /* In branch view, chatMsgs only holds that branch's own messages. Prepend the
+       shared main-thread history that led to the fork point so the AI doesn't lose
+       all memory of the conversation that preceded the branch. */
+    let contextMsgs = [...chatMsgs];
+    if (activeBranch && chatId) {
+        try {
+            const _c = store().chats.find(x => x.id === chatId);
+            const _br = _c && (_c.branches || []).find(b => b.id === activeBranch);
+            if (_br && _c.msgs) {
+                const _shared = _c.msgs.slice(0, (_br.forkIndex + 1));
+                contextMsgs = [..._shared, ...contextMsgs];
+            }
+        }
+        catch { /* keep current-thread context only */ }
+    }
+    /* Indices of prior user-image messages to include as vision context.
+       Exclude the final message (it's handled below via imgDataUrl). */
+    const MAX_HISTORY_IMAGES = 2;
+    const _priorImgIdx = contextMsgs
+        .map((m, i) => (m.role === 'user' && m.img && i !== contextMsgs.length - 1 ? i : -1))
+        .filter(i => i >= 0);
+    const _visionKeep = new Set(_priorImgIdx.slice(-MAX_HISTORY_IMAGES));
+    const messages = [
+        { role: 'system', content: sysPrompt },
+        ...contextMsgs.map((m, i) => {
+            const role = m.role === 'user' ? 'user' : 'assistant';
+            /* Give the model vision over recent images in the thread, not just the
+               one attached to the current message. Cap to the last few so the
+               request payload stays small. */
+            if (role === 'user' && m.img && _visionKeep.has(i)) {
+                return { role, content: [{ type: 'text', text: m.text || ' ' }, { type: 'image_url', image_url: { url: m.img } }] };
+            }
+            return { role, content: m.text };
+        }),
+    ];
+    /* Add image + effective user prompt if present. The real user text is
+       always injected here (Chaos-reframed text, retried question, Time Capsule
+       reflection…) so the model sees the actual prompt even when the stored
+       chatMsgs copy differs. */
+    if (messages.length > 0) {
+        const lastUserMsg = messages[messages.length - 1];
+        if (lastUserMsg.role === 'user') {
+            lastUserMsg.content = imgDataUrl
+                ? [{ type: 'text', text: userMsg }, { type: 'image_url', image_url: { url: imgDataUrl } }]
+                : userMsg;
+        }
+    }
+    setBusy(true);
+    _userScrolled = false;
+    abortRequested = false;
+    /* Show the typing indicator while we wait for the model (only when a
+       real response is coming — not for memory interception, which is separate). */
+    showTyping();
+    /* Real abort handle: Puter chat accepts AbortSignal. This makes the
+       STOP button actually cancel a hung request instead of no-op'ing. */
+    const controller = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+    const _signal = controller ? controller.signal : undefined;
+    _stopSignal = () => { abortRequested = true; if (controller)
+        try {
+            controller.abort();
+        }
+        catch { } };
+    /* Watchdog: if the call never completes (network hang, Puter stall),
+       force-release the UI after 90s so the user is never stuck. */
+    let _watchdog = setTimeout(() => {
+        devLog('Response watchdog tripped (90s) — forcing release', 'err');
+        abortRequested = true;
+        if (controller)
+            try {
+                controller.abort();
+            }
+            catch { }
+    }, 90000);
+    let fullText = '';
+    let streamed = false, streamDirty = false, lastFlush = 0;
+    try {
+        /* Streamed path — text paints live as the model produces it. If the SDK
+           returns a plain response object instead of an async iterable we fall
+           back to the proven non-streamed parsing below. */
+        const res = await puter.ai.chat(messages, { model: selectedModel, signal: _signal, stream: true });
+        if (res && typeof res[Symbol.asyncIterator] === 'function') {
+            let prose = null;
+            const flush = (force) => {
+                if (!streamDirty || !prose)
+                    return;
+                const now = Date.now();
+                if (!force && now - lastFlush < 60)
+                    return;
+                lastFlush = now;
+                streamDirty = false;
+                /* While a document is being written, its [DOCUMENT]/[CONTENT]/[END
+                   DOCUMENT] wrappers would flash as plain text — show a clean
+                   placeholder until the stream finishes and the card renders. */
+                prose.innerHTML = /\[DOCUMENT\]/i.test(fullText)
+                    ? '<div class="doc-preparing"><span class="doc-prep-spin"></span><span>Preparing document…</span></div>'
+                    : renderMarkdown(fullText);
+                if (!_userScrolled)
+                    scrollBot(false);
+            };
+            for await (const part of res) {
+                if (abortRequested)
+                    break;
+                const t = part?.text;
+                if (typeof t !== 'string' || !t)
+                    continue;
+                if (!streamed) {
+                    removeTyping();
+                    prose = showStreaming();
+                    streamed = true;
+                }
+                fullText += t;
+                streamDirty = true;
+                flush(false);
+            }
+            flush(true);
+        }
+        else {
+            if (typeof res === 'string')
+                fullText = res;
+            else if (res?.message?.content)
+                fullText = Array.isArray(res.message.content) ? res.message.content[0].text : res.message.content;
+            else if (res?.text)
+                fullText = res.text;
+            else if (res?.choices && res.choices[0])
+                fullText = res.choices[0].message?.content || res.choices[0].text || '';
+            else if (res?.output)
+                fullText = res.output;
+            else if (res?.content)
+                fullText = res.content;
+            else
+                fullText = String(res ?? '');
+        }
+        removeTyping();
+        removeStreaming();
+        if (abortRequested) {
+            if (fullText.trim())
+                renderFinal(fullText.trim(), currentTone, chatMsgs.length, !streamed);
+            else
+                devLog('Generation stopped by user', 'ok');
+            _modelRetryDepth = 0;
+            return;
+        }
+        renderFinal(fullText.trim(), currentTone, chatMsgs.length, !streamed);
+        _modelRetryDepth = 0;
+        return;
+    }
+    catch (err) {
+        removeStreaming();
+        if (abortRequested || (err && err.name === 'AbortError')) {
+            if (fullText.trim())
+                renderFinal(fullText.trim(), currentTone, chatMsgs.length, !streamed);
+            else
+                devLog('Generation stopped.', 'ok');
+            _modelRetryDepth = 0;
+            return;
+        }
+        if (isRateLimitError(err.message)) {
+            const switched = markModelLimited(selectedModel);
+            _modelRetryDepth++;
+            if (!switched || _modelRetryDepth > 3) {
+                _modelRetryDepth = 0;
+                devLog('Rate limit: no alternative model available', 'err');
+                removeTyping();
+                renderMsg('That model is at its limit right now. Try again in a few minutes, or pick another model from the header.', 'ai', true);
+                return;
+            }
+            setTimeout(() => callAI(userMsg, imgDataUrl, isRegen), 400);
+            return;
+        }
+        devLog('AI error: ' + (err && err.message || err), 'err');
+        console.error(err);
+        removeTyping();
+        renderMsg('Something went wrong: ' + ((err && err.message) || 'unknown error — please try again.'), 'ai', true);
+    }
+    finally {
+        clearTimeout(_watchdog);
+        abortRequested = false;
+        _stopSignal = null;
+        window.__aiRunning = false;
+        removeTyping();
+        removeStreaming();
+        setBusy(false);
+        /* Temporary conversations never reach the store, so nothing else repaints
+           their sidebar row — do it here once the reply is in. */
+        if (tempChat)
+            refreshHistory();
+    }
+    /* Helper: push + render the final AI message (post-gen side effects) */
+    function renderFinal(text, tone, aiIdx, animate = true) {
+        if (!text) {
+            devLog('AI returned empty', 'err');
+            renderMsg('The AI returned an empty response. Try again.', 'ai', true);
+            return;
+        }
+        /* Downstream consumers (follow-ups, memory mining) should see the real
+           document body, not the raw [DOCUMENT]/[CONTENT] wrappers. */
+        const parsed = parseDocBlock(text);
+        const effText = parsed ? parsed.content : text;
+        const ts = new Date().toISOString();
+        chatMsgs.push({ role: 'ai', text, tone, ts, model: selectedModel });
+        renderMsg(text, 'ai', animate, null, tone, aiIdx, false, ts, selectedModel);
+        /* Read-aloud: finished natural replies only — never stopped runs,
+           errors, or generated documents. */
+        if (!abortRequested && !parsed) {
+            try {
+                if (getSetting('autospeak', false))
+                    speakText(text);
+            }
+            catch { }
+        }
+        applyCode($('chat').querySelector('.msg.ai:last-child .msg-prose'));
+        addFollowups(effText).catch(() => { });
+        trackUsage(userMsg.length, text.length);
+        saveChat().catch(e => devLog('saveChat failed: ' + (e && e.message || e), 'err'));
+        /* Quietly mine this exchange for durable facts (throttled, mini model). */
+        learnFromExchange(userMsg, effText, chatId).catch(() => { });
+    }
+}
+function updateRateLimitChip() {
+    document.querySelectorAll('.rate-restore-chip').forEach(el => el.remove());
+    if (!_limitedModels.size)
+        return;
+    let soonest = Infinity, soonestId = null;
+    _limitedModels.forEach((at, id) => { if (at < soonest) {
+        soonest = at;
+        soonestId = id;
+    } });
+    if (!soonestId)
+        return;
+    const mins = Math.max(1, Math.ceil((soonest - Date.now()) / 60000));
+    const chip = document.createElement('span');
+    chip.className = 'rate-restore-chip';
+    chip.id = 'rateLimitChip';
+    chip.title = `${modelLabel(soonestId)} restores in about ${mins} min`;
+    chip.innerHTML = `<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>${mins}m`;
+    const modelPick = document.querySelector('.model-pick');
+    if (modelPick)
+        modelPick.appendChild(chip);
+}
+function isRateLimitError(msg) {
+    const m = (msg || '').toLowerCase();
+    return m.includes('rate limit') || m.includes('rate_limit') || m.includes('quota') ||
+        m.includes('429') || m.includes('too many requests') || m.includes('limit exceeded') ||
+        m.includes('model_rate_limit') || m.includes('insufficient_quota');
+}
+
+/* ════════════════════════════════════════
+   TONE & CHAOS
+   ════════════════════════════════════════ */
+/* Drives the tone dropdown and its chevron together — every option carrier
+   animates its indicator the same way, so keep them in one place. */
+function setToneDrop(open) {
+    $('toneDrop').classList.toggle('on', !!open);
+    $('toneBtn').setAttribute('aria-expanded', open ? 'true' : 'false');
+}
+$('toneBtn').onclick = e => { e.stopPropagation(); setToneDrop(!$('toneDrop').classList.contains('on')); };
+document.addEventListener('click', e => {
+    if (!$('toneBtn').contains(e.target))
+        setToneDrop(false);
+});
+$('toneDrop').addEventListener('click', e => {
+    const opt = e.target.closest('.tone-opt');
+    if (!opt)
+        return;
+    currentTone = opt.dataset.tone;
+    setSetting('tone', currentTone); // push tone to cloud for cross-device sync
+    document.querySelectorAll('.tone-opt').forEach(o => o.classList.remove('active'));
+    opt.classList.add('active');
+    $('toneIndicator').style.background = TONES[currentTone].color;
+    setToneDrop(false);
+    toast('Tone: ' + TONES[currentTone].label);
+});
+$('chaosToggleBtn').onclick = () => {
+    chaosMode = !chaosMode;
+    setSetting('chaos', chaosMode); // push chaos mode to cloud for cross-device sync
+    $('chaosToggleBtn').classList.toggle('active', chaosMode);
+    toast(chaosMode ? 'Chaos Mode ON' : 'Chaos Mode OFF');
+};
+/* Image generation mode — the next message describes an image to draw. */
+function setImageMode(on) {
+    imageMode = !!on;
+    $('imageModeBtn').classList.toggle('active', imageMode);
+    $('imageBanner').classList.toggle('on', imageMode);
+    $('inp').placeholder = imageMode ? 'Describe an image to generate…' : 'Message Musa AI…';
+    if (imageMode && chaosMode) {
+        chaosMode = false;
+        setSetting('chaos', false);
+        $('chaosToggleBtn').classList.remove('active');
+    }
+    toast(imageMode ? 'Image Mode ON — describe what to create' : 'Image Mode OFF', imageMode ? 'ok' : undefined);
+}
+$('imageModeBtn').onclick = () => setImageMode(!imageMode);
+/* Detect a plain-text request to CREATE an image, even when Image Mode was
+   never toggled on. Deliberately conservative: questions, explanations, code
+   requests and ambiguous phrasing fall through to the normal text model. */
+function detectImageIntent(text) {
+    if (!text)
+        return false;
+    const t = text.toLowerCase().trim();
+    if (t.length > 240)
+        return false;
+    /* Explanations / how-tos / coding are not image requests. */
+    if (/\b(how (do|to|can|would)|explain|tutorial|what is|what's|why (is|does)|prompt for|api for|library for|algorithm|write (me )?(a )?(code|script|function|program|poem|essay|story)|in (python|javascript|js|typescript|html|css|react|node|java|c\+\+|sql))\b/.test(t))
+        return false;
+    /* Requests for software / written content are not image requests. */
+    if (/\b(game|app|website|web ?app|script|story|poem|essay|plan|list|summary|table|chart|graph|diagram|code|function|class|api|database|program|song|email|letter|report|book|novel|movie|film|chapter)\b/.test(t))
+        return false;
+    if (/\b(in|with) words\b/.test(t))
+        return false;
+    const genVerb = /\b(draw|paint|sketch|illustrate|render|generate|create|make|produce|design|imagine|visuali[sz]e)\b/;
+    const imgNoun = /\b(image|images|picture|pictures|pic|pics|photo|photos|photograph|illustration|drawing|art|artwork|painting|poster|wallpaper|logo|icon|avatar|portrait|landscape|graphic|banner|sticker|thumbnail|concept art|mockup|render)\b/;
+    /* "generate/draw a picture of ...", "make me a logo", etc. */
+    if (genVerb.test(t) && imgNoun.test(t))
+        return true;
+    /* Noun-first requests: "a logo for a bakery", "an icon of a rocket". */
+    if (/^(an?\s+)?(image|picture|pic|photo|illustration|drawing|painting|logo|poster|wallpaper|avatar|icon|portrait|sticker|banner)\b/.test(t) && t.split(/\s+/).length <= 14)
+        return true;
+    /* "show/give/send me an image of ..." */
+    if (/\b(show|give|send|make)\s+me\s+(an?\s+)?(image|picture|pic|photo|illustration|drawing|logo|icon|poster|wallpaper|avatar)\b/.test(t))
+        return true;
+    /* Terse commands: "draw a cat", "paint a sunset", "logo for a coffee shop" */
+    if (/^(draw|paint|sketch|illustrate|render|generate|create|design)\b/.test(t) && t.split(/\s+/).length <= 14) {
+        if (imgNoun.test(t) || /\b(cat|dog|dragon|robot|city|sunset|landscape|character|scene|girl|boy|man|woman|animal|car|house|space|galaxy|mountain|beach|flower)\b/.test(t))
+            return true;
+    }
+    return false;
+}
+/* ════════════════════════════════════════
+   QUICK ACTIONS  (mode-aware + AI-suggested)
+   ════════════════════════════════════════ */
+$('quickActionsBtn').onclick = () => {
+    const mode = currentMode;
+    const modeTitle = modeLabel(mode);
+    openModal('Quick Actions', `<div class="qa-intro">AI-crafted prompt ideas for <b>${modeTitle} Mode</b>. Tap generate, then pick one — it drops straight into the input.</div>
+     <button class="qa-more" id="qaMoreBtn"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M18 15l.7 1.9L20.6 18l-1.9.7L18 20.6l-.7-1.9L15.4 18l1.9-.7z"/></svg> Generate AI suggestions for ${modeTitle} mode</button>
+     <div class="qa-ai-head" id="qaAiHead" style="display:none;">
+       <span class="qa-spinner"></span> Generating for ${modeTitle} mode…
+     </div>
+     <div class="qa-suggest-list" id="qaSuggestList"></div>`);
+    const moreBtn = $('qaMoreBtn');
+    if (moreBtn)
+        moreBtn.onclick = async () => {
+            moreBtn.style.display = 'none';
+            const head = $('qaAiHead');
+            if (head)
+                head.style.display = 'flex';
+            try {
+                const res = await puter.ai.chat([
+                    { role: 'system', content: `You are a prompt-suggestion engine. The user is in ${modeTitle.toUpperCase()} MODE of an AI assistant. Suggest 4 short, practical prompt ideas that fit this mode. Return ONLY a JSON array of objects with keys "title" and "p" (p = the prompt text to prefill). No markdown, no preamble.` },
+                    { role: 'user', content: 'Give me 4 fresh prompt ideas for this mode.' }
+                ], { model: UTILITY_MODEL });
+                let raw = '';
+                if (typeof res === 'string')
+                    raw = res;
+                else if (res?.message?.content)
+                    raw = Array.isArray(res.message.content) ? res.message.content[0].text : res.message.content;
+                else if (res?.text)
+                    raw = res.text;
+                raw = raw.replace(/```json|```/g, '').trim();
+                const m = raw.match(/\[[\s\S]*?\]/);
+                if (m) {
+                    const list = JSON.parse(m[0]);
+                    if (Array.isArray(list) && list.length) {
+                        const listEl = $('qaSuggestList');
+                        list.forEach((item) => {
+                            const row = document.createElement('button');
+                            row.className = 'qa-suggest';
+                            row.innerHTML = `<span class="qa-suggest-title">${esc(item.title || 'Prompt')}</span><span class="qa-suggest-use">Use<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg></span>`;
+                            row.onclick = () => { closeModal(); setInput(item.p || ''); };
+                            listEl.appendChild(row);
+                        });
+                    }
+                }
+            }
+            catch (e) {
+                devLog('Quick-action AI gen failed: ' + e.message, 'err');
+            }
+            if (head)
+                head.style.display = 'none';
+        };
+};
+function setInput(val) {
+    const inp = $('inp');
+    inp.value = val;
+    inp.focus();
+    inp.setSelectionRange(val.length, val.length);
+    autoResize(inp);
+    updateSendBtn();
+}
+/* ════════════════════════════════════════
+   CONVERSATION BRANCHING
+   ════════════════════════════════════════
+   Data model per chat:
+     branches: [{ id, name, forkIndex, msgs }]
+   - forkIndex: index in the MAIN chatMsgs array after which this branch diverges
+   - activeBranch: null = main thread, string = branch id
+   - chatMsgs always holds the CURRENT thread (main or active branch)
+   ════════════════════════════════════════ */
+function resetBranches() {
+    branches = [];
+    activeBranch = null;
+    branchCounter = 0;
+    $('branchBar').classList.remove('on');
+}
+function renderBranchBar() {
+    const bar = $('branchBar');
+    if (branches.length === 0) {
+        bar.classList.remove('on');
+        return;
+    }
+    bar.classList.add('on');
+    bar.innerHTML = '<span class="branch-label"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="6" y1="3" x2="6" y2="15"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M18 9a9 9 0 0 1-9 9"/></svg> Branches:</span>';
+    // Main thread pill
+    const mainPill = document.createElement('div');
+    mainPill.className = 'branch-pill' + (activeBranch === null ? ' active' : '');
+    mainPill.title = 'Main thread';
+    mainPill.innerHTML = `<span class="branch-pill-dot"></span> Main`;
+    mainPill.onclick = () => switchToMain();
+    bar.appendChild(mainPill);
+    // Branch pills
+    branches.forEach(br => {
+        const pill = document.createElement('div');
+        pill.className = 'branch-pill' + (activeBranch === br.id ? ' active' : '');
+        pill.title = `Branch from message #${br.forkIndex + 1}`;
+        pill.innerHTML = `<span class="branch-pill-dot"></span> ${esc(br.name)} <button class="branch-del" title="Delete branch">×</button>`;
+        pill.querySelector('.branch-del').onclick = e => { e.stopPropagation(); deleteBranch(br.id); };
+        pill.onclick = () => switchToBranch(br.id);
+        bar.appendChild(pill);
+    });
+    // + New branch from current position button
+    const addBtn = document.createElement('button');
+    addBtn.className = 'branch-add';
+    addBtn.title = 'New branch from last AI message';
+    addBtn.textContent = '+';
+    addBtn.onclick = () => forkFromLast();
+    bar.appendChild(addBtn);
+}
+/* Create a branch from a specific message index in main thread */
+function forkAtIndex(forkIndex) {
+    saveCurrentThreadState();
+    loadBranchesFromStore(); // refresh in-memory state from store
+    const maxNum = branches.reduce((max, br) => {
+        const n = parseInt((br.name || '').replace('Branch ', ''), 10);
+        return isNaN(n) ? max : Math.max(max, n);
+    }, 0);
+    branchCounter = maxNum + 1;
+    const br = {
+        id: 'br_' + Date.now(),
+        name: 'Branch ' + branchCounter,
+        forkIndex,
+        msgs: []
+    };
+    branches.push(br);
+    activeBranch = br.id;
+    chatMsgs = [...getMainMsgs().slice(0, forkIndex + 1)];
+    rebuildChatForBranch(br);
+    renderBranchBar();
+    saveBranchesToStore();
+    broadcastChange();
+    toast(`Branch ${br.name} created`, 'ok', 3000, 'toast', { label: 'View', handler: () => switchToBranch(br.id) });
+    broadcastToast(`Branch ${br.name} created`, 'ok');
+    devLog('Forked at message index ' + forkIndex);
+}
+/* Fork from after the last AI message in the current view */
+function forkFromLast() {
+    if (busy) {
+        toast('Wait for AI to finish first');
+        return;
+    }
+    const mainMsgs = getMainMsgs();
+    if (!mainMsgs.length) {
+        toast('No messages to branch from yet');
+        return;
+    }
+    forkAtIndex(mainMsgs.length - 1);
+}
+/* Fork from a specific message row — called from the Branch button in msg actions */
+function forkAfterMessage(msgIndex) {
+    if (busy) {
+        toast('Wait for AI to finish first');
+        return;
+    }
+    // msgIndex is the index in the EFFECTIVE message list (main or branch shared part)
+    forkAtIndex(msgIndex);
+}
+/* Get the main thread messages (always stored in the chat's .msgs in store) */
+function getMainMsgs() {
+    if (!chatId)
+        return [];
+    const d = store();
+    const chat = d.chats.find(c => c.id === chatId);
+    return chat ? [...(chat.msgs || [])] : [];
+}
+/* Save branch data to store */
+function saveBranchesToStore() {
+    if (!chatId)
+        return;
+    const d = store();
+    const i = d.chats.findIndex(c => c.id === chatId);
+    if (i === -1)
+        return;
+    d.chats[i].branches = branches.map(br => ({ ...br }));
+    d.chats[i].branchCounter = branchCounter;
+    d.chats[i].updatedAt = Date.now(); // so branch changes sync across devices
+    save(d);
+}
+/* Load branch data from store */
+function loadBranchesFromStore() {
+    if (!chatId) {
+        resetBranches();
+        return;
+    }
+    const d = store();
+    const chat = d.chats.find(c => c.id === chatId);
+    if (!chat) {
+        resetBranches();
+        return;
+    }
+    branches = chat.branches ? [...chat.branches] : [];
+    branchCounter = chat.branchCounter || 0;
+    /* Do NOT reset activeBranch here — it may have been pushed by another
+       device via setSetting('activeBranch', ...) and applied in pullSettingsUsage.
+       We only re-render the bar so the UI reflects whatever activeBranch is. */
+    renderBranchBar();
+}
+/* Save the current working thread back to state before switching */
+function saveCurrentThreadState() {
+    if (!chatId)
+        return;
+    if (activeBranch === null) {
+        // Save to main chat msgs
+        const d = store();
+        const i = d.chats.findIndex(c => c.id === chatId);
+        if (i !== -1) {
+            d.chats[i].msgs = [...chatMsgs];
+            d.chats[i].updatedAt = Date.now();
+            save(d);
+        }
+    }
+    else {
+        // Save to branch msgs
+        const br = branches.find(b => b.id === activeBranch);
+        if (br) {
+            br.msgs = [...chatMsgs];
+        }
+        saveBranchesToStore();
+    }
+}
+/* Switch to the main thread */
+function switchToMain() {
+    if (activeBranch === null)
+        return;
+    saveCurrentThreadState();
+    activeBranch = null;
+    setSetting('activeBranch', null); // sync to cloud
+    chatMsgs = getMainMsgs();
+    rebuildChatFromMsgs(chatMsgs, null);
+    renderBranchBar();
+    toast('Switched to main thread', '', 3000, 'toast', { label: 'Main', handler: switchToMain });
+    broadcastToast('Switched to main thread');
+    broadcastChange(); // instant same-browser sync
+}
+/* Switch to an existing branch */
+function switchToBranch(brId) {
+    if (activeBranch === brId)
+        return;
+    saveCurrentThreadState();
+    loadBranchesFromStore(); // refresh from store so we don't use stale in-memory data
+    const br = branches.find(b => b.id === brId);
+    if (!br) {
+        switchToMain();
+        return;
+    }
+    activeBranch = brId;
+    setSetting('activeBranch', activeBranch); // sync to cloud
+    chatMsgs = [...br.msgs];
+    rebuildChatForBranch(br);
+    renderBranchBar();
+    toast(`Switched to ${br.name}`, '', 3000, 'toast', { label: 'View', handler: () => { } });
+    broadcastToast(`Switched to ${br.name}`);
+    broadcastChange(); // instant same-browser sync
+}
+/* Delete a branch */
+function deleteBranch(brId) {
+    if (activeBranch === brId)
+        switchToMain();
+    branches = branches.filter(b => b.id !== brId);
+    const maxNum = branches.reduce((max, br) => {
+        const n = parseInt((br.name || '').replace('Branch ', ''), 10);
+        return isNaN(n) ? max : Math.max(max, n);
+    }, 0);
+    branchCounter = maxNum;
+    saveBranchesToStore();
+    broadcastChange();
+    renderBranchBar();
+    toast('Branch deleted', 'ok');
+    broadcastToast('Branch deleted', 'ok');
+}
+/* Rebuild the chat area to show shared prefix + branch-specific messages */
+function rebuildChatForBranch(br) {
+    const chat = $('chat');
+    chat.innerHTML = '';
+    const mainMsgs = getMainMsgs();
+    const sharedMsgs = mainMsgs.slice(0, br.forkIndex + 1);
+    // Render shared messages (dimmed to show they are the common root)
+    sharedMsgs.forEach((m, i) => {
+        renderMsg(m.text, m.role, false, m.img || null, m.tone || null, i, true, m.ts || null, m.model || null, m.image || null);
+    });
+    // Fork point marker
+    const marker = document.createElement('div');
+    marker.className = 'fork-marker';
+    marker.innerHTML = `
+    <div class="fork-marker-line"></div>
+    <div class="fork-marker-badge">
+      <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="6" y1="3" x2="6" y2="15"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M18 9a9 9 0 0 1-9 9"/></svg>
+      ${esc(br.name)} — branched here
+    </div>
+    <div class="fork-marker-line"></div>`;
+    chat.appendChild(marker);
+    // Render branch-specific messages
+    chatMsgs = [...br.msgs];
+    br.msgs.forEach((m, i) => {
+        renderMsg(m.text, m.role, false, m.img || null, m.tone || null, i, false, m.ts || null, m.model || null, m.image || null);
+    });
+    scrollBot(false);
+}
+/* Rebuild chat area from a flat msg array (used when switching back to main) */
+function rebuildChatFromMsgs(msgs, brId) {
+    const chat = $('chat');
+    chat.innerHTML = '';
+    msgs.forEach((m, i) => {
+        renderMsg(m.text, m.role, false, m.img || null, m.tone || null, i, false, m.ts || null, m.model || null, m.image || null);
+    });
+    scrollBot(false);
+}
+/* ════════════════════════════════════════
+   GREETING & CHIPS
+   ════════════════════════════════════════ */
+function setGreeting() {
+    const h = new Date().getHours();
+    let g = 'Good night';
+    if (h >= 5 && h < 12)
+        g = 'Good morning';
+    else if (h >= 12 && h < 17)
+        g = 'Good afternoon';
+    else if (h >= 17 && h < 21)
+        g = 'Good evening';
+    $('wGreet').textContent = g + '. How can I help?';
+}
+/* ════════════════════════════════════════
+   SCREEN TRANSITIONS
+   ════════════════════════════════════════ */
+function showWelcome() {
+    const w = $('welcome'), c = $('chatWrap');
+    if (w)
+        w.classList.remove('out', 'gone');
+    if (c)
+        c.classList.remove('in');
+    setTimeout(() => { if ($('chatWrap'))
+        $('chatWrap').classList.add('gone'); }, 470);
+    resetBranches();
+    const pb = $('pinnedBar');
+    if (pb) {
+        pb.classList.remove('on');
+        pb.innerHTML = '';
+    }
+    setGreeting();
+    renderHistory();
+    /* Hide the main composer — otherwise it stays live and clickable behind
+       the welcome overlay (which is pointer-events:none). */
+    document.body.classList.add('on-welcome');
+    /* Initialize new welcome screen elements */
+    initWelcomeComposer();
+}
+/* ══════════════════════════════════════════════════
+   WELCOME SCREEN COMPOSER — ChatGPT-style centered input
+   ══════════════════════════════════════════════════ */
+function initWelcomeComposer() {
+    const input = $('welcomeInput');
+    const sendBtn = $('welcomeSendBtn');
+    const attachBtn = $('welcomeAttachBtn');
+    const micBtn = $('welcomeMicBtn');
+    const suggestions = $('welcomeSuggestions');
+    if (!input || !sendBtn)
+        return;
+    /* Auto-resize + enable/disable send button */
+    input.oninput = () => {
+        autoResize(input);
+        sendBtn.disabled = !(input.value.trim().length > 0 || attachments.length > 0);
+    };
+    /* Enter to send (Shift+Enter for newline) */
+    input.onkeydown = e => {
+        if (e.key === 'Enter' && !e.shiftKey) {
+            e.preventDefault();
+            if (!busy && !sendBtn.disabled)
+                doSend();
+        }
+    };
+    /* Send button click */
+    sendBtn.onclick = () => {
+        if (!busy && !sendBtn.disabled)
+            doSend();
+    };
+    /* Attach button — reuse file input */
+    if (attachBtn) {
+        attachBtn.onclick = () => $('fileInput').click();
+    }
+    /* Mic button — adapt voice input for welcome composer */
+    if (micBtn) {
+        micBtn.onclick = () => startWelcomeVoiceInput();
+    }
+    /* Render suggestion chips */
+    renderWelcomeSuggestions();
+    /* Focus the input */
+    setTimeout(() => input.focus(), 100);
+}
+function renderWelcomeSuggestions() {
+    const container = $('welcomeSuggestions');
+    if (!container)
+        return;
+    const chips = CHIP_DATA[currentMode] || CHIP_DATA.norm;
+    container.innerHTML = '';
+    chips.forEach((chip, i) => {
+        const el = document.createElement('button');
+        el.className = 'suggestion-chip';
+        el.style.animation = 'msgIn 0.3s var(--ease) both';
+        el.style.animationDelay = (i * 60) + 'ms';
+        el.setAttribute('role', 'listitem');
+        el.innerHTML = `${chip.icon}<span>${esc(chip.title)}</span>`;
+        el.onclick = () => {
+            if (busy)
+                return;
+            const input = $('welcomeInput');
+            if (input) {
+                input.value = chip.p;
+                autoResize(input);
+                const sendBtn = $('welcomeSendBtn');
+                if (sendBtn)
+                    sendBtn.disabled = false;
+                input.focus();
+            }
+        };
+        container.appendChild(el);
+    });
+}
+/* Voice input for welcome screen — mirrors main mic logic but targets welcomeInput */
+let _welcomeVoiceBase = '';
+let _welcomeRecogListening = false;
+let _welcomeRecog = null;
+function startWelcomeVoiceInput() {
+    const input = $('welcomeInput');
+    const micBtn = $('welcomeMicBtn');
+    if (!input || !micBtn)
+        return;
+    if (!SpeechRecognition) {
+        startWelcomePuterRecording();
+        return;
+    }
+    if (_welcomeRecogListening) {
+        try {
+            _welcomeRecog.stop();
+        }
+        catch { }
+        stopWelcomeVoiceInput(false);
+        return;
+    }
+    if (!_welcomeRecog)
+        _welcomeRecog = initRecognition('welcome');
+    if (!_welcomeRecog) {
+        startWelcomePuterRecording();
+        return;
+    }
+    _welcomeRecogListening = true;
+    _welcomeVoiceBase = input.value.trim();
+    micBtn.classList.add('listening');
+    autoResize(input);
+    const sendBtn = $('welcomeSendBtn');
+    if (sendBtn)
+        sendBtn.disabled = !(_welcomeVoiceBase.length > 0 || attachments.length > 0);
+    try {
+        _welcomeRecog.start();
+    }
+    catch { /* already started */ }
+    toast('Listening… tap mic again to stop', 'ok');
+}
+function stopWelcomeVoiceInput(errored) {
+    _welcomeRecogListening = false;
+    const micBtn = $('welcomeMicBtn');
+    const input = $('welcomeInput');
+    if (micBtn)
+        micBtn.classList.remove('listening');
+    if (input) {
+        autoResize(input);
+    }
+    const sendBtn = $('welcomeSendBtn');
+    if (sendBtn)
+        sendBtn.disabled = !(input.value.trim().length > 0 || attachments.length > 0);
+    if (errored)
+        toast('Voice input stopped', 'err');
+}
+/* Record → Puter speech2txt for welcome screen */
+let _welcomeMediaRec = null;
+let _welcomeMediaStream = null;
+let _welcomeMediaChunks = [];
+let _welcomeTranscribing = false;
+async function startWelcomePuterRecording() {
+    const input = $('welcomeInput');
+    const micBtn = $('welcomeMicBtn');
+    if (!input || !micBtn)
+        return;
+    if (_welcomeTranscribing)
+        return;
+    if (_welcomeMediaRec && _welcomeMediaRec.state === 'recording') {
+        try {
+            _welcomeMediaRec.stop();
+        }
+        catch { }
+        return;
+    }
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof MediaRecorder === 'undefined') {
+        toast('Voice input is not supported in this browser', 'err');
+        return;
+    }
+    if (!window.puter || !puter.ai || typeof puter.ai.speech2txt !== 'function') {
+        toast('Voice input is not supported in this browser', 'err');
+        return;
+    }
+    try {
+        _welcomeMediaStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    }
+    catch {
+        toast('Microphone permission denied', 'err');
+        return;
+    }
+    _welcomeVoiceBase = input.value.trim();
+    _welcomeMediaChunks = [];
+    const mime = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4']
+        .find(t => { try {
+        return MediaRecorder.isTypeSupported(t);
+    }
+    catch {
+        return false;
+    } }) || '';
+    try {
+        _welcomeMediaRec = new MediaRecorder(_welcomeMediaStream, mime ? { mimeType: mime } : undefined);
+    }
+    catch {
+        try {
+            _welcomeMediaStream.getTracks().forEach(t => t.stop());
+        }
+        catch { }
+        toast('Could not start recording', 'err');
+        return;
+    }
+    _welcomeMediaRec.ondataavailable = e => { if (e.data && e.data.size)
+        _welcomeMediaChunks.push(e.data); };
+    _welcomeMediaRec.onstop = async () => {
+        try {
+            _welcomeMediaStream.getTracks().forEach(t => t.stop());
+        }
+        catch { }
+        const micBtn = $('welcomeMicBtn');
+        if (micBtn)
+            micBtn.classList.remove('listening');
+        const blob = new Blob(_welcomeMediaChunks, { type: _welcomeMediaRec.mimeType || 'audio/webm' });
+        if (!blob.size) {
+            toast('No audio captured', 'err');
+            return;
+        }
+        _welcomeTranscribing = true;
+        const micBtn2 = $('welcomeMicBtn');
+        if (micBtn2)
+            micBtn2.classList.add('transcribing');
+        try {
+            const res = await puter.ai.speech2txt(blob, { provider: 'openai', response_format: 'text' });
+            const text = typeof res === 'string' ? res : ((res && res.text) || '');
+            if (text.trim()) {
+                const input = $('welcomeInput');
+                if (input) {
+                    input.value = _welcomeVoiceBase + (_welcomeVoiceBase ? ' ' : '') + text.trim();
+                    autoResize(input);
+                    const sendBtn = $('welcomeSendBtn');
+                    if (sendBtn)
+                        sendBtn.disabled = false;
+                    input.focus();
+                }
+            }
+            else {
+                toast('No speech detected — try again', 'err');
+            }
+        }
+        catch (e) {
+            devLog('Transcription failed: ' + (e && e.message || e), 'err');
+            toast('Could not transcribe that — please try again', 'err');
+        }
+        finally {
+            _welcomeTranscribing = false;
+            const micBtn3 = $('welcomeMicBtn');
+            if (micBtn3)
+                micBtn3.classList.remove('transcribing');
+        }
+    };
+    _welcomeMediaRec.start();
+    const micBtn4 = $('welcomeMicBtn');
+    if (micBtn4)
+        micBtn4.classList.add('listening');
+    toast('Recording… tap mic again to transcribe', 'ok');
+}
+/* Soft cross-fade around a full message-list swap (opening a saved chat),
+   so the switch glides instead of flashing. */
+function beginChatSwitch() { const b = $('chat'); if (b)
+    b.classList.add('switching'); }
+function showChat(anim = true) {
+    const w = $('welcome'), c = $('chatWrap');
+    document.body.classList.remove('on-welcome');
+    if (w) {
+        if (anim && !w.classList.contains('gone')) {
+            w.classList.add('out');
+            setTimeout(() => w.classList.add('gone'), 470);
+        }
+        else {
+            w.classList.add('gone');
+        }
+    }
+    if (c)
+        c.classList.remove('gone');
+    requestAnimationFrame(() => requestAnimationFrame(() => c.classList.add('in')));
+}
+/* ════════════════════════════════════════
+   NEW CHAT
+   ════════════════════════════════════════ */
+$('newChatBtn').onclick = () => {
+    if (busy) {
+        toast('Wait for generation to finish.');
+        return;
+    }
+    _modeLocked = false;
+    chatId = null;
+    chatMsgs = [];
+    $('chat').innerHTML = '';
+    showWelcome();
+    closeSb();
+};
+/* ════════════════════════════════════════
+   HISTORY RENDER
+   ════════════════════════════════════════ */
+/* ════════════════════════════════════════
+   CHAT FOLDERS
+   ════════════════════════════════════════ */
+function getFolders() { const d = store(); if (!Array.isArray(d.folders))
+    d.folders = []; return d.folders; }
+function folderName(id) { return (getFolders().find(f => f.id === id) || {}).name || ''; }
+function renderFolderBar() {
+    const bar = $('folderBar');
+    if (!bar)
+        return;
+    const folders = getFolders();
+    bar.innerHTML = '';
+    const add = (label, id, del) => {
+        const chip = document.createElement('button');
+        chip.className = 'sb-folder-chip' + (activeFolder === id ? ' active' : '');
+        chip.innerHTML = `<span>${esc(label)}</span>` + (del ? '<svg class="fsd" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>' : '');
+        chip.onclick = e => { if (e.target.closest('.fsd'))
+            return; setActiveFolder(id); };
+        if (del)
+            chip.querySelector('.fsd').onclick = e => { e.stopPropagation(); deleteFolder(id); };
+        bar.appendChild(chip);
+    };
+    add('All', null, false);
+    folders.forEach(f => add(f.name, f.id, true));
+    const nb = document.createElement('button');
+    nb.className = 'sb-folder-new';
+    nb.title = 'New folder';
+    nb.innerHTML = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>';
+    nb.onclick = () => createFolderPrompt();
+    bar.appendChild(nb);
+}
+function setActiveFolder(id) {
+    activeFolder = id;
+    const lbl = $('histSectionLabel');
+    if (lbl)
+        lbl.textContent = id === null ? 'Recents' : ('Folder · ' + folderName(id));
+    renderHistory($('sbSearchInput') ? $('sbSearchInput').value.trim().toLowerCase() : '');
+}
+function createFolder(name) {
+    name = (name || '').trim();
+    if (!name)
+        return null;
+    const d = store();
+    if (!Array.isArray(d.folders))
+        d.folders = [];
+    const exists = d.folders.find(f => f.name.toLowerCase() === name.toLowerCase());
+    if (exists)
+        return exists.id;
+    const f = { id: 'f' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), name };
+    d.folders.push(f);
+    save(d);
+    return f.id;
+}
+function createFolderPrompt() {
+    openModal('New folder', `<div class="fld-form"><input type="text" id="fldNameInput" placeholder="Folder name" maxlength="40"></div>`);
+    const inp = $('fldNameInput');
+    setTimeout(() => inp && inp.focus(), 30);
+    inp.onkeydown = e => {
+        if (e.key === 'Enter') {
+            const id = createFolder(inp.value);
+            if (id) {
+                closeModal();
+                setActiveFolder(id);
+            }
+        }
+    };
+}
+function deleteFolder(id) {
+    const f = getFolders().find(x => x.id === id);
+    if (!f)
+        return;
+    if (!confirm(`Delete folder "${f.name}"? Chats inside are kept.`))
+        return;
+    const d = store();
+    d.folders = d.folders.filter(x => x.id !== id);
+    d.chats.forEach(c => { if (c.folder === id)
+        delete c.folder; });
+    save(d);
+    if (activeFolder === id)
+        activeFolder = null;
+    renderHistory();
+    toast('Folder deleted', 'ok');
+}
+function moveChatToFolder(chatId, folderId) {
+    const d = store();
+    const c = d.chats.find(x => x.id === chatId);
+    if (!c)
+        return;
+    if (folderId)
+        c.folder = folderId;
+    else
+        delete c.folder;
+    c.updatedAt = Date.now();
+    save(d);
+    renderHistory();
+    toast(folderId ? 'Moved to ' + folderName(folderId) : 'Removed from folder', 'ok');
+}
+function openFolderPicker(chatId) {
+    const c = store().chats.find(x => x.id === chatId);
+    if (!c)
+        return;
+    const folders = getFolders();
+    const rows = folders.map(f => `
+    <div class="fld-item${c.folder === f.id ? ' active' : ''}" data-fid="${f.id}">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+      <span>${esc(f.name)}</span>
+    </div>`).join('');
+    openModal('Move to folder', `
+    <div class="fld-list">
+      ${rows || '<div class="sb-empty" style="padding:8px 0">No folders yet — create one below.</div>'}
+      <div class="fld-item" data-fid=""><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg><span>No folder</span></div>
+    </div>
+    <div class="fld-form" style="margin-top:10px"><input type="text" id="fldNameInput" placeholder="New folder name…" maxlength="40"></div>`);
+    $('modalBody').querySelectorAll('.fld-item').forEach(el => {
+        el.onclick = () => { closeModal(); moveChatToFolder(chatId, el.dataset.fid || null); };
+    });
+    const inp = $('fldNameInput');
+    setTimeout(() => inp && inp.focus(), 30);
+    inp.onkeydown = e => {
+        if (e.key === 'Enter') {
+            const id = createFolder(inp.value);
+            if (id) {
+                closeModal();
+                moveChatToFolder(chatId, id);
+            }
+        }
+    };
+}
+
+/* ════════════════════════════════════════
+   VISION — OCR (read text from an image)
+   ════════════════════════════════════════ */
+async function runOcr(imgDataUrl, sourceMessageText) {
+    if (!imgDataUrl) {
+        toast('No image to read.');
+        return;
+    }
+    if (!window.puter || typeof puter.ai?.img2txt !== 'function') {
+        toast('OCR is unavailable right now.');
+        return;
+    }
+    openModal('Read image text', '<div class="ocr-loading"><div class="spin"></div>Reading the image…</div>');
+    try {
+        const out = await puter.ai.img2txt(imgDataUrl);
+        const txt = (typeof out === 'string' ? out : (out && (out.text || out.message || out.toString()))) || '';
+        openModal('Extracted text', `
+      <div class="ocr-box">
+        <textarea id="ocrText" class="ocr-text" readonly spellcheck="false"></textarea>
+        <div class="share-actions"><button class="share-btn" id="ocrCopyBtn">Copy text</button></div>
+      </div>`);
+        const ta = $('ocrText');
+        if (ta)
+            ta.value = txt.trim() || '(no readable text found)';
+        const btn = $('ocrCopyBtn');
+        if (btn)
+            btn.onclick = async () => { await navigator.clipboard.writeText(txt.trim()).catch(() => { }); toast('Copied!', 'ok'); };
+    }
+    catch (e) {
+        devLog('OCR failed: ' + e.message, 'err');
+        openModal('Read image text', `<p class="share-note">Couldn't read that image: ${esc(e.message)}</p>`);
+    }
+}
+/* ════════════════════════════════════════
+   SHARE CHAT VIA LINK
+   Builds a static, read-only HTML snapshot, stores it in the user's
+   Puter drive and hands back a long-lived signed URL.
+   ════════════════════════════════════════ */
+async function shareChat(id) {
+    const chat = store().chats.find(c => c.id === id);
+    if (!chat)
+        return;
+    if (!window.puter || typeof puter.fs?.write !== 'function') {
+        toast('Sharing needs Puter — sign in again.');
+        return;
+    }
+    toast('Creating share link…');
+    const mdToHtml = t => {
+        try {
+            return renderMarkdown(t);
+        }
+        catch {
+            return esc(t).replace(/\n/g, '<br>');
+        }
+    };
+    const msgs = (chat.msgs || []).map(m => {
+        const who = m.role === 'user' ? 'You' : 'Musa AI';
+        let body = mdToHtml(m.text);
+        if (m.image && m.image.url && /^https?:/i.test(m.image.url)) {
+            body += `<img class="sh-img" src="${esc(m.image.url)}" alt="">`;
+        }
+        return `<div class="sh-msg ${m.role}"><div class="sh-who">${who}</div><div class="sh-body">${body}</div></div>`;
+    }).join('');
+    const html = `<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>${esc(chat.title)}</title>
+<style>
+:root{color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:#0b0d10;color:#e6e8eb;font:15px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;backdrop-filter:blur(8px);background:rgba(11,13,16,.82);border-bottom:1px solid #23272e;padding:16px 20px}
+header h1{margin:0;font-size:17px;font-weight:700}
+header .sub{color:#8b929c;font-size:12px;margin-top:2px}
+main{max-width:760px;margin:0 auto;padding:24px 20px 64px}
+.sh-msg{margin:0 0 18px;display:flex;flex-direction:column;gap:6px}
+.sh-msg.user{align-items:flex-end}
+.sh-who{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:#8b929c;font-weight:700}
+.sh-msg.user .sh-who{color:#7aa2ff}
+.sh-body{background:#15181d;border:1px solid #23272e;border-radius:12px;padding:12px 15px;max-width:100%;overflow-wrap:anywhere}
+.sh-msg.user .sh-body{background:#1b2130;border-color:#2b3550}
+.sh-body pre{background:#0b0d10;padding:12px;border-radius:8px;overflow:auto}
+.sh-body code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:13px}
+.sh-body img,.sh-img{max-width:100%;border-radius:10px;margin-top:8px}
+.sh-body a{color:#7aa2ff}
+footer{text-align:center;color:#6b727c;font-size:12px;padding:28px 20px;border-top:1px solid #23272e}
+</style></head>
+<body>
+<header><h1>${esc(chat.title)}</h1><div class="sub">Shared from Musa AI · read-only</div></header>
+<main>${msgs || '<p style="color:#8b929c">This conversation is empty.</p>'}</main>
+<footer>Musa AI</footer>
+</body></html>`;
+    try {
+        const blob = new Blob([html], { type: 'text/html' });
+        const key = 'share_' + String(id).slice(0, 12) + '_' + Date.now().toString(36);
+        const path = `musa-ai/shares/${key}.html`;
+        await puter.fs.write(path, blob, { createMissingParents: true });
+        let url = await puter.fs.getReadURL(path, '365d');
+        if (!url)
+            url = path;
+        const dd = store();
+        const cc = dd.chats.find(x => x.id === id);
+        if (cc) {
+            cc.shareUrl = url;
+            cc.updatedAt = Date.now();
+            save(dd);
+        }
+        openShareModal(chat.title, url);
+    }
+    catch (e) {
+        devLog('Share failed: ' + e.message, 'err');
+        toast('Share failed: ' + e.message);
+    }
+}
+function openShareModal(title, url) {
+    openModal('Share chat', `
+    <div class="share-box">
+      <p class="share-note">Anyone with this link can view a read-only copy of “${esc(title)}”. The link stays valid for 365 days.</p>
+      <input type="text" id="shareUrlInput" readonly value="${esc(url)}">
+      <div class="share-actions">
+        <button class="share-btn" id="shareCopyBtn">Copy link</button>
+        <button class="share-btn ghost" id="shareOpenBtn">Open</button>
+      </div>
+    </div>`);
+    $('shareCopyBtn').onclick = async () => { await navigator.clipboard.writeText(url).catch(() => { }); toast('Link copied!', 'ok'); };
+    $('shareOpenBtn').onclick = () => window.open(url, '_blank', 'noopener');
+}
+/* ════════════════════════════════════════
+   GLOBAL SEARCH (all chats, message-level)
+   ════════════════════════════════════════ */
+function highlightSnippet(text, q) {
+    const s = String(text || '').replace(/\s+/g, ' ').trim();
+    if (!s)
+        return '(no text)';
+    let pos = q ? s.toLowerCase().indexOf(q) : -1;
+    if (pos < 0)
+        pos = 0;
+    const start = Math.max(0, pos - 60);
+    const chunk = s.slice(start, start + 200);
+    let html = esc(chunk);
+    if (q) {
+        const re = new RegExp('(' + q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ')', 'ig');
+        html = html.replace(re, '<mark>$1</mark>');
+    }
+    return (start > 0 ? '…' : '') + html + (start + 200 < s.length ? '…' : '');
+}
+function renderGlobalSearch(q) {
+    const box = $('gsResults');
+    if (!box)
+        return;
+    if (!q) {
+        box.innerHTML = '<div class="gs-empty">Search the text of every message in every conversation.</div>';
+        return;
+    }
+    const results = [];
+    store().chats.forEach(c => {
+        (c.msgs || []).forEach((m, i) => {
+            if (m.text && m.text.toLowerCase().includes(q))
+                results.push({ c, m, i });
+        });
+    });
+    // @ts-ignore legacy classic-script port
+    results.sort((a, b) => new Date(b.c.ts || 0) - new Date(a.c.ts || 0) || a.i - b.i);
+    const top = results.slice(0, 100);
+    if (!top.length) {
+        box.innerHTML = '<div class="gs-empty">No matches found.</div>';
+        return;
+    }
+    box.innerHTML = `<div class="gs-count">${results.length} match${results.length > 1 ? 'es' : ''}${results.length > top.length ? ' (showing first ' + top.length + ')' : ''}</div>` +
+        top.map(r => `
+      <div class="gs-item" data-cid="${esc(r.c.id)}" data-idx="${r.i}">
+        <div class="gs-item-top">
+          <span class="gs-role ${r.m.role}">${r.m.role === 'user' ? 'You' : 'Musa AI'}</span>
+          <span class="gs-chat">${esc(r.c.title || 'Untitled')}</span>
+          <span class="gs-time">${relativeTime(r.m.ts || r.c.ts)}</span>
+        </div>
+        <div class="gs-snippet">${highlightSnippet(r.m.text, q)}</div>
+      </div>`).join('');
+    box.querySelectorAll('.gs-item').forEach(el => {
+        el.onclick = () => { closeModal(); openChatAtMessage(el.dataset.cid, +el.dataset.idx); };
+    });
+}
+function openGlobalSearch(initial = '') {
+    openModal('Search all chats', `
+    <div class="gs-wrap">
+      <div class="gs-input-row">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        <input type="text" id="gsInput" placeholder="Search every message…" value="${esc(initial)}" autocomplete="off">
+      </div>
+      <div class="gs-results" id="gsResults"></div>
+    </div>`);
+    const inp = $('gsInput');
+    if (!inp)
+        return;
+    setTimeout(() => inp.focus(), 30);
+    let t = null;
+    inp.oninput = () => { clearTimeout(t); t = setTimeout(() => renderGlobalSearch(inp.value.trim().toLowerCase()), 110); };
+    inp.onkeydown = e => {
+        if (e.key === 'Enter') {
+            e.preventDefault();
+            const first = $('gsResults') && $('gsResults').querySelector('.gs-item');
+            if (first)
+                first.click();
+        }
+    };
+    renderGlobalSearch(initial.trim().toLowerCase());
+}
+/* Open a specific chat and flash the matching message. */
+function openChatAtMessage(cid, idx) {
+    if (busy) {
+        toast('Please wait.');
+        return;
+    }
+    const c = store().chats.find(x => x.id === cid);
+    if (!c) {
+        toast('Chat no longer exists.');
+        return;
+    }
+    /* Jumping into a saved conversation ends temporary mode first. */
+    if (tempChat)
+        setTempChat(false);
+    chatId = c.id;
+    chatMsgs = [...c.msgs];
+    const chatMode = ['norm', 'dev', 'root'].includes(c.mode) ? c.mode : 'norm';
+    applyMode(chatMode, { resetChat: false, persist: false, remember: false, lock: true });
+    beginChatSwitch();
+    $('chat').innerHTML = '';
+    c.msgs.forEach((m, i) => renderMsg(m.text, m.role, false, m.img, m.tone, i, false, m.ts || null, m.model || null, m.image || null));
+    showChat(false);
+    if ($('sbSearchInput'))
+        $('sbSearchInput').value = '';
+    renderHistory();
+    loadBranchesFromStore();
+    closeSb();
+    requestAnimationFrame(() => {
+        const rows = $('chat').querySelectorAll('.msg');
+        const row = rows[idx];
+        if (row) {
+            row.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            row.classList.add('pin-flash');
+            setTimeout(() => row.classList.remove('pin-flash'), 1800);
+        }
+        else {
+            $('chat').scrollTop = $('chat').scrollHeight;
+        }
+        $('chat').classList.remove('switching');
+    });
+}
+/* Bucket a chat by age for the sidebar's date sections. */
+function chatGroup(c) {
+    if (c.pinned)
+        return 'Pinned';
+    const t = new Date(c.ts).getTime();
+    const now = new Date();
+    const startToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+    const DAY = 86400000;
+    if (t >= startToday)
+        return 'Today';
+    if (t >= startToday - DAY)
+        return 'Yesterday';
+    if (t >= startToday - 7 * DAY)
+        return 'Previous 7 days';
+    return 'Older';
+}
+/* ── Temporary: a live-only section ──────────────────────────────────────────
+   Temporary conversations are never persisted, so the sidebar can't read them
+   back from anywhere. Instead the running session gets its own group built
+   straight from chatMsgs on every render: no id, no timestamp, nothing that
+   could outlive a reload. Turn the app off and both the chat and this row are
+   gone, which is exactly the promise. */
+function tempSessionTitle() {
+    const first = (chatMsgs || []).find(m => m && m.role === 'user' && m.text);
+    return first ? titleText(first.text) : 'Temporary chat';
+}
+function tempHistoryRow(title) {
+    const msgs = chatMsgs || [];
+    const count = msgs.length;
+    const started = (msgs[0] && msgs[0].ts) || null;
+    const el = document.createElement('div');
+    el.className = 'sb-item temp active';
+    el.title = 'Temporary chat — nothing here is saved or synced';
+    el.innerHTML = `
+    <span class="sb-item-icon">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 22h14"/><path d="M5 2h14"/><path d="M17 22v-4.1a2 2 0 0 0-.6-1.4L12 12l-4.4 4.4a2 2 0 0 0-.6 1.4V22"/><path d="M7 2v4.1a2 2 0 0 0 .6 1.4L12 12l4.4-4.4A2 2 0 0 0 17 6.1V2"/></svg>
+    </span>
+    <div class="sb-titles">
+      <div class="sb-title">${esc(title)}</div>
+      <div class="sb-meta">
+        <span>${count ? relativeTime(started) : 'not started'}</span>
+        ${count ? '<span>' + count + ' msgs</span>' : ''}
+        <span class="sb-temp-tags">
+          <span class="sb-temp-tag" data-tooltip="Not saved to disk">Not saved</span>
+          <span class="sb-temp-tag" data-tooltip="Not synced to cloud">Not synced</span>
+          <span class="sb-temp-tag" data-tooltip="Clears when you exit">Clears on exit</span>
+        </span>
+      </div>
+    </div>`;
+    /* It is always the session you are already in — the row just takes you back. */
+    el.onclick = () => { showChat(false); closeSb(); };
+    return el;
+}
+function tempGroupHeader() {
+    const h = document.createElement('div');
+    h.className = 'sb-group sb-group-temp';
+    h.innerHTML = `
+    <div class="sb-temp-header">
+      <span class="sb-temp-label">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 22h14"/><path d="M5 2h14"/><path d="M17 22v-4.1a2 2 0 0 0-.6-1.4L12 12l-4.4 4.4a2 2 0 0 0-.6 1.4V22"/><path d="M7 2v4.1a2 2 0 0 0 .6 1.4L12 12l4.4-4.4A2 2 0 0 0 17 6.1V2"/></svg>
+        Temporary
+      </span>
+      <div class="sb-temp-badges">
+        <span class="sb-temp-badge" title="Not saved to disk">Not saved</span>
+        <span class="sb-temp-badge" title="Not synced to cloud">Not synced</span>
+        <span class="sb-temp-badge" title="Clears when you exit">Clears on exit</span>
+      </div>
+    </div>
+    <div class="sb-temp-hint">This conversation lives in memory only</div>
+  `;
+    return h;
+}
+/* Re-render the sidebar without losing whatever is in the search box. */
+function refreshHistory() {
+    const box = $('sbSearchInput');
+    renderHistory(box ? box.value.trim().toLowerCase() : '');
+}
+function renderHistory(filter = '') {
+    const list = $('histList');
+    if (!list)
+        return;
+    renderFolderBar();
+    /* The Temporary group sits above everything else while a session is running,
+       and survives search — it is a special area, not a saved conversation. */
+    const tempEl = tempChat ? tempHistoryRow(tempSessionTitle()) : null;
+    if (!user) {
+        list.innerHTML = '';
+        if (tempEl) {
+            list.appendChild(tempGroupHeader());
+            list.appendChild(tempEl);
+        }
+        return;
+    }
+    const d = store();
+    if (!d.chats.length && !tempEl) {
+        list.innerHTML = '<div class="sb-empty">No conversations yet.<br>Start a new chat above.</div>';
+        return;
+    }
+    let sorted = [...d.chats].sort((a, b) => {
+        if (a.pinned && !b.pinned)
+            return -1;
+        if (!a.pinned && b.pinned)
+            return 1;
+        // @ts-ignore legacy classic-script port
+        return new Date(b.ts) - new Date(a.ts);
+    });
+    if (activeFolder !== null)
+        sorted = sorted.filter(c => (c.folder || null) === activeFolder);
+    if (filter)
+        sorted = sorted.filter(c => c.title.toLowerCase().includes(filter) ||
+            (c.msgs && c.msgs.some(m => m.text && m.text.toLowerCase().includes(filter))));
+    if (!sorted.length && !tempEl) {
+        list.innerHTML = filter
+            ? '<div class="sb-empty">No results found.</div>'
+            : '<div class="sb-empty">Nothing in this folder yet.</div>';
+        return;
+    }
+    list.innerHTML = '';
+    if (tempEl) {
+        list.appendChild(tempGroupHeader());
+        list.appendChild(tempEl);
+    }
+    let lastGroup = '';
+    sorted.forEach((c, i) => {
+        const group = chatGroup(c);
+        if (group !== lastGroup) {
+            const h = document.createElement('div');
+            h.className = 'sb-group';
+            h.textContent = group;
+            list.appendChild(h);
+            lastGroup = group;
+        }
+        const el = document.createElement('div');
+        el.className = 'sb-item' + (c.id === chatId ? ' active' : '') + (c.pinned ? ' pinned' : '');
+        el.dataset.id = c.id;
+        el.title = c.title;
+        el.style.animationDelay = (i * 20) + 'ms';
+        const msgCount = c.msgs ? c.msgs.length : 0;
+        /* A chat's mode is stamped at creation; untagged/legacy chats count as norm.
+           Only non-default modes get a tag — "Everyday" is the norm and the noise
+           isn't worth it on every row. */
+        const chatMode = ['norm', 'dev', 'root'].includes(c.mode) ? c.mode : 'norm';
+        const modeTag = chatMode === 'norm'
+            ? ''
+            : `<span class="sb-mode-tag ${chatMode}">${esc(chatMode === 'dev' ? 'Developer' : 'Research')}</span>`;
+        el.innerHTML = `
+      <span class="sb-item-icon">
+        ${c.pinned
+            ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>'
+            : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>'}
+      </span>
+      <div class="sb-titles">
+        <div class="sb-title">${esc(titleText(c.title))}</div>
+        <div class="sb-meta"><span>${relativeTime(c.ts)}</span>${msgCount ? '<span>' + msgCount + ' msgs</span>' : ''}${modeTag}</div>
+      </div>
+      <button class="sb-dots" title="Options">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg>
+      </button>`;
+        el.querySelector('.sb-dots').onclick = e => openCtx(e, c.id);
+        el.onclick = e => {
+            if (e.target.closest('.sb-dots'))
+                return;
+            if (busy) {
+                toast('Please wait.');
+                return;
+            }
+            /* Opening a saved conversation ends temporary mode first. */
+            if (tempChat)
+                setTempChat(false);
+            chatId = c.id;
+            chatMsgs = [...c.msgs];
+            /* Restore THIS chat's own mode instead of inheriting the active one.
+               Untagged chats default to norm, so entering one drops you back to norm.
+               Locked so the background cloud sync can't snap it back to the
+               remembered default (fixes Dev chat flipping back to Norm). */
+            applyMode(chatMode, { resetChat: false, persist: false, remember: false, lock: true });
+            beginChatSwitch();
+            $('chat').innerHTML = '';
+            c.msgs.forEach((m, i) => renderMsg(m.text, m.role, false, m.img, m.tone, i, false, m.ts || null, m.model || null, m.image || null));
+            requestAnimationFrame(() => requestAnimationFrame(() => {
+                $('chat').scrollTop = $('chat').scrollHeight;
+                $('chat').classList.remove('switching');
+            }));
+            showChat(false);
+            document.querySelectorAll('.sb-item').forEach(x => x.classList.remove('active'));
+            el.classList.add('active');
+            /* Load branches for this chat */
+            loadBranchesFromStore();
+            closeSb();
+        };
+        list.appendChild(el);
+    });
+}
+/* Re-render the CURRENTLY OPEN chat from the store if it changed remotely.
+   This is what makes the same chat, open on two devices, show each other's
+   new messages live. Only re-renders when the message count (or last msg
+   content) actually differs, so it's cheap and never clobbers your own typing
+   or a message that's mid-stream on this device. */
+function renderActiveChat() {
+    if (tempChat || !chatId || busy)
+        return;
+    const c = store().chats.find(x => x.id === chatId);
+    if (!c) {
+        // Active chat was deleted remotely (or locally) — redirect to fresh chat
+        _modeLocked = false;
+        chatId = null;
+        chatMsgs = [];
+        $('chat').innerHTML = '';
+        showWelcome();
+        return;
+    }
+    if (activeBranch !== null) {
+        // In branch view: reload branch data from store and rebuild
+        const br = (c.branches || []).find(b => b.id === activeBranch);
+        if (br) {
+            const saved = JSON.stringify(br.msgs);
+            const current = JSON.stringify(chatMsgs);
+            if (saved !== current) {
+                chatMsgs = [...br.msgs];
+                rebuildChatForBranch(br);
+            }
+        }
+        return;
+    }
+    // Main thread
+    const msgs = c.msgs || [];
+    const sameCount = msgs.length === chatMsgs.length;
+    const lastSame = sameCount && msgs.length > 0 &&
+        JSON.stringify(msgs[msgs.length - 1]) === JSON.stringify(chatMsgs[chatMsgs.length - 1]);
+    const stillGenerating = busy && chatMsgs.length > 0 && chatMsgs[chatMsgs.length - 1].role === 'user';
+    if (sameCount && lastSame && !stillGenerating)
+        return; // nothing new for this open chat
+    /* Our in-memory thread can run ahead of the saved store — e.g. a freshly
+       generated image that is painted instantly but only persisted to the cloud
+       a moment later. If the store is just a prefix of what's on screen, keep the
+       richer local copy instead of wiping the message that's still in flight. */
+    if (msgs.length < chatMsgs.length && msgs.every((m, i) => JSON.stringify(m) === JSON.stringify(chatMsgs[i])))
+        return;
+    chatMsgs = [...msgs];
+    $('chat').innerHTML = '';
+    msgs.forEach((m, i) => renderMsg(m.text, m.role, false, m.img, m.tone, i, false, m.ts || null, m.model || null, m.image || null));
+    requestAnimationFrame(() => { $('chat').scrollTop = $('chat').scrollHeight; });
+    if (typeof loadBranchesFromStore === 'function')
+        loadBranchesFromStore();
+}
+/* ════════════════════════════════════════
+   CONTEXT MENU
+   ════════════════════════════════════════ */
+const ctx = $('ctxMenu');
+function openCtx(e, id) {
+    e.stopPropagation();
+    ctxTarget = id;
+    const r = e.currentTarget.getBoundingClientRect();
+    const mw = 178, mh = 225;
+    let left = r.right + 6, top = r.top;
+    if (left + mw > window.innerWidth - 8)
+        left = r.left - mw - 6;
+    if (top + mh > window.innerHeight - 8)
+        top = window.innerHeight - mh - 8;
+    ctx.style.left = left + 'px';
+    ctx.style.top = Math.max(8, top) + 'px';
+    ctx.classList.add('on');
+}
+function closeCtx() { ctx.classList.remove('on'); ctxTarget = null; }
+document.addEventListener('click', e => { if (!ctx.contains(e.target))
+    closeCtx(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape')
+    closeCtx(); });
+$('ctxPin').onclick = () => {
+    if (!ctxTarget) {
+        closeCtx();
+        return;
+    }
+    const d = store();
+    const idx = d.chats.findIndex(c => c.id === ctxTarget);
+    if (idx !== -1) {
+        d.chats[idx].pinned = !d.chats[idx].pinned;
+        save(d);
+    }
+    closeCtx();
+    renderHistory();
+};
+$('ctxRename').onclick = () => {
+    const id = ctxTarget; /* save BEFORE closeCtx nullifies ctxTarget */
+    closeCtx();
+    if (!id)
+        return;
+    const item = document.querySelector(`.sb-item[data-id="${id}"]`);
+    if (!item)
+        return;
+    const titleEl = item.querySelector('.sb-title'), old = titleEl.textContent;
+    const inp = document.createElement('input');
+    inp.className = 'sb-rename-input';
+    inp.value = old;
+    titleEl.replaceWith(inp);
+    inp.focus();
+    inp.select();
+    function commit() {
+        const nv = inp.value.trim() || old;
+        const d = store(), idx = d.chats.findIndex(c => c.id === id);
+        if (idx !== -1) {
+            d.chats[idx].title = nv;
+            d.chats[idx].updatedAt = Date.now();
+            save(d);
+        }
+        renderHistory();
+    }
+    inp.onblur = commit;
+    inp.onkeydown = e => {
+        if (e.key === 'Enter') {
+            e.preventDefault();
+            inp.blur();
+        }
+        if (e.key === 'Escape') {
+            inp.value = old;
+            inp.blur();
+        }
+    };
+};
+$('ctxDuplicate').onclick = () => {
+    const id = ctxTarget;
+    closeCtx();
+    if (!id)
+        return;
+    const d = store();
+    const src = d.chats.find(c => c.id === id);
+    if (!src) {
+        toast('Chat no longer exists.', 'err');
+        return;
+    }
+    const copy = JSON.parse(JSON.stringify(src));
+    copy.id = String(Date.now()) + Math.random().toString(36).slice(2, 5);
+    copy.title = (src.title || 'Chat') + ' (copy)';
+    copy.pinned = false;
+    copy.ts = new Date().toISOString();
+    copy.updatedAt = Date.now();
+    d.chats.unshift(copy);
+    save(d);
+    renderHistory();
+    toast('Chat duplicated', 'ok');
+};
+$('ctxMove').onclick = () => {
+    const id = ctxTarget;
+    closeCtx();
+    if (!id)
+        return;
+    openFolderPicker(id);
+};
+$('ctxShare').onclick = () => {
+    const id = ctxTarget;
+    closeCtx();
+    if (!id)
+        return;
+    shareChat(id);
+};
+$('ctxExport').onclick = () => {
+    const id = ctxTarget;
+    closeCtx();
+    if (!id)
+        return;
+    const d = store(), chat = d.chats.find(c => c.id === id);
+    if (!chat)
+        return;
+    let md = `# ${chat.title}\n\n`;
+    chat.msgs.forEach(m => { md += `**${m.role === 'user' ? 'You' : 'Musa AI'}:** ${m.text}\n\n`; });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([md], { type: 'text/markdown' }));
+    a.download = chat.title.replace(/\s+/g, '_') + '.md';
+    a.click();
+    URL.revokeObjectURL(a.href);
+    toast('Chat exported!', 'ok');
+};
+$('ctxDelete').onclick = () => {
+    const id = ctxTarget;
+    closeCtx();
+    if (!id)
+        return;
+    const item = document.querySelector(`.sb-item[data-id="${id}"]`);
+    if (item) {
+        item.classList.add('out');
+        setTimeout(() => doDelete(id), 320);
+    }
+    else
+        doDelete(id);
+};
+function doDelete(id) {
+    tombstoneChat(id); // marks deleted everywhere + pushes to cloud
+    if (chatId === id) {
+        _modeLocked = false;
+        chatId = null;
+        chatMsgs = [];
+        $('chat').innerHTML = '';
+        showWelcome();
+    }
+    renderHistory();
+    devLog('Deleted chat ' + id);
+}
+/* ════════════════════════════════════════
+   PROFILE MENU — the sidebar row opens the profile/settings modal
+   ════════════════════════════════════════ */
+$('profileRow').onclick = e => { e.stopPropagation(); openProfile(); };
+/* ════════════════════════════════════════
+   TOOLS DROPDOWN
+   ════════════════════════════════════════ */
+function closeToolsMenu() {
+    const menu = $('toolsSection'), btn = $('sbToolsBtn');
+    if (!menu || !btn)
+        return;
+    menu.classList.remove('on');
+    btn.classList.remove('open');
+    btn.setAttribute('aria-expanded', 'false');
+}
+$('sbToolsBtn').onclick = e => {
+    e.stopPropagation();
+    const menu = $('toolsSection'), btn = $('sbToolsBtn');
+    const on = menu.classList.toggle('on');
+    btn.classList.toggle('open', on);
+    btn.setAttribute('aria-expanded', on ? 'true' : 'false');
+};
+$('toolsSection').addEventListener('click', e => { if (e.target.closest('.pm-item'))
+    closeToolsMenu(); });
+document.addEventListener('click', e => {
+    const menu = $('toolsSection'), btn = $('sbToolsBtn');
+    if (!menu || !btn || !menu.classList.contains('on'))
+        return;
+    if (!btn.contains(e.target) && !menu.contains(e.target))
+        closeToolsMenu();
+});
+$('profSignOut').onclick = () => { closeProfile(); signOutUser(); };
+async function signOutUser() {
+    stopLiveSync(); // halt the live-sync loop on sign-out
+    try {
+        await puter.auth.signOut();
+    }
+    catch { }
+    localStorage.removeItem('musa_user_id');
+    _modeLocked = false;
+    user = null;
+    if ($('chat'))
+        $('chat').innerHTML = '';
+    showWelcome();
+    const as = $('authScreen');
+    if (as)
+        as.classList.remove('gone');
+    closeSb();
+    const hl = $('histList');
+    if (hl)
+        hl.innerHTML = '<div class="sb-empty">No conversations yet.<br>Start a new chat above.</div>';
+}
+$('profExportAll').onclick = () => {
+    const d = store();
+    if (!d.chats.length) {
+        toast('No chats to export');
+        return;
+    }
+    let md = '# Musa AI — All Conversations\n\n';
+    d.chats.forEach(c => {
+        md += `## ${c.title}\n\n`;
+        c.msgs.forEach(m => { md += `**${m.role === 'user' ? 'You' : 'Musa AI'}:** ${m.text}\n\n`; });
+        md += '---\n\n';
+    });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([md], { type: 'text/markdown' }));
+    a.download = 'musa_all_chats.md';
+    a.click();
+    URL.revokeObjectURL(a.href);
+    toast('All chats exported!', 'ok');
+};
+$('profExportJson').onclick = () => {
+    if (downloadBackup())
+        toast('Full backup downloaded', 'ok');
+    refreshStorageUsage();
+};
+$('profImportJson').onclick = () => $('importFile').click();
+$('importFile').onchange = async (e) => {
+    const input = e.target;
+    const file = input.files && input.files[0];
+    input.value = '';
+    if (!file)
+        return;
+    if (file.size > 50 * 1024 * 1024) {
+        toast('Backup is too large (limit 50 MB)', 'err');
+        return;
+    }
+    try {
+        const data = parseBackup(await file.text());
+        const ok = confirm('Merge ' + data.chats.length + ' chat' + (data.chats.length === 1 ? '' : 's')
+            + ' from this backup? Existing chats are kept; the newest copy of each chat wins.');
+        if (!ok)
+            return;
+        const res = applyBackup(data);
+        renderHistory();
+        loadBranchesFromStore();
+        renderActiveChat();
+        refreshStorageUsage();
+        toast('Restored ' + res.chats + ' chat' + (res.chats === 1 ? '' : 's'), 'ok');
+    }
+    catch (err) {
+        toast(err && err.message ? err.message : 'Import failed', 'err');
+    }
+};
+
+/* ════════════════════════════════════════
+   ATTACH
+   ════════════════════════════════════════ */
+const DOC_TEXT_EXTS = ['txt', 'md', 'markdown', 'csv', 'json', 'js', 'jsx', 'ts', 'tsx', 'html', 'css', 'py', 'java', 'c', 'cpp', 'cs', 'go', 'rs', 'rb', 'php', 'sh', 'sql', 'xml', 'yml', 'yaml', 'log', 'ini', 'toml', 'env'];
+const MAX_DOC_CHARS = 24000; /* per document */
+const MAX_DOCS = 5;
+function fileExt(name) { return (name.split('.').pop() || '').toLowerCase(); }
+async function ensurePdfJs() {
+    if (!window.pdfjsLib) {
+        try {
+            await loadScriptOnce('./vendor/pdfjs/pdf.min.js');
+        }
+        catch {
+            throw new Error('PDF reader could not be loaded — connect once to cache it');
+        }
+    }
+    if (!window.pdfjsLib)
+        throw new Error('PDF reader failed to load');
+    pdfjsLib.GlobalWorkerOptions.workerSrc = new URL('./vendor/pdfjs/pdf.worker.min.js', document.baseURI).href;
+    return window.pdfjsLib;
+}
+async function extractPdfText(f) {
+    /* PDF.js is ~1.4 MB and only needed for PDF attachments, so it loads here
+       rather than on first paint. */
+    const lib = await ensurePdfJs();
+    const buf = await f.arrayBuffer();
+    const pdf = await lib.getDocument({ data: buf }).promise;
+    let out = '';
+    const pages = Math.min(pdf.numPages, 60);
+    for (let p = 1; p <= pages; p++) {
+        const page = await pdf.getPage(p);
+        const content = await page.getTextContent();
+        out += content.items.map(it => it.str).join(' ') + '\n\n';
+        if (out.length > MAX_DOC_CHARS)
+            break;
+    }
+    if (pdf.numPages > pages)
+        out += `\n…(${pdf.numPages - pages} more pages omitted)`;
+    return out;
+}
+function readAsText(f) {
+    return new Promise((resolve, reject) => {
+        const fr = new FileReader();
+        fr.onload = e => resolve(e.target.result);
+        fr.onerror = () => reject(new Error('Failed to read file'));
+        fr.readAsText(f);
+    });
+}
+async function addFiles(files) {
+    for (const f of files) {
+        if (f.size > 25 * 1024 * 1024) {
+            toast('File too large (max 25MB)', 'err');
+            continue;
+        }
+        try {
+            if (f.type.startsWith('image/')) {
+                const dataUrl = await compressImage(f);
+                attachments.push({ file: f, kind: 'image', dataUrl, name: f.name });
+            }
+            else if (f.type === 'application/pdf' || fileExt(f.name) === 'pdf') {
+                const text = (await extractPdfText(f)).trim();
+                if (!text) {
+                    toast(`No text found in ${f.name}`, 'err');
+                    continue;
+                }
+                attachments.push({ file: f, kind: 'doc', name: f.name, ext: 'pdf', text: text.slice(0, MAX_DOC_CHARS) });
+            }
+            else if (f.type.startsWith('text/') || DOC_TEXT_EXTS.includes(fileExt(f.name))) {
+                // @ts-ignore legacy classic-script port
+                const text = (await readAsText(f)).trim();
+                if (!text) {
+                    toast(`${f.name} is empty`, 'err');
+                    continue;
+                }
+                attachments.push({ file: f, kind: 'doc', name: f.name, ext: fileExt(f.name), text: text.slice(0, MAX_DOC_CHARS) });
+            }
+            else {
+                toast(`Unsupported file type: ${f.name}`, 'err');
+            }
+        }
+        catch (err) {
+            toast('File upload error: ' + err.message, 'err');
+        }
+    }
+    if (attachments.filter(a => a.kind === 'doc').length > MAX_DOCS) {
+        toast(`You can attach up to ${MAX_DOCS} documents`, 'err');
+        while (attachments.filter(a => a.kind === 'doc').length > MAX_DOCS) {
+            attachments.splice(attachments.map(a => a.kind).lastIndexOf('doc'), 1);
+        }
+    }
+    renderAttachPreview();
+    updateSendBtn();
+}
+$('attachBtn').onclick = () => $('fileInput').click();
+$('fileInput').onchange = async (e) => {
+    const files = [...e.target.files];
+    if (!files.length)
+        return;
+    try {
+        await addFiles(files);
+    }
+    finally {
+        $('fileInput').value = '';
+    }
+};
+function toDataUrl(f) {
+    return new Promise((resolve, reject) => {
+        const fr = new FileReader();
+        fr.onload = e => resolve(e.target.result);
+        fr.onerror = () => reject(new Error('Failed to read file'));
+        fr.readAsDataURL(f);
+    });
+}
+function loadImageEl(src) {
+    return new Promise((resolve, reject) => {
+        const img = new Image();
+        img.onload = () => resolve(img);
+        img.onerror = () => reject(new Error('Could not decode image'));
+        img.src = src;
+    });
+}
+/* Downscale photos before they enter the store. A 4 MB phone photo becomes
+   ~100 KB, which keeps chats under Puter's 400 KB KV value limit and keeps
+   local storage from filling up. */
+async function compressImage(file, maxDim = 1280, quality = 0.82) {
+    const dataUrl = await toDataUrl(file);
+    try {
+        const img = await loadImageEl(dataUrl);
+        // @ts-ignore legacy classic-script port
+        const longSide = Math.max(img.width, img.height);
+        if (longSide <= maxDim && file.size <= 260 * 1024)
+            return dataUrl;
+        const scale = Math.min(1, maxDim / longSide);
+        const canvas = document.createElement('canvas');
+        // @ts-ignore legacy classic-script port
+        canvas.width = Math.max(1, Math.round(img.width * scale));
+        // @ts-ignore legacy classic-script port
+        canvas.height = Math.max(1, Math.round(img.height * scale));
+        const ctx = canvas.getContext('2d');
+        if (!ctx)
+            return dataUrl;
+        const keepPng = /png/i.test(file.type) && file.size <= 120 * 1024;
+        if (!keepPng) {
+            ctx.fillStyle = '#fff';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+        }
+        // @ts-ignore legacy classic-script port
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        const out = keepPng ? canvas.toDataURL('image/png') : canvas.toDataURL('image/jpeg', quality);
+        // @ts-ignore legacy classic-script port
+        return out.length < dataUrl.length ? out : dataUrl;
+    }
+    catch {
+        return dataUrl;
+    }
+}
+/* ════════════════════════════════════════
+   VOICE INPUT
+   Live dictation via the Web Speech API where the browser supports it.
+   Everywhere else we record audio and transcribe it with Puter (speech2txt),
+   so voice input also works in Firefox and other browsers without speech
+   recognition.
+   ════════════════════════════════════════ */
+let _recog = null, _recogListening = false, _voiceBase = '';
+let _mediaRec = null, _mediaStream = null, _mediaChunks = [], _transcribing = false;
+/* `target` lets the welcome composer reuse this machinery without the
+   transcript landing in the (hidden) main chat box. */
+function initRecognition(target = 'main') {
+    if (!SpeechRecognition)
+        return null;
+    const r = new SpeechRecognition();
+    r.lang = (navigator.language || 'en-US');
+    r.interimResults = true;
+    r.continuous = false;
+    r._target = target;
+    r.onresult = e => {
+        let transcript = '';
+        for (let i = e.resultIndex; i < e.results.length; i++)
+            transcript += e.results[i][0].transcript;
+        const welcome = r._target === 'welcome';
+        const inp = $(welcome ? 'welcomeInput' : 'inp');
+        if (!inp)
+            return;
+        const base = welcome ? _welcomeVoiceBase : _voiceBase;
+        /* Rebuild the field from the text that existed before dictation plus the
+           live transcript, so interim results replace each other cleanly. */
+        inp.value = base + (base && transcript ? ' ' : '') + transcript;
+        autoResize(inp);
+        if (welcome) {
+            const b = $('welcomeSendBtn');
+            if (b)
+                b.disabled = !(inp.value.trim() || attachments.length);
+        }
+        else
+            updateSendBtn();
+    };
+    r.onerror = ev => {
+        if (r._target === 'welcome')
+            stopWelcomeVoiceInput(false);
+        else
+            stopVoiceInput(false);
+        if (ev && ev.error === 'not-allowed')
+            toast('Microphone permission denied', 'err');
+        else if (ev && ev.error === 'network')
+            toast('Speech service unreachable — try recording instead', 'err');
+    };
+    r.onend = () => { if (r._target === 'welcome')
+        stopWelcomeVoiceInput(false);
+    else
+        stopVoiceInput(false); };
+    return r;
+}
+function startVoiceInput() {
+    if (!SpeechRecognition) {
+        startPuterRecording();
+        return;
+    }
+    if (_recogListening) {
+        try {
+            _recog.stop();
+        }
+        catch { }
+        stopVoiceInput(false);
+        return;
+    }
+    if (!_recog)
+        _recog = initRecognition();
+    if (!_recog) {
+        startPuterRecording();
+        return;
+    }
+    _recogListening = true;
+    _voiceBase = $('inp').value.trim();
+    $('micBtn').classList.add('listening');
+    autoResize($('inp'));
+    updateSendBtn();
+    try {
+        _recog.start();
+    }
+    catch { /* already started */ }
+    toast('Listening… tap mic again to stop', 'ok');
+}
+function stopVoiceInput(errored) {
+    _recogListening = false;
+    $('micBtn').classList.remove('listening');
+    const inp = $('inp');
+    autoResize(inp);
+    updateSendBtn();
+    if (errored)
+        toast('Voice input stopped', 'err');
+}
+/* Record → Puter speech2txt. Used when the browser has no live recognition. */
+async function startPuterRecording() {
+    if (_transcribing)
+        return;
+    if (_mediaRec && _mediaRec.state === 'recording') {
+        try {
+            _mediaRec.stop();
+        }
+        catch { }
+        return;
+    }
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof MediaRecorder === 'undefined') {
+        toast('Voice input is not supported in this browser', 'err');
+        return;
+    }
+    if (!window.puter || !puter.ai || typeof puter.ai.speech2txt !== 'function') {
+        toast('Voice input is not supported in this browser', 'err');
+        return;
+    }
+    try {
+        _mediaStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    }
+    catch {
+        toast('Microphone permission denied', 'err');
+        return;
+    }
+    _voiceBase = $('inp').value.trim();
+    _mediaChunks = [];
+    const mime = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4']
+        .find(t => { try {
+        return MediaRecorder.isTypeSupported(t);
+    }
+    catch {
+        return false;
+    } }) || '';
+    try {
+        _mediaRec = new MediaRecorder(_mediaStream, mime ? { mimeType: mime } : undefined);
+    }
+    catch {
+        try {
+            _mediaStream.getTracks().forEach(t => t.stop());
+        }
+        catch { }
+        toast('Could not start recording', 'err');
+        return;
+    }
+    _mediaRec.ondataavailable = e => { if (e.data && e.data.size)
+        _mediaChunks.push(e.data); };
+    _mediaRec.onstop = async () => {
+        try {
+            _mediaStream.getTracks().forEach(t => t.stop());
+        }
+        catch { }
+        $('micBtn').classList.remove('listening');
+        const blob = new Blob(_mediaChunks, { type: _mediaRec.mimeType || 'audio/webm' });
+        if (!blob.size) {
+            toast('No audio captured', 'err');
+            return;
+        }
+        _transcribing = true;
+        $('micBtn').classList.add('transcribing');
+        try {
+            const res = await puter.ai.speech2txt(blob, { provider: 'openai', response_format: 'text' });
+            const text = typeof res === 'string' ? res : ((res && res.text) || '');
+            if (text.trim()) {
+                const inp = $('inp');
+                inp.value = _voiceBase + (_voiceBase ? ' ' : '') + text.trim();
+                autoResize(inp);
+                updateSendBtn();
+                inp.focus();
+            }
+            else {
+                toast('No speech detected — try again', 'err');
+            }
+        }
+        catch (e) {
+            devLog('Transcription failed: ' + (e && e.message || e), 'err');
+            toast('Could not transcribe that — please try again', 'err');
+        }
+        finally {
+            _transcribing = false;
+            $('micBtn').classList.remove('transcribing');
+        }
+    };
+    _mediaRec.start();
+    $('micBtn').classList.add('listening');
+    toast('Recording… tap mic again to transcribe', 'ok');
+}
+$('micBtn').onclick = () => {
+    if (_mediaRec && _mediaRec.state === 'recording') {
+        try {
+            _mediaRec.stop();
+        }
+        catch { }
+        return;
+    }
+    startVoiceInput();
+};
+/* ════════════════════════════════════════
+   ATTACH PREVIEW  (restore — was clobbered by voice-input patch)
+   ════════════════════════════════════════ */
+function renderAttachPreview() {
+    const p = $('attachPreview');
+    p.innerHTML = '';
+    if (!attachments.length) {
+        p.classList.remove('has');
+        return;
+    }
+    p.classList.add('has');
+    attachments.forEach((a, i) => {
+        const d = document.createElement('div');
+        d.className = 'a-thumb';
+        const rm = `<button class="a-thumb-rm" data-i="${i}" title="Remove"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg></button>`;
+        if (a.kind === 'doc') {
+            const kb = Math.max(1, Math.round((a.text || '').length / 1024));
+            d.classList.add('a-doc');
+            d.innerHTML = `<div class="a-doc-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg></div><div class="a-doc-meta"><span class="a-doc-name">${esc(a.name || 'document')}</span><span class="a-doc-sub">${esc((a.ext || 'txt').toUpperCase())} · ~${kb} KB text</span></div>${rm}`;
+        }
+        else {
+            d.innerHTML = `<img src="${a.dataUrl}" alt="${esc(a.name || 'image')}">${rm}`;
+        }
+        p.appendChild(d);
+    });
+    p.querySelectorAll('.a-thumb-rm').forEach(btn => {
+        btn.onclick = () => { attachments.splice(+btn.dataset.i, 1); renderAttachPreview(); updateSendBtn(); };
+    });
+}
+/* ════════════════════════════════════════
+   STORAGE
+   ════════════════════════════════════════ */
+async function genTitle(msg) {
+    try {
+        const res = await puter.ai.chat([
+            { role: 'system', content: 'Generate a concise chat title (3-5 words). Return ONLY the title, no punctuation at end, no quotes.' },
+            { role: 'user', content: msg }
+        ], { model: UTILITY_MODEL });
+        let t = '';
+        if (typeof res === 'string')
+            t = res;
+        else if (res?.message?.content)
+            t = Array.isArray(res.message.content) ? res.message.content[0].text : res.message.content;
+        else if (res?.text)
+            t = res.text;
+        return cleanTitle(t, msg);
+    }
+    catch {
+        return cleanTitle('', msg);
+    }
+}
+/* Titles are displayed in a narrow sidebar, so keep them plain and short.
+   Models occasionally return a paragraph or a markdown reply instead of a
+   title — reject anything that doesn't look like one and fall back to the
+   user's own words. */
+function cleanTitle(raw, fallback) {
+    let t = String(raw || '').replace(/\r/g, '').split('\n').map(l => l.trim()).find(Boolean) || '';
+    t = t.replace(/^#{1,6}\s*/, '').replace(/\*\*|__|`/g, '').replace(/^["'“”‘’]+|["'“”‘’]+$/g, '').trim();
+    t = t.replace(/\s+/g, ' ').replace(/[\s,;:.!?\-–—]+$/, '');
+    const words = t.split(' ').filter(Boolean);
+    if (!t || t.length > 60 || words.length > 10 || /^(sure|here|i'?m |i am |as an ai|of course)/i.test(t)) {
+        t = String(fallback || 'New chat').replace(/\s+/g, ' ').trim();
+        if (t.length > 42)
+            t = t.slice(0, 42).replace(/[\s,;:.!?\-–—]+$/, '') + '…';
+    }
+    return t || 'New chat';
+}
+/* Display-only cleanup so older stored titles don't show raw markdown. */
+function titleText(title) {
+    return String(title || 'New chat').replace(/\*\*|__|`/g, '').replace(/^#{1,6}\s*/, '').trim() || 'New chat';
+}
+/* ════════════════════════════════════════
+   SAVE CHAT
+   ════════════════════════════════════════ */
+async function saveChat() {
+    if (!user || !chatId)
+        return;
+    /* Temporary conversations never touch storage — not local, not cloud. */
+    if (tempChat)
+        return;
+    const d = store();
+    const i = d.chats.findIndex(c => c.id === chatId);
+    if (i !== -1) {
+        if (activeBranch === null) {
+            // Save main thread
+            d.chats[i].msgs = [...chatMsgs];
+        }
+        else {
+            // Save into the active branch
+            const br = branches.find(b => b.id === activeBranch);
+            if (br)
+                br.msgs = [...chatMsgs];
+            d.chats[i].branches = branches.map(b => ({ ...b }));
+            d.chats[i].branchCounter = branchCounter;
+        }
+        d.chats[i].updatedAt = Date.now(); // so a later edit wins the cross-device merge
+        save(d);
+        renderHistory();
+    }
+}
+
+/* ════════════════════════════════════════
+   RENDER MESSAGE
+   ════════════════════════════════════════ */
+/* msgIndex: the index of this message in the effective list (used for branch fork point)
+   isShared: true when rendering a shared-root message in a branch view (dimmed, no retry/branch) */
+function renderMsg(text, role, animate = true, imgDataUrl = null, msgTone = null, msgIndex = null, isShared = false, msgTs = null, msgModel = null, msgImage = null) {
+    const activeTone = msgTone || (role === 'ai' ? currentTone : null);
+    const chat = $('chat');
+    const row = document.createElement('div');
+    row.className = 'msg ' + role + (isShared ? ' shared-root' : '');
+    row.dataset.ts = msgTs || '';
+    row.dataset.role = role;
+    const isPinned = msgIndex !== null && !!(chatMsgs[msgIndex] && chatMsgs[msgIndex].pinned);
+    if (isPinned)
+        row.classList.add('pinned');
+    /* Use the message's STORED timestamp when available so reloaded/re-rendered
+       messages keep the time they were actually sent (not "now" on every refresh).
+       Fall back to current time only for messages that have no stored ts. */
+    const timeStr = msgTs
+        ? new Date(msgTs).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+        : new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    const modelTag = role === 'ai' ? `<span class="msg-model-tag">${esc(modelLabel(msgModel || selectedModel))}</span>` : '';
+    const toneTag = role === 'ai' && activeTone && activeTone !== 'default'
+        ? `<span class="msg-tone-tag" style="background:${TONES[activeTone].color}33; color:${TONES[activeTone].color};">${TONES[activeTone].label}</span>`
+        : '';
+    /* Branch button — only shown on AI messages, only when on main thread (or not in a shared-root position) */
+    const canBranch = role === 'ai' && !isShared && activeBranch === null && msgIndex !== null;
+    const branchBtn = canBranch
+        ? `<button class="msg-act act-branch" title="Branch from this message"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="6" y1="3" x2="6" y2="15"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M18 9a9 9 0 0 1-9 9"/></svg>Branch</button>`
+        : '';
+    if (role === 'ai') {
+        const isImage = !!(msgImage && msgImage.url);
+        const docData = parseDocBlock(text);
+        const isDoc = !!docData;
+        /* A message that began the document wrapper but never finished it
+           (aborted stream / malformed output) — show the cleaned body instead. */
+        const docLike = !isDoc && (/\b\[DOCUMENT\]\b/i.test(text) || /\[END\s*DOCUMENT\]/i.test(text));
+        if (isDoc)
+            row.classList.add('msg-doc');
+        /* Continue — only on the very latest text response, so it can append. */
+        const canContinue = !isImage && !isDoc && !isShared && msgIndex !== null && msgIndex === chatMsgs.length - 1 && !isLikelyComplete(text);
+        row.innerHTML = `
+      <div class="msg-inner">
+        <div class="ai-av"><svg viewBox="0 0 44 44"><path d="M22 2L38.17 11.5L38.17 30.5L22 40L5.83 30.5L5.83 11.5Z"/><path d="M14 29L14 17L22 25.5L30 17L30 29" stroke="var(--bg-0)" stroke-width="3" fill="none"/></svg></div>
+        <div class="msg-body">
+          <div class="msg-meta"><span class="msg-name">Musa AI</span>${modelTag}${toneTag}<span class="msg-time">${timeStr}</span></div>
+          <div class="msg-prose target${isImage ? ' is-image' : ''}"></div>
+          <div class="mind-map-wrap"><canvas class="mm-canvas"></canvas></div>
+          <div class="msg-actions">
+            <button class="msg-act act-copy"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>Copy</button>
+            ${isShared ? '' : `<button class="msg-act act-regen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>Retry</button>`}
+            ${(isImage || isDoc) ? '' : `<button class="msg-act act-speak"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>Speak</button>
+            <button class="msg-act mm-btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 9V3M12 21v-6M9 12H3M21 12h-6M18.36 5.64l-4.24 4.24M9.88 14.12l-4.24 4.24M18.36 18.36l-4.24-4.24M9.88 9.88l-4.24-4.24"/></svg>Mind Map</button>`}
+            ${!isShared && msgIndex !== null ? `<button class="msg-act act-pin${isPinned ? ' active' : ''}">${ICON_PIN}${isPinned ? 'Unpin' : 'Pin'}</button>` : ''}
+            ${canContinue ? `<button class="msg-act act-continue" title="Continue this response"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>Continue</button>` : ''}
+            ${branchBtn}
+          </div>
+        </div>
+      </div>`;
+        const target = row.querySelector('.target');
+        chat.appendChild(row);
+        if (docData) {
+            /* Render the document card immediately, no typing animation. */
+            target.innerHTML = buildDocCard(docData);
+            wireDocCard(target, docData);
+        }
+        else if (isImage) {
+            target.innerHTML = buildImageCard(msgImage);
+            wireImageCard(target, msgImage);
+        }
+        else if (docLike) {
+            target.innerHTML = renderMarkdown(cleanPartialDoc(text));
+            applyCode(target);
+        }
+        // @ts-ignore legacy classic-script port
+        else if (animate) {
+            typeText(target, text);
+        }
+        else {
+            target.innerHTML = renderMarkdown(text);
+            applyCode(target);
+        }
+        const q = s => row.querySelector(s);
+        const btnCopy = q('.act-copy'), btnSpeak = q('.act-speak'), btnMM = q('.mm-btn'), btnPin = q('.act-pin');
+        const btnRegen = isShared ? null : q('.act-regen');
+        const btnBranch = canBranch ? q('.act-branch') : null;
+        const btnContinue = canContinue ? q('.act-continue') : null;
+        if (btnCopy)
+            btnCopy.onclick = async () => { await navigator.clipboard.writeText(docData ? docData.content : (docLike ? cleanPartialDoc(text) : text)).catch(() => { }); toast('Copied!', 'ok'); };
+        if (btnPin)
+            btnPin.onclick = () => togglePin(msgIndex);
+        if (btnContinue)
+            btnContinue.onclick = () => continueMessage(msgIndex);
+        if (btnSpeak)
+            btnSpeak.onclick = () => speakText(text);
+        if (btnMM)
+            btnMM.onclick = async () => {
+                const wrap = row.querySelector('.mind-map-wrap');
+                if (wrap.classList.contains('on')) {
+                    wrap.classList.remove('on');
+                    btnMM.classList.remove('active');
+                    return;
+                }
+                btnMM.classList.add('active');
+                btnMM.innerHTML = `<div class="spin" style="margin-right:5px"></div>Generating…`;
+                requestAnimationFrame(() => wrap.classList.add('on'));
+                const concepts = await extractConceptsAI(text);
+                btnMM.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 9V3M12 21v-6M9 12H3M21 12h-6M18.36 5.64l-4.24 4.24M9.88 14.12l-4.24 4.24M18.36 18.36l-4.24-4.24M9.88 9.88l-4.24-4.24"/></svg>Mind Map`;
+                setTimeout(() => renderMindMap(wrap.querySelector('canvas'), concepts), 50);
+            };
+        if (btnRegen)
+            btnRegen.onclick = () => {
+                if (busy)
+                    return;
+                /* Image messages retry the image, not a text reply. */
+                if (isImage && msgImage) {
+                    const idx = msgIndex !== null ? msgIndex : chatMsgs.length - 1;
+                    chatMsgs = chatMsgs.slice(0, idx);
+                    row.remove();
+                    saveChat().catch(e => devLog('saveChat failed: ' + (e && e.message || e), 'err'));
+                    generateImage(msgImage.prompt, {
+                        inputImage: msgImage.input,
+                        quality: msgImage.quality,
+                        kind: msgImage.kind,
+                        label: msgImage.label,
+                    });
+                    return;
+                }
+                const lastUserIdx = chatMsgs.findLastIndex(m => m.role === 'user');
+                if (lastUserIdx === -1)
+                    return;
+                const lastUser = chatMsgs[lastUserIdx];
+                row.remove();
+                /* Keep the user message so the regenerated reply still has the
+                   original question (and image) as context. */
+                chatMsgs = chatMsgs.slice(0, lastUserIdx + 1);
+                callAI(lastUser.text, lastUser.img, true);
+            };
+        if (btnBranch)
+            btnBranch.onclick = () => {
+                /* msgIndex is this AI message's index in chatMsgs (main thread) */
+                const effectiveIndex = msgIndex !== null ? msgIndex : chatMsgs.length - 1;
+                forkAfterMessage(effectiveIndex);
+            };
+        /* Reaction tray on AI messages */
+        if (!isShared && msgIndex !== null && chatId) {
+            attachReactionTray(row, reactionKey(chatId, chatMsgs[msgIndex], msgIndex), legacyReactionKey(chatId, msgIndex));
+        }
+    }
+    else {
+        let imgHtml = '';
+        if (imgDataUrl)
+            imgHtml = `<img src="${imgDataUrl}" style="max-width:240px;border-radius:10px;margin-bottom:8px;display:block;" alt="Attached image" />`;
+        const canEdit = msgIndex !== null && activeBranch === null;
+        const canOcr = !!imgDataUrl;
+        const userActs = (canEdit || canOcr || msgIndex !== null)
+            ? `<div class="msg-actions">
+          ${canEdit ? `<button class="msg-act act-edit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>Edit</button>
+          <button class="msg-act act-copy-u"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>Copy</button>` : ''}
+          ${canOcr ? `<button class="msg-act act-ocr"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><line x1="7" y1="12" x2="17" y2="12"/></svg>Read text</button>` : ''}
+          ${msgIndex !== null ? `<button class="msg-act act-pin-u${isPinned ? ' active' : ''}">${ICON_PIN}${isPinned ? 'Unpin' : 'Pin'}</button>` : ''}
+        </div>`
+            : '';
+        row.innerHTML = `
+      <div class="msg-inner">
+        <div class="msg-body">
+          <div class="msg-prose">${imgHtml}${renderMarkdown(text)}</div>
+          ${userActs}
+        </div>
+      </div>`;
+        chat.appendChild(row);
+        typesetMath(row.querySelector('.msg-prose'));
+        /* Reaction tray on user messages too */
+        if (msgIndex !== null && chatId) {
+            attachReactionTray(row, reactionKey(chatId, chatMsgs[msgIndex], msgIndex), legacyReactionKey(chatId, msgIndex));
+        }
+        const editEl = row.querySelector('.act-edit');
+        if (editEl)
+            editEl.onclick = () => openEditMessage(msgIndex);
+        const copyEl = row.querySelector('.act-copy-u');
+        if (copyEl)
+            copyEl.onclick = async () => { await navigator.clipboard.writeText(text).catch(() => { }); toast('Copied!', 'ok'); };
+        const pinEl = row.querySelector('.act-pin-u');
+        if (pinEl)
+            pinEl.onclick = () => togglePin(msgIndex);
+        const ocrEl = row.querySelector('.act-ocr');
+        // @ts-ignore legacy classic-script port
+        if (ocrEl)
+            ocrEl.onclick = () => runOcr(imgDataUrl);
+        scrollBot();
+    }
+    updatePinnedBar();
+}
+/* ════════════════════════════════════════
+   PINNED MESSAGES
+   ════════════════════════════════════════ */
+function updatePinnedBar() {
+    const bar = $('pinnedBar');
+    if (!bar)
+        return;
+    const pins = chatMsgs.filter(m => m && m.pinned);
+    if (!pins.length) {
+        bar.classList.remove('on');
+        bar.innerHTML = '';
+        return;
+    }
+    bar.classList.add('on');
+    bar.innerHTML = `<span class="branch-label">${ICON_PIN} Pinned</span>`;
+    const pill = document.createElement('div');
+    pill.className = 'branch-pill';
+    pill.innerHTML = `${ICON_PIN} ${pins.length} message${pins.length > 1 ? 's' : ''}`;
+    pill.onclick = openPinnedModal;
+    bar.appendChild(pill);
+}
+function togglePin(index) {
+    const m = chatMsgs[index];
+    if (!m)
+        return;
+    m.pinned = !m.pinned;
+    document.querySelectorAll(`.msg[data-ts="${CSS.escape(m.ts || '')}"]`).forEach(r => {
+        r.classList.toggle('pinned', !!m.pinned);
+        const b = r.querySelector('.act-pin, .act-pin-u');
+        if (b) {
+            b.classList.toggle('active', !!m.pinned);
+            b.lastChild.nodeValue = m.pinned ? 'Unpin' : 'Pin';
+        }
+    });
+    updatePinnedBar();
+    saveChat().catch(e => devLog('saveChat failed: ' + (e && e.message || e), 'err'));
+    toast(m.pinned ? 'Pinned' : 'Unpinned', m.pinned ? 'ok' : undefined);
+}
+function snippetOf(text) {
+    return String(text || '')
+        .replace(/```[\s\S]*?```/g, ' [code] ')
+        .replace(/!\[[^\]]*\]\([^)]*\)/g, ' [image] ')
+        .replace(/[#*_>`~]/g, '')
+        .replace(/\s+/g, ' ').trim().slice(0, 150) || '(no text)';
+}
+function openPinnedModal() {
+    const pins = chatMsgs.map((m, i) => ({ m, i })).filter(x => x.m && x.m.pinned);
+    if (!pins.length) {
+        toast('No pinned messages');
+        return;
+    }
+    const rows = pins.map(({ m, i }) => `
+    <div class="pin-item" data-ts="${esc(m.ts || '')}" data-idx="${i}">
+      <span class="pin-role ${m.role}">${m.role === 'user' ? 'You' : 'Musa AI'}</span>
+      <span class="pin-snippet">${esc(snippetOf(m.text))}</span>
+    </div>`).join('');
+    openModal('Pinned messages', `<div class="pin-list">${rows}</div>`);
+    $('modalBody').querySelectorAll('.pin-item').forEach(el => {
+        el.onclick = () => { closeModal(); scrollToPinned(el.dataset.ts, +el.dataset.idx); };
+    });
+}
+function scrollToPinned(ts, idx) {
+    let row = ts ? $('chat').querySelector(`.msg[data-ts="${CSS.escape(ts)}"]`) : null;
+    if (!row)
+        row = $('chat').querySelectorAll('.msg')[idx];
+    if (!row)
+        return;
+    row.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    row.classList.add('pin-flash');
+    setTimeout(() => row.classList.remove('pin-flash'), 1600);
+}
+/* ════════════════════════════════════════
+   CONTINUE A RESPONSE
+   Asks the model to keep going from where it stopped and appends the new
+   text to the same AI message (only offered on the latest response).
+   ════════════════════════════════════════ */
+/* Heuristic: does this reply look finished? Continue is only offered when it
+   clearly stopped mid-flow (unclosed code fence, no terminal punctuation). */
+function isLikelyComplete(text) {
+    const raw = String(text || '').trim();
+    if (!raw)
+        return true;
+    /* Odd number of code fences => an unfinished code block. */
+    if (((raw.match(/```/g) || []).length) % 2 === 1)
+        return false;
+    /* A reply that ends on a closing fence is a finished code block. */
+    if (/```\s*$/.test(raw))
+        return true;
+    if (/(\.\.\.|…)\s*$/.test(raw))
+        return false;
+    const t = raw.replace(/```\s*$/, '').trimEnd();
+    if (!t)
+        return true;
+    const last = t.slice(-1);
+    /* Clear sentence / expression terminators. */
+    if (/[.!?)\]}"'”’»]/.test(last))
+        return true;
+    /* Clear signs it was cut mid-flow. */
+    if (/[,;:\-*_>|(\[{]/.test(last))
+        return false;
+    /* Non-ASCII ending (emoji etc.) and short one-liners ("Yes", "42") read as done. */
+    if (last.charCodeAt(0) > 127)
+        return true;
+    if (t.length < 40 && !t.includes('\n'))
+        return true;
+    /* A final list item or table row is usually complete without punctuation. */
+    const lastLine = t.slice(t.lastIndexOf('\n') + 1).trim();
+    if (/^([-*+]|\d+[.)]|#{1,6}\s|\|)/.test(lastLine))
+        return true;
+    /* Ends on a bare word/number with nothing after it: assume truncation. */
+    return false;
+}
+async function continueMessage(index) {
+    if (busy || window.__aiRunning) {
+        toast('Please wait for the current response.');
+        return;
+    }
+    const m = chatMsgs[index];
+    if (!m || m.role !== 'ai')
+        return;
+    if (index !== chatMsgs.length - 1) {
+        toast('You can only continue the latest response.');
+        return;
+    }
+    const row = $('chat').querySelectorAll('.msg')[index];
+    const prose = row ? row.querySelector('.msg-prose') : null;
+    const btn = row ? row.querySelector('.act-continue') : null;
+    window.__aiRunning = true;
+    abortRequested = false;
+    setBusy(true);
+    if (btn) {
+        btn.disabled = true;
+        btn.classList.add('loading');
+        btn.innerHTML = '<div class="spin" style="width:12px;height:12px"></div>Continuing…';
+    }
+    const controller = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+    const _signal = controller ? controller.signal : undefined;
+    _stopSignal = () => { if (controller)
+        try {
+            controller.abort();
+        }
+        catch { } };
+    try {
+        const messages = [
+            { role: 'system', content: buildSysPrompt() },
+            ...chatMsgs.slice(0, index + 1).map(x => ({ role: x.role === 'user' ? 'user' : 'assistant', content: x.text })),
+            { role: 'user', content: 'Continue your previous response from exactly where it stopped. Do not repeat anything you already wrote and do not add any preamble — just carry straight on.' },
+        ];
+        const res = await puter.ai.chat(messages, { model: selectedModel, signal: _signal, stream: true });
+        let add = '';
+        if (res && typeof res[Symbol.asyncIterator] === 'function') {
+            for await (const part of res) {
+                const t = part?.text;
+                if (typeof t !== 'string' || !t)
+                    continue;
+                add += t;
+                if (prose)
+                    prose.innerHTML = renderMarkdown(m.text.replace(/\s+$/, '') + '\n\n' + add);
+            }
+        }
+        else if (typeof res === 'string')
+            add = res;
+        else if (res?.message?.content)
+            add = Array.isArray(res.message.content) ? res.message.content[0].text : res.message.content;
+        else if (res?.text)
+            add = res.text;
+        add = (add || '').trim();
+        if (!add) {
+            toast('Nothing more to add.');
+            return;
+        }
+        m.text = m.text.replace(/\s+$/, '') + '\n\n' + add;
+        if (prose) {
+            prose.innerHTML = renderMarkdown(m.text);
+            applyCode(prose);
+        }
+        await saveChat();
+        toast('Continued', 'ok');
+    }
+    catch (e) {
+        if (!(e && e.name === 'AbortError')) {
+            devLog('Continue failed: ' + (e && e.message || e), 'err');
+            toast('Could not continue: ' + ((e && e.message) || 'error'));
+        }
+        if (prose) {
+            prose.innerHTML = renderMarkdown(m.text);
+            applyCode(prose);
+        }
+    }
+    finally {
+        _stopSignal = null;
+        window.__aiRunning = false;
+        setBusy(false);
+        /* Response may now be finished — drop the button; otherwise restore it. */
+        if (btn && btn.isConnected) {
+            if (isLikelyComplete(m.text)) {
+                btn.remove();
+            }
+            else {
+                btn.disabled = false;
+                btn.classList.remove('loading');
+                btn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>Continue';
+            }
+        }
+    }
+}
+/* ════════════════════════════════════════
+   EDIT & RESEND A MESSAGE
+   Truncates the thread at the edited message and re-runs the send flow
+   with the new text (reattaching the original image, if any).
+   ════════════════════════════════════════ */
+function openEditMessage(index) {
+    if (busy) {
+        toast('Wait for the current response to finish', 'err');
+        return;
+    }
+    const msg = chatMsgs[index];
+    if (!msg)
+        return;
+    openModal('Edit message', `
+    <div class="edit-msg-wrap">
+      ${msg.img ? `<img class="edit-msg-img" src="${msg.img}" alt="Attached image" />` : ''}
+      <textarea id="editMsgArea" class="edit-msg-area" rows="4">${esc(msg.text)}</textarea>
+      <div class="edit-msg-acts">
+        <button class="edit-msg-cancel" id="editMsgCancel">Cancel</button>
+        <button class="edit-msg-save" id="editMsgSave">Save &amp; resend</button>
+      </div>
+    </div>`);
+    const area = $('editMsgArea');
+    area.focus();
+    area.setSelectionRange(area.value.length, area.value.length);
+    $('editMsgCancel').onclick = closeModal;
+    $('editMsgSave').onclick = () => {
+        const newText = area.value.trim();
+        if (!newText) {
+            toast('Message cannot be empty', 'err');
+            return;
+        }
+        const img = msg.img || null;
+        closeModal();
+        applyEditAndResend(index, newText, img);
+    };
+}
+function applyEditAndResend(index, text, img) {
+    chatMsgs = chatMsgs.slice(0, index);
+    $('chat').innerHTML = '';
+    chatMsgs.forEach((m, i) => renderMsg(m.text, m.role, false, m.img, m.tone, i, false, m.ts || null, m.model || null, m.image || null));
+    if (typeof loadBranchesFromStore === 'function')
+        loadBranchesFromStore();
+    attachments = img ? [{ file: null, dataUrl: img, name: 'image.png' }] : [];
+    renderAttachPreview();
+    $('inp').value = text;
+    autoResize($('inp'));
+    updateSendBtn();
+    doSend();
+}
+/* ════════════════════════════════════════
+   AI CONCEPT EXTRACTION
+   ════════════════════════════════════════ */
+async function extractConceptsAI(text) {
+    try {
+        const res = await puter.ai.chat([
+            { role: 'system', content: 'You are a concept extractor. Extract 5-7 key conceptual terms from the text. Return ONLY a JSON array of strings, e.g. ["Concept A","Concept B"].' },
+            { role: 'user', content: text.substring(0, 1000) }
+        ], { model: UTILITY_MODEL });
+        let raw = typeof res === 'string' ? res : (res?.message?.content || res?.text || '[]');
+        const match = raw.match(/\[[\s\S]*?\]/);
+        raw = match ? match[0] : raw.replace(/```json|```/g, '').trim();
+        const parsed = JSON.parse(raw);
+        return Array.isArray(parsed) ? parsed : [];
+    }
+    catch (e) {
+        devLog('Concept AI failed, using fallback', 'err');
+        return [...new Set(text.match(/\b([A-Z][a-z]{4,}|[a-z]{7,})\b/g) || [])].slice(0, 6);
+    }
+}
+
+/* ════════════════════════════════════════
+   MIND MAP RENDERER
+   FIX: use addEventListener instead of window.onmousemove to avoid
+   overwriting handlers when multiple mind maps are open
+   ════════════════════════════════════════ */
+function renderMindMap(canvas, concepts) {
+    if (!concepts || !concepts.length) {
+        concepts = ['No concepts', 'Try again'];
+    }
+    if (canvas.__mm && canvas.__mm.destroy) {
+        try {
+            canvas.__mm.destroy();
+        }
+        catch { }
+    }
+    const ctx2d = canvas.getContext('2d');
+    const dpr = window.devicePixelRatio || 1;
+    const wrap = canvas.closest('.mind-map-wrap');
+    const PALETTE = ['#06b6d4', '#8b5cf6', '#f59e0b', '#10b981', '#ef4444', '#ec4899', '#3b82f6', '#14b8a6'];
+    let width = 0, height = 0;
+    const offset = { x: 0, y: 0 };
+    let zoom = 1, hover = -1, dragging = false, pinchDist = 0, stopped = false, rafId = 0, geo = null, lastDraw = 0;
+    const lastPos = { x: 0, y: 0 };
+    const startTime = performance.now();
+    const ENTER_MS = 850;
+    const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+    const easeOutCubic = p => 1 - Math.pow(1 - p, 3);
+    const easeOutBack = p => { const c1 = 1.70158, c3 = c1 + 1; return 1 + c3 * Math.pow(p - 1, 3) + c1 * Math.pow(p - 1, 2); };
+    const isDark = () => document.body.getAttribute('data-theme') !== 'light';
+    const hexA = (hex, a) => {
+        let h = hex.replace('#', '');
+        if (h.length === 3)
+            h = h.split('').map(c => c + c).join('');
+        const n = parseInt(h, 16);
+        return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
+    };
+    function resize() {
+        const rect = canvas.getBoundingClientRect();
+        width = rect.width;
+        height = rect.height;
+        canvas.width = Math.max(1, Math.round(rect.width * dpr));
+        canvas.height = Math.max(1, Math.round(rect.height * dpr));
+    }
+    /* Text metrics don't depend on time, so geometry/layout is built once. */
+    function ensureGeo() {
+        if (geo && geo._w === width && geo._h === height)
+            return geo;
+        const compact = width < 460;
+        ctx2d.font = compact ? '500 11px Inter, system-ui' : '500 12px Inter, system-ui';
+        const MAX_W = compact ? 94 : 130, LINE_H = compact ? 13 : 14, MAX_LINES = 3;
+        const wrapText = (text) => {
+            const words = String(text).trim().split(/\s+/);
+            const lines = [];
+            let cur = '';
+            while (words.length && lines.length < MAX_LINES) {
+                const w = words.shift();
+                if (!w)
+                    continue;
+                if (ctx2d.measureText((cur ? cur + ' ' : '') + w).width > MAX_W) {
+                    if (!cur) {
+                        let cut = w.length;
+                        while (cut > 1 && ctx2d.measureText(w.slice(0, cut) + '…').width > MAX_W)
+                            cut--;
+                        lines.push(w.slice(0, cut) + '…');
+                        const rest = w.slice(cut);
+                        if (rest)
+                            words.unshift(rest);
+                    }
+                    else {
+                        lines.push(cur);
+                        cur = w;
+                    }
+                }
+                else {
+                    cur = cur ? cur + ' ' + w : w;
+                }
+            }
+            if (cur && lines.length < MAX_LINES)
+                lines.push(cur);
+            if ((cur && lines.length >= MAX_LINES) || words.length) {
+                lines[lines.length - 1] = (lines[lines.length - 1] || '') + '…';
+            }
+            return lines.filter(Boolean);
+        };
+        const nodes = concepts.map((c, i) => {
+            const lines = wrapText(c);
+            const tw = Math.max(1, ...lines.map(l => ctx2d.measureText(l).width));
+            return { lines, w: Math.ceil(tw) + 24, h: lines.length * LINE_H + 14, LINE_H, color: PALETTE[i % PALETTE.length] };
+        });
+        const maxWid = Math.max(...nodes.map(n => n.w));
+        const maxHgt = Math.max(...nodes.map(n => n.h));
+        let radius = Math.min(width, height) * 0.32;
+        if (nodes.length > 1) {
+            const sinT = Math.sin(Math.PI / nodes.length);
+            if (sinT > 1e-6) {
+                let radReq = 0;
+                for (let i = 0; i < nodes.length; i++) {
+                    const j = (i + 1) % nodes.length;
+                    radReq = Math.max(radReq, (Math.hypot(nodes[i].w, nodes[i].h) + Math.hypot(nodes[j].w, nodes[j].h)) / (4 * sinT));
+                }
+                radius = Math.max(radius, radReq);
+            }
+        }
+        const limit = Math.max(40, Math.min(width / 2 - maxWid / 2, height / 2 - maxHgt / 2) - 10);
+        radius = Math.min(radius, limit);
+        const positions = nodes.map((_, i) => {
+            const a = (i / nodes.length) * Math.PI * 2 - Math.PI / 2;
+            return { a, x: Math.cos(a) * radius, y: Math.sin(a) * radius };
+        });
+        geo = { nodes, radius, positions, _w: width, _h: height };
+        return geo;
+    }
+    const fanFor = (i, t) => easeOutBack(clamp((t - i * 0.05) / 0.7, 0, 1));
+    function layoutPoint(i, t) {
+        const g = ensureGeo();
+        const p = g.positions[i];
+        const fan = t >= 1 ? 1 : fanFor(i, t);
+        return { x: width / 2 + offset.x + p.x * zoom * fan, y: height / 2 + offset.y + p.y * zoom * fan, fan, node: g.nodes[i] };
+    }
+    function nodeAt(clientX, clientY) {
+        const r = canvas.getBoundingClientRect();
+        const mx = clientX - r.left, my = clientY - r.top;
+        const g = ensureGeo();
+        for (let i = g.nodes.length - 1; i >= 0; i--) {
+            const p = layoutPoint(i, 1);
+            const hw = (g.nodes[i].w / 2 + 5) * zoom, hh = (g.nodes[i].h / 2 + 5) * zoom;
+            if (Math.abs(mx - p.x) <= hw && Math.abs(my - p.y) <= hh)
+                return i;
+        }
+        return -1;
+    }
+    function draw() {
+        if (stopped)
+            return;
+        if (width < 2 || height < 2)
+            resize();
+        const dark = isDark();
+        const textColor = dark ? '#ece7dd' : '#232120';
+        ctx2d.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx2d.clearRect(0, 0, width, height);
+        const bg = ctx2d.createRadialGradient(width / 2, height / 2, 10, width / 2, height / 2, Math.max(width, height) * 0.7);
+        bg.addColorStop(0, dark ? 'rgba(255,255,255,0.04)' : 'rgba(0,0,0,0.03)');
+        bg.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx2d.fillStyle = bg;
+        ctx2d.fillRect(0, 0, width, height);
+        const g = ensureGeo();
+        const now = performance.now();
+        const t = easeOutCubic(clamp((now - startTime) / ENTER_MS, 0, 1));
+        const pulse = 1 + Math.sin(now * 0.0035) * 0.12;
+        ctx2d.save();
+        ctx2d.translate(width / 2 + offset.x, height / 2 + offset.y);
+        ctx2d.scale(zoom, zoom);
+        /* Curved, coloured edges */
+        g.nodes.forEach((nd, i) => {
+            const p = g.positions[i];
+            const fan = t >= 1 ? 1 : fanFor(i, t);
+            if (fan <= 0.001)
+                return;
+            const ex = p.x * fan, ey = p.y * fan;
+            const nx = -ey, ny = ex, nl = Math.hypot(nx, ny) || 1;
+            const bow = Math.min(26, nl * 0.13);
+            const cx = ex / 2 + (nx / nl) * bow, cy = ey / 2 + (ny / nl) * bow;
+            const grad = ctx2d.createLinearGradient(0, 0, ex, ey);
+            grad.addColorStop(0, hexA(nd.color, 0.12 * t));
+            grad.addColorStop(1, hexA(nd.color, (i === hover ? 0.95 : 0.6) * t));
+            ctx2d.beginPath();
+            ctx2d.moveTo(0, 0);
+            ctx2d.quadraticCurveTo(cx, cy, ex, ey);
+            ctx2d.strokeStyle = grad;
+            ctx2d.lineWidth = i === hover ? 2.4 : 1.4;
+            ctx2d.stroke();
+        });
+        /* Pulsing hub */
+        ctx2d.beginPath();
+        ctx2d.arc(0, 0, 15 * pulse, 0, Math.PI * 2);
+        ctx2d.fillStyle = dark ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.04)';
+        ctx2d.fill();
+        const hub = ctx2d.createRadialGradient(-3, -3, 1, 0, 0, 10);
+        hub.addColorStop(0, dark ? '#ffffff' : '#5a5651');
+        hub.addColorStop(1, dark ? '#b9b3a6' : '#2e2c29');
+        ctx2d.beginPath();
+        ctx2d.arc(0, 0, 9 * pulse, 0, Math.PI * 2);
+        ctx2d.fillStyle = hub;
+        ctx2d.fill();
+        /* Concept nodes */
+        g.nodes.forEach((nd, i) => {
+            const p = g.positions[i];
+            const fan = t >= 1 ? 1 : fanFor(i, t);
+            if (fan <= 0.001)
+                return;
+            const x = p.x * fan, y = p.y * fan;
+            const scale = (0.6 + 0.4 * fan) * (i === hover ? 1.07 : 1);
+            const w = nd.w * scale, h = nd.h * scale;
+            ctx2d.save();
+            ctx2d.globalAlpha = Math.min(1, fan * 1.2);
+            ctx2d.translate(x, y);
+            ctx2d.shadowBlur = i === hover ? 20 : 10;
+            ctx2d.shadowColor = hexA(nd.color, i === hover ? 0.55 : 0.28);
+            ctx2d.shadowOffsetY = 2;
+            ctx2d.beginPath();
+            ctx2d.roundRect(-w / 2, -h / 2, w, h, 10);
+            const fill = ctx2d.createLinearGradient(0, -h / 2, 0, h / 2);
+            if (dark) {
+                fill.addColorStop(0, hexA(nd.color, 0.20));
+                fill.addColorStop(1, hexA(nd.color, 0.06));
+            }
+            else {
+                fill.addColorStop(0, '#ffffff');
+                fill.addColorStop(1, hexA(nd.color, 0.12));
+            }
+            ctx2d.fillStyle = fill;
+            ctx2d.fill();
+            ctx2d.shadowBlur = 0;
+            ctx2d.shadowOffsetY = 0;
+            ctx2d.strokeStyle = hexA(nd.color, i === hover ? 1 : 0.75);
+            ctx2d.lineWidth = i === hover ? 2 : 1.4;
+            ctx2d.stroke();
+            ctx2d.fillStyle = textColor;
+            ctx2d.textAlign = 'center';
+            ctx2d.textBaseline = 'middle';
+            const LH = nd.LINE_H * scale;
+            const startY = -(nd.lines.length - 1) * LH / 2;
+            nd.lines.forEach((ln, li) => ctx2d.fillText(ln, 0, startY + li * LH));
+            ctx2d.restore();
+        });
+        ctx2d.restore();
+    }
+    function frame(ts) {
+        if (stopped)
+            return;
+        if (wrap && !wrap.classList.contains('on')) {
+            destroy();
+            return;
+        }
+        if (!ts || ts - lastDraw > 24) {
+            lastDraw = ts || 0;
+            draw();
+        }
+        rafId = requestAnimationFrame(frame);
+    }
+    /* ── Interaction ── */
+    const onDown = e => { dragging = true; lastPos.x = e.clientX; lastPos.y = e.clientY; if (e.preventDefault)
+        e.preventDefault(); };
+    const onMove = e => {
+        if (dragging) {
+            offset.x += e.clientX - lastPos.x;
+            offset.y += e.clientY - lastPos.y;
+            lastPos.x = e.clientX;
+            lastPos.y = e.clientY;
+        }
+        else {
+            const h = nodeAt(e.clientX, e.clientY);
+            if (h !== hover) {
+                hover = h;
+                canvas.style.cursor = h >= 0 ? 'pointer' : 'grab';
+            }
+        }
+    };
+    const onUp = () => { dragging = false; };
+    const onWheel = e => { e.preventDefault(); zoom = clamp(zoom * (e.deltaY < 0 ? 1.1 : 0.9), 0.5, 2.6); };
+    const onTouchStart = e => {
+        if (e.touches.length === 2) {
+            pinchDist = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+        }
+        else {
+            const t = e.touches[0];
+            onDown({ clientX: t.clientX, clientY: t.clientY });
+        }
+        e.preventDefault();
+    };
+    const onTouchMove = e => {
+        if (e.touches.length === 2) {
+            const d = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+            if (pinchDist)
+                zoom = clamp(zoom * (d / pinchDist), 0.5, 2.6);
+            pinchDist = d;
+        }
+        else {
+            const t = e.touches[0];
+            onMove({ clientX: t.clientX, clientY: t.clientY });
+        }
+        e.preventDefault();
+    };
+    const onTouchEnd = () => { dragging = false; pinchDist = 0; };
+    canvas.addEventListener('mousedown', onDown);
+    document.addEventListener('mousemove', onMove);
+    document.addEventListener('mouseup', onUp);
+    canvas.addEventListener('wheel', onWheel, { passive: false });
+    canvas.addEventListener('touchstart', onTouchStart, { passive: false });
+    canvas.addEventListener('touchmove', onTouchMove, { passive: false });
+    canvas.addEventListener('touchend', onTouchEnd);
+    /* ── Toolbar ── */
+    if (wrap) {
+        let bar = wrap.querySelector('.mm-bar');
+        if (!bar) {
+            bar = document.createElement('div');
+            bar.className = 'mm-bar';
+            bar.innerHTML =
+                '<button class="mm-tool" data-mm="out" title="Zoom out"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="5" y1="12" x2="19" y2="12"/></svg></button>' +
+                    '<button class="mm-tool" data-mm="in" title="Zoom in"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg></button>' +
+                    '<button class="mm-tool" data-mm="reset" title="Reset view"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 12a9 9 0 1 0 3-6.7"/><polyline points="3 4 3 9 8 9"/></svg></button>' +
+                    '<button class="mm-tool" data-mm="save" title="Download PNG"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg></button>';
+            wrap.appendChild(bar);
+        }
+        bar.querySelectorAll('.mm-tool').forEach(b => {
+            b.onclick = e => {
+                e.stopPropagation();
+                const k = b.dataset.mm;
+                if (k === 'in')
+                    zoom = clamp(zoom * 1.2, 0.5, 2.6);
+                else if (k === 'out')
+                    zoom = clamp(zoom / 1.2, 0.5, 2.6);
+                else if (k === 'reset') {
+                    zoom = 1;
+                    offset.x = 0;
+                    offset.y = 0;
+                }
+                else if (k === 'save')
+                    downloadMap();
+            };
+        });
+    }
+    function downloadMap() {
+        draw();
+        const exp = document.createElement('canvas');
+        exp.width = canvas.width;
+        exp.height = canvas.height;
+        const ec = exp.getContext('2d');
+        ec.fillStyle = isDark() ? '#191817' : '#ffffff';
+        ec.fillRect(0, 0, exp.width, exp.height);
+        ec.drawImage(canvas, 0, 0);
+        exp.toBlob(b => {
+            if (!b)
+                return;
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(b);
+            a.download = 'mind-map.png';
+            a.click();
+            setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+        }, 'image/png');
+    }
+    function destroy() {
+        if (stopped)
+            return;
+        stopped = true;
+        cancelAnimationFrame(rafId);
+        canvas.removeEventListener('mousedown', onDown);
+        document.removeEventListener('mousemove', onMove);
+        document.removeEventListener('mouseup', onUp);
+        canvas.removeEventListener('wheel', onWheel);
+        canvas.removeEventListener('touchstart', onTouchStart);
+        canvas.removeEventListener('touchmove', onTouchMove);
+        canvas.removeEventListener('touchend', onTouchEnd);
+        observer.disconnect();
+    }
+    const observer = new MutationObserver(() => {
+        if (wrap && !wrap.classList.contains('on'))
+            destroy();
+    });
+    if (wrap)
+        observer.observe(wrap, { attributes: true, attributeFilter: ['class'] });
+    canvas.__mm = { destroy };
+    resize();
+    rafId = requestAnimationFrame(frame);
+}
+/* ════════════════════════════════════════
+   SPEECH SYNTHESIS
+   Natural voices come from Puter; the device's Web Speech voices remain as
+   an offline fallback. Long replies are split into <=2,400-character chunks
+   because Puter's TTS endpoints reject larger inputs.
+   ════════════════════════════════════════ */
+const TTS_PRESETS = [
+    { id: 'polly:Joanna', label: 'Joanna — warm (US)' },
+    { id: 'polly:Matthew', label: 'Matthew — calm (US)' },
+    { id: 'polly:Amy', label: 'Amy — bright (UK)' },
+    { id: 'polly:Brian', label: 'Brian — deep (UK)' },
+    { id: 'openai:alloy', label: 'Alloy — balanced (OpenAI)' },
+    { id: 'openai:nova', label: 'Nova — friendly (OpenAI)' },
+    { id: 'openai:onyx', label: 'Onyx — deep (OpenAI)' },
+    { id: 'openai:shimmer', label: 'Shimmer — clear (OpenAI)' },
+];
+let currentUtterance = null, isSpeaking = false;
+let _puterAudio = null, _speechRun = 0;
+function initVoices() {
+    if (window.speechSynthesis)
+        window.speechSynthesis.getVoices();
+}
+initVoices();
+if (window.speechSynthesis)
+    window.speechSynthesis.onvoiceschanged = () => { initVoices(); try {
+        fillVoiceSelect();
+    }
+    catch { } };
+/* Settings → Voice picker. Rebuilt on sync so it never goes stale. */
+function fillVoiceSelect() {
+    const sel = $('voiceSelect');
+    if (!sel)
+        return;
+    const voices = window.speechSynthesis ? window.speechSynthesis.getVoices() : [];
+    if (!voices.length) {
+        sel.innerHTML = '<option value="">No device voices found</option>';
+        return;
+    }
+    if (document.activeElement === sel)
+        return;
+    const cur = getSetting('voiceURI', '');
+    sel.innerHTML = '';
+    const sorted = [...voices].sort((a, b) => {
+        const ae = a.lang.startsWith('en') ? 0 : 1, be = b.lang.startsWith('en') ? 0 : 1;
+        return ae - be || a.name.localeCompare(b.name);
+    });
+    sorted.forEach(v => {
+        const o = document.createElement('option');
+        o.value = v.voiceURI;
+        o.textContent = `${v.name} (${v.lang})`;
+        if (v.voiceURI === cur)
+            o.selected = true;
+        sel.appendChild(o);
+    });
+}
+function fillTtsVoiceSelect() {
+    const sel = $('ttsVoiceSelect');
+    if (!sel)
+        return;
+    if (document.activeElement === sel)
+        return;
+    const cur = getSetting('ttsVoice', 'polly:Joanna');
+    sel.innerHTML = TTS_PRESETS.map(v => `<option value="${esc(v.id)}"${v.id === cur ? ' selected' : ''}>${esc(v.label)}</option>`).join('');
+}
+function syncVoiceEngineUI() {
+    const engine = getSetting('voiceEngine', 'natural');
+    const nat = $('naturalVoiceRow'), dev = $('deviceVoiceRow');
+    if (nat)
+        nat.style.display = engine === 'natural' ? '' : 'none';
+    if (dev)
+        dev.style.display = engine === 'device' ? '' : 'none';
+    const box = $('profVoiceEngine');
+    if (box)
+        box.querySelectorAll('.seg-btn').forEach(b => b.classList.toggle('on', b.dataset.engine === engine));
+}
+/* Strip the parts of a reply that sound terrible read aloud (code, URLs,
+   markdown punctuation) while keeping the actual prose. */
+function speechText(raw) {
+    let t = String(raw || '');
+    t = t.replace(/```[\s\S]*?```/g, ' Code block. ');
+    t = t.replace(/`([^`]+)`/g, '$1');
+    t = t.replace(/!\[[^\]]*\]\([^)]*\)/g, '');
+    t = t.replace(/\[([^\]]+)\]\([^)]*\)/g, '$1');
+    t = t.replace(/https?:\/\/\S+/g, ' link ');
+    t = t.replace(/<\/?[^>]+>/g, ' ');
+    t = t.replace(/^\s*[*\-+]\s+/gm, '');
+    t = t.replace(/^#{1,6}\s*/gm, '');
+    t = t.replace(/\|/g, ' ');
+    t = t.replace(/[*_~`>#]/g, '');
+    return t.replace(/\s+/g, ' ').trim();
+}
+function chunkSpeech(text, max = 2400) {
+    if (text.length <= max)
+        return [text];
+    const parts = [], sentences = text.match(/[^.!?]+[.!?]*\s*/g) || [text];
+    let cur = '';
+    for (const s of sentences) {
+        if (s.length > max) {
+            if (cur.trim()) {
+                parts.push(cur.trim());
+                cur = '';
+            }
+            for (let i = 0; i < s.length; i += max)
+                parts.push(s.slice(i, i + max).trim());
+            continue;
+        }
+        if ((cur + s).length > max && cur.trim()) {
+            parts.push(cur.trim());
+            cur = '';
+        }
+        cur += s;
+    }
+    if (cur.trim())
+        parts.push(cur.trim());
+    return parts.filter(Boolean);
+}
+function stopSpeech() {
+    _speechRun++;
+    try {
+        if (_puterAudio)
+            _puterAudio.pause();
+    }
+    catch { }
+    _puterAudio = null;
+    try {
+        window.speechSynthesis && window.speechSynthesis.cancel();
+    }
+    catch { }
+    isSpeaking = false;
+    const btn = $('stopVoiceBtn');
+    if (btn)
+        btn.style.display = 'none';
+}
+function hideStopBtn() {
+    const btn = $('stopVoiceBtn');
+    if (btn)
+        btn.style.display = 'none';
+    isSpeaking = false;
+}
+function deviceSpeak(clean, rate) {
+    if (!window.speechSynthesis) {
+        toast('Speech not supported on this device', 'err');
+        hideStopBtn();
+        return;
+    }
+    try {
+        window.speechSynthesis.cancel();
+    }
+    catch { }
+    const utterance = new SpeechSynthesisUtterance(clean);
+    utterance.lang = 'en-US';
+    utterance.rate = rate;
+    utterance.pitch = 1.0;
+    utterance.volume = 1.0;
+    const voices = window.speechSynthesis.getVoices();
+    const wantURI = getSetting('voiceURI', '');
+    const voice = voices.find(v => v.voiceURI === wantURI)
+        || voices.find(v => v.lang === 'en-US')
+        || voices.find(v => v.lang.startsWith('en')) || voices[0];
+    if (voice)
+        utterance.voice = voice;
+    utterance.onstart = () => { isSpeaking = true; };
+    utterance.onend = utterance.onerror = () => hideStopBtn();
+    currentUtterance = utterance;
+    try {
+        window.speechSynthesis.speak(utterance);
+    }
+    catch {
+        hideStopBtn();
+    }
+}
+async function speakText(text) {
+    const clean = speechText(text);
+    if (!clean)
+        return;
+    const stopBtn = $('stopVoiceBtn');
+    stopSpeech();
+    const run = ++_speechRun;
+    const rate = Math.min(2, Math.max(0.5, parseFloat(getSetting('voiceRate', 1)) || 1));
+    if (stopBtn)
+        stopBtn.style.display = 'flex';
+    isSpeaking = true;
+    if (getSetting('voiceEngine', 'natural') === 'natural' && window.puter && puter.ai && typeof puter.ai.txt2speech === 'function') {
+        try {
+            const preset = String(getSetting('ttsVoice', 'polly:Joanna') || 'polly:Joanna');
+            const idx = preset.indexOf(':');
+            const provider = idx > 0 ? preset.slice(0, idx) : 'aws-polly';
+            const voice = idx > 0 ? preset.slice(idx + 1) : preset;
+            for (const chunk of chunkSpeech(clean)) {
+                if (run !== _speechRun)
+                    return;
+                const audio = await puter.ai.txt2speech(chunk, { provider, voice });
+                if (run !== _speechRun) {
+                    try {
+                        audio.pause();
+                    }
+                    catch { }
+                    return;
+                }
+                _puterAudio = audio;
+                try {
+                    audio.playbackRate = rate;
+                }
+                catch { }
+                await new Promise((resolve, reject) => {
+                    audio.onended = resolve;
+                    /* The stop button pauses the element; resolve so the audio loop
+                       doesn't leave a dangling promise behind. */
+                    audio.onpause = () => { if (run !== _speechRun)
+                        resolve(); };
+                    audio.onerror = () => reject(new Error('audio playback failed'));
+                    const p = audio.play();
+                    if (p && typeof p.catch === 'function')
+                        p.catch(reject);
+                });
+            }
+            if (run === _speechRun)
+                hideStopBtn();
+            return;
+        }
+        catch (e) {
+            if (run !== _speechRun)
+                return;
+            devLog('Natural voice unavailable — using device voice', 'warn');
+        }
+    }
+    if (run === _speechRun)
+        deviceSpeak(clean, rate);
+}
+$('stopVoiceBtn').onclick = stopSpeech;
+/* ════════════════════════════════════════
+   SCROLL TO BOTTOM
+   ════════════════════════════════════════ */
+function atBot() { const c = $('chat'); return c.scrollHeight - c.clientHeight <= c.scrollTop + 120; }
+/* Prevent programmatic scrolls from resetting _userScrolled */
+let _scrollLock = false;
+function scrollBot(smooth = true) {
+    _scrollLock = true;
+    $('chat').scrollTo({ top: $('chat').scrollHeight, behavior: smooth ? 'smooth' : 'instant' });
+    /* Release lock after animation frame pair so the scroll event fires first */
+    requestAnimationFrame(() => requestAnimationFrame(() => { _scrollLock = false; }));
+}
+/* Track whether user manually scrolled up during a response */
+let _userScrolled = false;
+let _lastScrollTop = 0;
+$('chat').addEventListener('scroll', () => {
+    if (_scrollLock)
+        return; /* ignore programmatic scrolls */
+    const c = $('chat');
+    /* Detect upward scroll (user intentionally scrolling up while AI is typing) */
+    if (c.scrollTop < _lastScrollTop - 8 && busy)
+        _userScrolled = true;
+    /* User scrolled back to bottom manually — re-enable auto-scroll */
+    if (atBot())
+        _userScrolled = false;
+    _lastScrollTop = c.scrollTop;
+    const btn = $('scrollToBottomBtn');
+    if (!btn)
+        return;
+    btn.classList.toggle('on', !atBot());
+});
+$('scrollToBottomBtn').onclick = () => { _userScrolled = false; scrollBot(true); };
+/* ════════════════════════════════════════
+   TYPING ANIMATION
+   ════════════════════════════════════════ */
+function typeText(el, text, cb) {
+    let i = 0;
+    function tick() {
+        const chunk = text.length > 800 ? 8 : 3;
+        i = Math.min(i + chunk, text.length);
+        el.innerHTML = renderMarkdown(text.substring(0, i)) + '<span class="cursor"></span>';
+        if (i < text.length) {
+            requestAnimationFrame(tick);
+        }
+        else {
+            el.innerHTML = renderMarkdown(text);
+            applyCode(el);
+            scrollBot(true);
+            if (cb)
+                cb();
+        }
+    }
+    requestAnimationFrame(tick);
+}
+/* ════════════════════════════════════════
+   TYPING INDICATOR
+   ════════════════════════════════════════ */
+let _typingRow = null;
+function showTyping() {
+    removeTyping();
+    const r = document.createElement('div');
+    r.className = 'msg ai';
+    r.id = 'typingRow';
+    r.innerHTML = `<div class="msg-inner"><div class="ai-av"><svg viewBox="0 0 44 44"><path d="M22 2L38.17 11.5L38.17 30.5L22 40L5.83 30.5L5.83 11.5Z"/><path d="M14 29L14 17L22 25.5L30 17L30 29" stroke="var(--bg-0)" stroke-width="3" fill="none"/></svg></div><div class="msg-body"><div class="msg-meta"><span class="msg-name">Musa AI</span></div><div class="typing-row"><div class="dot-anim"><span></span><span></span><span></span></div></div></div></div>`;
+    $('chat').appendChild(r);
+    scrollBot(true);
+    _typingRow = r;
+    return r;
+}
+function removeTyping() {
+    if (_typingRow && _typingRow.parentNode)
+        _typingRow.remove();
+    _typingRow = null;
+}
+/* ════════════════════════════════════════
+   STREAMING BUBBLE
+   A lightweight AI row whose prose is repainted as tokens arrive. It is
+   swapped for the full message (actions, code blocks, reactions) once the
+   stream finishes.
+   ════════════════════════════════════════ */
+let _streamRow = null;
+function showStreaming() {
+    removeTyping();
+    removeStreaming();
+    const row = document.createElement('div');
+    row.className = 'msg ai';
+    row.innerHTML = `<div class="msg-inner"><div class="ai-av"><svg viewBox="0 0 44 44"><path d="M22 2L38.17 11.5L38.17 30.5L22 40L5.83 30.5L5.83 11.5Z"/><path d="M14 29L14 17L22 25.5L30 17L30 29" stroke="var(--bg-0)" stroke-width="3" fill="none"/></svg></div><div class="msg-body"><div class="msg-meta"><span class="msg-name">Musa AI</span></div><div class="msg-prose target"></div></div></div>`;
+    $('chat').appendChild(row);
+    scrollBot(true);
+    _streamRow = row;
+    return row.querySelector('.msg-prose');
+}
+function removeStreaming() {
+    if (_streamRow && _streamRow.parentNode)
+        _streamRow.remove();
+    _streamRow = null;
+}
+
+/* ════════════════════════════════════════
+   IMAGE GENERATION + GALLERY
+   Generated images are saved to Puter cloud storage and referenced by a
+   long-lived signed URL, so chats and the gallery stay lightweight.
+   ════════════════════════════════════════ */
+function getGallery() { return getSetting('gallery', []) || []; }
+function setGallery(list) { setSetting('gallery', list); }
+async function persistGeneratedImage(dataUrl) {
+    const id = 'gen_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+    let url = dataUrl;
+    try {
+        const blob = await (await fetch(dataUrl)).blob();
+        const ext = (blob.type.split('/')[1] || 'png').replace('jpeg', 'jpg');
+        const path = `musa-ai/gallery/${id}.${ext}`;
+        await puter.fs.write(path, blob, { createMissingParents: true });
+        const signed = await puter.fs.getReadURL(path, '365d');
+        if (signed)
+            url = signed;
+    }
+    catch (e) {
+        devLog('Could not persist generated image: ' + e.message, 'err');
+    }
+    return { id, url };
+}
+function addToGallery(entry) {
+    if (tempChat)
+        return; // gallery is persistent — skip temporary images
+    const list = getGallery();
+    list.unshift(entry);
+    setGallery(list.slice(0, 60));
+}
+/* ════════════════════════════════════════
+   IMAGE CARD + ACTIONS (save / share / copy)
+   Generated images render as a compact card (like a chat image attachment).
+   Tapping it opens a full-screen viewer that keeps the same three actions.
+   ════════════════════════════════════════ */
+const ICON_DOWNLOAD = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>';
+const ICON_SHARE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.6" y1="10.6" x2="15.4" y2="6.4"/><line x1="8.6" y1="13.4" x2="15.4" y2="17.6"/></svg>';
+const ICON_COPY = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>';
+const ICON_EXPAND = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>';
+const ICON_CLOSE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>';
+const ICON_IMAGE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>';
+const ICON_VARY = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 4.6L18.5 9l-4.6 1.9L12 15.5l-1.9-4.6L5.5 9l4.6-1.4z"/><path d="M18.5 15l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z"/></svg>';
+const ICON_UPSCALE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21V7"/><polyline points="7 12 12 7 17 12"/><path d="M5 3h14"/></svg>';
+const ICON_PIN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V6h1a2 2 0 0 0 0-4H8a2 2 0 0 0 0 4h1z"/></svg>';
+function buildImageCard(img) {
+    const label = img.label || img.prompt || 'Generated image';
+    const prompt = esc(label);
+    const title = img.kind === 'variation' ? 'Variation' : img.kind === 'upscale' ? 'Enhanced image' : 'Generated image';
+    return `
+    <div class="gen-image">
+      <div class="gen-image-head">
+        <span class="gen-image-title">${ICON_IMAGE}${title}</span>
+        <span class="gen-image-hint">Click to expand</span>
+      </div>
+      <button type="button" class="gen-image-thumb" title="Open full size">
+        <img src="${esc(img.url)}" alt="${esc(img.alt || label)}" loading="lazy" decoding="async" />
+        <span class="gen-image-expand">${ICON_EXPAND}Open full size</span>
+      </button>
+      <div class="gen-image-foot">
+        <p class="gen-image-prompt">${prompt}</p>
+        <div class="gen-image-acts">
+          <button type="button" data-act="save" title="Save image">${ICON_DOWNLOAD}Save</button>
+          <button type="button" data-act="share" title="Share image">${ICON_SHARE}Share</button>
+          <button type="button" data-act="copy" title="Copy image">${ICON_COPY}Copy</button>
+          <button type="button" data-act="vary" title="Create a variation">${ICON_VARY}Vary</button>
+          <button type="button" data-act="upscale" title="Upscale and enhance">${ICON_UPSCALE}Upscale</button>
+        </div>
+      </div>
+    </div>`;
+}
+function wireImageCard(scope, img) {
+    const thumb = scope.querySelector('.gen-image-thumb');
+    const thumbImg = thumb ? thumb.querySelector('img') : null;
+    const label = img.label || img.prompt;
+    if (thumb)
+        thumb.onclick = () => {
+            /* Show the already-decoded preview for an instant full view, but keep the
+               persisted URL for save/share/copy. */
+            const display = (thumbImg && (thumbImg.currentSrc || thumbImg.src)) || img.url;
+            openImageViewer(display, label, img.url, img);
+        };
+    const acts = {
+        save: () => saveImageSmart(img),
+        share: () => shareImage(img.url, label),
+        copy: () => copyImage(img.url),
+        vary: () => createImageVariation(img),
+        upscale: () => upscaleImage(img),
+    };
+    scope.querySelectorAll('.gen-image-acts [data-act]').forEach(b => { b.onclick = acts[b.dataset.act]; });
+}
+/* Image-to-image: ask the model for a fresh take or a higher-detail version
+   of an existing image, using it as the input reference. */
+function createImageVariation(img) {
+    if (busy || window.__aiRunning)
+        return;
+    const base = img.label || img.prompt || 'this image';
+    generateImage(`Create a fresh variation of the attached image. Keep the same subject and overall style, but change the composition, camera angle, pose, lighting, and finer details. Original description: ${img.prompt || base}`, { inputImage: img.url, quality: 'medium', kind: 'variation', label: `Variation of: ${base}` });
+}
+function upscaleImage(img) {
+    if (busy || window.__aiRunning)
+        return;
+    const base = img.label || img.prompt || 'this image';
+    generateImage(`Upscale and enhance the attached image. Increase resolution, sharpness, and fine detail while preserving the exact composition, subject, and content. Original description: ${img.prompt || base}`, { inputImage: img.url, quality: 'high', kind: 'upscale', label: `Upscale of: ${base}` });
+}
+async function fetchImageBlob(url) {
+    const res = await fetch(url, { mode: 'cors' });
+    if (!res.ok)
+        throw new Error('fetch failed');
+    return await res.blob();
+}
+function blobToPng(blob) {
+    return new Promise((resolve, reject) => {
+        const img = new Image();
+        const objUrl = URL.createObjectURL(blob);
+        img.onload = () => {
+            try {
+                const c = document.createElement('canvas');
+                c.width = img.naturalWidth;
+                c.height = img.naturalHeight;
+                c.getContext('2d').drawImage(img, 0, 0);
+                c.toBlob(b => { URL.revokeObjectURL(objUrl); b ? resolve(b) : reject(new Error('convert failed')); }, 'image/png');
+            }
+            catch (e) {
+                URL.revokeObjectURL(objUrl);
+                reject(e);
+            }
+        };
+        img.onerror = () => { URL.revokeObjectURL(objUrl); reject(new Error('load failed')); };
+        img.src = objUrl;
+    });
+}
+/* Ask the AI for a short, descriptive kebab-case filename for an image.
+   Falls back to a slug of the prompt if the model/network is unavailable. */
+const _imgNameCache = {};
+function slugifyName(s) {
+    return String(s || '').toLowerCase()
+        .replace(/\.(png|jpe?g|webp|gif)$/i, '')
+        .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')
+        .split('-').filter(Boolean).slice(0, 5).join('-') || 'musa-ai-image';
+}
+async function aiImageName(img) {
+    const basis = (typeof img === 'string' ? img : (img && (img.prompt || img.label))) || '';
+    if (!basis.trim())
+        return 'musa-ai-image';
+    const key = basis.slice(0, 160);
+    if (_imgNameCache[key])
+        return _imgNameCache[key];
+    try {
+        if (window.puter && typeof puter.ai?.chat === 'function') {
+            const res = await puter.ai.chat([
+                { role: 'system', content: 'You name image files. Reply with ONLY a short lowercase filename in kebab-case: 2 to 5 words, letters/numbers/hyphens only, no extension, no quotes, no punctuation, no explanation.' },
+                { role: 'user', content: 'Image description: ' + basis },
+            ], { model: UTILITY_MODEL });
+            let raw = typeof res === 'string' ? res : (res?.message?.content ?? res?.text ?? '');
+            if (Array.isArray(raw))
+                raw = raw[0]?.text || '';
+            const slug = slugifyName(raw);
+            if (slug && slug !== 'musa-ai-image') {
+                _imgNameCache[key] = slug;
+                return slug;
+            }
+        }
+    }
+    catch { /* fall back below */ }
+    const fallback = slugifyName(basis);
+    _imgNameCache[key] = fallback;
+    return fallback;
+}
+/* Save/download an image, letting the AI pick a descriptive filename first. */
+async function saveImageSmart(img, label = '') {
+    const url = (typeof img === 'string') ? img : (img && img.url);
+    if (!url)
+        return;
+    const basis = (typeof img === 'string') ? (label || '') : img;
+    let name = 'musa-ai-image';
+    try {
+        name = await aiImageName(basis);
+    }
+    catch { /* keep default */ }
+    downloadImage(url, name + '.png');
+}
+async function downloadImage(url, name = 'musa-ai-image.png') {
+    try {
+        const blob = await fetchImageBlob(url);
+        const ext = (blob.type.split('/')[1] || 'png').replace('jpeg', 'jpg');
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = name.replace(/\.png$/, '.' + ext);
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+        toast('Image saved', 'ok');
+    }
+    catch {
+        window.open(url, '_blank', 'noopener');
+    }
+}
+async function copyImage(url) {
+    try {
+        if (!navigator.clipboard || !window.ClipboardItem)
+            throw new Error('unsupported');
+        let blob = await fetchImageBlob(url);
+        // @ts-ignore legacy classic-script port
+        if (blob.type !== 'image/png')
+            blob = await blobToPng(blob);
+        await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+        toast('Image copied', 'ok');
+    }
+    catch {
+        try {
+            await navigator.clipboard.writeText(url);
+            toast('Image link copied', 'ok');
+        }
+        catch {
+            toast('Could not copy image', 'err');
+        }
+    }
+}
+async function shareImage(url, prompt) {
+    try {
+        const blob = await fetchImageBlob(url);
+        const file = new File([blob], 'musa-ai-image.png', { type: blob.type || 'image/png' });
+        if (navigator.canShare && navigator.canShare({ files: [file] })) {
+            await navigator.share({ files: [file], title: 'Musa AI image', text: prompt || '' });
+            return;
+        }
+        if (navigator.share) {
+            await navigator.share({ title: 'Musa AI image', text: prompt || '', url });
+            return;
+        }
+        throw new Error('share unsupported');
+    }
+    catch (e) {
+        if (e && e.name === 'AbortError')
+            return;
+        try {
+            await navigator.clipboard.writeText(url);
+            toast('Link copied — share it anywhere', 'ok');
+        }
+        catch {
+            toast('Sharing not supported on this device', 'err');
+        }
+    }
+}
+function openImageViewer(url, prompt, actionUrl, source) {
+    document.querySelectorAll('.img-viewer').forEach(el => el.remove());
+    const acts = actionUrl || url;
+    const canEdit = !!source;
+    const el = document.createElement('div');
+    el.className = 'img-viewer';
+    el.innerHTML = `
+    <div class="img-viewer-bar">
+      <span class="img-viewer-title">${esc((prompt || 'Generated image').slice(0, 90))}</span>
+      <div class="img-viewer-acts">
+        <button type="button" data-act="save" title="Save">${ICON_DOWNLOAD}<span>Save</span></button>
+        <button type="button" data-act="share" title="Share">${ICON_SHARE}<span>Share</span></button>
+        <button type="button" data-act="copy" title="Copy">${ICON_COPY}<span>Copy</span></button>
+        ${canEdit ? `<button type="button" data-act="vary" title="Create a variation">${ICON_VARY}<span>Vary</span></button>
+        <button type="button" data-act="upscale" title="Upscale and enhance">${ICON_UPSCALE}<span>Upscale</span></button>` : ''}
+        <button type="button" data-act="close" class="iv-close" title="Close">${ICON_CLOSE}</button>
+      </div>
+    </div>
+    <div class="img-viewer-stage">
+      <div class="img-viewer-spinner"></div>
+      <img class="iv-img" src="${esc(url)}" alt="${esc(prompt || 'Generated image')}" decoding="async" />
+    </div>`;
+    document.body.appendChild(el);
+    const stage = el.querySelector('.img-viewer-stage');
+    const img = el.querySelector('.iv-img');
+    const reveal = () => stage.classList.add('loaded');
+    // @ts-ignore legacy classic-script port
+    if (img.complete && img.naturalWidth)
+        reveal();
+    else {
+        img.addEventListener('load', reveal, { once: true });
+        img.addEventListener('error', reveal, { once: true });
+    }
+    requestAnimationFrame(() => el.classList.add('on'));
+    const close = () => { el.classList.remove('on'); setTimeout(() => el.remove(), 180); document.removeEventListener('keydown', onKey); };
+    el.addEventListener('click', e => {
+        if (e.target === el || e.target === stage)
+            close();
+    });
+    el.querySelector('[data-act="save"]').onclick = () => saveImageSmart({ url: acts, prompt: (source && (source.prompt || source.label)) || prompt }, prompt);
+    el.querySelector('[data-act="share"]').onclick = () => shareImage(acts, prompt);
+    el.querySelector('[data-act="copy"]').onclick = () => copyImage(acts);
+    if (canEdit) {
+        el.querySelector('[data-act="vary"]').onclick = () => { close(); createImageVariation(source); };
+        el.querySelector('[data-act="upscale"]').onclick = () => { close(); upscaleImage(source); };
+    }
+    el.querySelector('[data-act="close"]').onclick = close;
+    const onKey = e => { if (e.key === 'Escape')
+        close(); };
+    document.addEventListener('keydown', onKey);
+}
+function openGallery() {
+    closeSb();
+    const list = getGallery();
+    const grid = list.length
+        ? `<div class="gallery-grid">${list.map((g, i) => `
+        <div class="gallery-item" data-prompt="${esc(g.prompt || '')}">
+          <img src="${esc(g.url)}" alt="${esc(g.prompt || 'Generated image')}" loading="lazy" />
+          <div class="gallery-meta">
+            <span class="gallery-prompt" title="${esc(g.prompt || '')}">${esc(g.prompt || 'Untitled')}</span>
+            <div class="gallery-acts">
+              <button data-dl="${i}" title="Download"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg></button>
+              <button data-del="${i}" title="Delete"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
+            </div>
+          </div>
+        </div>`).join('')}</div>`
+        : `<div class="gallery-empty">No images yet. Turn on <b>Image Mode</b> and describe something to create.</div>`;
+    openModal('Image Gallery', `<div class="gallery-intro">Everything you've generated, synced across devices.</div>${grid}`);
+    const body = $('modalBody');
+    body.querySelectorAll('[data-dl]').forEach(btn => {
+        btn.onclick = () => {
+            const g = getGallery()[+btn.dataset.dl];
+            if (g)
+                saveImageSmart(g);
+        };
+    });
+    body.querySelectorAll('[data-del]').forEach(btn => {
+        btn.onclick = () => {
+            const l = getGallery();
+            l.splice(+btn.dataset.del, 1);
+            setGallery(l);
+            openGallery();
+        };
+    });
+    body.querySelectorAll('.gallery-item').forEach(item => {
+        const img = item.querySelector('img');
+        const prompt = item.dataset.prompt || 'Generated image';
+        if (img)
+            img.onclick = () => openImageViewer(img.src, prompt, img.src, { url: img.src, prompt });
+    });
+}
+function buildImageLoader() {
+    return `
+    <div class="gen-image gen-image-loading">
+      <div class="gen-image-head">
+        <span class="gen-image-title">${ICON_IMAGE}Generating image</span>
+      </div>
+      <div class="gen-image-thumb gen-loader">
+        <div class="gen-loader-glow"></div>
+        <div class="gen-loader-scrim"></div>
+        <span class="gen-loader-label">Creating your image</span>
+      </div>
+    </div>`;
+}
+/* Swap the temporary in-memory data URL for the persisted signed URL in the
+   saved chat, even if the user has since navigated to another conversation. */
+function patchStoredImageMessage(genChatId, ts, msg) {
+    if (tempChat)
+        return; // nothing was ever stored
+    if (chatId === genChatId) {
+        saveChat().catch(e => devLog('saveChat failed: ' + (e && e.message || e), 'err'));
+        return;
+    }
+    try {
+        const d = store();
+        const ci = d.chats.findIndex(c => c.id === genChatId);
+        if (ci === -1)
+            return;
+        const list = d.chats[ci].msgs || [];
+        const mi = list.findIndex(m => m.ts === ts);
+        if (mi !== -1) {
+            list[mi] = msg;
+            d.chats[ci].msgs = list;
+            d.chats[ci].updatedAt = Date.now();
+            save(d);
+        }
+    }
+    catch { /* non-fatal */ }
+}
+async function generateImage(prompt, opts = {}) {
+    if (window.__aiRunning) {
+        devLog('generateImage ignored — already generating', 'warn');
+        setBusy(false);
+        return;
+    }
+    window.__aiRunning = true;
+    setBusy(true);
+    _userScrolled = false;
+    // @ts-ignore legacy classic-script port
+    const quality = opts.quality || 'low';
+    // @ts-ignore legacy classic-script port
+    const label = opts.label || prompt;
+    const pending = document.createElement('div');
+    pending.className = 'msg ai';
+    pending.innerHTML = `<div class="msg-inner"><div class="ai-av"><svg viewBox="0 0 44 44"><path d="M22 2L38.17 11.5L38.17 30.5L22 40L5.83 30.5L5.83 11.5Z"/><path d="M14 29L14 17L22 25.5L30 17L30 29" stroke="var(--bg-0)" stroke-width="3" fill="none"/></svg></div><div class="msg-body"><div class="msg-meta"><span class="msg-name">Musa AI</span></div>${buildImageLoader()}</div></div>`;
+    $('chat').appendChild(pending);
+    scrollBot(true);
+    try {
+        const req = { model: 'nano-banana', quality };
+        // nano-banana = Gemini 2.0 Flash Experimental (image generation)
+        // @ts-ignore legacy classic-script port
+        if (opts.inputImage)
+            req.input_image = opts.inputImage;
+        const imgEl = await puter.ai.txt2img(prompt, req);
+        const dataUrl = imgEl?.src;
+        if (!dataUrl)
+            throw new Error('no image was returned');
+        /* Paint instantly from the in-memory data URL, then persist to cloud in
+           the background and swap the stored reference to a lightweight signed
+           URL. This removes the long wait before the image appears. */
+        const alt = String(label).replace(/[[\]()]/g, ' ').trim().slice(0, 80) || 'Generated image';
+        const image = { url: dataUrl, prompt, label, alt, pending: true };
+        // @ts-ignore legacy classic-script port
+        if (opts.kind)
+            image.kind = opts.kind;
+        // @ts-ignore legacy classic-script port
+        if (opts.inputImage) {
+            image.input = opts.inputImage;
+            image.quality = quality;
+        }
+        const ts = new Date().toISOString();
+        const msg = { role: 'ai', text: `![${alt}](${dataUrl})\n\n*"${label}"*`, image, tone: 'default', ts, model: selectedModel };
+        const genChatId = chatId;
+        chatMsgs.push(msg);
+        pending.remove();
+        renderMsg(msg.text, 'ai', false, null, null, chatMsgs.length - 1, false, ts, selectedModel, image);
+        /* Smooth reveal: blur/scale the freshly generated card into place. */
+        requestAnimationFrame(() => {
+            const card = $('chat').querySelector('.msg.ai:last-child .gen-image');
+            if (card)
+                card.classList.add('gen-reveal');
+        });
+        trackUsage(prompt.length, 0);
+        toast('Image ready!', 'ok');
+        /* Suggest what to do with the image next — variations, edits, styles. */
+        addImageFollowups(label || prompt).catch(() => { });
+        persistGeneratedImage(dataUrl).then(({ id, url }) => {
+            image.url = url;
+            image.pending = false;
+            msg.text = `![${alt}](${url})\n\n*"${label}"*`;
+            addToGallery({ id, prompt: label, url, ts: Date.now() });
+            patchStoredImageMessage(genChatId, ts, msg);
+        }).catch(() => { patchStoredImageMessage(genChatId, ts, msg); });
+    }
+    catch (e) {
+        pending.remove();
+        const msg = (e && e.message) || 'unknown error';
+        devLog('Image generation failed: ' + msg, 'err');
+        renderMsg('Image generation failed: ' + msg, 'ai', false);
+    }
+    finally {
+        window.__aiRunning = false;
+        setBusy(false);
+        if (tempChat)
+            refreshHistory();
+    }
+}
+$('sbGalleryBtn').onclick = () => openGallery();
+/* Follow-up chips for a freshly generated image — variations, edits, styles.
+   Shares the chip UI with text follow-ups but asks image-forward questions. */
+async function addImageFollowups(desc) {
+    if (!getSetting('followups', true))
+        return;
+    try {
+        const res = await puter.ai.chat([
+            { role: 'system', content: 'The user just generated the image described below. Suggest 3 short follow-up actions they might want next: variations, edits, style changes, or scenes to extend it. Return ONLY a JSON array of 3 strings. No markdown, no preamble.' },
+            { role: 'user', content: (desc || '').substring(0, 400) }
+        ], { model: UTILITY_MODEL });
+        let raw = '';
+        if (typeof res === 'string')
+            raw = res;
+        else if (res?.message?.content)
+            raw = Array.isArray(res.message.content) ? res.message.content[0].text : res.message.content;
+        else if (res?.text)
+            raw = res.text;
+        raw = raw.replace(/```json|```/g, '').trim();
+        const match = raw.match(/\[[\s\S]*?\]/);
+        if (!match)
+            return;
+        const suggestions = JSON.parse(match[0]);
+        if (!Array.isArray(suggestions))
+            return;
+        const lastAi = $('chat').querySelector('.msg.ai:last-child .msg-body');
+        renderFollowups({ kind: 'image', suggestions, lastAi });
+    }
+    catch (e) {
+        devLog('Image followup gen failed: ' + e.message, 'err');
+    }
+}
+/* ════════════════════════════════════════
+   DOCUMENT (PDF / Word) GENERATION
+   The AI wraps a requested document in a [DOCUMENT]…[CONTENT]…[END DOCUMENT]
+   block; this parses it and hands back an interactive card that can build a
+   real downloadable PDF (print dialog) or Word-compatible .doc.
+   ════════════════════════════════════════ */
+function parseDocBlock(text) {
+    const m = /\[DOCUMENT\]([\s\S]*?)\[CONTENT\]\s*([\s\S]*?)\[END\s*DOCUMENT\]/i.exec(text || '');
+    if (!m)
+        return null;
+    const head = m[1] || '';
+    const type = /type\s*[:=]\s*(pdf|word|docx|doc)/i.exec(head);
+    const ttl = /title\s*[:=]\s*([^\n\r]+)/i.exec(head);
+    let content = (m[2] || '').trim();
+    content = content.replace(/^```(?:markdown|md)?\s*$/im, '').replace(/^```\s*$/m, '').trim();
+    return {
+        type: type && type[1].toLowerCase() !== 'pdf' ? 'word' : 'pdf',
+        title: (ttl ? ttl[1].trim() : 'Document').slice(0, 90),
+        content
+    };
+}
+/* Fallback for a document stream that got cut off mid-marker: strip the
+   wrapper lines so the user never sees raw [DOCUMENT]/[CONTENT]/[END
+   DOCUMENT] text — just the partial document body. */
+function cleanPartialDoc(text) {
+    const i = text.search(/\[CONTENT\]/i);
+    if (i >= 0) {
+        const head = text.slice(0, i)
+            .replace(/^\s*\[DOCUMENT\]\s*$/gim, '')
+            .replace(/^\s*(type|title)\s*[:=]\s*[^\n\r]*$/gim, '')
+            .trim();
+        const body = text.slice(i)
+            .replace(/^\s*\[CONTENT\]\s*$/gim, '')
+            .replace(/\s*\[END\s*DOCUMENT\]\s*$/i, '');
+        return (head ? head + '\n\n' : '') + body;
+    }
+    return text
+        .replace(/^\s*\[DOCUMENT\]\s*$/gim, '')
+        .replace(/^\s*(type|title)\s*[:=]\s*[^\n\r]*$/gim, '')
+        .replace(/\s*\[END\s*DOCUMENT\]\s*$/i, '')
+        .trim();
+}
+const ICON_DL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>';
+function buildDocCard(d) {
+    const isPdf = d.type === 'pdf';
+    const words = d.content.trim().split(/\s+/).filter(Boolean).length;
+    const icon = isPdf
+        ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg>'
+        : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg>';
+    return `<div class="doc-card">
+    <div class="doc-badge ${isPdf ? 'pdf' : 'word'}">${icon}</div>
+    <div class="doc-meta">
+      <div class="doc-title">${esc(d.title)}</div>
+      <div class="doc-sub">${isPdf ? 'PDF' : 'Word'} document · ${words} words · ${(d.content.length / 1024).toFixed(1)} KB</div>
+    </div>
+    <div class="doc-actions">
+      <button class="doc-btn pdf${d.type === 'pdf' ? ' primary' : ''}" data-k="pdf">${ICON_DL}Download PDF</button>
+      <button class="doc-btn word${d.type === 'word' ? ' primary' : ''}" data-k="word">${ICON_DL}Word (.doc)</button>
+    </div>
+  </div>`;
+}
+function wireDocCard(host, d) {
+    host.querySelectorAll('.doc-btn').forEach(b => {
+        b.onclick = () => {
+            if (b.dataset.k === 'pdf')
+                downloadPdfDoc(d.title, d.content);
+            else
+                downloadWordDoc(d.title, d.content);
+        };
+    });
+}
+function dlsanitize(name, ext) {
+    const clean = (name || '').replace(/[\\/:*?"<>|#%{}\[\]`"'&!]+/g, '').trim().replace(/\s+/g, '_').slice(0, 80);
+    return (clean || 'document') + ext;
+}
+/* Word-compatible HTML saved as .doc — opens and edits in Word, zero deps. */
+const WORD_CSS = `body{font-family:Calibri,Arial,sans-serif;font-size:11pt;color:#1a1a1a;line-height:1.5;margin:40px auto;max-width:760px;}h1,h2,h3,h4{color:#111;}h1{font-size:20pt;}h2{font-size:16pt;}h3{font-size:13pt;}p{margin:0 0 10pt;}ul,ol{margin:0 0 10pt 26pt;}li{margin-bottom:4pt;}pre{font-family:Consolas,'Courier New',monospace;font-size:9.5pt;background:#f5f5f5;border:1px solid #ddd;border-radius:4pt;padding:10pt;white-space:pre-wrap;}code{font-family:Consolas,'Courier New',monospace;background:#f2f2f2;padding:1pt 3pt;}blockquote{border-left:3pt solid #ccc;margin:0 0 10pt;padding-left:10pt;color:#555;}table{border-collapse:collapse;width:100%;margin:10pt 0;}th,td{border:1px solid #ccc;padding:6pt 8pt;text-align:left;}th{background:#f0f0f0;}a{color:#1a4d8f;}hr{border:none;border-top:1px solid #ddd;margin:14pt 0;}`;
+function downloadWordDoc(title, content) {
+    const bodyHtml = renderMarkdown(content);
+    const html = `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="utf-8"><title>${esc(title)}</title><style>${WORD_CSS}</style></head><body>${bodyHtml}</body></html>`;
+    const blob = new Blob(['\ufeff', html], { type: 'application/msword' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = dlsanitize(title, '.doc');
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+    toast('Word document downloaded', 'ok');
+}
+/* PDF via the browser's native print dialog (Save as PDF). The hidden print
+   sheet reuses the app's markdown + syntax highlighting for full fidelity. */
+function downloadPdfDoc(title, content) {
+    let area = $('printArea');
+    if (!area) {
+        area = document.createElement('div');
+        area.id = 'printArea';
+        document.body.appendChild(area);
+    }
+    area.innerHTML = `<div class="print-doc"><h1 class="print-title">${esc(title)}</h1><div class="print-body">${renderMarkdown(content)}</div></div>`;
+    const body = area.querySelector('.print-body');
+    if (body) {
+        applyCode(body);
+        typesetMath(body);
+    }
+    window.print();
+    setTimeout(() => { area.innerHTML = ''; }, 500);
+}
+/* ════════════════════════════════════════
+   PWA INSTALL
+   The service worker (sw.js) makes the app installable; this surfaces a
+   menu entry when the browser offers an install prompt (Chromium), with an
+   iOS/menu hint as a fallback.
+   ════════════════════════════════════════ */
+let _installEvt = null;
+window.addEventListener('beforeinstallprompt', e => {
+    e.preventDefault();
+    _installEvt = e;
+    const b = $('sbInstallBtn');
+    if (b)
+        b.style.display = 'flex';
+    const m = $('moreInstallBtn');
+    if (m)
+        m.style.display = 'flex';
+});
+window.addEventListener('appinstalled', () => {
+    _installEvt = null;
+    const b = $('sbInstallBtn');
+    if (b)
+        b.style.display = 'none';
+    const m = $('moreInstallBtn');
+    if (m)
+        m.style.display = 'none';
+    toast('Musa AI installed!', 'ok');
+});
+$('sbInstallBtn').onclick = async () => {
+    closeSb();
+    if (_installEvt) {
+        _installEvt.prompt();
+        try {
+            await _installEvt.userChoice;
+        }
+        catch { /* dismissed */ }
+        _installEvt = null;
+        const sb = $('sbInstallBtn');
+        if (sb)
+            sb.style.display = 'none';
+        const mi = $('moreInstallBtn');
+        if (mi)
+            mi.style.display = 'none';
+    }
+    else {
+        toast('Open your browser menu, then "Add to Home screen"', 'ok');
+    }
+};
+/* ════════════════════════════════════════
+   CODE BLOCKS
+   ════════════════════════════════════════ */
+function typesetMath(container) {
+    if (!container || typeof window.renderMathInElement !== 'function')
+        return;
+    try {
+        renderMathInElement(container, {
+            delimiters: [
+                { left: '$$', right: '$$', display: true },
+                { left: '\\[', right: '\\]', display: true },
+                { left: '$', right: '$', display: false },
+                { left: '\\(', right: '\\)', display: false },
+            ],
+            ignoredTags: ['script', 'noscript', 'style', 'textarea', 'pre', 'code', 'option'],
+            throwOnError: false,
+        });
+    }
+    catch { /* leave raw text if KaTeX fails */ }
+}
+function applyCode(container) {
+    container.querySelectorAll('pre').forEach(pre => {
+        if (pre.querySelector('.code-hdr'))
+            return;
+        const code = pre.querySelector('code');
+        if (!code)
+            return;
+        /* Mermaid blocks are turned into live diagrams by renderMermaid() */
+        if (/\blanguage-mermaid\b|\blang-mermaid\b/.test(code.className))
+            return;
+        const raw = code.textContent;
+        const lm = code.className.match(/language-(\w+)/);
+        const lang = lm ? lm[1] : 'text';
+        if (window.hljs)
+            hljs.highlightElement(code);
+        const hdr = document.createElement('div');
+        hdr.className = 'code-hdr';
+        const runnable = ['javascript', 'js', 'html'].includes(lang.toLowerCase());
+        const previewable = ['javascript', 'js', 'html', 'css'].includes(lang.toLowerCase());
+        hdr.innerHTML = `
+      <span class="code-hdr-lang">${esc(lang)}</span>
+      <div class="code-acts">
+        ${previewable ? `<button class="code-act cb-preview"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg> Preview</button>` : ''}
+        ${runnable ? `<button class="code-act cb-run"><svg viewBox="0 0 24 24" fill="currentColor" stroke="none"><polygon points="7 5 19 12 7 19"/></svg> Run</button>` : ''}
+        <button class="code-act cb-copy">Copy</button>
+        <button class="code-act cb-dl"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg> Save</button>
+      </div>`;
+        pre.insertBefore(hdr, pre.firstChild);
+        const prevBtn = hdr.querySelector('.cb-preview');
+        if (prevBtn)
+            prevBtn.onclick = () => openArtifact(raw, lang);
+        hdr.querySelector('.cb-copy').onclick = async () => { await navigator.clipboard.writeText(raw).catch(() => { }); toast('Copied!', 'ok'); };
+        hdr.querySelector('.cb-dl').onclick = () => {
+            const extMap = { javascript: 'js', js: 'js', html: 'html', python: 'py', css: 'css', typescript: 'ts', ts: 'ts', rust: 'rs', go: 'go', c: 'c', cpp: 'cpp', bash: 'sh', shell: 'sh' };
+            const ext = extMap[lang.toLowerCase()] || 'txt';
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(new Blob([raw], { type: 'text/plain' }));
+            a.download = `code.${ext}`;
+            a.click();
+            URL.revokeObjectURL(a.href);
+            toast('Saved!', 'ok');
+        };
+        const runBtn = hdr.querySelector('.cb-run');
+        if (runBtn)
+            runBtn.onclick = () => {
+                try {
+                    let content = raw;
+                    if (lang === 'javascript' || lang === 'js') {
+                        content = `<!DOCTYPE html><html><body style="background:#111;color:#eee;font-family:monospace;padding:20px"><script>${raw}<\/script></body></html>`;
+                    }
+                    const url = URL.createObjectURL(new Blob([content], { type: 'text/html' }));
+                    window.open(url, '_blank');
+                    setTimeout(() => URL.revokeObjectURL(url), 5000);
+                }
+                catch {
+                    toast('Failed to run code', 'err');
+                }
+            };
+    });
+    renderMermaid(container);
+    typesetMath(container);
+}
+/* ════════════════════════════════════════
+   ARTIFACT PREVIEW PANEL
+   Renders a code block (HTML/CSS/JS) live in a sandboxed side panel.
+   ════════════════════════════════════════ */
+let _artifactDoc = '';
+function artifactDocument(code, lang) {
+    const l = String(lang || '').toLowerCase();
+    if (l === 'html')
+        return code;
+    if (l === 'css') {
+        return `<!DOCTYPE html><html><head><meta charset="utf-8"><style>${code}</style></head><body><h1>Heading</h1><p>Paragraph text with a <a href="#">link</a> and <strong>bold</strong>.</p><button>Button</button><ul><li>Item one</li><li>Item two</li></ul></body></html>`;
+    }
+    const safe = String(code).replace(/<\/script>/gi, '<\\/script>');
+    return `<!DOCTYPE html><html><head><meta charset="utf-8"><style>body{font-family:system-ui,-apple-system,sans-serif;padding:16px;color:#111}</style></head><body><div id="app"></div><script>${safe}<\/script></body></html>`;
+}
+function openArtifact(code, lang) {
+    _artifactDoc = artifactDocument(code, lang);
+    $('artifactFrame').srcdoc = _artifactDoc;
+    $('artifactPanel').classList.add('on');
+}
+function closeArtifact() { $('artifactPanel').classList.remove('on'); }
+$('artifactClose').onclick = closeArtifact;
+$('artifactRefresh').onclick = () => {
+    const f = $('artifactFrame');
+    f.srcdoc = '';
+    requestAnimationFrame(() => { f.srcdoc = _artifactDoc; });
+};
+$('artifactOpen').onclick = () => {
+    if (!_artifactDoc)
+        return;
+    const url = URL.createObjectURL(new Blob([_artifactDoc], { type: 'text/html' }));
+    window.open(url, '_blank');
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+};
+document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && $('artifactPanel').classList.contains('on'))
+        closeArtifact();
+});
+/* ════════════════════════════════════════
+   MERMAID DIAGRAMS
+   ```mermaid fenced blocks are swapped for rendered SVG. Diagrams are
+   re-rendered when the theme changes so they always match the UI.
+   ════════════════════════════════════════ */
+let _mermaidLoading = null;
+function ensureMermaid() {
+    if (window.mermaid)
+        return Promise.resolve(true);
+    if (_mermaidLoading)
+        return _mermaidLoading;
+    _mermaidLoading = loadScriptOnce('./vendor/mermaid/mermaid.min.js')
+        .then(() => !!window.mermaid)
+        .catch(e => {
+        devLog('Mermaid load failed: ' + (e && e.message || e), 'warn');
+        _mermaidLoading = null; // allow a retry on the next diagram
+        return false;
+    });
+    return _mermaidLoading;
+}
+function initMermaid() {
+    if (!window.mermaid)
+        return false;
+    const dark = document.body.getAttribute('data-theme') !== 'light';
+    try {
+        mermaid.initialize({
+            startOnLoad: false,
+            securityLevel: 'strict',
+            theme: dark ? 'dark' : 'default',
+            fontFamily: 'Inter, system-ui, sans-serif',
+        });
+        return true;
+    }
+    catch (e) {
+        devLog('Mermaid init failed: ' + e.message, 'warn');
+        return false;
+    }
+}
+async function renderMermaid(container) {
+    const codes = container.querySelectorAll('pre > code.language-mermaid, pre > code.lang-mermaid');
+    if (!codes.length)
+        return;
+    /* The 3.5 MB library is only fetched when a reply actually contains a
+       diagram. Until then the fenced block simply stays as highlighted code. */
+    if (!(await ensureMermaid()))
+        return;
+    if (!initMermaid())
+        return;
+    for (const code of codes) {
+        const pre = code.closest('pre');
+        if (!pre || !pre.isConnected || pre.dataset.mermaidBusy)
+            continue;
+        pre.dataset.mermaidBusy = '1';
+        const src = code.textContent.trim();
+        if (!src) {
+            delete pre.dataset.mermaidBusy;
+            continue;
+        }
+        try {
+            const { svg } = await mermaid.render('mmd_' + Math.random().toString(36).slice(2, 9), src);
+            const wrap = document.createElement('div');
+            wrap.className = 'mermaid-diagram';
+            wrap.dataset.src = src;
+            wrap.innerHTML = svg;
+            pre.replaceWith(wrap);
+        }
+        catch (e) {
+            delete pre.dataset.mermaidBusy;
+            devLog('Mermaid render failed: ' + (e && e.message || e), 'warn');
+        }
+    }
+}
+async function refreshMermaid() {
+    const wraps = document.querySelectorAll('.mermaid-diagram[data-src]');
+    if (!wraps.length)
+        return;
+    if (!(await ensureMermaid()))
+        return;
+    if (!initMermaid())
+        return;
+    for (const wrap of wraps) {
+        try {
+            const { svg } = await mermaid.render('mmd_' + Math.random().toString(36).slice(2, 9), wrap.dataset.src);
+            wrap.innerHTML = svg;
+        }
+        catch { /* leave the previous render in place */ }
+    }
+}
+
+/* ════════════════════════════════════════
+   SYSTEM PROMPT
+   ════════════════════════════════════════ */
+function buildSysPrompt() {
+    const customSP = getSysPrompt() || '';
+    const notes = getMemory() || '';
+    let base = customSP.trim()
+        ? customSP.trim()
+        : `You are Musa AI, created by Musa — a 14 year old high school student who is a software developer, game developer, web developer, and ethical hacker. You help people think, write, build and get things done. Be accurate, clear and genuinely useful: answer the question that was asked, match the user's level of expertise, and never pad a reply with filler. Use markdown for structure when it helps, and keep short answers short.
+
+When writing code, always use fenced code blocks with the correct language label. When a diagram, flowchart, sequence, timeline or mind map would explain something more clearly than prose, include a \`\`\`mermaid fenced block with valid Mermaid syntax. When you are unsure, say so plainly rather than inventing facts or sources. If a request is outside what you can verify, explain the limits and offer the best next step.
+
+Today's date: ${new Date().toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}.`;
+    if (notes.trim())
+        base += `\n\n[USER MEMORY]\n${notes.trim()}`;
+    const nick = (getSetting('nickname', '') || '').trim().slice(0, 40);
+    if (nick)
+        base += `\n\n[USER] The user's name is ${nick}. Address them by name occasionally and naturally — do not overuse it.`;
+    /* Long-term facts the assistant learned from earlier conversations. */
+    const learned = getAutoMem().items.slice(-120).map(m => '• ' + m.text).join('\n');
+    if (learned.trim())
+        base += `\n\n[AUTO MEMORY — durable facts you have learned across past conversations. Treat these as true context about the user unless they say otherwise.]\n${learned}`;
+    /* Each mode changes depth and focus — never safety or honesty. */
+    if (currentMode === 'norm')
+        base += `\n\n[MODE: EVERYDAY] Balanced everyday assistance. Be warm, concise and practical. Help with writing, study, planning, research, coding and general questions — choose depth to fit the task, and explain jargon briefly when it would otherwise get in the way.`;
+    if (currentMode === 'dev')
+        base += `\n\n[MODE: DEVELOPER] Developer mode. Prioritise precise, runnable code and real implementation detail. State assumptions, cover edge cases, and explain trade-offs. In debugging, reason from the evidence provided and suggest how to verify each step. Security work is welcome, especially defensive and educational work on systems the user owns or is learning about.`;
+    if (currentMode === 'root')
+        base += `\n\n[MODE: DEEP RESEARCH] Deep research mode. Go further than a normal answer: structure the analysis, surface assumptions and uncertainty, compare alternatives, and show the reasoning that leads to your conclusion. Be thorough, but never invent sources, data or certainty. Where the evidence is incomplete, say what is missing.`;
+    /* Teach the assistant how to hand back a real PDF/Word file. */
+    base += `\n\n[CREATING FILES] If the user asks you to create, generate, save, or export a PDF, a Word document, a report, notes, an essay, or any file to be downloaded, output the WHOLE document wrapped in this exact marker and nothing else (no chat commentary before or after):
+
+[DOCUMENT]
+type: pdf
+title: The document title
+[CONTENT]
+The full document, written in Markdown
+[END DOCUMENT]
+
+Use "type: word" for a Word document. The entire document must sit between [CONTENT] and [END DOCUMENT].`;
+    if (currentTone !== 'default')
+        base += `\n\n[TONE INSTRUCTION] ${TONES[currentTone].prompt}`;
+    return base;
+}
+/* ════════════════════════════════════════
+   FOLLOW-UP SUGGESTIONS — compact expandable menu
+   ════════════════════════════════════════ */
+/* Shared renderer. `kind` gives suggestions a typed identity ('chat' or
+   'image') so styling + click behaviour never depends on guessing text. */
+function renderFollowups({ kind = 'chat', label = null, suggestions, lastAi }) {
+    if (!suggestions || !suggestions.length || !lastAi)
+        return;
+    const safe = suggestions.map(s => String(s).trim()).filter(Boolean).slice(0, 3);
+    if (!safe.length)
+        return;
+    /* ── Outer wrapper (position:relative anchor) ── */
+    const wrap = document.createElement('div');
+    wrap.className = 'fups' + (kind === 'image' ? ' image-fups' : '');
+    wrap.setAttribute('data-kind', kind);
+    /* ── Trigger pill button ── */
+    const trigger = document.createElement('button');
+    trigger.className = 'fups-trigger';
+    trigger.setAttribute('aria-haspopup', 'listbox');
+    trigger.setAttribute('aria-expanded', 'false');
+    trigger.innerHTML = `
+    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+      <circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/>
+    </svg>
+    ${label || 'Followups'}
+    <svg class="fups-chevron" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+      <polyline points="6 9 12 15 18 9"/>
+    </svg>`;
+    /* ── Floating dropdown ── */
+    const dropdown = document.createElement('div');
+    dropdown.className = 'fups-dropdown';
+    dropdown.setAttribute('role', 'listbox');
+    const hdr = document.createElement('div');
+    hdr.className = 'fups-dropdown-header';
+    hdr.textContent = 'Suggested follow-ups';
+    dropdown.appendChild(hdr);
+    safe.forEach(s => {
+        const chip = document.createElement('button');
+        chip.className = 'fup-chip';
+        chip.setAttribute('role', 'option');
+        chip.setAttribute('data-kind', kind);
+        chip.innerHTML = `<span class="fup-chip-text">${s}</span>
+      <svg class="fup-chip-arrow" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+        <line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/>
+      </svg>`;
+        chip.onclick = () => {
+            if (busy)
+                return;
+            const inp = $('inp');
+            if (inp) {
+                inp.value = s;
+                autoResize(inp);
+            }
+            wrap.remove();
+            doSend();
+        };
+        dropdown.appendChild(chip);
+    });
+    wrap.appendChild(trigger);
+    wrap.appendChild(dropdown);
+    /* ── Toggle open/close ── */
+    trigger.onclick = (e) => {
+        e.stopPropagation();
+        const isOpen = wrap.classList.toggle('open');
+        trigger.setAttribute('aria-expanded', String(isOpen));
+    };
+    /* ── Close on outside click ── */
+    const closeOutside = (e) => {
+        if (!wrap.contains(e.target)) {
+            wrap.classList.remove('open');
+            trigger.setAttribute('aria-expanded', 'false');
+        }
+    };
+    document.addEventListener('click', closeOutside, { capture: true, passive: true });
+    lastAi.appendChild(wrap);
+}
+async function addFollowups(aiText) {
+    if (!getSetting('followups', true))
+        return;
+    let suggestions;
+    try {
+        const res = await puter.ai.chat([
+            { role: 'system', content: 'Based on this AI response, suggest 3 short follow-up questions the user might ask. Return ONLY a JSON array of 3 strings. No markdown, no preamble.' },
+            { role: 'user', content: aiText.substring(0, 500) }
+        ], { model: UTILITY_MODEL });
+        let raw = '';
+        if (typeof res === 'string')
+            raw = res;
+        else if (res?.message?.content)
+            raw = Array.isArray(res.message.content) ? res.message.content[0].text : res.message.content;
+        else if (res?.text)
+            raw = res.text;
+        raw = raw.replace(/```json|```/g, '').trim();
+        const match = raw.match(/\[[\s\S]*?\]/);
+        if (!match)
+            return;
+        suggestions = JSON.parse(match[0]);
+        if (!Array.isArray(suggestions))
+            return;
+        const lastAi = $('chat').querySelector('.msg.ai:last-child .msg-body');
+        renderFollowups({ kind: 'chat', suggestions, lastAi });
+    }
+    catch (e) {
+        devLog('Followup gen failed: ' + e.message, 'err');
+    }
+}
+/* ════════════════════════════════════════
+   SEND BUTTON STATE
+   ════════════════════════════════════════ */
+function setBusy(state) {
+    busy = state;
+    document.body.classList.toggle('ai-busy', state);
+    const btn = $('sendBtn'), inp = $('inp');
+    inp.disabled = state;
+    inp.placeholder = state ? 'Generating…' : 'Message Musa AI…';
+    /* Sidebar generating indicator */
+    if (state) {
+        document.querySelector('.sb-item.active')?.classList.add('generating');
+        setSetting('generating', { chatId: chatId || null, busy: true }); // cloud-sync generating state
+        broadcastChange(); // instant same-browser notification
+    }
+    else {
+        document.querySelectorAll('.sb-item.generating').forEach(el => el.classList.remove('generating'));
+        setSetting('generating', { chatId: chatId || null, busy: false }); // clear generating state
+        broadcastChange();
+    }
+    /* Update send button icon */
+    const si = btn?.querySelector('.send-icon');
+    const st = btn?.querySelector('.stop-icon');
+    if (si)
+        si.style.display = state ? 'none' : '';
+    if (st)
+        st.style.display = state ? '' : 'none';
+    btn?.setAttribute('aria-label', state ? 'Stop' : 'Send');
+    /* Re-evaluate disabled state after a generation ends, so any text that
+       landed in the box while busy (e.g. a late voice transcript) enables
+       the button again. */
+    if (!state)
+        updateSendBtn();
+}
+function updateSendBtn() {
+    if (busy)
+        return;
+    /* Update send button for whichever screen is visible */
+    const isWelcome = !$('welcome').classList.contains('gone');
+    if (isWelcome) {
+        const btn = $('welcomeSendBtn');
+        const input = $('welcomeInput');
+        if (btn && input) {
+            btn.disabled = !(input.value.trim().length > 0 || attachments.length > 0);
+        }
+    }
+    else {
+        const btn = $('sendBtn');
+        if (btn) {
+            btn.disabled = !($('inp').value.trim().length > 0 || attachments.length > 0);
+        }
+    }
+}
+/* ════════════════════════════════════════
+   SEND / STOP — single unified handler
+   ════════════════════════════════════════ */
+let _sendPending = false;
+function handleSendTrigger(e) {
+    if (e && e.type === 'pointerup' && e.button !== 0)
+        return;
+    const btn = $('sendBtn');
+    if (btn.disabled && !busy)
+        return;
+    if (_sendPending)
+        return;
+    _sendPending = true;
+    setTimeout(() => { _sendPending = false; }, 300);
+    /* When busy, this same button is the STOP control */
+    if (busy) {
+        abortRequested = true;
+        if (_stopSignal)
+            _stopSignal();
+        return;
+    }
+    doSend();
+}
+$('sendBtn').addEventListener('pointerup', handleSendTrigger);
+$('sendBtn').addEventListener('click', handleSendTrigger);
+/* Draft guard: warn before leaving the page with unsent composer text. */
+window.addEventListener('beforeunload', e => {
+    let has = false;
+    try {
+        if (!getSetting('draftwarn', true) || busy)
+            return;
+        has = (!!($('inp') && $('inp').value.trim()) || (typeof attachments !== 'undefined' && attachments.length > 0));
+    }
+    catch {
+        return;
+    }
+    if (has) {
+        e.preventDefault();
+        e.returnValue = '';
+    }
+});
+setTimeout(() => updateSendBtn(), 50);
+/* ════════════════════════════════════════
+   INPUT AUTO-RESIZE
+   ════════════════════════════════════════ */
+function autoResize(el) { el.style.height = 'auto'; el.style.height = Math.min(el.scrollHeight, 160) + 'px'; }
+/* NOTE: input listener is defined in the SLASH COMMANDS section — handles autoResize + updateSendBtn + slash detection */
+$('inp').onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && !$('slashMenu').classList.contains('on')) {
+    e.preventDefault();
+    if (!busy)
+        doSend();
+} };
+/* ════════════════════════════════════════
+   DRAG & DROP
+   ════════════════════════════════════════ */
+const dropZone = document.body;
+let dragCounter = 0;
+dropZone.addEventListener('dragenter', e => { e.preventDefault(); dragCounter++; $('inputBox').style.borderColor = 'var(--accent)'; });
+dropZone.addEventListener('dragleave', () => { dragCounter--; if (dragCounter <= 0) {
+    dragCounter = 0;
+    $('inputBox').style.borderColor = '';
+} });
+dropZone.addEventListener('dragover', e => e.preventDefault());
+dropZone.addEventListener('drop', async (e) => {
+    e.preventDefault();
+    dragCounter = 0;
+    $('inputBox').style.borderColor = '';
+    const files = [...e.dataTransfer.files];
+    if (files.length)
+        await addFiles(files);
+});
+/* ════════════════════════════════════════
+   PASTE IMAGES
+   ════════════════════════════════════════ */
+document.addEventListener('paste', async (e) => {
+    const files = [...(e.clipboardData?.files || [])];
+    if (files.length) {
+        e.preventDefault();
+        await addFiles(files);
+    }
+});
+
+/* ════════════════════════════════════════
+   KEYBOARD SHORTCUTS
+   ════════════════════════════════════════ */
+document.addEventListener('keydown', e => {
+    if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
+        e.preventDefault();
+        if (!busy) {
+            _modeLocked = false;
+            chatId = null;
+            chatMsgs = [];
+            $('chat').innerHTML = '';
+            showWelcome();
+        }
+    }
+    if ((e.metaKey || e.ctrlKey) && e.key === '/') {
+        e.preventDefault();
+        $('inp').focus();
+    }
+    if ((e.metaKey || e.ctrlKey) && !e.shiftKey && e.key === 'f') {
+        e.preventDefault();
+        if (!busy)
+            openGlobalSearch(($('sbSearchInput') && $('sbSearchInput').value.trim()) || '');
+    }
+    if ((e.metaKey || e.ctrlKey) && e.shiftKey && e.key.toLowerCase() === 'f') {
+        e.preventDefault();
+        setFocusMode(!document.body.classList.contains('focus-mode'));
+    }
+    if ((e.metaKey || e.ctrlKey) && e.key === 'b') {
+        e.preventDefault();
+        $('menuBtn').click();
+    }
+});
+/* Keyboard shortcuts help panel — opened via the header ? button or the
+   "?" key (when not typing in the input). */
+const SHORTCUTS = [
+    { keys: '⌘/Ctrl + K', desc: 'Start a new chat' },
+    { keys: '⌘/Ctrl + F', desc: 'Search all chats' },
+    { keys: '⌘/Ctrl + Shift + F', desc: 'Toggle focus mode' },
+    { keys: '⌘/Ctrl + B', desc: 'Toggle sidebar' },
+    { keys: '⌘/Ctrl + /', desc: 'Focus the input box' },
+    { keys: 'Enter', desc: 'Send message' },
+    { keys: 'Shift + Enter', desc: 'New line in input' },
+    { keys: 'Esc', desc: 'Close menus / modals' },
+    { keys: 'Type /', desc: 'Open the slash-command menu' },
+    { keys: '?', desc: 'Show this shortcuts panel' },
+    { keys: 'Up / Down', desc: 'Navigate slash / quick suggestions' },
+];
+function openShortcuts() {
+    openModal('Keyboard Shortcuts', `<div class="sc-list">${SHORTCUTS.map(s => `
+      <div class="sc-row"><span class="sc-keys">${esc(s.keys)}</span><span class="sc-desc">${esc(s.desc)}</span></div>`).join('')}</div>
+     <div class="sc-foot">Tip: type <b>/</b> in the box to see command suggestions, just like chatting with an assistant.</div>`);
+}
+$('shortcutsBtn').onclick = openShortcuts;
+document.addEventListener('keydown', e => {
+    if (e.key === '?' && e.target !== $('inp') && $('modalOverlay').style.display === 'none' && !busy) {
+        e.preventDefault();
+        openShortcuts();
+    }
+});
+/* ════════════════════════════════════════
+   MESSAGE REACTIONS
+   ════════════════════════════════════════
+   Real counts, synced to the account like every other setting:
+   musa_reactions_<user> = { "<key>": { "👍":1, "❤️":1 } }
+
+   The key has to survive reindexing (retry / branch / regenerate shuffle the
+   message positions), so it is chat + role + the message's own timestamp —
+   never a positional index. Messages with no ts (very old ones) fall back to
+   the legacy chatId_msgIndex key, and anything stored under that old key is
+   migrated onto the stable key the first time the message is rendered.
+   ════════════════════════════════════════ */
+const REACTION_EMOJIS = ['👍', '❤️', '🔥', '💡', '😮', '🎯'];
+function reactionKey(chatId, msg, idx) {
+    if (msg && msg.ts)
+        return chatId + '_' + (msg.role || 'ai') + '_' + msg.ts;
+    return legacyReactionKey(chatId, idx);
+}
+function legacyReactionKey(chatId, idx) { return chatId + '_' + idx; }
+function getReactions() {
+    const k = userKey('reactions'), legacy = 'musa_reactions_' + (user || '');
+    let raw = null;
+    try {
+        raw = localStorage.getItem(k);
+        if (raw === null && legacy !== k)
+            raw = localStorage.getItem(legacy);
+    }
+    catch { }
+    try {
+        return JSON.parse(raw || '{}') || {};
+    }
+    catch {
+        return {};
+    }
+}
+function saveReactions(data) {
+    try {
+        setSetting('reactions', data);
+    }
+    catch {
+        try {
+            localStorage.setItem(userKey('reactions'), JSON.stringify(data));
+        }
+        catch { }
+    }
+}
+function renderReactionTray(tray, key) {
+    tray.innerHTML = '';
+    const data = getReactions();
+    const mine = data[key] || {};
+    REACTION_EMOJIS.forEach(e => {
+        const count = Math.max(0, Number(mine[e]) || 0);
+        if (!count)
+            return;
+        const pill = document.createElement('span');
+        pill.className = 'reaction-pill mine';
+        pill.title = 'Click to remove';
+        pill.innerHTML = e + ' <span class="r-count">' + count + '</span>';
+        pill.onclick = () => {
+            const d = getReactions();
+            if (d[key]) {
+                if (Number(d[key][e]) > 1)
+                    d[key][e] = Number(d[key][e]) - 1;
+                else
+                    delete d[key][e];
+                if (!Object.keys(d[key]).length)
+                    delete d[key];
+            }
+            saveReactions(d);
+            renderReactionTray(tray, key);
+        };
+        tray.appendChild(pill);
+    });
+    // + button
+    const addBtn = document.createElement('button');
+    addBtn.className = 'reaction-add-btn';
+    addBtn.title = 'Add reaction';
+    addBtn.textContent = '+';
+    addBtn.onclick = e => { e.stopPropagation(); openReactionPicker(addBtn, key, tray); };
+    tray.appendChild(addBtn);
+}
+let activePickerKey = null;
+function openReactionPicker(anchor, key, tray) {
+    // Remove any existing picker
+    document.querySelectorAll('.reaction-picker').forEach(p => p.remove());
+    if (activePickerKey === key) {
+        activePickerKey = null;
+        return;
+    }
+    activePickerKey = key;
+    const picker = document.createElement('div');
+    picker.className = 'reaction-picker';
+    picker.style.position = 'relative';
+    const existing = getReactions()[key] || {};
+    REACTION_EMOJIS.forEach(emoji => {
+        const btn = document.createElement('button');
+        btn.textContent = emoji;
+        btn.title = emoji;
+        if (existing[emoji]) {
+            btn.classList.add('on');
+            btn.title = emoji + ' — click to remove';
+        }
+        btn.onclick = e => {
+            e.stopPropagation();
+            const d = getReactions();
+            if (!d[key])
+                d[key] = {};
+            if (d[key][emoji]) {
+                delete d[key][emoji];
+            }
+            else {
+                d[key][emoji] = 1;
+            }
+            if (!Object.keys(d[key]).length)
+                delete d[key];
+            saveReactions(d);
+            renderReactionTray(tray, key);
+            picker.remove();
+            activePickerKey = null;
+        };
+        picker.appendChild(btn);
+    });
+    // Position picker above add button
+    anchor.style.position = 'relative';
+    anchor.parentNode.style.position = 'relative';
+    anchor.parentNode.appendChild(picker);
+    picker.style.position = 'absolute';
+    picker.style.bottom = '28px';
+    picker.style.left = '0';
+    picker.style.zIndex = '300';
+    // Click outside to close
+    setTimeout(() => {
+        document.addEventListener('click', function h() {
+            picker.remove();
+            activePickerKey = null;
+            document.removeEventListener('click', h);
+        });
+    }, 0);
+}
+/* Attach reaction tray to a message row. `legacyKey` is the old positional key
+   (chatId_msgIndex) — anything stored there is moved onto the stable key so
+   reactions stay pinned to the message even if the chat reindexes. */
+function attachReactionTray(row, key, legacyKey) {
+    const body = row.querySelector('.msg-body');
+    if (!body)
+        return;
+    if (legacyKey && legacyKey !== key) {
+        try {
+            const d = getReactions();
+            if (d[legacyKey]) {
+                const target = d[key] || (d[key] = {});
+                for (const em of Object.keys(d[legacyKey])) {
+                    target[em] = Math.max(Number(target[em]) || 0, Number(d[legacyKey][em]) || 0);
+                }
+                delete d[legacyKey];
+                saveReactions(d);
+            }
+        }
+        catch { }
+    }
+    const tray = document.createElement('div');
+    tray.className = 'reaction-tray';
+    body.appendChild(tray);
+    renderReactionTray(tray, key);
+}
+/* ════════════════════════════════════════
+   MEMORY VIA CHAT
+   ════════════════════════════════════════
+   Patterns: "remember that X", "Musa remember X",
+   "add to memory: X", "save to memory: X", "don't forget X"
+   ════════════════════════════════════════ */
+const MEMORY_PATTERNS = [
+    /^(?:musa[,\s]+)?remember\s+(?:that\s+)?(.+)/i,
+    /^(?:musa[,\s]+)?please\s+remember\s+(?:that\s+)?(.+)/i,
+    /^add\s+(?:this\s+)?to\s+(?:my\s+)?memory[:\s]+(.+)/i,
+    /^save\s+(?:this\s+)?to\s+(?:my\s+)?memory[:\s]+(.+)/i,
+    /^(?:musa[,\s]+)?don['']t\s+forget[:\s]+(.+)/i,
+    /^note(?:\s+that|\s+this)?[:\s]+(.+)/i,
+    /^keep\s+(?:this\s+)?in\s+mind[:\s]+(.+)/i,
+];
+function tryExtractMemory(text) {
+    const t = text.trim();
+    for (const pat of MEMORY_PATTERNS) {
+        const m = t.match(pat);
+        if (m && m[1] && m[1].trim().length > 2)
+            return m[1].trim();
+    }
+    return null;
+}
+function saveToMemory(item) {
+    const existing = getMemory() || '';
+    const lines = existing.split('\n').map(l => l.trim()).filter(Boolean);
+    // Avoid duplicates
+    if (lines.some(l => l.toLowerCase() === item.toLowerCase()))
+        return false;
+    const newNotes = [...lines, '• ' + item].join('\n');
+    setMemory(newNotes);
+    return true;
+}
+/* ════════════════════════════════════════
+   AUTOMATIC CROSS-CHAT MEMORY
+   Learns durable facts from every exchange and keeps them until the user
+   forgets them (or deletes the chat they came from).
+   ════════════════════════════════════════ */
+const AUTO_MEMORY_MAX = 300;
+let _learningExchange = false;
+let _backfillingMemory = false;
+let _lastLearnToastAt = 0;
+function getAutoMem() {
+    const v = getSetting('autoMemory', { ts: 0, items: [] });
+    if (Array.isArray(v))
+        return { ts: 0, items: v };
+    return { ts: (v && v.ts) || 0, items: Array.isArray(v && v.items) ? v.items : [] };
+}
+function setAutoMem(obj) {
+    obj.ts = Date.now();
+    try {
+        setSetting('autoMemory', obj);
+    }
+    catch { }
+}
+/* Settings → Personalization: list learned facts with per-item forget. */
+function renderLearnedMemList() {
+    const list = $('memLearnedList');
+    if (!list)
+        return;
+    const items = (getAutoMem().items) || [];
+    const count = $('memLearnedCount');
+    if (count)
+        count.textContent = items.length
+            ? items.length + ' fact' + (items.length === 1 ? '' : 's') + ' learned'
+            : 'Nothing learned yet';
+    if (!items.length) {
+        list.innerHTML = '<div class="mem-empty">No learned facts yet — Musa picks these up automatically as you chat.</div>';
+        return;
+    }
+    list.innerHTML = '';
+    items.slice(-50).reverse().forEach(entry => {
+        const row = document.createElement('div');
+        row.className = 'mem-item';
+        const tx = document.createElement('span');
+        tx.textContent = entry.text || '';
+        const del = document.createElement('button');
+        del.className = 'mem-del';
+        del.title = 'Forget this';
+        del.textContent = '×';
+        del.onclick = () => forgetAutoMemory(entry.text);
+        row.appendChild(tx);
+        row.appendChild(del);
+        list.appendChild(row);
+    });
+    if (items.length > 50) {
+        const more = document.createElement('div');
+        more.className = 'mem-empty';
+        more.textContent = 'Showing latest 50 of ' + items.length + '.';
+        list.appendChild(more);
+    }
+}
+function forgetAutoMemory(text) {
+    const obj = getAutoMem();
+    const n = _memNorm(text);
+    obj.items = obj.items.filter(m => _memNorm(m.text) !== n);
+    setAutoMem(obj);
+    renderLearnedMemList();
+    toast('Forgotten', 'ok');
+}
+const _memNorm = s => String(s || '').toLowerCase().replace(/[^a-z0-9 ]/g, '').replace(/\s+/g, ' ').trim();
+/* Merge extracted facts into memory; returns how many were actually added. */
+function addAutoMemories(facts, sourceChatId) {
+    if (!Array.isArray(facts) || !facts.length)
+        return 0;
+    const obj = getAutoMem();
+    const seen = new Set(obj.items.map(m => _memNorm(m.text)));
+    let added = 0;
+    facts.forEach(f => {
+        const text = String(f || '').replace(/^[•\-\s]+/, '').replace(/\s+/g, ' ').trim();
+        if (text.length < 6 || text.length > 300)
+            return;
+        const n = _memNorm(text);
+        if (!n || seen.has(n))
+            return;
+        /* Near-duplicate: one fact is a sub-phrase of an existing one. */
+        // @ts-ignore legacy classic-script port
+        if ([...seen].some(e => e.length > 14 && n.length > 14 && (e.includes(n) || n.includes(e))))
+            return;
+        seen.add(n);
+        obj.items.push({
+            id: 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+            text,
+            chatId: sourceChatId || null,
+            ts: Date.now(),
+        });
+        added++;
+    });
+    if (!added)
+        return 0;
+    if (obj.items.length > AUTO_MEMORY_MAX)
+        obj.items = obj.items.slice(-AUTO_MEMORY_MAX);
+    setAutoMem(obj);
+    return added;
+}
+/* Remove everything learned from the given chat ids (called on delete). */
+function purgeAutoMemoryForChats(ids) {
+    const set = new Set((ids || []).filter(Boolean));
+    if (!set.size)
+        return;
+    const obj = getAutoMem();
+    const before = obj.items.length;
+    obj.items = obj.items.filter(m => !m.chatId || !set.has(m.chatId));
+    if (obj.items.length !== before)
+        setAutoMem(obj);
+}
+const LEARN_SYS_PROMPT = 'You extract durable, reusable facts for a long-term memory store. ' +
+    'Capture stable details about the user, their projects, preferences, goals, tools, decisions and recurring context. ' +
+    'Ignore small talk, one-off questions, transient states, formatting, and anything already implied. ' +
+    'Write each fact as a short standalone sentence (max ~25 words). ' +
+    'Return ONLY a JSON array of strings. If nothing is worth remembering long-term, return [].';
+function parseFacts(raw) {
+    let s = typeof raw === 'string' ? raw
+        : (raw?.message?.content ? (Array.isArray(raw.message.content) ? raw.message.content[0].text : raw.message.content)
+            : (raw?.text || ''));
+    s = String(s || '').replace(/```json|```/g, '').trim();
+    const match = s.match(/\[[\s\S]*?\]/);
+    if (!match)
+        return [];
+    try {
+        const a = JSON.parse(match[0]);
+        return Array.isArray(a) ? a : [];
+    }
+    catch {
+        return [];
+    }
+}
+async function extractFacts(text) {
+    const res = await puter.ai.chat([
+        { role: 'system', content: LEARN_SYS_PROMPT },
+        { role: 'user', content: String(text).slice(0, 4000) },
+    ], { model: UTILITY_MODEL });
+    return parseFacts(res);
+}
+/* Called after each completed reply. Cheap (mini), throttled, fail-quiet. */
+async function learnFromExchange(userText, aiText, sourceChatId) {
+    if (_learningExchange)
+        return;
+    /* Temporary chats may not leak anything into persistent memory. */
+    if (tempChat)
+        return;
+    /* Background memory is a preference the user can switch off. */
+    if (!getSetting('memlearning', true))
+        return;
+    if (!user || !window.puter || !sourceChatId)
+        return;
+    const u = String(userText || '').trim();
+    const a = String(aiText || '').trim();
+    if (!u || !a)
+        return;
+    /* Skip trivial exchanges that can't hold durable facts. */
+    if (u.length < 12 && a.length < 80)
+        return;
+    _learningExchange = true;
+    try {
+        const facts = await extractFacts(`User: ${u.slice(0, 2000)}\n\nAssistant: ${a.slice(0, 6000)}`);
+        const added = addAutoMemories(facts, sourceChatId);
+        if (added > 0) {
+            devLog(`Auto-memory: learned ${added} new fact(s)`, 'ok');
+            /* Keep the toast rare so it stays a pleasant surprise. */
+            if (Date.now() - _lastLearnToastAt > 90000) {
+                _lastLearnToastAt = Date.now();
+                toast(added === 1 ? 'Musa remembered something new' : `Musa remembered ${added} new things`, 'ok', 2200);
+            }
+        }
+    }
+    catch (e) {
+        devLog('Auto-memory extraction failed: ' + ((e && e.message) || 'error'), 'warn');
+    }
+    finally {
+        _learningExchange = false;
+    }
+}
+/* One-time backfill: learn from conversations that already exist. */
+async function learnFromPastChats(onProgress) {
+    if (_backfillingMemory) {
+        toast('Already learning from your chats…');
+        return 0;
+    }
+    if (!user || !window.puter) {
+        toast('Sign in to learn from chats', 'err');
+        return 0;
+    }
+    // @ts-ignore legacy classic-script port
+    const chats = [...store().chats].sort((a, b) => new Date(b.ts || 0) - new Date(a.ts || 0)).slice(0, 30);
+    if (!chats.length) {
+        toast('No chats to learn from');
+        return 0;
+    }
+    _backfillingMemory = true;
+    let total = 0;
+    try {
+        for (let i = 0; i < chats.length; i++) {
+            const c = chats[i];
+            const transcript = (c.msgs || [])
+                .filter(m => m.text && m.role)
+                .slice(-14)
+                .map(m => `${m.role === 'user' ? 'User' : 'Assistant'}: ${m.text}`)
+                .join('\n');
+            if (transcript.length < 60)
+                continue;
+            try {
+                const facts = await extractFacts(transcript);
+                total += addAutoMemories(facts, c.id);
+            }
+            catch { /* keep going */ }
+            if (onProgress)
+                onProgress(i + 1, chats.length, total);
+        }
+        devLog(`Auto-memory backfill: learned ${total} fact(s) from ${chats.length} chat(s)`, 'ok');
+        toast(total ? `Learned ${total} new thing${total === 1 ? '' : 's'}` : 'Nothing new to remember', 'ok', 3000);
+    }
+    finally {
+        _backfillingMemory = false;
+    }
+    return total;
+}
+function forgetAllAutoMemories() {
+    setAutoMem({ items: [] });
+    toast('Learned memory cleared');
+}
+window.learnFromPastChats = learnFromPastChats;
+window.forgetAllAutoMemories = forgetAllAutoMemories;
+
+/* ════════════════════════════════════════
+   SLASH COMMANDS
+   ════════════════════════════════════════ */
+const SLASH_COMMANDS = [
+    { cmd: '/image', modes: ['norm', 'dev', 'root'], icon: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>', label: 'Image', desc: 'Generate an image', template: 'a ' },
+    { cmd: '/diagram', modes: ['norm', 'dev', 'root'], icon: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="6" height="6"/><rect x="15" y="3" width="6" height="6"/><rect x="9" y="15" width="6" height="6"/><path d="M6 9v3h12V9M12 12v3"/></svg>', label: 'Diagram', desc: 'Draw a mermaid diagram', template: 'Create a mermaid diagram that explains:\n\n' },
+    { cmd: '/summarize', modes: ['norm', 'dev', 'root'], icon: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>', label: 'Summarize', desc: 'Condense to key points', template: 'Please summarize the following in 3-5 bullet points:\n\n' },
+    { cmd: '/explain', modes: ['norm', 'dev', 'root'], icon: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="9" y1="18" x2="15" y2="18"/><line x1="10" y1="22" x2="14" y2="22"/><path d="M15.09 14c.18-.98.65-1.74 1.41-2.5A4.65 4.65 0 0 0 18 8 6 6 0 0 0 6 8c0 1 .23 2.23 1.5 3.5A4.61 4.61 0 0 1 8.91 14"/></svg>', label: 'Explain', desc: 'Break it down simply', template: 'Explain this simply, as if to a beginner:\n\n' },
+    { cmd: '/rewrite', modes: ['norm', 'dev', 'root'], icon: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>', label: 'Rewrite', desc: 'Polish and improve', template: 'Rewrite the following text to be clearer and more polished:\n\n' },
+    { cmd: '/translate', modes: ['norm', 'dev', 'root'], icon: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>', label: 'Translate', desc: 'Translate to Spanish', template: 'Translate the following to Spanish:\n\n' },
+    { cmd: '/bullets', modes: ['norm', 'dev', 'root'], icon: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>', label: 'Bullets', desc: 'Turn into bullet list', template: 'Convert the following into a clear bullet-point list:\n\n' },
+    { cmd: '/eli5', modes: ['norm', 'dev', 'root'], icon: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><line x1="9" y1="9" x2="9.01" y2="9"/><line x1="15" y1="9" x2="15.01" y2="9"/></svg>', label: 'ELI5', desc: 'Explain like I\'m 5', template: 'Explain this like I\'m 5 years old:\n\n' },
+    { cmd: '/code', modes: ['dev', 'root'], icon: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>', label: 'Write code', desc: 'Generate code snippet', template: 'Write clean, well-commented code for the following:\n\n' },
+    { cmd: '/debug', modes: ['dev', 'root'], icon: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>', label: 'Debug', desc: 'Find & fix bugs in code', template: 'Debug the following code and explain what is wrong and how to fix it:\n\n' },
+    { cmd: '/refactor', modes: ['dev', 'root'], icon: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/><line x1="4" y1="4" x2="9" y2="9"/></svg>', label: 'Refactor', desc: 'Optimize & clean up code', template: 'Refactor the following code for better performance and readability:\n\n' },
+    { cmd: '/secure', modes: ['dev', 'root'], icon: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>', label: 'Security audit', desc: 'Spot vulnerabilities', template: 'Do a quick security audit of this code and list the risks:\n\n' },
+    { cmd: '/architect', modes: ['root'], icon: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>', label: 'Architect', desc: 'Design a system', template: 'Design a complete system architecture for:\n\n' },
+    { cmd: '/haiku', modes: ['norm', 'dev', 'root'], icon: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.24 12.24a6 6 0 0 0-8.49-8.49L5 10.5V19h8.5z"/><line x1="16" y1="8" x2="2" y2="22"/><line x1="17" y1="15" x2="9" y2="15"/></svg>', label: 'Haiku', desc: 'Turn it into a haiku', template: 'Write a haiku about:\n\n' },
+    { cmd: '/remember', modes: ['norm', 'dev', 'root'], icon: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg>', label: 'Remember', desc: 'Save something to memory', template: 'remember that ' },
+    { cmd: '/roast', modes: ['norm', 'dev', 'root'], icon: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>', label: 'Roast me', desc: 'Brutally roast this', template: 'Give a witty, sharp roast of the following:\n\n' },
+    { cmd: '/doc', modes: ['norm', 'dev', 'root'], icon: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg>', label: 'Document', desc: 'Make a PDF / Word document', template: 'Create a complete document about:\n\n' },
+];
+let slashFocusIdx = -1;
+function buildSlashMenu(filter) {
+    const menu = $('slashMenu');
+    filter = (filter || '').toLowerCase();
+    const mode = currentMode;
+    const modeTitle = modeLabel(mode);
+    /* Match against command + label (case-insensitive). */
+    let matches = SLASH_COMMANDS.filter(c => c.cmd.slice(1).startsWith(filter) || c.label.toLowerCase().startsWith(filter));
+    if (!matches.length) {
+        menu.classList.remove('on');
+        return;
+    }
+    /* MODE FILTERING (no AI, pure context):
+       - When the user has only typed "/" (empty sub-filter), show ONLY the
+         commands that belong to the current mode. Nothing from other modes.
+       - The moment they type a letter, we search ACROSS all commands so
+         anything is still reachable, but mode matches sort to the top. */
+    let modeFiltered = false;
+    if (filter === '') {
+        matches = matches.filter(c => (c.modes || ['all']).includes(mode));
+        modeFiltered = true;
+        if (!matches.length) {
+            menu.innerHTML = `<div class="slash-hdr">${modeTitle} Mode</div>`
+                + `<div class="slash-empty">No mode-specific commands here — type a letter to search all commands.</div>`;
+            menu.classList.add('on');
+            menu._items = [];
+            return;
+        }
+    }
+    else {
+        const rel = matches.filter(c => (c.modes || ['all']).includes(mode));
+        const other = matches.filter(c => !(c.modes || ['all']).includes(mode));
+        matches = [...rel, ...other];
+    }
+    menu.innerHTML = `<div class="slash-hdr">${modeFiltered ? modeTitle + ' Mode · commands' : 'Quick commands'}</div>`;
+    slashFocusIdx = -1;
+    matches.forEach((cmd, i) => {
+        const el = document.createElement('div');
+        el.className = 'slash-item';
+        el.dataset.idx = i;
+        el.innerHTML = `<span class="slash-icon">${cmd.icon}</span><span class="slash-name">${cmd.cmd}</span><span class="slash-desc">${cmd.desc}</span><span class="slash-kbd">Enter</span>`;
+        el.onclick = () => applySlashCommand(cmd);
+        menu.appendChild(el);
+    });
+    menu.classList.add('on');
+    menu._items = matches;
+}
+function applySlashCommand(cmd) {
+    if (cmd.cmd === '/image')
+        setImageMode(true);
+    const inp = $('inp');
+    inp.value = cmd.template;
+    inp.focus();
+    inp.setSelectionRange(inp.value.length, inp.value.length);
+    autoResize(inp);
+    updateSendBtn();
+    $('slashMenu').classList.remove('on');
+    slashFocusIdx = -1;
+}
+function closeSlashMenu() {
+    $('slashMenu').classList.remove('on');
+    slashFocusIdx = -1;
+}
+/* Input event handler for slash detection */
+$('inp').addEventListener('input', () => {
+    const v = $('inp').value;
+    if (v.startsWith('/') && v.length > 0) {
+        const query = v.slice(1);
+        buildSlashMenu(query);
+    }
+    else {
+        closeSlashMenu();
+    }
+    autoResize($('inp'));
+    updateSendBtn();
+});
+/* Keyboard nav for slash menu */
+$('inp').addEventListener('keydown', e => {
+    const menu = $('slashMenu');
+    if (!menu.classList.contains('on'))
+        return;
+    const items = menu.querySelectorAll('.slash-item');
+    if (!items.length)
+        return;
+    if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        slashFocusIdx = Math.min(slashFocusIdx + 1, items.length - 1);
+        items.forEach((el, i) => el.classList.toggle('focused', i === slashFocusIdx));
+    }
+    else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        slashFocusIdx = Math.max(slashFocusIdx - 1, 0);
+        items.forEach((el, i) => el.classList.toggle('focused', i === slashFocusIdx));
+    }
+    else if (e.key === 'Enter' && slashFocusIdx >= 0) {
+        e.preventDefault();
+        if (menu._items && menu._items[slashFocusIdx])
+            applySlashCommand(menu._items[slashFocusIdx]);
+    }
+    else if (e.key === 'Escape') {
+        closeSlashMenu();
+    }
+});
+/* Close slash menu on outside click */
+document.addEventListener('click', e => {
+    if (!$('slashMenu').contains(e.target) && e.target !== $('inp'))
+        closeSlashMenu();
+});
+/* ════════════════════════════════════════
+   MAIN SEND FUNCTION
+   ════════════════════════════════════════ */
+async function doSend() {
+    if (busy || window.__aiRunning) {
+        toast('Please wait for the current response.');
+        return;
+    }
+    /* Get input value from welcome screen or chat composer */
+    const isWelcome = !$('welcome').classList.contains('gone');
+    const inputEl = isWelcome ? $('welcomeInput') : $('inp');
+    const val = inputEl ? inputEl.value.trim() : '';
+    if (!val && !attachments.length)
+        return;
+    _userScrolled = false;
+    /* ── Memory interception (held in temporary chat — nothing may persist) ── */
+    const memItem = tryExtractMemory(val);
+    if (memItem && !tempChat) {
+        inputEl.value = '';
+        inputEl.style.height = 'auto';
+        updateSendBtn();
+        if (!chatId) {
+            chatMsgs = [];
+            $('chat').innerHTML = '';
+        }
+        showChat(true);
+        chatMsgs.push({ role: 'user', text: val, img: null, ts: new Date().toISOString() });
+        const userIdx = chatMsgs.length - 1;
+        renderMsg(val, 'user', false, null, currentTone, userIdx, false, chatMsgs[userIdx].ts);
+        /* ChatGPT-style "Saving to memory…" indicator */
+        const savingRow = document.createElement('div');
+        savingRow.className = 'memory-saving';
+        savingRow.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#a5b4fc" stroke-width="2"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg> Saving to memory<div class="memory-saving-dots"><span></span><span></span><span></span></div>`;
+        $('chat').appendChild(savingRow);
+        scrollBot(true);
+        await new Promise(r => setTimeout(r, 850));
+        savingRow.remove();
+        const saved = saveToMemory(memItem);
+        if (saved) {
+            const confirmText = `Got it! I've saved that to your memory:\n\n> ${memItem}\n\nI'll keep this in mind for all future conversations.`;
+            chatMsgs.push({ role: 'ai', text: confirmText, tone: 'default', ts: new Date().toISOString(), model: selectedModel });
+            const aiIdx = chatMsgs.length - 1;
+            renderMsg(confirmText, 'ai', true, null, 'default', aiIdx, false, chatMsgs[aiIdx].ts, selectedModel);
+            toast('Saved to memory!', 'ok');
+            if (!chatId) {
+                chatId = Date.now().toString();
+                const d = store();
+                d.chats.push({ id: chatId, title: 'Memory saved', msgs: [...chatMsgs], ts: new Date().toISOString(), updatedAt: Date.now(), tone: currentTone, mode: currentMode });
+                save(d);
+                renderHistory();
+            }
+            else {
+                await saveChat();
+            }
+        }
+        else {
+            const alreadyText = `That's already in your memory! Here's what I know:\n\n> ${memItem}`;
+            chatMsgs.push({ role: 'ai', text: alreadyText, tone: 'default', ts: new Date().toISOString(), model: selectedModel });
+            const alreadyIdx = chatMsgs.length - 1;
+            renderMsg(alreadyText, 'ai', true, null, 'default', alreadyIdx, false, chatMsgs[alreadyIdx].ts, selectedModel);
+            if (chatId)
+                await saveChat();
+        }
+        return;
+    }
+    closeSlashMenu();
+    if (!chatId) {
+        chatMsgs = [];
+        $('chat').innerHTML = '';
+    }
+    const imageAtt = attachments.find(a => a.kind !== 'doc');
+    const imgDataUrl = imageAtt ? imageAtt.dataUrl : null;
+    const docs = attachments.filter(a => a.kind === 'doc');
+    const showVal = docs.length ? [val, ...docs.map(d => 'Attached document: ' + d.name)].filter(Boolean).join('\n\n') : val;
+    let finalMsg = val;
+    /* Even with Image Mode off, a clear "draw/generate me an image" request is
+       routed to the image model automatically. */
+    const autoImage = !imageMode && !docs.length && detectImageIntent(val);
+    if (autoImage)
+        devLog('Auto image intent detected — using the image model', 'ok');
+    setBusy(true);
+    attachments = [];
+    renderAttachPreview();
+    // Chaos Mode reframing
+    if (chaosMode && val && !imageMode && !autoImage) {
+        $('chaosToggleBtn').classList.add('chaos-wiggle');
+        setTimeout(() => $('chaosToggleBtn').classList.remove('chaos-wiggle'), 400);
+        try {
+            const reframing = CHAOS_PROMPTS[Math.floor(Math.random() * CHAOS_PROMPTS.length)];
+            const res = await puter.ai.chat([
+                { role: 'system', content: reframing },
+                { role: 'user', content: val }
+            ], { model: UTILITY_MODEL });
+            let rewrote = '';
+            if (typeof res === 'string')
+                rewrote = res;
+            else if (res?.message?.content)
+                rewrote = Array.isArray(res.message.content) ? res.message.content[0].text : res.message.content;
+            if (rewrote) {
+                finalMsg = rewrote;
+                $('chaosBanner').classList.add('on');
+                setTimeout(() => $('chaosBanner').classList.remove('on'), 3500);
+            }
+        }
+        catch {
+            devLog('Chaos reframing failed', 'err');
+        }
+    }
+    showChat(true);
+    /* Clear whichever composer actually held the text — on the welcome screen
+       that's welcomeInput, not the main #inp. */
+    const clearEl = isWelcome ? $('welcomeInput') : $('inp');
+    if (clearEl) {
+        clearEl.value = '';
+        clearEl.style.height = 'auto';
+    }
+    updateSendBtn();
+    chatMsgs.push({ role: 'user', text: showVal, img: imgDataUrl, ts: new Date().toISOString() });
+    if (!chatId) {
+        if (tempChat) {
+            /* Temporary chat: a private session id, nothing written to disk. */
+            chatId = 'temp_' + Date.now().toString(36);
+            renderHistory();
+        }
+        else {
+            chatId = Date.now().toString();
+            const d = store();
+            d.chats.push({ id: chatId, title: 'Naming…', msgs: [...chatMsgs], ts: new Date().toISOString(), updatedAt: Date.now(), tone: currentTone, mode: currentMode });
+            save(d);
+            renderHistory();
+        }
+        if (!tempChat && getSetting('autotitle', true))
+            genTitle(showVal).then(t => {
+                const d2 = store();
+                const i = d2.chats.findIndex(c => c.id === chatId);
+                if (i !== -1) {
+                    d2.chats[i].title = t;
+                    d2.chats[i].updatedAt = Date.now();
+                    save(d2);
+                    const titleEl = document.querySelector(`.sb-item[data-id="${chatId}"] .sb-title`);
+                    if (titleEl) {
+                        let j = 0;
+                        const itv = setInterval(() => {
+                            j++;
+                            titleEl.textContent = t.substring(0, j);
+                            if (j >= t.length) {
+                                clearInterval(itv);
+                                setTimeout(renderHistory, 500);
+                            }
+                        }, 40);
+                    }
+                    else
+                        renderHistory();
+                }
+            }).catch(() => { });
+    }
+    else {
+        await saveChat();
+    }
+    const userMsgIdx = chatMsgs.length - 1;
+    renderMsg(showVal, 'user', false, imgDataUrl, currentTone, userMsgIdx, false, chatMsgs[userMsgIdx].ts);
+    scrollBot(true);
+    /* Fold attached document text into the prompt sent to the model */
+    let aiPrompt = finalMsg;
+    if (docs.length) {
+        const blocks = docs.map(d => `--- Attached document: ${d.name} ---\n${d.text}`);
+        aiPrompt = (finalMsg ? finalMsg + '\n\n' : 'Please review the attached document(s).\n\n') + blocks.join('\n\n');
+        if (aiPrompt.length > 40000)
+            aiPrompt = aiPrompt.slice(0, 40000) + '\n…(truncated)';
+    }
+    /* Call the new streaming AI function */
+    if (imageMode || autoImage) {
+        if (autoImage)
+            toast('Looks like an image request — generating it', 'ok');
+        generateImage(finalMsg, imgDataUrl ? { inputImage: imgDataUrl } : {});
+    }
+    else
+        callAI(aiPrompt, imgDataUrl);
+}
+/* ════════════════════════════════════════
+   TIME CAPSULE
+   ════════════════════════════════════════ */
+function checkCapsules() {
+    if (!user)
+        return;
+    const now = Date.now();
+    const capsules = getCapsules();
+    const remaining = capsules.filter(c => {
+        if (now < c.deliverAt)
+            return true; /* not yet */
+        /* ── Browser notification (works when tab is in background) ── */
+        if ('Notification' in window && Notification.permission === 'granted') {
+            /* Browser notifications removed — use in-app banner only. */
+        }
+        /* ── Polished in-app arrival banner ── */
+        const writtenDate = new Date(c.createdAt).toLocaleString([], { dateStyle: 'long', timeStyle: 'short' });
+        const preview = c.text.length > 120 ? c.text.slice(0, 120) + '…' : c.text;
+        const banner = document.createElement('div');
+        banner.className = 'capsule-arrival';
+        banner.innerHTML = `
+      <button class="capsule-arrival-close" onclick="this.closest('.capsule-arrival').remove()">×</button>
+      <div class="capsule-arrival-tag">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+        Time Capsule Arrived
+      </div>
+      <div class="capsule-arrival-text">"${esc(preview)}"</div>
+      <div class="capsule-arrival-meta">Written ${writtenDate}</div>`;
+        document.body.appendChild(banner);
+        setTimeout(() => { if (banner.parentNode)
+            banner.remove(); }, 10000);
+        /* Open a fresh chat with the time capsule */
+        _modeLocked = false;
+        chatId = null;
+        chatMsgs = [];
+        $('chat').innerHTML = '';
+        showWelcome();
+        setTimeout(() => {
+            const writtenDateFull = new Date(c.createdAt).toLocaleString([], { dateStyle: 'long', timeStyle: 'short' });
+            $('chat').innerHTML = `<div class="tc-card"><div class="tc-meta"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg> Written on ${writtenDateFull}</div><div class="tc-body">${esc(c.text)}</div></div>`;
+            showChat(true);
+            /* Register a REAL chat so what the user types next actually persists
+               (the old fake 'tc_'+id entry was never in the store, so those
+               conversations were silently lost on reload). */
+            const ts = new Date().toISOString();
+            chatId = Date.now().toString();
+            const d = store();
+            d.chats.push({ id: chatId, title: 'Time Capsule', msgs: [{ role: 'user', text: c.text, tone: 'default', ts }], ts, updatedAt: Date.now(), tone: currentTone, mode: currentMode });
+            save(d);
+            renderHistory();
+            chatMsgs = [{ role: 'user', text: c.text, tone: 'default', ts }];
+            /* Pass the capsule text inside the prompt so the AI actually has the
+               message content to reflect on (callAI injects this into the request). */
+            callAI(`I just opened a Time Capsule — a message I wrote to my future self:\n\n"""${c.text}"""\n\nReflect on it warmly: what it reveals about where I was back then, what might have changed since, and offer an encouraging thought about growth.`, null, false);
+        }, 400);
+        return false; /* remove from storage */
+    });
+    if (remaining.length !== capsules.length) {
+        setCapsules(remaining);
+    }
+}
+/* Live-updating countdown strings for time capsule items */
+function capsuleCountdown(c) {
+    const remain = c.deliverAt - Date.now();
+    if (remain <= 0)
+        return 'Arriving soon…';
+    const d = Math.floor(remain / 86400000);
+    const h = Math.floor((remain % 86400000) / 3600000);
+    const m = Math.floor((remain % 3600000) / 60000);
+    const s = Math.floor((remain % 60000) / 1000);
+    if (d > 0)
+        return `${d}d ${h}h`;
+    if (h > 0)
+        return `${h}h ${m}m`;
+    if (m > 0)
+        return `${m}m ${s}s`;
+    return `${s}s`;
+}
+function capsuleDeliveryDate(c) {
+    return new Date(c.deliverAt).toLocaleString([], { month: 'short', day: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+}
+function capsuleProgress(c) {
+    const total = c.deliverAt - c.createdAt;
+    if (total <= 0)
+        return 100;
+    const elapsed = Date.now() - c.createdAt;
+    return Math.min(100, Math.max(0, (elapsed / total) * 100));
+}
+function updateCapsuleCountdowns() {
+    /* Update any open time capsule modal's countdown timers */
+    const container = document.getElementById('tcCountdownContainer');
+    if (!container || !user)
+        return;
+    const caps = getCapsules();
+    container.querySelectorAll('[data-capsule-idx]').forEach(el => {
+        const i = parseInt(el.dataset.capsuleIdx, 10);
+        if (!caps[i])
+            return;
+        const timeEl = el.querySelector('.tc-pending-time');
+        const fillEl = el.querySelector('.tc-progress-fill');
+        if (timeEl)
+            timeEl.textContent = capsuleCountdown(caps[i]);
+        // @ts-ignore legacy classic-script port
+        if (fillEl)
+            fillEl.style.width = capsuleProgress(caps[i]) + '%';
+    });
+}
+
+/* ════════════════════════════════════════
+   MODAL SYSTEM
+   ════════════════════════════════════════ */
+function openModal(title, bodyHtml, onClose = null) {
+    $('modalTitle').textContent = title;
+    $('modalBody').innerHTML = bodyHtml;
+    const ov = $('modalOverlay');
+    if (ov._closeTimer) {
+        clearTimeout(ov._closeTimer);
+        ov._closeTimer = null;
+    }
+    ov.classList.remove('closing');
+    ov.style.display = 'flex';
+    ov._onClose = onClose || null;
+    dialogOpen(ov);
+}
+function closeModal() {
+    const ov = $('modalOverlay');
+    if (ov.style.display === 'none' || ov.classList.contains('closing'))
+        return;
+    if (ov._onClose) {
+        const fn = ov._onClose;
+        ov._onClose = null;
+        fn();
+    }
+    dialogClose(ov);
+    const finish = () => {
+        ov.classList.remove('closing');
+        ov.style.display = 'none';
+        $('modalBody').innerHTML = '';
+    };
+    if (prefersReducedMotion()) {
+        finish();
+        return;
+    }
+    ov.classList.add('closing');
+    ov._closeTimer = setTimeout(() => { ov._closeTimer = null; finish(); }, 160);
+}
+$('modalClose').onclick = closeModal;
+$('modalOverlay').onclick = e => { if (e.target === $('modalOverlay'))
+    closeModal(); };
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('modalOverlay').style.display !== 'none')
+    closeModal(); });
+/* NOTE: memory + custom-instructions editing lives in
+   Settings → Personalization. The Tools menu keeps only unique tools. */
+/* ════════════════════════════════════════
+   FONT SIZE
+   ════════════════════════════════════════ */
+let _fontSize = parseInt(localStorage.getItem('musa_fontsize') || '15');
+function applyFontSize(sz) {
+    _fontSize = Math.max(12, Math.min(20, sz));
+    document.documentElement.style.setProperty('--prose-size', _fontSize + 'px');
+    // @ts-ignore legacy classic-script port
+    document.querySelectorAll('.msg-prose').forEach(el => el.style.fontSize = _fontSize + 'px');
+    // @ts-ignore legacy classic-script port
+    localStorage.setItem('musa_fontsize', _fontSize);
+}
+applyFontSize(_fontSize);
+function openFontModal() {
+    openModal('Font Size', `<p style="font-size:13px;color:var(--text-2);margin-bottom:20px;">Adjust the chat message text size.</p>
+    <div style="display:flex;align-items:center;gap:16px;margin-bottom:24px;">
+      <button onclick="applyFontSize(_fontSize-1);document.getElementById('fsVal').textContent=_fontSize+'px';" style="width:36px;height:36px;background:var(--bg-3);border:1px solid var(--border-md);border-radius:50%;color:var(--text-0);font-size:18px;cursor:pointer;display:flex;align-items:center;justify-content:center;">−</button>
+      <span id="fsVal" style="flex:1;text-align:center;font-size:22px;font-weight:700;">${_fontSize}px</span>
+      <button onclick="applyFontSize(_fontSize+1);document.getElementById('fsVal').textContent=_fontSize+'px';" style="width:36px;height:36px;background:var(--bg-3);border:1px solid var(--border-md);border-radius:50%;color:var(--text-0);font-size:18px;cursor:pointer;display:flex;align-items:center;justify-content:center;">+</button>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+      ${[12, 13, 14, 15, 16, 18].map(s => `<button onclick="applyFontSize(${s});document.getElementById('fsVal').textContent='${s}px';" style="flex:1;min-width:48px;background:var(--bg-3);border:1px solid var(--border-md);border-radius:var(--r-sm);padding:8px;font-size:13px;color:var(--text-0);cursor:pointer;">${s}px</button>`).join('')}
+    </div>
+    <button onclick="closeModal();toast('Font size saved!','ok');" style="width:100%;margin-top:16px;background:var(--accent);color:var(--bg-0);border:none;border-radius:var(--r-md);padding:11px;font-size:14px;font-weight:600;cursor:pointer;">Done</button>`);
+    syncProfileUI();
+}
+/* ════════════════════════════════════════
+   KEYBOARD SHORTCUTS MODAL
+   ════════════════════════════════════════ */
+$('sbShortcutsBtn').onclick = () => {
+    closeSb();
+    const shortcuts = [
+        ['Ctrl / ⌘ + K', 'New chat'],
+        ['Ctrl / ⌘ + /', 'Focus input'],
+        ['Ctrl / ⌘ + B', 'Toggle sidebar'],
+        ['Enter', 'Send message'],
+        ['Shift + Enter', 'New line'],
+        ['Escape', 'Close modal / menu'],
+    ];
+    openModal('Keyboard Shortcuts', `<div style="display:flex;flex-direction:column;gap:8px;">
+      ${shortcuts.map(([k, v]) => `
+        <div style="display:flex;align-items:center;justify-content:space-between;padding:10px 14px;background:var(--bg-3);border-radius:var(--r-sm);">
+          <span style="font-size:13px;color:var(--text-1);">${v}</span>
+          <kbd style="background:var(--bg-4);border:1px solid var(--border-md);border-radius:6px;padding:4px 10px;font-size:12px;font-family:var(--mono);color:var(--text-0);">${k}</kbd>
+        </div>`).join('')}
+    </div>`);
+};
+/* ════════════════════════════════════════
+   TIME CAPSULE MODAL
+   ════════════════════════════════════════ */
+function buildTimeCapsuleModal() {
+    const pending = getCapsules();
+    const pendingHtml = pending.length ? `
+    <div style="margin-bottom:18px;">
+      <div style="font-size:11px;color:var(--text-2);font-weight:600;text-transform:uppercase;letter-spacing:.07em;margin-bottom:8px;">Pending Capsules (${pending.length})</div>
+      <div id="tcCountdownContainer">
+      ${pending.map((c, i) => {
+        const pct = capsuleProgress(c);
+        const delivDate = capsuleDeliveryDate(c);
+        const preview = c.text.length > 52 ? c.text.slice(0, 52) + '…' : c.text;
+        return `<div class="tc-pending-item" data-capsule-idx="${i}">
+          <div class="tc-pending-top">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="var(--amber)" stroke-width="2"><path d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+            <span class="tc-pending-text" title="${esc(c.text)}">${esc(preview)}</span>
+            <span class="tc-pending-time">${capsuleCountdown(c)}</span>
+            <button class="tc-del-btn" onclick="window.deleteCapsule(${i})" title="Cancel capsule">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+            </button>
+          </div>
+          <div class="tc-progress-track">
+            <div class="tc-progress-fill" style="width:${pct}%"></div>
+          </div>
+          <div class="tc-delivery-date">Delivers ${delivDate}</div>
+        </div>`;
+    }).join('')}
+      </div>
+    </div>` : '';
+    const perm = !('Notification' in window) ? 'unavailable' : Notification.permission;
+    const notifBanner = perm === 'unavailable' ? '' :
+        perm === 'granted'
+            ? `<div style="display:flex;align-items:center;gap:6px;padding:8px 12px;background:rgba(34,197,94,0.1);border:1px solid rgba(34,197,94,0.2);border-radius:var(--r-sm);margin-bottom:14px;font-size:12px;color:var(--green);">
+           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+           Notifications on — you'll be alerted even in other tabs
+         </div>` :
+            perm === 'denied'
+                ? `<div style="padding:8px 12px;background:rgba(245,158,11,0.1);border:1px solid rgba(245,158,11,0.2);border-radius:var(--r-sm);margin-bottom:14px;font-size:12px;color:var(--amber);">
+           Notifications blocked by browser. Go to browser settings, then Site Settings, then Notifications to allow.
+         </div>` :
+                `<button id="tcNotifBtn" style="width:100%;background:var(--bg-3);border:1px solid var(--border-md);color:var(--text-0);border-radius:var(--r-sm);padding:9px 14px;font-size:13px;cursor:pointer;display:flex;align-items:center;gap:8px;margin-bottom:14px;">
+         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+         Enable Notifications for delivery alerts
+       </button>`;
+    return `${notifBanner}${pendingHtml}
+    <div style="font-size:11px;color:var(--text-2);font-weight:600;text-transform:uppercase;letter-spacing:.07em;margin-bottom:8px;">New Capsule</div>
+    <textarea id="tcArea" style="width:100%;height:110px;background:var(--bg-3);border:1px solid var(--border-md);border-radius:var(--r-md);padding:12px;color:var(--text-0);font-size:14px;resize:none;outline:none;margin-bottom:12px;font-family:var(--font);" placeholder="Write a message to your future self…"></textarea>
+    <div style="margin-bottom:6px;">
+      <label style="font-size:11px;color:var(--text-2);font-weight:600;text-transform:uppercase;letter-spacing:.07em;display:block;margin-bottom:6px;">Deliver in</label>
+      <select id="tcDelay" style="width:100%;background:var(--bg-3);border:1px solid var(--border-md);color:var(--text-0);padding:9px 12px;border-radius:var(--r-sm);outline:none;font-size:14px;" onchange="window._updateTcPreview()">
+        <option value="30000">30 seconds (test)</option>
+        <option value="1800000">30 minutes</option>
+        <option value="3600000">1 hour</option>
+        <option value="86400000" selected>1 day</option>
+        <option value="259200000">3 days</option>
+        <option value="604800000">1 week</option>
+        <option value="1209600000">2 weeks</option>
+        <option value="2592000000">1 month</option>
+        <option value="7776000000">3 months</option>
+        <option value="15552000000">6 months</option>
+        <option value="31536000000">1 year</option>
+        <option value="94608000000">3 years</option>
+      </select>
+    </div>
+    <div id="tcDeliveryPreview" style="font-size:11px;color:var(--text-3);margin-bottom:14px;padding:0 2px;"></div>
+    <button id="tcSealBtn" style="width:100%;background:var(--accent);color:var(--bg-0);border:none;border-radius:var(--r-md);padding:12px;font-size:14px;font-weight:600;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+      Seal Capsule
+    </button>`;
+}
+$('sbTimeCapsuleBtn').onclick = () => {
+    closeSb();
+    openModal('Time Capsule', buildTimeCapsuleModal());
+    _wireCapsuleModal();
+};
+function _wireCapsuleModal() {
+    /* Enable Notifications button — must be wired after modal renders */
+    const notifBtn = document.getElementById('tcNotifBtn');
+    if (notifBtn) {
+        notifBtn.onclick = () => {
+            if (!('Notification' in window))
+                return;
+            Notification.requestPermission().then(perm => {
+                /* Rebuild the modal body now that permission status changed */
+                $('modalBody').innerHTML = buildTimeCapsuleModal();
+                _wireCapsuleModal();
+                if (perm === 'granted')
+                    toast('Notifications enabled!', 'ok');
+                else if (perm === 'denied')
+                    toast('Notifications blocked — check browser settings', 'err');
+            }).catch(() => { });
+        };
+    }
+    /* Delivery date preview */
+    window._updateTcPreview = function () {
+        const sel = document.getElementById('tcDelay');
+        const prev = document.getElementById('tcDeliveryPreview');
+        if (!sel || !prev)
+            return;
+        const delay = parseInt(sel.value);
+        const deliverAt = new Date(Date.now() + delay);
+        prev.textContent = 'Delivers: ' + deliverAt.toLocaleString([], { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+    };
+    window._updateTcPreview();
+    const sealBtn = document.getElementById('tcSealBtn');
+    if (!sealBtn)
+        return;
+    sealBtn.onclick = () => {
+        const text = document.getElementById('tcArea').value.trim();
+        const delay = parseInt(document.getElementById('tcDelay').value);
+        if (!text) {
+            toast('Write something first!', 'err');
+            return;
+        }
+        const now = Date.now();
+        const caps = getCapsules();
+        caps.push({ id: now, text, createdAt: now, deliverAt: now + delay });
+        setCapsules(caps);
+        const deliverAt = new Date(now + delay);
+        const delivLabel = deliverAt.toLocaleString([], { month: 'short', day: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+        toast('Capsule sealed! Arrives ' + delivLabel, 'ok');
+        closeModal();
+    };
+}
+;
+window.deleteCapsule = function (idx) {
+    if (!user)
+        return;
+    const caps = getCapsules();
+    caps.splice(idx, 1);
+    setCapsules(caps);
+    closeModal();
+    $('sbTimeCapsuleBtn').click();
+};
+/* ════════════════════════════════════════
+   CLEAR ALL CHATS
+   ════════════════════════════════════════ */
+/* NOTE: delete-all lives in Settings → Data controls → Danger zone. */
+/* ════════════════════════════════════════
+   ON-SCREEN KEYBOARD AWARENESS
+   Size the app to the VISIBLE viewport so the composer's bottom edge rides
+   along with the soft keyboard (WhatsApp-style) instead of hiding behind it.
+   visualViewport is the only thing that reports the keyboard across iOS and
+   Android, so we drive a --app-h variable from it on every change.
+   ════════════════════════════════════════ */
+(function setupKeyboardAwareViewport() {
+    const vv = window.visualViewport;
+    if (!vv)
+        return;
+    const root = document.documentElement;
+    let raf = 0;
+    const apply = () => {
+        raf = 0;
+        root.style.setProperty('--app-h', Math.round(vv.height) + 'px');
+        document.body.classList.toggle('kb-open', window.innerHeight - vv.height > 80);
+    };
+    const schedule = () => { if (!raf)
+        raf = requestAnimationFrame(apply); };
+    vv.addEventListener('resize', schedule);
+    vv.addEventListener('scroll', schedule);
+    window.addEventListener('orientationchange', schedule);
+    window.addEventListener('resize', schedule);
+    apply();
+})();
+/* ════════════════════════════════════════
+   BOOT
+   ════════════════════════════════════════ */
+boot();
+/* Give icon-only controls an accessible name from their tooltip. */
+ensureAccessibleNames();
+setInterval(checkCapsules, 10000);
+/* Live countdown ticker: update capsule countdowns every second */
+setInterval(updateCapsuleCountdowns, 1000);
+/* Usage meter reset-time string: update every minute */
+setInterval(renderUsageMeter, 60000);
+/* Rate limit chip countdown: update every 30 seconds */
+setInterval(updateRateLimitChip, 30000);

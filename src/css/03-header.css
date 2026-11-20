@@ -1,25 +1,31 @@
-/* ══════ HEADER ══════ */
+/* ═══════════════════════════════════════════════════════════════
+   HEADER — Modern glassmorphism, spring animations, OKLCH tokens
+   ═══════════════════════════════════════════════════════════════ */
+
+/* Header — floating glass bar */
 header {
   height:56px; min-height:56px; display:flex; align-items:center;
   justify-content:space-between; padding:0 16px;
-  background:color-mix(in srgb, var(--bg-0) 72%, transparent);
-  backdrop-filter:blur(18px) saturate(1.4);
-  -webkit-backdrop-filter:blur(18px) saturate(1.4);
-  border-bottom:1px solid color-mix(in srgb, var(--text-0) 8%, transparent);
-  box-shadow:0 10px 30px -22px rgba(0,0,0,0.6);
+  background:var(--glass-bg); border-bottom:1px solid var(--glass-border);
+  backdrop-filter:var(--glass-blur);
+  box-shadow:var(--glass-shadow);
   flex-shrink:0; position:relative; z-index:20;
+  transition:background var(--dur-normal), border-color var(--dur-normal), box-shadow var(--dur-normal), backdrop-filter var(--dur-normal);
 }
-#menuBtn { background:var(--bg-2); border:1px solid var(--border-md); color:var(--text-0); cursor:pointer; padding:8px; display:none; border-radius:8px; transition: background var(--dur), border-color var(--dur), color var(--dur); margin-right: 12px; }
-#menuBtn:hover { background:var(--bg-hover); }
-#menuBtn[data-state="arrow"] { color:var(--accent); border-color:color-mix(in srgb, var(--accent) 50%, var(--border-md)); }
+body[data-theme="light"] header {
+  box-shadow:0 4px 24px oklch(0 0 0 / 0.08), 0 1px 3px oklch(0 0 0 / 0.05);
+}
+
+#menuBtn { background:var(--glass-bg); border:1px solid var(--glass-border); color:var(--text-0); cursor:pointer; padding:8px; display:none; border-radius:8px; transition:background var(--dur-fast), border-color var(--dur-fast), color var(--dur-fast), transform var(--dur-instant); margin-right: 12px; backdrop-filter:var(--glass-blur); }
+#menuBtn:hover { background:var(--glass-bg-strong); transform:scale(1.02); }
+#menuBtn:active { transform:scale(0.97); }
+#menuBtn[data-state="arrow"] { color:var(--accent); border-color:var(--accent-soft); }
 @media(max-width:767px) { #menuBtn { display:flex; align-items:center; justify-content:center; } }
 
-/* ── Morphing menu icon: hamburger → directional arrow → close X ──────────
-   The three glyphs are stacked and cross-faded by [data-state]. The arrow
-   flips via [data-dir], which JS writes while the sidebar is being dragged. */
+/* Morphing menu icon: hamburger → directional arrow → close X */
 .mb-ico { position:relative; width:18px; height:18px; display:block; }
 .mb-i { position:absolute; inset:0; margin:auto; display:block; opacity:0; pointer-events:none;
-        transition:opacity .16s var(--ease), transform .28s var(--ease); }
+        transition:opacity var(--dur-fast) var(--ease-smooth), transform var(--dur-normal) var(--ease-spring); }
 .mb-menu  { transform:scale(.6); }
 .mb-arrow { transform:translateX(-7px) scale(.78); }
 .mb-close { transform:rotate(-100deg) scale(.6); }
@@ -28,10 +34,7 @@ header {
 #menuBtn[data-state="arrow"][data-dir="left"] .mb-arrow { transform:scaleX(-1); }
 #menuBtn[data-state="close"] .mb-close { opacity:1; transform:none; }
 
-/* While the drawer is dragged, the header sits above it so the morphing
-   button stays visible and tappable. The rest of the header steps aside and
-   the bar goes transparent, so only the button reads as floating over the
-   panel instead of a whole bar laid across it. */
+/* Dragging state on mobile */
 @media(max-width:767px){
   body.sb-dragging header {
     z-index:210; background:transparent; backdrop-filter:none; -webkit-backdrop-filter:none;
@@ -41,32 +44,33 @@ header {
   body.sb-dragging .hdr-actions {
     opacity:0; visibility:hidden; pointer-events:none;
   }
-  /* Slide the panel's own top row right so its logo clears the floating
-     button; the floating X replaces #sbClose as the close control. */
-  body.sb-dragging .sb-top { padding-left:54px; transition:padding-left .2s var(--ease); }
+  body.sb-dragging .sb-top { padding-left:54px; transition:padding-left var(--dur-fast) var(--ease-smooth); }
   body.sb-dragging #sbClose { display:none; }
 }
 
+/* Mode chip — modern pill with glow */
 .mode-chip {
   display:flex; align-items:center; gap:6px; font-size:12px; font-weight:600;
-  padding:4px 10px; border-radius:99px; border:1px solid var(--border-md);
-  color:var(--text-2); background:var(--bg-2); transition:all var(--dur);
-  letter-spacing:.03em;
+  padding:4px 10px; border-radius:99px; border:1px solid var(--glass-border);
+  color:var(--text-2); background:var(--glass-bg); transition:all var(--dur-fast);
+  letter-spacing:.03em; backdrop-filter:var(--glass-blur);
 }
-.mode-chip.norm  { color:var(--green); border-color:rgba(34,197,94,0.3); background:rgba(34,197,94,0.08); }
-.mode-chip.dev   { color:var(--cyan);  border-color:rgba(6,182,212,0.3);  background:rgba(6,182,212,0.08); }
-.mode-chip.root  { color:var(--red);   border-color:rgba(239,68,68,0.3);  background:rgba(239,68,68,0.08); }
+.mode-chip.norm  { color:var(--green); border-color:var(--green-glow); background:var(--green-soft); box-shadow:0 0 12px var(--green-glow); }
+.mode-chip.dev   { color:var(--cyan);  border-color:var(--cyan-glow);  background:var(--cyan-soft); box-shadow:0 0 12px var(--cyan-glow); }
+.mode-chip.root  { color:var(--red);   border-color:var(--red-glow);  background:var(--red-soft); box-shadow:0 0 12px var(--red-glow); }
 
+/* Model picker */
 .model-pick { position:relative; display:flex; align-items:center; }
 .model-btn {
-  display:flex; align-items:center; gap:7px; background:var(--bg-2);
-  border:1px solid var(--border-md); border-radius:var(--r-lg); padding:6px 14px 6px 10px;
+  display:flex; align-items:center; gap:7px; background:var(--glass-bg);
+  border:1px solid var(--glass-border); border-radius:var(--r-lg); padding:6px 14px 6px 10px;
   color:var(--text-0); font-size:14px; font-weight:500; cursor:pointer;
-  transition:background var(--dur), border-color var(--dur);
+  transition:background var(--dur-fast), border-color var(--dur-fast), box-shadow var(--dur-fast);
+  backdrop-filter:var(--glass-blur);
 }
-.model-btn:hover { background:var(--bg-3); }
-.model-dot { width:7px; height:7px; border-radius:50%; flex-shrink:0; }
-.model-dot.gpt    { background:#19c37d; }
+.model-btn:hover { background:var(--glass-bg-strong); border-color:var(--glass-border-strong); }
+.model-dot { width:7px; height:7px; border-radius:50%; flex-shrink:0; box-shadow:0 0 6px currentColor; }
+.model-dot.gpt,
 .model-dot.openai { background:#19c37d; }
 .model-dot.musa   { background:var(--accent); }
 .model-dot.claude,
@@ -82,19 +86,21 @@ header {
 /* Rate-limited model styling */
 .model-opt.limited { opacity:0.45; }
 .model-opt.limited .model-opt-sub::after { content:' · restoring soon'; color:var(--amber); }
-.model-chevron { color:var(--text-2); margin-left:2px; transition:transform .28s var(--ease), color var(--dur); }
+.model-chevron { color:var(--text-2); margin-left:2px; transition:transform var(--dur-normal) var(--ease-smooth), color var(--dur-fast); }
 #modelBtn[aria-expanded="true"] .model-chevron { transform:rotate(180deg); color:var(--accent); }
 
 .model-drop {
   position:absolute; top:calc(100% + 8px); left:50%; transform:translateX(-50%);
-  background:var(--bg-2); border:1px solid var(--border-md); border-radius:var(--r-md);
-  padding:0; width:320px; max-width:calc(100vw - 24px); box-shadow:0 12px 40px rgba(0,0,0,0.5);
+  background:var(--glass-bg-strong); border:1px solid var(--glass-border-strong); border-radius:var(--r-md);
+  padding:0; width:320px; max-width:calc(100vw - 24px); box-shadow:var(--glass-shadow-strong);
   display:none; flex-direction:column; z-index:100; overflow:hidden;
+  backdrop-filter:var(--glass-blur);
 }
-.model-drop.on { display:flex; animation:popIn 0.28s var(--ease) both; }
+.model-drop.on { display:flex; animation:popIn var(--dur-normal) var(--ease-spring) both; }
 .model-search-wrap {
   display:flex; align-items:center; gap:8px; padding:9px 12px;
-  border-bottom:1px solid var(--border); background:var(--bg-2);
+  border-bottom:1px solid var(--glass-border); background:var(--glass-bg);
+  backdrop-filter:var(--glass-blur);
 }
 .model-search-ico { color:var(--text-3); flex-shrink:0; }
 .model-search {
@@ -110,9 +116,10 @@ header {
   display:flex; align-items:center; gap:10px; width:100%; padding:12px;
   border:none; background:transparent; border-radius:var(--r-xs);
   cursor:pointer; text-align:left; font-family:inherit;
-  font-size:13.5px; color:var(--text-0); transition:background var(--dur);
+  font-size:13.5px; color:var(--text-0); transition:background var(--dur-fast), transform var(--dur-instant);
 }
-.model-opt:hover { background:var(--bg-hover-strong); }
+.model-opt:hover { background:var(--bg-hover-strong); transform:translateX(2px); }
+.model-opt:active { transform:scale(0.98); }
 .model-opt.selected { background:var(--accent-soft); }
 .model-opt-main { display:flex; flex-direction:column; gap:1px; min-width:0; flex:1; }
 .model-opt-name { font-weight:500; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
@@ -122,80 +129,82 @@ header {
 .model-empty { padding:20px 12px; text-align:center; color:var(--text-3); font-size:12.5px; }
 .model-foot {
   display:flex; align-items:center; justify-content:space-between; gap:8px;
-  padding:8px 12px; border-top:1px solid var(--border);
+  padding:8px 12px; border-top:1px solid var(--glass-border);
   font-size:11px; color:var(--text-3);
+  background:var(--glass-bg); backdrop-filter:var(--glass-blur);
 }
 .model-refresh {
   border:none; background:transparent; color:var(--accent);
   font:inherit; font-size:11px; font-weight:600; cursor:pointer;
-  padding:2px 5px; border-radius:4px; transition:background var(--dur);
+  padding:2px 5px; border-radius:4px; transition:background var(--dur-fast), transform var(--dur-instant);
 }
-.model-refresh:hover { background:var(--accent-soft); }
+.model-refresh:hover { background:var(--accent-soft); transform:scale(1.02); }
+.model-refresh:active { transform:scale(0.98); }
 .model-refresh:disabled { opacity:.5; cursor:default; }
-.seg-btn.pref-model-btn { border:1px solid var(--border-md); background:var(--bg-3); color:var(--text-1); }
-.seg-btn.pref-model-btn:hover { background:var(--bg-2); color:var(--text-0); }
+.seg-btn.pref-model-btn { border:1px solid var(--glass-border); background:var(--glass-bg); color:var(--text-1); }
+.seg-btn.pref-model-btn:hover { background:var(--glass-bg-strong); color:var(--text-0); }
 
 /* Voice engine selector in settings */
-/* flex:1 rather than width:50% — a fixed 50% each plus the container's gap
-   overflowed the pill, which under flex-wrap would have stacked the two. */
 .seg#profVoiceEngine { display: flex; }
 .seg#profVoiceEngine .seg-btn { flex:1; width:auto; justify-content:center; }
-.seg#profVoiceEngine .seg-btn:hover { background:var(--bg-hover); }
-#naturalVoiceRow, #deviceVoiceRow { transition:opacity var(--dur), height var(--dur), margin var(--dur); overflow:hidden; }
+.seg#profVoiceEngine .seg-btn:hover { background:var(--bg-hover-strong); }
+#naturalVoiceRow, #deviceVoiceRow { transition:opacity var(--dur-fast), height var(--dur-fast), margin var(--dur-fast); overflow:hidden; }
 #naturalVoiceRow.hidden, #deviceVoiceRow.hidden { display:none; }
 #ttsVoiceSelect, #voiceSelect { width:100%; }
 
 .hdr-actions { display:flex; gap:6px; align-items:center; position:relative; }
 .hdr-menu {
   position:absolute; right:0; top:calc(100% + 10px); min-width:214px;
-  background:var(--bg-1); border:1px solid var(--border-md);
+  background:var(--glass-bg-strong); border:1px solid var(--glass-border-strong);
   border-radius:var(--r-md); padding:8px; z-index:60;
-  box-shadow:0 18px 44px -18px rgba(0,0,0,.7), 0 2px 8px rgba(0,0,0,.25);
+  box-shadow:var(--glass-shadow-strong);
   display:none; flex-direction:column; gap:5px;
+  backdrop-filter:var(--glass-blur);
 }
-.hdr-menu.on { display:flex; animation:popIn .16s var(--ease) both; }
+.hdr-menu.on { display:flex; animation:popIn var(--dur-fast) var(--ease-spring) both; }
 .hdr-menu-item {
   display:flex; align-items:center; gap:10px; width:100%;
   padding:11px 12px; border:none; background:transparent; color:var(--text-1);
   font-size:13.5px; font-weight:500; text-align:left; cursor:pointer;
-  border-radius:var(--r-sm); transition:background var(--dur), color var(--dur);
+  border-radius:var(--r-sm); transition:background var(--dur-fast), color var(--dur-fast), transform var(--dur-instant);
 }
 .hdr-menu-item:hover, .hdr-menu-item:focus-visible {
-  background:var(--bg-hover-strong); color:var(--text-0); outline:none;
+  background:var(--bg-hover-strong); color:var(--text-0); outline:none; transform:translateX(2px);
 }
-.hdr-menu-item svg { color:var(--text-2); flex-shrink:0; }
+.hdr-menu-item:active { transform:scale(0.98); }
+.hdr-menu-item svg { color:var(--text-2); flex-shrink:0; transition:color var(--dur-fast); }
 .hdr-menu-item:hover svg { color:var(--text-1); }
-.hdr-menu-sep { height:1px; background:var(--border); margin:5px 6px; }
+.hdr-menu-sep { height:1px; background:var(--glass-border); margin:5px 6px; }
 .privacy-sheet p { font-size:14px; line-height:1.65; color:var(--text-1); margin-bottom:14px; }
 .privacy-sheet p strong { color:var(--text-0); font-weight:600; }
 .privacy-sheet .privacy-note { font-size:13px; color:var(--text-2); margin-bottom:0; }
 .hdr-btn {
   background:transparent; border:none; color:var(--text-1); cursor:pointer;
   width:34px; height:34px; border-radius:var(--r-sm); display:flex;
-  align-items:center; justify-content:center; transition:background var(--dur), color var(--dur);
+  align-items:center; justify-content:center; transition:background var(--dur-fast), color var(--dur-fast), transform var(--dur-instant);
 }
-.hdr-btn:hover { background:var(--bg-hover-strong); color:var(--text-0); }
-.hdr-btn.active { color:var(--accent); }
-/* The kebab rotates 90° into a horizontal ellipsis while its menu is open —
-   no extra chevron needed, so the tight mobile header row keeps its width. */
-#moreBtn .ico-kebab { transition:transform .28s var(--ease), color var(--dur); }
+.hdr-btn:hover { background:var(--bg-hover-strong); color:var(--text-0); transform:scale(1.05); }
+.hdr-btn:active { transform:scale(0.95); }
+.hdr-btn.active { color:var(--accent); background:var(--accent-soft); }
+/* Kebab rotates 90° into horizontal ellipsis while menu open */
+#moreBtn .ico-kebab { transition:transform var(--dur-normal) var(--ease-smooth), color var(--dur-fast); }
 #moreBtn[aria-expanded="true"] .ico-kebab { transform:rotate(90deg); color:var(--accent); }
 
 /* Temporary-chat header state & banner */
 .hdr-btn.temp { color:var(--text-2); }
 .hdr-btn.temp.on {
-  color:var(--amber); background:rgba(245,158,11,0.12);
-  box-shadow:inset 0 0 0 1px rgba(245,158,11,0.25);
+  color:var(--amber); background:var(--amber-soft);
+  box-shadow:inset 0 0 0 1px oklch(from var(--amber) l c h / 0.25);
 }
 .temp-banner {
   display:none; flex-shrink:0;
   margin:4px 12px 0; padding:8px 12px;
-  background:rgba(245,158,11,0.08);
-  border:1px solid rgba(245,158,11,0.2);
+  background:var(--amber-soft);
+  border:1px solid oklch(from var(--amber) l c h / 0.2);
   border-left:3px solid var(--amber);
   border-radius:10px;
-  color:#fbbf24;
-  animation:msgIn 0.3s var(--ease) both;
+  color:var(--amber);
+  animation:msgIn var(--dur-fast) var(--ease-spring) both;
 }
 .temp-banner.on { display:flex; }
 .temp-card-top { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
@@ -208,15 +217,15 @@ header {
 .temp-chip {
   font-size:8.5px; font-weight:700; letter-spacing:.04em;
   padding:1px 7px; border-radius:99px; white-space:nowrap;
-  background:rgba(245,158,11,0.12); border:1px solid rgba(245,158,11,0.25); color:#fbbf24;
+  background:oklch(from var(--amber) l c h / 0.12); border:1px solid oklch(from var(--amber) l c h / 0.25); color:var(--amber);
 }
 .temp-banner-end {
   flex-shrink:0; background:transparent; border:none; color:var(--amber);
   width:28px; height:28px; border-radius:50%;
   display:flex; align-items:center; justify-content:center;
-  cursor:pointer; transition:background var(--dur), transform var(--dur);
+  cursor:pointer; transition:background var(--dur-fast), transform var(--dur-instant);
   font-size:11.5px; font-weight:700; line-height:1;
 }
-.temp-banner-end:hover { background:rgba(245,158,11,0.15); transform:scale(1.1); }
+.temp-banner-end:hover { background:oklch(from var(--amber) l c h / 0.15); transform:scale(1.1); }
+.temp-banner-end:active { transform:scale(0.95); }
 .temp-banner-end svg { width:14px; height:14px; stroke-width:2.5; }
-

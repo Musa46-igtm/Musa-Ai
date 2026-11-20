@@ -2,50 +2,66 @@
    VISION — OCR (read text from an image)
    ════════════════════════════════════════ */
 async function runOcr(imgDataUrl, sourceMessageText) {
-  if (!imgDataUrl) { toast('No image to read.'); return; }
-  if (!window.puter || typeof puter.ai?.img2txt !== 'function') { toast('OCR is unavailable right now.'); return; }
-  openModal('Read image text', '<div class="ocr-loading"><div class="spin"></div>Reading the image…</div>');
-  try {
-    const out = await puter.ai.img2txt(imgDataUrl);
-    const txt = (typeof out === 'string' ? out : (out && (out.text || out.message || out.toString()))) || '';
-    openModal('Extracted text', `
+    if (!imgDataUrl) {
+        toast('No image to read.');
+        return;
+    }
+    if (!window.puter || typeof puter.ai?.img2txt !== 'function') {
+        toast('OCR is unavailable right now.');
+        return;
+    }
+    openModal('Read image text', '<div class="ocr-loading"><div class="spin"></div>Reading the image…</div>');
+    try {
+        const out = await puter.ai.img2txt(imgDataUrl);
+        const txt = (typeof out === 'string' ? out : (out && (out.text || out.message || out.toString()))) || '';
+        openModal('Extracted text', `
       <div class="ocr-box">
         <textarea id="ocrText" class="ocr-text" readonly spellcheck="false"></textarea>
         <div class="share-actions"><button class="share-btn" id="ocrCopyBtn">Copy text</button></div>
       </div>`);
-    const ta = $('ocrText');
-    if (ta) ta.value = txt.trim() || '(no readable text found)';
-    const btn = $('ocrCopyBtn');
-    if (btn) btn.onclick = async () => { await navigator.clipboard.writeText(txt.trim()).catch(() => {}); toast('Copied!', 'ok'); };
-  } catch (e) {
-    devLog('OCR failed: ' + e.message, 'err');
-    openModal('Read image text', `<p class="share-note">Couldn't read that image: ${esc(e.message)}</p>`);
-  }
+        const ta = $('ocrText');
+        if (ta)
+            ta.value = txt.trim() || '(no readable text found)';
+        const btn = $('ocrCopyBtn');
+        if (btn)
+            btn.onclick = async () => { await navigator.clipboard.writeText(txt.trim()).catch(() => { }); toast('Copied!', 'ok'); };
+    }
+    catch (e) {
+        devLog('OCR failed: ' + e.message, 'err');
+        openModal('Read image text', `<p class="share-note">Couldn't read that image: ${esc(e.message)}</p>`);
+    }
 }
-
 /* ════════════════════════════════════════
    SHARE CHAT VIA LINK
    Builds a static, read-only HTML snapshot, stores it in the user's
    Puter drive and hands back a long-lived signed URL.
    ════════════════════════════════════════ */
 async function shareChat(id) {
-  const chat = store().chats.find(c => c.id === id);
-  if (!chat) return;
-  if (!window.puter || typeof puter.fs?.write !== 'function') { toast('Sharing needs Puter — sign in again.'); return; }
-  toast('Creating share link…');
-  const mdToHtml = t => {
-    try { return renderMarkdown(t); }
-    catch { return esc(t).replace(/\n/g, '<br>'); }
-  };
-  const msgs = (chat.msgs || []).map(m => {
-    const who = m.role === 'user' ? 'You' : 'Musa AI';
-    let body = mdToHtml(m.text);
-    if (m.image && m.image.url && /^https?:/i.test(m.image.url)) {
-      body += `<img class="sh-img" src="${esc(m.image.url)}" alt="">`;
+    const chat = store().chats.find(c => c.id === id);
+    if (!chat)
+        return;
+    if (!window.puter || typeof puter.fs?.write !== 'function') {
+        toast('Sharing needs Puter — sign in again.');
+        return;
     }
-    return `<div class="sh-msg ${m.role}"><div class="sh-who">${who}</div><div class="sh-body">${body}</div></div>`;
-  }).join('');
-  const html = `<!doctype html><html lang="en"><head><meta charset="utf-8">
+    toast('Creating share link…');
+    const mdToHtml = t => {
+        try {
+            return renderMarkdown(t);
+        }
+        catch {
+            return esc(t).replace(/\n/g, '<br>');
+        }
+    };
+    const msgs = (chat.msgs || []).map(m => {
+        const who = m.role === 'user' ? 'You' : 'Musa AI';
+        let body = mdToHtml(m.text);
+        if (m.image && m.image.url && /^https?:/i.test(m.image.url)) {
+            body += `<img class="sh-img" src="${esc(m.image.url)}" alt="">`;
+        }
+        return `<div class="sh-msg ${m.role}"><div class="sh-who">${who}</div><div class="sh-body">${body}</div></div>`;
+    }).join('');
+    const html = `<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
 <title>${esc(chat.title)}</title>
@@ -74,25 +90,30 @@ footer{text-align:center;color:#6b727c;font-size:12px;padding:28px 20px;border-t
 <main>${msgs || '<p style="color:#8b929c">This conversation is empty.</p>'}</main>
 <footer>Musa AI</footer>
 </body></html>`;
-  try {
-    const blob = new Blob([html], { type: 'text/html' });
-    const key = 'share_' + String(id).slice(0, 12) + '_' + Date.now().toString(36);
-    const path = `musa-ai/shares/${key}.html`;
-    await puter.fs.write(path, blob, { createMissingParents: true });
-    let url = await puter.fs.getReadURL(path, '365d');
-    if (!url) url = path;
-    const dd = store();
-    const cc = dd.chats.find(x => x.id === id);
-    if (cc) { cc.shareUrl = url; cc.updatedAt = Date.now(); save(dd); }
-    openShareModal(chat.title, url);
-  } catch (e) {
-    devLog('Share failed: ' + e.message, 'err');
-    toast('Share failed: ' + e.message);
-  }
+    try {
+        const blob = new Blob([html], { type: 'text/html' });
+        const key = 'share_' + String(id).slice(0, 12) + '_' + Date.now().toString(36);
+        const path = `musa-ai/shares/${key}.html`;
+        await puter.fs.write(path, blob, { createMissingParents: true });
+        let url = await puter.fs.getReadURL(path, '365d');
+        if (!url)
+            url = path;
+        const dd = store();
+        const cc = dd.chats.find(x => x.id === id);
+        if (cc) {
+            cc.shareUrl = url;
+            cc.updatedAt = Date.now();
+            save(dd);
+        }
+        openShareModal(chat.title, url);
+    }
+    catch (e) {
+        devLog('Share failed: ' + e.message, 'err');
+        toast('Share failed: ' + e.message);
+    }
 }
-
 function openShareModal(title, url) {
-  openModal('Share chat', `
+    openModal('Share chat', `
     <div class="share-box">
       <p class="share-note">Anyone with this link can view a read-only copy of “${esc(title)}”. The link stays valid for 365 days.</p>
       <input type="text" id="shareUrlInput" readonly value="${esc(url)}">
@@ -101,44 +122,52 @@ function openShareModal(title, url) {
         <button class="share-btn ghost" id="shareOpenBtn">Open</button>
       </div>
     </div>`);
-  $('shareCopyBtn').onclick = async () => { await navigator.clipboard.writeText(url).catch(() => {}); toast('Link copied!', 'ok'); };
-  $('shareOpenBtn').onclick = () => window.open(url, '_blank', 'noopener');
+    $('shareCopyBtn').onclick = async () => { await navigator.clipboard.writeText(url).catch(() => { }); toast('Link copied!', 'ok'); };
+    $('shareOpenBtn').onclick = () => window.open(url, '_blank', 'noopener');
 }
-
-
 /* ════════════════════════════════════════
    GLOBAL SEARCH (all chats, message-level)
    ════════════════════════════════════════ */
 function highlightSnippet(text, q) {
-  const s = String(text || '').replace(/\s+/g, ' ').trim();
-  if (!s) return '(no text)';
-  let pos = q ? s.toLowerCase().indexOf(q) : -1;
-  if (pos < 0) pos = 0;
-  const start = Math.max(0, pos - 60);
-  const chunk = s.slice(start, start + 200);
-  let html = esc(chunk);
-  if (q) {
-    const re = new RegExp('(' + q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ')', 'ig');
-    html = html.replace(re, '<mark>$1</mark>');
-  }
-  return (start > 0 ? '…' : '') + html + (start + 200 < s.length ? '…' : '');
+    const s = String(text || '').replace(/\s+/g, ' ').trim();
+    if (!s)
+        return '(no text)';
+    let pos = q ? s.toLowerCase().indexOf(q) : -1;
+    if (pos < 0)
+        pos = 0;
+    const start = Math.max(0, pos - 60);
+    const chunk = s.slice(start, start + 200);
+    let html = esc(chunk);
+    if (q) {
+        const re = new RegExp('(' + q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ')', 'ig');
+        html = html.replace(re, '<mark>$1</mark>');
+    }
+    return (start > 0 ? '…' : '') + html + (start + 200 < s.length ? '…' : '');
 }
-
 function renderGlobalSearch(q) {
-  const box = $('gsResults');
-  if (!box) return;
-  if (!q) { box.innerHTML = '<div class="gs-empty">Search the text of every message in every conversation.</div>'; return; }
-  const results = [];
-  store().chats.forEach(c => {
-    (c.msgs || []).forEach((m, i) => {
-      if (m.text && m.text.toLowerCase().includes(q)) results.push({ c, m, i });
+    const box = $('gsResults');
+    if (!box)
+        return;
+    if (!q) {
+        box.innerHTML = '<div class="gs-empty">Search the text of every message in every conversation.</div>';
+        return;
+    }
+    const results = [];
+    store().chats.forEach(c => {
+        (c.msgs || []).forEach((m, i) => {
+            if (m.text && m.text.toLowerCase().includes(q))
+                results.push({ c, m, i });
+        });
     });
-  });
-  results.sort((a, b) => new Date(b.c.ts || 0) - new Date(a.c.ts || 0) || a.i - b.i);
-  const top = results.slice(0, 100);
-  if (!top.length) { box.innerHTML = '<div class="gs-empty">No matches found.</div>'; return; }
-  box.innerHTML = `<div class="gs-count">${results.length} match${results.length > 1 ? 'es' : ''}${results.length > top.length ? ' (showing first ' + top.length + ')' : ''}</div>` +
-    top.map(r => `
+    // @ts-ignore legacy classic-script port
+    results.sort((a, b) => new Date(b.c.ts || 0) - new Date(a.c.ts || 0) || a.i - b.i);
+    const top = results.slice(0, 100);
+    if (!top.length) {
+        box.innerHTML = '<div class="gs-empty">No matches found.</div>';
+        return;
+    }
+    box.innerHTML = `<div class="gs-count">${results.length} match${results.length > 1 ? 'es' : ''}${results.length > top.length ? ' (showing first ' + top.length + ')' : ''}</div>` +
+        top.map(r => `
       <div class="gs-item" data-cid="${esc(r.c.id)}" data-idx="${r.i}">
         <div class="gs-item-top">
           <span class="gs-role ${r.m.role}">${r.m.role === 'user' ? 'You' : 'Musa AI'}</span>
@@ -147,13 +176,12 @@ function renderGlobalSearch(q) {
         </div>
         <div class="gs-snippet">${highlightSnippet(r.m.text, q)}</div>
       </div>`).join('');
-  box.querySelectorAll('.gs-item').forEach(el => {
-    el.onclick = () => { closeModal(); openChatAtMessage(el.dataset.cid, +el.dataset.idx); };
-  });
+    box.querySelectorAll('.gs-item').forEach(el => {
+        el.onclick = () => { closeModal(); openChatAtMessage(el.dataset.cid, +el.dataset.idx); };
+    });
 }
-
 function openGlobalSearch(initial = '') {
-  openModal('Search all chats', `
+    openModal('Search all chats', `
     <div class="gs-wrap">
       <div class="gs-input-row">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
@@ -161,62 +189,79 @@ function openGlobalSearch(initial = '') {
       </div>
       <div class="gs-results" id="gsResults"></div>
     </div>`);
-  const inp = $('gsInput');
-  if (!inp) return;
-  setTimeout(() => inp.focus(), 30);
-  let t = null;
-  inp.oninput = () => { clearTimeout(t); t = setTimeout(() => renderGlobalSearch(inp.value.trim().toLowerCase()), 110); };
-  inp.onkeydown = e => {
-    if (e.key === 'Enter') { e.preventDefault(); const first = $('gsResults') && $('gsResults').querySelector('.gs-item'); if (first) first.click(); }
-  };
-  renderGlobalSearch(initial.trim().toLowerCase());
+    const inp = $('gsInput');
+    if (!inp)
+        return;
+    setTimeout(() => inp.focus(), 30);
+    let t = null;
+    inp.oninput = () => { clearTimeout(t); t = setTimeout(() => renderGlobalSearch(inp.value.trim().toLowerCase()), 110); };
+    inp.onkeydown = e => {
+        if (e.key === 'Enter') {
+            e.preventDefault();
+            const first = $('gsResults') && $('gsResults').querySelector('.gs-item');
+            if (first)
+                first.click();
+        }
+    };
+    renderGlobalSearch(initial.trim().toLowerCase());
 }
-
 /* Open a specific chat and flash the matching message. */
 function openChatAtMessage(cid, idx) {
-  if (busy) { toast('Please wait.'); return; }
-  const c = store().chats.find(x => x.id === cid);
-  if (!c) { toast('Chat no longer exists.'); return; }
-  /* Jumping into a saved conversation ends temporary mode first. */
-  if (tempChat) setTempChat(false);
-  chatId = c.id; chatMsgs = [...c.msgs];
-  const chatMode = ['norm','dev','root'].includes(c.mode) ? c.mode : 'norm';
-  applyMode(chatMode, { resetChat: false, persist: false, remember: false, lock: true });
-  beginChatSwitch();
-  $('chat').innerHTML = '';
-  c.msgs.forEach((m, i) => renderMsg(m.text, m.role, false, m.img, m.tone, i, false, m.ts || null, m.model || null, m.image || null));
-  showChat(false);
-  if ($('sbSearchInput')) $('sbSearchInput').value = '';
-  renderHistory();
-  loadBranchesFromStore();
-  closeSb();
-  requestAnimationFrame(() => {
-    const rows = $('chat').querySelectorAll('.msg');
-    const row = rows[idx];
-    if (row) {
-      row.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      row.classList.add('pin-flash');
-      setTimeout(() => row.classList.remove('pin-flash'), 1800);
-    } else {
-      $('chat').scrollTop = $('chat').scrollHeight;
+    if (busy) {
+        toast('Please wait.');
+        return;
     }
-    $('chat').classList.remove('switching');
-  });
+    const c = store().chats.find(x => x.id === cid);
+    if (!c) {
+        toast('Chat no longer exists.');
+        return;
+    }
+    /* Jumping into a saved conversation ends temporary mode first. */
+    if (tempChat)
+        setTempChat(false);
+    chatId = c.id;
+    chatMsgs = [...c.msgs];
+    const chatMode = ['norm', 'dev', 'root'].includes(c.mode) ? c.mode : 'norm';
+    applyMode(chatMode, { resetChat: false, persist: false, remember: false, lock: true });
+    beginChatSwitch();
+    $('chat').innerHTML = '';
+    c.msgs.forEach((m, i) => renderMsg(m.text, m.role, false, m.img, m.tone, i, false, m.ts || null, m.model || null, m.image || null));
+    showChat(false);
+    if ($('sbSearchInput'))
+        $('sbSearchInput').value = '';
+    renderHistory();
+    loadBranchesFromStore();
+    closeSb();
+    requestAnimationFrame(() => {
+        const rows = $('chat').querySelectorAll('.msg');
+        const row = rows[idx];
+        if (row) {
+            row.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            row.classList.add('pin-flash');
+            setTimeout(() => row.classList.remove('pin-flash'), 1800);
+        }
+        else {
+            $('chat').scrollTop = $('chat').scrollHeight;
+        }
+        $('chat').classList.remove('switching');
+    });
 }
-
 /* Bucket a chat by age for the sidebar's date sections. */
 function chatGroup(c) {
-  if (c.pinned) return 'Pinned';
-  const t = new Date(c.ts).getTime();
-  const now = new Date();
-  const startToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
-  const DAY = 86400000;
-  if (t >= startToday) return 'Today';
-  if (t >= startToday - DAY) return 'Yesterday';
-  if (t >= startToday - 7 * DAY) return 'Previous 7 days';
-  return 'Older';
+    if (c.pinned)
+        return 'Pinned';
+    const t = new Date(c.ts).getTime();
+    const now = new Date();
+    const startToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+    const DAY = 86400000;
+    if (t >= startToday)
+        return 'Today';
+    if (t >= startToday - DAY)
+        return 'Yesterday';
+    if (t >= startToday - 7 * DAY)
+        return 'Previous 7 days';
+    return 'Older';
 }
-
 /* ── Temporary: a live-only section ──────────────────────────────────────────
    Temporary conversations are never persisted, so the sidebar can't read them
    back from anywhere. Instead the running session gets its own group built
@@ -224,18 +269,17 @@ function chatGroup(c) {
    could outlive a reload. Turn the app off and both the chat and this row are
    gone, which is exactly the promise. */
 function tempSessionTitle() {
-  const first = (chatMsgs || []).find(m => m && m.role === 'user' && m.text);
-  return first ? titleText(first.text) : 'Temporary chat';
+    const first = (chatMsgs || []).find(m => m && m.role === 'user' && m.text);
+    return first ? titleText(first.text) : 'Temporary chat';
 }
-
 function tempHistoryRow(title) {
-  const msgs = chatMsgs || [];
-  const count = msgs.length;
-  const started = (msgs[0] && msgs[0].ts) || null;
-  const el = document.createElement('div');
-  el.className = 'sb-item temp active';
-  el.title = 'Temporary chat — nothing here is saved or synced';
-  el.innerHTML = `
+    const msgs = chatMsgs || [];
+    const count = msgs.length;
+    const started = (msgs[0] && msgs[0].ts) || null;
+    const el = document.createElement('div');
+    el.className = 'sb-item temp active';
+    el.title = 'Temporary chat — nothing here is saved or synced';
+    el.innerHTML = `
     <span class="sb-item-icon">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 22h14"/><path d="M5 2h14"/><path d="M17 22v-4.1a2 2 0 0 0-.6-1.4L12 12l-4.4 4.4a2 2 0 0 0-.6 1.4V22"/><path d="M7 2v4.1a2 2 0 0 0 .6 1.4L12 12l4.4-4.4A2 2 0 0 0 17 6.1V2"/></svg>
     </span>
@@ -251,15 +295,14 @@ function tempHistoryRow(title) {
         </span>
       </div>
     </div>`;
-  /* It is always the session you are already in — the row just takes you back. */
-  el.onclick = () => { showChat(false); closeSb(); };
-  return el;
+    /* It is always the session you are already in — the row just takes you back. */
+    el.onclick = () => { showChat(false); closeSb(); };
+    return el;
 }
-
 function tempGroupHeader() {
-  const h = document.createElement('div');
-  h.className = 'sb-group sb-group-temp';
-  h.innerHTML = `
+    const h = document.createElement('div');
+    h.className = 'sb-group sb-group-temp';
+    h.innerHTML = `
     <div class="sb-temp-header">
       <span class="sb-temp-label">
         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 22h14"/><path d="M5 2h14"/><path d="M17 22v-4.1a2 2 0 0 0-.6-1.4L12 12l-4.4 4.4a2 2 0 0 0-.6 1.4V22"/><path d="M7 2v4.1a2 2 0 0 0 .6 1.4L12 12l4.4-4.4A2 2 0 0 0 17 6.1V2"/></svg>
@@ -273,85 +316,86 @@ function tempGroupHeader() {
     </div>
     <div class="sb-temp-hint">This conversation lives in memory only</div>
   `;
-  return h;
+    return h;
 }
-
 /* Re-render the sidebar without losing whatever is in the search box. */
 function refreshHistory() {
-  const box = $('sbSearchInput');
-  renderHistory(box ? box.value.trim().toLowerCase() : '');
+    const box = $('sbSearchInput');
+    renderHistory(box ? box.value.trim().toLowerCase() : '');
 }
-
-function renderHistory(filter='') {
-  const list = $('histList');
-  if (!list) return;
-  renderFolderBar();
-  /* The Temporary group sits above everything else while a session is running,
-     and survives search — it is a special area, not a saved conversation. */
-  const tempEl = tempChat ? tempHistoryRow(tempSessionTitle()) : null;
-  if (!user) {
+function renderHistory(filter = '') {
+    const list = $('histList');
+    if (!list)
+        return;
+    renderFolderBar();
+    /* The Temporary group sits above everything else while a session is running,
+       and survives search — it is a special area, not a saved conversation. */
+    const tempEl = tempChat ? tempHistoryRow(tempSessionTitle()) : null;
+    if (!user) {
+        list.innerHTML = '';
+        if (tempEl) {
+            list.appendChild(tempGroupHeader());
+            list.appendChild(tempEl);
+        }
+        return;
+    }
+    const d = store();
+    if (!d.chats.length && !tempEl) {
+        list.innerHTML = '<div class="sb-empty">No conversations yet.<br>Start a new chat above.</div>';
+        return;
+    }
+    let sorted = [...d.chats].sort((a, b) => {
+        if (a.pinned && !b.pinned)
+            return -1;
+        if (!a.pinned && b.pinned)
+            return 1;
+        // @ts-ignore legacy classic-script port
+        return new Date(b.ts) - new Date(a.ts);
+    });
+    if (activeFolder !== null)
+        sorted = sorted.filter(c => (c.folder || null) === activeFolder);
+    if (filter)
+        sorted = sorted.filter(c => c.title.toLowerCase().includes(filter) ||
+            (c.msgs && c.msgs.some(m => m.text && m.text.toLowerCase().includes(filter))));
+    if (!sorted.length && !tempEl) {
+        list.innerHTML = filter
+            ? '<div class="sb-empty">No results found.</div>'
+            : '<div class="sb-empty">Nothing in this folder yet.</div>';
+        return;
+    }
     list.innerHTML = '';
     if (tempEl) {
-      list.appendChild(tempGroupHeader());
-      list.appendChild(tempEl);
+        list.appendChild(tempGroupHeader());
+        list.appendChild(tempEl);
     }
-    return;
-  }
-  const d = store();
-  if (!d.chats.length && !tempEl) {
-    list.innerHTML = '<div class="sb-empty">No conversations yet.<br>Start a new chat above.</div>';
-    return;
-  }
-  let sorted = [...d.chats].sort((a, b) => {
-    if (a.pinned && !b.pinned) return -1;
-    if (!a.pinned && b.pinned) return 1;
-    return new Date(b.ts) - new Date(a.ts);
-  });
-  if (activeFolder !== null) sorted = sorted.filter(c => (c.folder || null) === activeFolder);
-  if (filter) sorted = sorted.filter(c =>
-    c.title.toLowerCase().includes(filter) ||
-    (c.msgs && c.msgs.some(m => m.text && m.text.toLowerCase().includes(filter)))
-  );
-  if (!sorted.length && !tempEl) {
-    list.innerHTML = filter
-      ? '<div class="sb-empty">No results found.</div>'
-      : '<div class="sb-empty">Nothing in this folder yet.</div>';
-    return;
-  }
-  list.innerHTML = '';
-  if (tempEl) {
-    list.appendChild(tempGroupHeader());
-    list.appendChild(tempEl);
-  }
-  let lastGroup = '';
-  sorted.forEach((c, i) => {
-    const group = chatGroup(c);
-    if (group !== lastGroup) {
-      const h = document.createElement('div');
-      h.className = 'sb-group';
-      h.textContent = group;
-      list.appendChild(h);
-      lastGroup = group;
-    }
-    const el = document.createElement('div');
-    el.className = 'sb-item' + (c.id === chatId ? ' active' : '') + (c.pinned ? ' pinned' : '');
-    el.dataset.id = c.id;
-    el.title = c.title;
-    el.style.animationDelay = (i * 20) + 'ms';
-    const msgCount = c.msgs ? c.msgs.length : 0;
-    /* A chat's mode is stamped at creation; untagged/legacy chats count as norm.
-       Only non-default modes get a tag — "Everyday" is the norm and the noise
-       isn't worth it on every row. */
-    const chatMode = ['norm','dev','root'].includes(c.mode) ? c.mode : 'norm';
-    const modeTag = chatMode === 'norm'
-      ? ''
-      : `<span class="sb-mode-tag ${chatMode}">${esc(chatMode === 'dev' ? 'Developer' : 'Research')}</span>`;
-    el.innerHTML = `
+    let lastGroup = '';
+    sorted.forEach((c, i) => {
+        const group = chatGroup(c);
+        if (group !== lastGroup) {
+            const h = document.createElement('div');
+            h.className = 'sb-group';
+            h.textContent = group;
+            list.appendChild(h);
+            lastGroup = group;
+        }
+        const el = document.createElement('div');
+        el.className = 'sb-item' + (c.id === chatId ? ' active' : '') + (c.pinned ? ' pinned' : '');
+        el.dataset.id = c.id;
+        el.title = c.title;
+        el.style.animationDelay = (i * 20) + 'ms';
+        const msgCount = c.msgs ? c.msgs.length : 0;
+        /* A chat's mode is stamped at creation; untagged/legacy chats count as norm.
+           Only non-default modes get a tag — "Everyday" is the norm and the noise
+           isn't worth it on every row. */
+        const chatMode = ['norm', 'dev', 'root'].includes(c.mode) ? c.mode : 'norm';
+        const modeTag = chatMode === 'norm'
+            ? ''
+            : `<span class="sb-mode-tag ${chatMode}">${esc(chatMode === 'dev' ? 'Developer' : 'Research')}</span>`;
+        el.innerHTML = `
       <span class="sb-item-icon">
         ${c.pinned
-          ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>'
-          : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>'
-        }
+            ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>'
+            : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>'}
       </span>
       <div class="sb-titles">
         <div class="sb-title">${esc(titleText(c.title))}</div>
@@ -360,259 +404,346 @@ function renderHistory(filter='') {
       <button class="sb-dots" title="Options">
         <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg>
       </button>`;
-    el.querySelector('.sb-dots').onclick = e => openCtx(e, c.id);
-    el.onclick = e => {
-      if (e.target.closest('.sb-dots')) return;
-      if (busy) { toast('Please wait.'); return; }
-      /* Opening a saved conversation ends temporary mode first. */
-      if (tempChat) setTempChat(false);
-      chatId = c.id; chatMsgs = [...c.msgs];
-      /* Restore THIS chat's own mode instead of inheriting the active one.
-         Untagged chats default to norm, so entering one drops you back to norm.
-         Locked so the background cloud sync can't snap it back to the
-         remembered default (fixes Dev chat flipping back to Norm). */
-      applyMode(chatMode, { resetChat: false, persist: false, remember: false, lock: true });
-      beginChatSwitch();
-      $('chat').innerHTML = '';
-      c.msgs.forEach((m, i) => renderMsg(m.text, m.role, false, m.img, m.tone, i, false, m.ts || null, m.model || null, m.image || null));
-      requestAnimationFrame(() => requestAnimationFrame(() => {
-        $('chat').scrollTop = $('chat').scrollHeight;
-        $('chat').classList.remove('switching');
-      }));
-      showChat(false);
-      document.querySelectorAll('.sb-item').forEach(x => x.classList.remove('active'));
-      el.classList.add('active');
-      /* Load branches for this chat */
-      loadBranchesFromStore();
-      closeSb();
-    };
-    list.appendChild(el);
-  });
+        el.querySelector('.sb-dots').onclick = e => openCtx(e, c.id);
+        el.onclick = e => {
+            if (e.target.closest('.sb-dots'))
+                return;
+            if (busy) {
+                toast('Please wait.');
+                return;
+            }
+            /* Opening a saved conversation ends temporary mode first. */
+            if (tempChat)
+                setTempChat(false);
+            chatId = c.id;
+            chatMsgs = [...c.msgs];
+            /* Restore THIS chat's own mode instead of inheriting the active one.
+               Untagged chats default to norm, so entering one drops you back to norm.
+               Locked so the background cloud sync can't snap it back to the
+               remembered default (fixes Dev chat flipping back to Norm). */
+            applyMode(chatMode, { resetChat: false, persist: false, remember: false, lock: true });
+            beginChatSwitch();
+            $('chat').innerHTML = '';
+            c.msgs.forEach((m, i) => renderMsg(m.text, m.role, false, m.img, m.tone, i, false, m.ts || null, m.model || null, m.image || null));
+            requestAnimationFrame(() => requestAnimationFrame(() => {
+                $('chat').scrollTop = $('chat').scrollHeight;
+                $('chat').classList.remove('switching');
+            }));
+            showChat(false);
+            document.querySelectorAll('.sb-item').forEach(x => x.classList.remove('active'));
+            el.classList.add('active');
+            /* Load branches for this chat */
+            loadBranchesFromStore();
+            closeSb();
+        };
+        list.appendChild(el);
+    });
 }
-
 /* Re-render the CURRENTLY OPEN chat from the store if it changed remotely.
    This is what makes the same chat, open on two devices, show each other's
    new messages live. Only re-renders when the message count (or last msg
    content) actually differs, so it's cheap and never clobbers your own typing
    or a message that's mid-stream on this device. */
 function renderActiveChat() {
-  if (tempChat || !chatId || busy) return;
-  const c = store().chats.find(x => x.id === chatId);
-  if (!c) {
-    // Active chat was deleted remotely (or locally) — redirect to fresh chat
-    _modeLocked = false;
-    chatId = null; chatMsgs = []; $('chat').innerHTML = '';
-    showWelcome(); return;
-  }
-  if (activeBranch !== null) {
-    // In branch view: reload branch data from store and rebuild
-    const br = (c.branches || []).find(b => b.id === activeBranch);
-    if (br) {
-      const saved = JSON.stringify(br.msgs);
-      const current = JSON.stringify(chatMsgs);
-      if (saved !== current) {
-        chatMsgs = [...br.msgs];
-        rebuildChatForBranch(br);
-      }
+    if (tempChat || !chatId || busy)
+        return;
+    const c = store().chats.find(x => x.id === chatId);
+    if (!c) {
+        // Active chat was deleted remotely (or locally) — redirect to fresh chat
+        _modeLocked = false;
+        chatId = null;
+        chatMsgs = [];
+        $('chat').innerHTML = '';
+        showWelcome();
+        return;
     }
-    return;
-  }
-  // Main thread
-  const msgs = c.msgs || [];
-  const sameCount = msgs.length === chatMsgs.length;
-  const lastSame = sameCount && msgs.length > 0 &&
-    JSON.stringify(msgs[msgs.length - 1]) === JSON.stringify(chatMsgs[chatMsgs.length - 1]);
-  const stillGenerating = busy && chatMsgs.length > 0 && chatMsgs[chatMsgs.length - 1].role === 'user';
-  if (sameCount && lastSame && !stillGenerating) return; // nothing new for this open chat
-  /* Our in-memory thread can run ahead of the saved store — e.g. a freshly
-     generated image that is painted instantly but only persisted to the cloud
-     a moment later. If the store is just a prefix of what's on screen, keep the
-     richer local copy instead of wiping the message that's still in flight. */
-  if (msgs.length < chatMsgs.length && msgs.every((m, i) => JSON.stringify(m) === JSON.stringify(chatMsgs[i]))) return;
-  chatMsgs = [...msgs];
-  $('chat').innerHTML = '';
-  msgs.forEach((m, i) => renderMsg(m.text, m.role, false, m.img, m.tone, i, false, m.ts || null, m.model || null, m.image || null));
-  requestAnimationFrame(() => { $('chat').scrollTop = $('chat').scrollHeight; });
-  if (typeof loadBranchesFromStore === 'function') loadBranchesFromStore();
+    if (activeBranch !== null) {
+        // In branch view: reload branch data from store and rebuild
+        const br = (c.branches || []).find(b => b.id === activeBranch);
+        if (br) {
+            const saved = JSON.stringify(br.msgs);
+            const current = JSON.stringify(chatMsgs);
+            if (saved !== current) {
+                chatMsgs = [...br.msgs];
+                rebuildChatForBranch(br);
+            }
+        }
+        return;
+    }
+    // Main thread
+    const msgs = c.msgs || [];
+    const sameCount = msgs.length === chatMsgs.length;
+    const lastSame = sameCount && msgs.length > 0 &&
+        JSON.stringify(msgs[msgs.length - 1]) === JSON.stringify(chatMsgs[chatMsgs.length - 1]);
+    const stillGenerating = busy && chatMsgs.length > 0 && chatMsgs[chatMsgs.length - 1].role === 'user';
+    if (sameCount && lastSame && !stillGenerating)
+        return; // nothing new for this open chat
+    /* Our in-memory thread can run ahead of the saved store — e.g. a freshly
+       generated image that is painted instantly but only persisted to the cloud
+       a moment later. If the store is just a prefix of what's on screen, keep the
+       richer local copy instead of wiping the message that's still in flight. */
+    if (msgs.length < chatMsgs.length && msgs.every((m, i) => JSON.stringify(m) === JSON.stringify(chatMsgs[i])))
+        return;
+    chatMsgs = [...msgs];
+    $('chat').innerHTML = '';
+    msgs.forEach((m, i) => renderMsg(m.text, m.role, false, m.img, m.tone, i, false, m.ts || null, m.model || null, m.image || null));
+    requestAnimationFrame(() => { $('chat').scrollTop = $('chat').scrollHeight; });
+    if (typeof loadBranchesFromStore === 'function')
+        loadBranchesFromStore();
 }
-
 /* ════════════════════════════════════════
    CONTEXT MENU
    ════════════════════════════════════════ */
 const ctx = $('ctxMenu');
 function openCtx(e, id) {
-  e.stopPropagation(); ctxTarget = id;
-  const r = e.currentTarget.getBoundingClientRect();
-  const mw = 178, mh = 225;
-  let left = r.right + 6, top = r.top;
-  if (left + mw > window.innerWidth - 8) left = r.left - mw - 6;
-  if (top + mh > window.innerHeight - 8) top = window.innerHeight - mh - 8;
-  ctx.style.left = left + 'px'; ctx.style.top = Math.max(8, top) + 'px';
-  ctx.classList.add('on');
+    e.stopPropagation();
+    ctxTarget = id;
+    const r = e.currentTarget.getBoundingClientRect();
+    const mw = 178, mh = 225;
+    let left = r.right + 6, top = r.top;
+    if (left + mw > window.innerWidth - 8)
+        left = r.left - mw - 6;
+    if (top + mh > window.innerHeight - 8)
+        top = window.innerHeight - mh - 8;
+    ctx.style.left = left + 'px';
+    ctx.style.top = Math.max(8, top) + 'px';
+    ctx.classList.add('on');
 }
 function closeCtx() { ctx.classList.remove('on'); ctxTarget = null; }
-document.addEventListener('click', e => { if (!ctx.contains(e.target)) closeCtx(); });
-document.addEventListener('keydown', e => { if (e.key === 'Escape') closeCtx(); });
-
+document.addEventListener('click', e => { if (!ctx.contains(e.target))
+    closeCtx(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape')
+    closeCtx(); });
 $('ctxPin').onclick = () => {
-  if (!ctxTarget) { closeCtx(); return; }
-  const d = store();
-  const idx = d.chats.findIndex(c => c.id === ctxTarget);
-  if (idx !== -1) { d.chats[idx].pinned = !d.chats[idx].pinned; save(d); }
-  closeCtx(); renderHistory();
-};
-
-$('ctxRename').onclick = () => {
-  const id = ctxTarget;   /* save BEFORE closeCtx nullifies ctxTarget */
-  closeCtx(); if (!id) return;
-  const item = document.querySelector(`.sb-item[data-id="${id}"]`); if (!item) return;
-  const titleEl = item.querySelector('.sb-title'), old = titleEl.textContent;
-  const inp = document.createElement('input'); inp.className = 'sb-rename-input'; inp.value = old;
-  titleEl.replaceWith(inp); inp.focus(); inp.select();
-  function commit() {
-    const nv = inp.value.trim() || old;
-    const d = store(), idx = d.chats.findIndex(c => c.id === id);
-    if (idx !== -1) { d.chats[idx].title = nv; d.chats[idx].updatedAt = Date.now(); save(d); }
+    if (!ctxTarget) {
+        closeCtx();
+        return;
+    }
+    const d = store();
+    const idx = d.chats.findIndex(c => c.id === ctxTarget);
+    if (idx !== -1) {
+        d.chats[idx].pinned = !d.chats[idx].pinned;
+        save(d);
+    }
+    closeCtx();
     renderHistory();
-  }
-  inp.onblur = commit;
-  inp.onkeydown = e => {
-    if (e.key === 'Enter') { e.preventDefault(); inp.blur(); }
-    if (e.key === 'Escape') { inp.value = old; inp.blur(); }
-  };
 };
-
+$('ctxRename').onclick = () => {
+    const id = ctxTarget; /* save BEFORE closeCtx nullifies ctxTarget */
+    closeCtx();
+    if (!id)
+        return;
+    const item = document.querySelector(`.sb-item[data-id="${id}"]`);
+    if (!item)
+        return;
+    const titleEl = item.querySelector('.sb-title'), old = titleEl.textContent;
+    const inp = document.createElement('input');
+    inp.className = 'sb-rename-input';
+    inp.value = old;
+    titleEl.replaceWith(inp);
+    inp.focus();
+    inp.select();
+    function commit() {
+        const nv = inp.value.trim() || old;
+        const d = store(), idx = d.chats.findIndex(c => c.id === id);
+        if (idx !== -1) {
+            d.chats[idx].title = nv;
+            d.chats[idx].updatedAt = Date.now();
+            save(d);
+        }
+        renderHistory();
+    }
+    inp.onblur = commit;
+    inp.onkeydown = e => {
+        if (e.key === 'Enter') {
+            e.preventDefault();
+            inp.blur();
+        }
+        if (e.key === 'Escape') {
+            inp.value = old;
+            inp.blur();
+        }
+    };
+};
 $('ctxDuplicate').onclick = () => {
-  const id = ctxTarget; closeCtx(); if (!id) return;
-  const d = store();
-  const src = d.chats.find(c => c.id === id);
-  if (!src) { toast('Chat no longer exists.', 'err'); return; }
-  const copy = JSON.parse(JSON.stringify(src));
-  copy.id = String(Date.now()) + Math.random().toString(36).slice(2, 5);
-  copy.title = (src.title || 'Chat') + ' (copy)';
-  copy.pinned = false;
-  copy.ts = new Date().toISOString();
-  copy.updatedAt = Date.now();
-  d.chats.unshift(copy);
-  save(d);
-  renderHistory();
-  toast('Chat duplicated', 'ok');
+    const id = ctxTarget;
+    closeCtx();
+    if (!id)
+        return;
+    const d = store();
+    const src = d.chats.find(c => c.id === id);
+    if (!src) {
+        toast('Chat no longer exists.', 'err');
+        return;
+    }
+    const copy = JSON.parse(JSON.stringify(src));
+    copy.id = String(Date.now()) + Math.random().toString(36).slice(2, 5);
+    copy.title = (src.title || 'Chat') + ' (copy)';
+    copy.pinned = false;
+    copy.ts = new Date().toISOString();
+    copy.updatedAt = Date.now();
+    d.chats.unshift(copy);
+    save(d);
+    renderHistory();
+    toast('Chat duplicated', 'ok');
 };
-
 $('ctxMove').onclick = () => {
-  const id = ctxTarget; closeCtx(); if (!id) return;
-  openFolderPicker(id);
+    const id = ctxTarget;
+    closeCtx();
+    if (!id)
+        return;
+    openFolderPicker(id);
 };
-
 $('ctxShare').onclick = () => {
-  const id = ctxTarget; closeCtx(); if (!id) return;
-  shareChat(id);
+    const id = ctxTarget;
+    closeCtx();
+    if (!id)
+        return;
+    shareChat(id);
 };
-
 $('ctxExport').onclick = () => {
-  const id = ctxTarget; closeCtx(); if (!id) return;
-  const d = store(), chat = d.chats.find(c => c.id === id); if (!chat) return;
-  let md = `# ${chat.title}\n\n`;
-  chat.msgs.forEach(m => { md += `**${m.role === 'user' ? 'You' : 'Musa AI'}:** ${m.text}\n\n`; });
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([md], {type:'text/markdown'}));
-  a.download = chat.title.replace(/\s+/g,'_') + '.md'; a.click(); URL.revokeObjectURL(a.href);
-  toast('Chat exported!', 'ok');
+    const id = ctxTarget;
+    closeCtx();
+    if (!id)
+        return;
+    const d = store(), chat = d.chats.find(c => c.id === id);
+    if (!chat)
+        return;
+    let md = `# ${chat.title}\n\n`;
+    chat.msgs.forEach(m => { md += `**${m.role === 'user' ? 'You' : 'Musa AI'}:** ${m.text}\n\n`; });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([md], { type: 'text/markdown' }));
+    a.download = chat.title.replace(/\s+/g, '_') + '.md';
+    a.click();
+    URL.revokeObjectURL(a.href);
+    toast('Chat exported!', 'ok');
 };
-
 $('ctxDelete').onclick = () => {
-  const id = ctxTarget; closeCtx(); if (!id) return;
-  const item = document.querySelector(`.sb-item[data-id="${id}"]`);
-  if (item) { item.classList.add('out'); setTimeout(() => doDelete(id), 320); } else doDelete(id);
+    const id = ctxTarget;
+    closeCtx();
+    if (!id)
+        return;
+    const item = document.querySelector(`.sb-item[data-id="${id}"]`);
+    if (item) {
+        item.classList.add('out');
+        setTimeout(() => doDelete(id), 320);
+    }
+    else
+        doDelete(id);
 };
 function doDelete(id) {
-  tombstoneChat(id); // marks deleted everywhere + pushes to cloud
-  if (chatId === id) { _modeLocked = false; chatId = null; chatMsgs = []; $('chat').innerHTML = ''; showWelcome(); }
-  renderHistory(); devLog('Deleted chat ' + id);
+    tombstoneChat(id); // marks deleted everywhere + pushes to cloud
+    if (chatId === id) {
+        _modeLocked = false;
+        chatId = null;
+        chatMsgs = [];
+        $('chat').innerHTML = '';
+        showWelcome();
+    }
+    renderHistory();
+    devLog('Deleted chat ' + id);
 }
-
 /* ════════════════════════════════════════
    PROFILE MENU — the sidebar row opens the profile/settings modal
    ════════════════════════════════════════ */
 $('profileRow').onclick = e => { e.stopPropagation(); openProfile(); };
-
 /* ════════════════════════════════════════
    TOOLS DROPDOWN
    ════════════════════════════════════════ */
 function closeToolsMenu() {
-  const menu = $('toolsSection'), btn = $('sbToolsBtn');
-  if (!menu || !btn) return;
-  menu.classList.remove('on');
-  btn.classList.remove('open');
-  btn.setAttribute('aria-expanded', 'false');
+    const menu = $('toolsSection'), btn = $('sbToolsBtn');
+    if (!menu || !btn)
+        return;
+    menu.classList.remove('on');
+    btn.classList.remove('open');
+    btn.setAttribute('aria-expanded', 'false');
 }
 $('sbToolsBtn').onclick = e => {
-  e.stopPropagation();
-  const menu = $('toolsSection'), btn = $('sbToolsBtn');
-  const on = menu.classList.toggle('on');
-  btn.classList.toggle('open', on);
-  btn.setAttribute('aria-expanded', on ? 'true' : 'false');
+    e.stopPropagation();
+    const menu = $('toolsSection'), btn = $('sbToolsBtn');
+    const on = menu.classList.toggle('on');
+    btn.classList.toggle('open', on);
+    btn.setAttribute('aria-expanded', on ? 'true' : 'false');
 };
-$('toolsSection').addEventListener('click', e => { if (e.target.closest('.pm-item')) closeToolsMenu(); });
+$('toolsSection').addEventListener('click', e => { if (e.target.closest('.pm-item'))
+    closeToolsMenu(); });
 document.addEventListener('click', e => {
-  const menu = $('toolsSection'), btn = $('sbToolsBtn');
-  if (!menu || !btn || !menu.classList.contains('on')) return;
-  if (!btn.contains(e.target) && !menu.contains(e.target)) closeToolsMenu();
+    const menu = $('toolsSection'), btn = $('sbToolsBtn');
+    if (!menu || !btn || !menu.classList.contains('on'))
+        return;
+    if (!btn.contains(e.target) && !menu.contains(e.target))
+        closeToolsMenu();
 });
-
 $('profSignOut').onclick = () => { closeProfile(); signOutUser(); };
 async function signOutUser() {
-  stopLiveSync(); // halt the live-sync loop on sign-out
-  try { await puter.auth.signOut(); } catch {}
-  localStorage.removeItem('musa_user_id');
-  _modeLocked = false;
-  user = null;
-  if ($('chat')) $('chat').innerHTML = '';
-  showWelcome();
-  const as = $('authScreen'); if (as) as.classList.remove('gone');
-  closeSb();
-  const hl = $('histList'); if (hl) hl.innerHTML = '<div class="sb-empty">No conversations yet.<br>Start a new chat above.</div>';
+    stopLiveSync(); // halt the live-sync loop on sign-out
+    try {
+        await puter.auth.signOut();
+    }
+    catch { }
+    localStorage.removeItem('musa_user_id');
+    _modeLocked = false;
+    user = null;
+    if ($('chat'))
+        $('chat').innerHTML = '';
+    showWelcome();
+    const as = $('authScreen');
+    if (as)
+        as.classList.remove('gone');
+    closeSb();
+    const hl = $('histList');
+    if (hl)
+        hl.innerHTML = '<div class="sb-empty">No conversations yet.<br>Start a new chat above.</div>';
 }
-
 $('profExportAll').onclick = () => {
-  const d = store(); if (!d.chats.length) { toast('No chats to export'); return; }
-  let md = '# Musa AI — All Conversations\n\n';
-  d.chats.forEach(c => {
-    md += `## ${c.title}\n\n`;
-    c.msgs.forEach(m => { md += `**${m.role === 'user' ? 'You' : 'Musa AI'}:** ${m.text}\n\n`; });
-    md += '---\n\n';
-  });
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([md], {type:'text/markdown'}));
-  a.download = 'musa_all_chats.md'; a.click(); URL.revokeObjectURL(a.href);
-  toast('All chats exported!', 'ok');
+    const d = store();
+    if (!d.chats.length) {
+        toast('No chats to export');
+        return;
+    }
+    let md = '# Musa AI — All Conversations\n\n';
+    d.chats.forEach(c => {
+        md += `## ${c.title}\n\n`;
+        c.msgs.forEach(m => { md += `**${m.role === 'user' ? 'You' : 'Musa AI'}:** ${m.text}\n\n`; });
+        md += '---\n\n';
+    });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([md], { type: 'text/markdown' }));
+    a.download = 'musa_all_chats.md';
+    a.click();
+    URL.revokeObjectURL(a.href);
+    toast('All chats exported!', 'ok');
 };
-
 $('profExportJson').onclick = () => {
-  if (downloadBackup()) toast('Full backup downloaded', 'ok');
-  refreshStorageUsage();
-};
-
-$('profImportJson').onclick = () => $('importFile').click();
-$('importFile').onchange = async e => {
-  const input = e.target;
-  const file = input.files && input.files[0];
-  input.value = '';
-  if (!file) return;
-  if (file.size > 50 * 1024 * 1024) { toast('Backup is too large (limit 50 MB)', 'err'); return; }
-  try {
-    const data = parseBackup(await file.text());
-    const ok = confirm('Merge ' + data.chats.length + ' chat' + (data.chats.length === 1 ? '' : 's')
-      + ' from this backup? Existing chats are kept; the newest copy of each chat wins.');
-    if (!ok) return;
-    const res = applyBackup(data);
-    renderHistory();
-    loadBranchesFromStore();
-    renderActiveChat();
+    if (downloadBackup())
+        toast('Full backup downloaded', 'ok');
     refreshStorageUsage();
-    toast('Restored ' + res.chats + ' chat' + (res.chats === 1 ? '' : 's'), 'ok');
-  } catch (err) {
-    toast(err && err.message ? err.message : 'Import failed', 'err');
-  }
 };
-
+$('profImportJson').onclick = () => $('importFile').click();
+$('importFile').onchange = async (e) => {
+    const input = e.target;
+    const file = input.files && input.files[0];
+    input.value = '';
+    if (!file)
+        return;
+    if (file.size > 50 * 1024 * 1024) {
+        toast('Backup is too large (limit 50 MB)', 'err');
+        return;
+    }
+    try {
+        const data = parseBackup(await file.text());
+        const ok = confirm('Merge ' + data.chats.length + ' chat' + (data.chats.length === 1 ? '' : 's')
+            + ' from this backup? Existing chats are kept; the newest copy of each chat wins.');
+        if (!ok)
+            return;
+        const res = applyBackup(data);
+        renderHistory();
+        loadBranchesFromStore();
+        renderActiveChat();
+        refreshStorageUsage();
+        toast('Restored ' + res.chats + ' chat' + (res.chats === 1 ? '' : 's'), 'ok');
+    }
+    catch (err) {
+        toast(err && err.message ? err.message : 'Import failed', 'err');
+    }
+};

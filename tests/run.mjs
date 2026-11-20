@@ -16,7 +16,11 @@ ctx.musaSpecs(ctx, test, assert);
 const jsFiles = readdirSync(new URL('../src/js/', import.meta.url))
   .filter(f => f.endsWith('.js'))
   .sort();
-const jsSource = jsFiles.map(f => read('../src/js/' + f)).join('\n');
+const fragmentFiles = jsFiles.filter(f => f !== 'app.bundle.js');
+const fragmentSource = fragmentFiles.map(f => read('../src/js/' + f)).join('\n');
+const cssFiles = readdirSync(new URL('../src/css/', import.meta.url))
+  .filter(f => f.endsWith('.css'))
+  .sort();
 
 test('every JS fragment parses on its own', () => {
   for (const f of jsFiles) new vm.Script(read('../src/js/' + f), { filename: f });
@@ -24,20 +28,58 @@ test('every JS fragment parses on its own', () => {
 
 test('pure helpers are defined exactly once across src/js', () => {
   for (const name of ['esc', 'mergeStore', 'fitChatForCloud', 'metaOf', 'buildIndex']) {
-    const count = (jsSource.match(new RegExp('function ' + name + '\\b', 'g')) || []).length;
+    const count = (fragmentSource.match(new RegExp('function ' + name + '\\b', 'g')) || []).length;
     assert.equal(count, 1, `${name} is defined ${count} times`);
   }
 });
 
-test('index.html loads every JS/CSS fragment in lexical order', () => {
+test('every classic JS fragment has a TypeScript source', () => {
+  assert.deepEqual(
+    fragmentFiles.map(f => f.replace(/\.js$/, '.ts')),
+    readdirSync(new URL('../src/ts/', import.meta.url))
+      .filter(f => f.endsWith('.ts') && !f.endsWith('.d.ts'))
+      .sort(),
+    'src/ts and src/js must stay in one-to-one correspondence',
+  );
+
+  const pkg = JSON.parse(read('../package.json'));
+  assert.match(pkg.scripts['build:classic'], /tsc -p tsconfig\.classic\.json/);
+  assert.match(pkg.scripts['build:classic'], /node tools\/build-app\.mjs/);
+  assert.match(pkg.scripts.build, /build:classic/, 'npm run build must regenerate the app');
+  assert.match(pkg.scripts.build, /bash tools\/build\.sh/, 'npm run build must refresh static wiring');
+});
+
+test('app.bundle.js and app-generated.ts contain every fragment once', () => {
+  const bundle = read('../src/js/app.bundle.js');
+  const moduleSource = read('../src/app-generated.ts');
+
+  assert.match(
+    bundle,
+    new RegExp(`generated from ${fragmentFiles.length} TypeScript ports`),
+    'bundle header is stale; run npm run build:classic',
+  );
+  for (const f of fragmentFiles) {
+    const source = read('../src/js/' + f).trimEnd();
+    assert.ok(bundle.includes(source), `${f} is missing from app.bundle.js`);
+  }
+  assert.match(moduleSource, /@ts-nocheck/);
+  assert.match(moduleSource, /export \{\};/);
+  assert.ok(moduleSource.includes(bundle.trimEnd()), 'generated module is out of sync with the bundle');
+});
+
+test('index.html loads one JS bundle and all CSS fragments in lexical order', () => {
   const html = read('../index.html');
   const hrefs = [...html.matchAll(/(?:src|href)="\.\/(src\/(?:js|css)\/[^"?]+)(?:\?[^"]*)?"/g)]
     .map(m => m[1]);
-  const expected = [
-    ...readdirSync(new URL('../src/css/', import.meta.url)).filter(f => f.endsWith('.css')).sort().map(f => 'src/css/' + f),
-    ...jsFiles.map(f => 'src/js/' + f),
-  ];
-  assert.deepEqual(hrefs, expected, 'asset tags missing, duplicated, or out of order');
+  const jsHrefs = [...html.matchAll(/<script[^>]+src="\.\/(src\/js\/[^"?]+)(?:\?[^"]*)?"/g)]
+    .map(m => m[1]);
+
+  assert.deepEqual(jsHrefs, ['src/js/app.bundle.js'], 'static page must load exactly one JS bundle');
+  assert.deepEqual(
+    hrefs,
+    [...cssFiles.map(f => 'src/css/' + f), 'src/js/app.bundle.js'],
+    'asset tags missing, duplicated, or out of order',
+  );
 });
 
 test('service worker precaches the exact versioned URLs from index.html', () => {
@@ -47,4 +89,21 @@ test('service worker precaches the exact versioned URLs from index.html', () => 
   const shellUrls = [...sw.matchAll(/'(\.\/src\/(?:js|css)\/[^']+)'/g)].map(m => m[1].slice(2));
   assert.ok(htmlUrls.length > 0, 'no versioned asset URLs found in index.html');
   assert.deepEqual(shellUrls, htmlUrls, 'SW shell and index.html disagree; run tools/build.sh');
+});
+
+test('static index.html never references raw TypeScript', () => {
+  const html = read('../index.html');
+  assert.doesNotMatch(html, /<script[^>]+src=["'][^"']+\.ts/, 'the static deployment would 404');
+});
+
+test('Vite config injects the ESM entry and strips the classic bundle', () => {
+  const config = read('../vite.config.ts');
+  assert.match(config, /src="\/src\/main\.ts"/, 'TS entry is not injected into the Vite build');
+  assert.ok(config.includes('src\\/js\\/'), 'Vite build would execute classic src/js scripts twice');
+  assert.match(config, /'src\/js'/, 'classic fragments would be missing from dist');
+  assert.match(config, /'vendor'/, 'vendored libraries would be missing from dist');
+
+  const main = read('../src/main.ts');
+  assert.match(main, /import '\.\/app-generated';/, 'main.ts no longer loads the full app');
+  assert.doesNotMatch(main, /__MUSA_MODULES__/, 'the unused foundation should not ship in the Vite bundle');
 });

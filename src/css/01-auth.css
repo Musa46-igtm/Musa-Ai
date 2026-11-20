@@ -1,11 +1,15 @@
-/* ══════ AUTH ══════ */
+/* ═══════════════════════════════════════════════════════════════
+   AUTH SCREEN — Glassmorphism, spring animations, OKLCH tokens
+   ═══════════════════════════════════════════════════════════════ */
+
 #authScreen {
   position:fixed; inset:0; z-index:1000;
   display:flex; flex-direction:column; align-items:center; justify-content:flex-start;
   padding:32px 22px calc(24px + env(safe-area-inset-bottom, 0px));
-  background:var(--bg-0); overflow-y:auto; scroll-behavior:smooth;
+  background:var(--bg-0); overflow-y:auto; scroll-behavior:auto;
 }
 #authScreen.gone { display:none; }
+
 .auth-glow {
   position:fixed; inset:0; pointer-events:none; overflow:hidden;
 }
@@ -18,25 +22,26 @@
 .auth-glow::after {
   content:''; position:absolute; left:50%; bottom:-340px; width:620px; height:520px;
   transform:translateX(-50%); border-radius:50%;
-  background:radial-gradient(circle, color-mix(in srgb, var(--accent) 9%, transparent) 0%, transparent 70%);
+  background:radial-gradient(circle, oklch(from var(--accent) l c h / 0.09) 0%, transparent 70%);
 }
+
 .auth-card {
   position:relative; width:100%; max-width:414px;
   display:flex; flex-direction:column; align-items:center;
-  /* Auto margins centre the column while staying safe when the viewport
-     is shorter than the content (auto margins collapse to 0 → scroll). */
   margin-top:auto;
-  animation:authIn .5s var(--ease) both;
+  animation:authIn var(--dur-slow) var(--ease-spring) both;
 }
-@keyframes authIn { from { opacity:0; transform:translateY(10px); } to { opacity:1; transform:none; } }
+@keyframes authIn { from { opacity:0; transform:translateY(16px); } to { opacity:1; transform:none; } }
+
 .auth-brand {
   display:flex; align-items:center; justify-content:center; gap:10px;
   margin-bottom:38px;
 }
 .auth-logo {
-  width:44px; height:44px; background:var(--accent); border-radius:13px;
-  display:flex; align-items:center; justify-content:center; flex-shrink:0;
-  box-shadow:0 6px 22px -8px var(--accent-glow);
+  width:44px; height:44px;
+  background: linear-gradient(135deg, var(--accent), var(--accent-strong));
+  border-radius:13px; display:flex; align-items:center; justify-content:center; flex-shrink:0;
+  box-shadow:0 6px 22px -8px var(--accent-glow), 0 0 0 1px var(--accent-soft);
 }
 .auth-logo svg { width:24px; height:24px; }
 .auth-wordmark {
@@ -46,6 +51,7 @@
 .auth-h {
   font-size:clamp(34px, 8vw, 44px); line-height:1.06; font-weight:700;
   letter-spacing:-.045em; text-align:center; text-wrap:balance; margin-bottom:16px;
+  color:var(--text-0);
 }
 .auth-h-accent { color:var(--text-2); }
 .auth-sub {
@@ -59,36 +65,44 @@
 .auth-points span {
   font-size:11.5px; font-weight:500; color:var(--text-2); letter-spacing:.01em;
   padding:5px 10px; border-radius:999px;
-  background:var(--bg-1);
+  background:var(--glass-bg); border:1px solid var(--glass-border);
+  backdrop-filter: var(--glass-blur);
+  transition:background var(--dur-fast), border-color var(--dur-fast), color var(--dur-fast), transform var(--dur-instant);
 }
+.auth-points span:hover { background:var(--glass-bg-strong); border-color:var(--accent); color:var(--text-0); transform:translateY(-1px); }
+
 .auth-google {
   position:relative; width:100%; min-height:50px;
-  background:var(--accent); color:var(--bg-0); border:none;
+  background: linear-gradient(135deg, var(--accent), var(--accent-strong));
+  color:var(--accent-on); border:none;
   border-radius:var(--r-md); padding:0 18px;
   display:flex; align-items:center; justify-content:center; gap:10px;
   font-size:15px; font-weight:600; cursor:pointer;
-  transition:opacity var(--dur), transform var(--dur), box-shadow var(--dur);
-  box-shadow:0 8px 26px -12px var(--accent-glow);
+  transition:opacity var(--dur-fast), transform var(--dur-fast) var(--ease-spring), box-shadow var(--dur-fast);
+  box-shadow:0 8px 26px -12px var(--accent-glow), 0 0 0 1px var(--accent-soft);
 }
-.auth-google:hover { opacity:.92; transform:translateY(-1px); }
-.auth-google:active { transform:translateY(0); }
-.auth-google:focus-visible { outline:2px solid var(--text-0); outline-offset:3px; }
+.auth-google:hover { opacity:.92; transform:translateY(-1px); box-shadow:0 12px 32px -12px var(--accent-glow), 0 0 0 1px var(--accent-soft); }
+.auth-google:active { transform:translateY(0) scale(0.99); }
+.auth-google:focus-visible { outline:2px solid var(--accent); outline-offset:3px; }
 .auth-google:disabled { cursor:progress; opacity:.8; }
 .auth-google-ico { flex-shrink:0; }
 .auth-google-spin {
   display:none; width:16px; height:16px; border-radius:50%;
-  border:2px solid color-mix(in srgb, var(--bg-0) 30%, transparent);
-  border-top-color:var(--bg-0); animation:spin .7s linear infinite;
+  border:2px solid oklch(from var(--accent-on) l c h / 0.3);
+  border-top-color:var(--accent-on); animation:spin var(--dur-normal) linear infinite;
 }
 .auth-google.loading .auth-google-ico,
 .auth-google.loading .auth-google-label { display:none; }
 .auth-google.loading .auth-google-spin { display:block; }
+
 .auth-err {
   width:100%; margin-top:12px; padding:11px 14px;
-  background:rgba(239,68,68,0.09); border:1px solid rgba(239,68,68,0.22);
+  background:var(--red-soft); border:1px solid var(--red-glow);
   border-radius:var(--r-sm); font-size:13px; color:var(--red);
   line-height:1.5; text-align:center;
+  animation: msgIn var(--dur-fast) var(--ease-spring) both;
 }
+
 .auth-secure {
   margin-top:20px; font-size:12px; color:var(--text-3); text-align:center;
   line-height:1.6; text-wrap:balance;
@@ -96,6 +110,7 @@
 .auth-secure svg {
   display:inline-block; vertical-align:-2px; margin-right:6px; opacity:.8;
 }
+
 .auth-foot {
   position:relative; margin-top:34px; margin-bottom:auto; font-size:11.5px; color:var(--text-3);
   display:flex; align-items:center; gap:5px; flex-wrap:wrap; justify-content:center;
@@ -104,15 +119,14 @@
 .auth-foot-link {
   background:none; border:none; padding:0; font:inherit; color:inherit;
   cursor:pointer; text-decoration:underline; text-underline-offset:2px;
+  transition:color var(--dur-fast);
 }
 .auth-foot-link:hover { color:var(--text-1); }
 
-/* Brand mark: dark hexagon + accent "M" cut-out on the accent tile.
-   (Previously both paths inherited fill:var(--bg-0), so the M vanished.) */
+/* Brand mark: dark hexagon + accent "M" cut-out on the accent tile */
 .brand-mark svg path:first-child { fill: var(--bg-0); }
 .brand-mark svg path:nth-child(2) { stroke: var(--accent); fill: none; }
-/* Same mark everywhere else (sidebar, welcome, assistant avatar). The inline
-   stroke presentation attribute is overridden here so the M always shows. */
+/* Same mark everywhere else (sidebar, welcome, assistant avatar) */
 .sb-logo svg path:nth-child(2),
 .ai-av svg path:nth-child(2) { stroke: var(--accent); }
 
@@ -120,4 +134,3 @@
   .auth-brand { margin-bottom:30px; }
   .auth-points { margin-bottom:24px; }
 }
-

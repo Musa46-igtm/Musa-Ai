@@ -2,149 +2,168 @@
    AUTH
    ════════════════════════════════════════ */
 async function boot() {
-  document.body.setAttribute('data-theme', effectiveTheme(storedThemeChoice()));
-  try {
-    document.body.classList.toggle('compact', getSetting('density', 'comfortable') === 'compact');
-    document.body.classList.toggle('reduce-motion', !!getSetting('reducemotion', false));
-    applyAccent(getSetting('accent', 'sand'));
-    setFocusMode(!!getSetting('focusmode', false), true, false);
-  } catch {}
-
-  /* Always verify the live Puter session — never trust the cache alone.
-     The cache is only used to match the correct per-user data store AFTER
-     Puter confirms who is actually signed in. This prevents one account's
-     data from leaking into a different account's session. */
-  try {
-    const isLoggedIn = await puter.auth.isSignedIn();
-    if (isLoggedIn) {
-      const u = await puter.auth.getUser();
-      const liveId = u.username || u.email || 'User';
-      /* If the cached ID doesn't match the live session, clear stale data */
-      const cached = localStorage.getItem('musa_user_id');
-      if (cached && cached !== liveId) {
-        localStorage.removeItem('musa_user_id');
-        devLog('Stale session cleared (was ' + cached + ', now ' + liveId + ')', 'warn');
-      }
-      await authOK(liveId);
-      return;
+    document.body.setAttribute('data-theme', effectiveTheme(storedThemeChoice()));
+    try {
+        document.body.classList.toggle('compact', getSetting('density', 'comfortable') === 'compact');
+        document.body.classList.toggle('reduce-motion', !!getSetting('reducemotion', false));
+        applyAccent(getSetting('accent', 'sand'));
+        setFocusMode(!!getSetting('focusmode', false), true, false);
     }
-  } catch(e) { devLog('Auth check: ' + e.message, 'err'); }
-
-  /* No active Puter session — clear any stale cache and show auth screen */
-  localStorage.removeItem('musa_user_id');
-  /* Auth screen is visible by default — nothing more needed */
-}
-
-async function authOK(id) {
-  $('authScreen').classList.add('gone');
-  user = id;
-  localStorage.setItem('musa_user_id', id);
-  migrateLocalUsage(); // fold old local-date usage into the new UTC key
-  $('sbAvatar').textContent = id.charAt(0).toUpperCase();
-  $('sbUname').textContent = id.split('@')[0];
-  devLog('Signed in as ' + id, 'ok');
-  /* Fresh per-account push bookkeeping (accounts can be switched). */
-  _chatPushSigs = new Map();
-  _cloudSeedTried = false;
-
-  /* Pull latest chats from cloud first so this device reflects other devices */
-  await cloudSyncUser();
-  /* After the first sync every local chat has a known cloud signature, so
-     later saves only push what actually changed. */
-  seedPushSigs(store());
-  /* Seed our version marker from the cloud so the live poll doesn't think
-     everything changed on the first tick (and doesn't miss anything either). */
-  const r0 = await cloudRev();
-  if (r0 !== null) _localRev = r0;
-  /* One-time correction: overwrite today's cloud usage if the old bug had
-     inflated it. MUST run BEFORE syncUsageFromCloud, otherwise that pull's
-     max-merge resurrects the polluted cloud value into our corrected local. */
-  await pushUsageCorrection();
-  /* Pull this device's daily usage mirror so the counter reflects other devices too */
-  await syncUsageFromCloud();
-  /* Migrate old global memory/system-prompt keys, then pull memory +
-     custom system prompt + time capsules from the cloud. */
-  migrateLegacySettings();
-  await syncSettingsFromCloud();
-
-  /* Begin live cross-device sync: pull chats/modes/deletes every 15s
-     so another device's changes appear here without a reload. */
-  startLiveSync();
-
-  renderHistory();
-  restoreMode();
-  updateModeUI(currentMode);
-  applyModelUI(getSetting('model', null));
-  /* Refresh the live catalog in the background; the cached/curated list is
-     already on screen, so this never blocks the first paint. */
-  loadModelCatalog().catch(e => devLog('Model catalog refresh failed: ' + (e && e.message || e), 'warn'));
-  /* Restore the temporary-chat preference (the conversation itself never persists). */
-  try { tempChat = localStorage.getItem('musa_temp_' + (user || 'anon')) === '1'; } catch {}
-  if (tempChat) {
-    const btn = $('tempChatBtn');
-    if (btn) { btn.classList.add('on'); btn.setAttribute('aria-pressed', 'true'); }
-    const banner = $('tempBanner'); if (banner) banner.classList.add('on');
-  }
-  setGreeting();
-  checkCapsules();
-  renderUsageMeter();
-  
-  /* First-run onboarding tour for new accounts (once per user). */
-  try { maybeShowOnboarding(); } catch {}
-  // Repair any stuck "Naming…" titles (including the older three-dot spelling)
-  const stuckTitle = t => t === 'Naming…' || t === 'Naming...';
-  const d = store();
-  if (d.chats.some(c => stuckTitle(c.title))) {
-    (async () => {
-      for (const c of store().chats) {
-        if (stuckTitle(c.title) && c.msgs.length > 0) {
-          const newT = await genTitle(c.msgs[0].text);
-          const d2 = store();
-          const idx = d2.chats.findIndex(ch => ch.id === c.id);
-          if (idx !== -1) { d2.chats[idx].title = newT; d2.chats[idx].updatedAt = Date.now(); save(d2); }
+    catch { }
+    /* Always verify the live Puter session — never trust the cache alone.
+       The cache is only used to match the correct per-user data store AFTER
+       Puter confirms who is actually signed in. This prevents one account's
+       data from leaking into a different account's session. */
+    try {
+        const isLoggedIn = await puter.auth.isSignedIn();
+        if (isLoggedIn) {
+            const u = await puter.auth.getUser();
+            const liveId = u.username || u.email || 'User';
+            /* If the cached ID doesn't match the live session, clear stale data */
+            const cached = localStorage.getItem('musa_user_id');
+            if (cached && cached !== liveId) {
+                localStorage.removeItem('musa_user_id');
+                devLog('Stale session cleared (was ' + cached + ', now ' + liveId + ')', 'warn');
+            }
+            await authOK(liveId);
+            return;
         }
-      }
-      renderHistory();
-    })();
-  }
-}
-
-$('googleBtn').onclick = async () => {
-  const btn = $('googleBtn');
-  const errDiv = $('authErrMsg');
-  if (errDiv) errDiv.style.display = 'none';
-  if (!window.puter || !puter.auth) {
-    if (errDiv) {
-      errDiv.textContent = 'Could not reach the sign-in service. Check your connection and reload.';
-      errDiv.style.display = 'block';
     }
-    return;
-  }
-  btn.disabled = true; btn.classList.add('loading');
-  try {
-    await puter.auth.signIn();
-    const u = await puter.auth.getUser();
-    await authOK(u.username || u.email || 'User');
-  } catch(e) {
-    devLog('Google auth failed: ' + (e && e.message), 'err');
-    const msg = (e?.message || '').toLowerCase();
-    const isPopupBlocked = msg.includes('popup') || msg.includes('blocked') || msg.includes('closed') || msg.includes('cancel') || msg.includes('open');
-    const isNetwork = msg.includes('network') || msg.includes('fetch') || msg.includes('offline') || msg.includes('timeout');
-    const text = isPopupBlocked
-      ? 'Sign-in was interrupted. Allow popups for this site, then try again.'
-      : isNetwork
-        ? 'Network problem during sign-in. Check your connection and try again.'
-        : 'Sign-in failed. Please try again in a moment.';
-    if (errDiv) { errDiv.textContent = text; errDiv.style.display = 'block'; }
-    else toast(text, 'err');
-  } finally {
-    btn.classList.remove('loading');
-    btn.disabled = false;
-  }
+    catch (e) {
+        devLog('Auth check: ' + e.message, 'err');
+    }
+    /* No active Puter session — clear any stale cache and show auth screen */
+    localStorage.removeItem('musa_user_id');
+    /* Auth screen is visible by default — nothing more needed */
+}
+async function authOK(id) {
+    $('authScreen').classList.add('gone');
+    user = id;
+    localStorage.setItem('musa_user_id', id);
+    migrateLocalUsage(); // fold old local-date usage into the new UTC key
+    $('sbAvatar').textContent = id.charAt(0).toUpperCase();
+    $('sbUname').textContent = id.split('@')[0];
+    devLog('Signed in as ' + id, 'ok');
+    /* Fresh per-account push bookkeeping (accounts can be switched). */
+    _chatPushSigs = new Map();
+    _cloudSeedTried = false;
+    /* Pull latest chats from cloud first so this device reflects other devices */
+    await cloudSyncUser();
+    /* After the first sync every local chat has a known cloud signature, so
+       later saves only push what actually changed. */
+    seedPushSigs(store());
+    /* Seed our version marker from the cloud so the live poll doesn't think
+       everything changed on the first tick (and doesn't miss anything either). */
+    const r0 = await cloudRev();
+    if (r0 !== null)
+        _localRev = r0;
+    /* One-time correction: overwrite today's cloud usage if the old bug had
+       inflated it. MUST run BEFORE syncUsageFromCloud, otherwise that pull's
+       max-merge resurrects the polluted cloud value into our corrected local. */
+    await pushUsageCorrection();
+    /* Pull this device's daily usage mirror so the counter reflects other devices too */
+    await syncUsageFromCloud();
+    /* Migrate old global memory/system-prompt keys, then pull memory +
+       custom system prompt + time capsules from the cloud. */
+    migrateLegacySettings();
+    await syncSettingsFromCloud();
+    /* Begin live cross-device sync: pull chats/modes/deletes every 15s
+       so another device's changes appear here without a reload. */
+    startLiveSync();
+    renderHistory();
+    restoreMode();
+    updateModeUI(currentMode);
+    applyModelUI(getSetting('model', null));
+    /* Refresh the live catalog in the background; the cached/curated list is
+       already on screen, so this never blocks the first paint. */
+    loadModelCatalog().catch(e => devLog('Model catalog refresh failed: ' + (e && e.message || e), 'warn'));
+    /* Restore the temporary-chat preference (the conversation itself never persists). */
+    try {
+        tempChat = localStorage.getItem('musa_temp_' + (user || 'anon')) === '1';
+    }
+    catch { }
+    if (tempChat) {
+        const btn = $('tempChatBtn');
+        if (btn) {
+            btn.classList.add('on');
+            btn.setAttribute('aria-pressed', 'true');
+        }
+        const banner = $('tempBanner');
+        if (banner)
+            banner.classList.add('on');
+    }
+    setGreeting();
+    checkCapsules();
+    renderUsageMeter();
+    /* First-run onboarding tour for new accounts (once per user). */
+    try {
+        maybeShowOnboarding();
+    }
+    catch { }
+    // Repair any stuck "Naming…" titles (including the older three-dot spelling)
+    const stuckTitle = t => t === 'Naming…' || t === 'Naming...';
+    const d = store();
+    if (d.chats.some(c => stuckTitle(c.title))) {
+        (async () => {
+            for (const c of store().chats) {
+                if (stuckTitle(c.title) && c.msgs.length > 0) {
+                    const newT = await genTitle(c.msgs[0].text);
+                    const d2 = store();
+                    const idx = d2.chats.findIndex(ch => ch.id === c.id);
+                    if (idx !== -1) {
+                        d2.chats[idx].title = newT;
+                        d2.chats[idx].updatedAt = Date.now();
+                        save(d2);
+                    }
+                }
+            }
+            renderHistory();
+        })();
+    }
+}
+$('googleBtn').onclick = async () => {
+    const btn = $('googleBtn');
+    const errDiv = $('authErrMsg');
+    if (errDiv)
+        errDiv.style.display = 'none';
+    if (!window.puter || !puter.auth) {
+        if (errDiv) {
+            errDiv.textContent = 'Could not reach the sign-in service. Check your connection and reload.';
+            errDiv.style.display = 'block';
+        }
+        return;
+    }
+    btn.disabled = true;
+    btn.classList.add('loading');
+    try {
+        await puter.auth.signIn();
+        const u = await puter.auth.getUser();
+        await authOK(u.username || u.email || 'User');
+    }
+    catch (e) {
+        devLog('Google auth failed: ' + (e && e.message), 'err');
+        const msg = (e?.message || '').toLowerCase();
+        const isPopupBlocked = msg.includes('popup') || msg.includes('blocked') || msg.includes('closed') || msg.includes('cancel') || msg.includes('open');
+        const isNetwork = msg.includes('network') || msg.includes('fetch') || msg.includes('offline') || msg.includes('timeout');
+        const text = isPopupBlocked
+            ? 'Sign-in was interrupted. Allow popups for this site, then try again.'
+            : isNetwork
+                ? 'Network problem during sign-in. Check your connection and try again.'
+                : 'Sign-in failed. Please try again in a moment.';
+        if (errDiv) {
+            errDiv.textContent = text;
+            errDiv.style.display = 'block';
+        }
+        else
+            toast(text, 'err');
+    }
+    finally {
+        btn.classList.remove('loading');
+        btn.disabled = false;
+    }
 };
-
 $('authPrivacyBtn').addEventListener('click', () => {
-  openModal('Privacy', `
+    openModal('Privacy', `
     <div class="privacy-sheet">
       <p><strong>Your conversations belong to you.</strong> Chats, memories and preferences are stored in your own Puter account and mirrored between your signed-in devices. Nothing is sent to a server we operate — there isn't one.</p>
       <p><strong>Model calls</strong> go directly from your browser to the model provider through Puter. Like any AI service, prompts are processed to generate a reply; avoid sharing secrets you wouldn't share with any online assistant.</p>
@@ -153,8 +172,6 @@ $('authPrivacyBtn').addEventListener('click', () => {
       <p class="privacy-note">Sign out at any time from Settings → Account.</p>
     </div>`);
 });
-
-
 /* ════════════════════════════════════════
    SIDEBAR
    ════════════════════════════════════════ */
@@ -162,25 +179,31 @@ $('authPrivacyBtn').addEventListener('click', () => {
    picks which glyph is shown; [data-dir] mirrors the arrow when a drag is
    pushed back the other way. */
 function setMenuIcon(state, dir) {
-  const b = $('menuBtn');
-  if (!b) return;
-  if (b.dataset.state !== state) {
-    b.dataset.state = state;
-    b.setAttribute('aria-expanded', state === 'close' ? 'true' : 'false');
-  }
-  if (dir && b.dataset.dir !== dir) b.dataset.dir = dir;
+    const b = $('menuBtn');
+    if (!b)
+        return;
+    if (b.dataset.state !== state) {
+        b.dataset.state = state;
+        b.setAttribute('aria-expanded', state === 'close' ? 'true' : 'false');
+    }
+    if (dir && b.dataset.dir !== dir)
+        b.dataset.dir = dir;
 }
 function openSb() {
-  $('sidebar').classList.add('open'); $('sbOverlay').classList.add('on'); setMenuIcon('close');
-  /* The temporary row is rebuilt from the live session, never from storage —
-     refresh it the moment you look, so its title and count are honest. */
-  if (tempChat) refreshHistory();
+    // @ts-ignore legacy classic-script port
+    $('sidebar').classList.add('open');
+    $('sbOverlay').classList.add('on');
+    setMenuIcon('close');
+    /* The temporary row is rebuilt from the live session, never from storage —
+       refresh it the moment you look, so its title and count are honest. */
+    if (tempChat)
+        refreshHistory();
 }
+// @ts-ignore legacy classic-script port
 function closeSb() { $('sidebar').classList.remove('open'); $('sbOverlay').classList.remove('on'); setMenuIcon('menu'); }
 $('menuBtn').onclick = openSb;
 $('sbClose').onclick = closeSb;
 $('sbOverlay').onclick = closeSb;
-
 /* Mobile drawer: a live drag that tracks the finger instead of snapping at a
    fixed threshold. The panel follows the touch, the menu button morphs into a
    direction-aware arrow while you drag (flipping if you push back), and it
@@ -188,88 +211,116 @@ $('sbOverlay').onclick = closeSb;
    screen edges so we never fight Android's system back gesture, and swipes
    inside horizontally scrollable content (code blocks, tables) are ignored. */
 (function sidebarSwipe() {
-  const sb = $('sidebar'), ov = $('sbOverlay');
-  if (!sb || !ov) return;
-  const isMobile = () => window.matchMedia('(max-width: 767px)').matches;
-  const inHScroll = node => {
-    for (let n = node; n && n !== document.body; n = n.parentElement) {
-      const o = getComputedStyle(n).overflowX;
-      if ((o === 'auto' || o === 'scroll') && n.scrollWidth > n.clientWidth + 4) return true;
+    const sb = $('sidebar'), ov = $('sbOverlay');
+    if (!sb || !ov)
+        return;
+    const isMobile = () => window.matchMedia('(max-width: 767px)').matches;
+    const inHScroll = node => {
+        for (let n = node; n && n !== document.body; n = n.parentElement) {
+            const o = getComputedStyle(n).overflowX;
+            if ((o === 'auto' || o === 'scroll') && n.scrollWidth > n.clientWidth + 4)
+                return true;
+        }
+        return false;
+    };
+    /* Rubber-band past both ends so over-dragging resists rather than overshoots. */
+    const band = v => v < 0 ? v * 0.32 : v > 1 ? 1 + (v - 1) * 0.32 : v;
+    let active = false, horizontal = false, sx = 0, sy = 0;
+    let startOpen = false, w = 264, prog = 0;
+    let dir = 'right', dirX = 0, lastX = 0, lastT = 0, vel = 0;
+    function paint(p) {
+        prog = band(p);
+        sb.style.transition = 'none';
+        sb.style.transform = 'translateX(' + ((prog - 1) * 100).toFixed(3) + '%)';
+        ov.style.transition = 'none';
+        ov.style.opacity = prog.toFixed(3);
+        /* Fully extended reads as "close"; otherwise the arrow tracks direction. */
+        // @ts-ignore legacy classic-script port
+        if (prog >= 0.995)
+            setMenuIcon('close');
+        else
+            setMenuIcon('arrow', dir);
     }
-    return false;
-  };
-  /* Rubber-band past both ends so over-dragging resists rather than overshoots. */
-  const band = v => v < 0 ? v * 0.32 : v > 1 ? 1 + (v - 1) * 0.32 : v;
-
-  let active = false, horizontal = false, sx = 0, sy = 0;
-  let startOpen = false, w = 264, prog = 0;
-  let dir = 'right', dirX = 0, lastX = 0, lastT = 0, vel = 0;
-
-  function paint(p) {
-    prog = band(p);
-    sb.style.transition = 'none';
-    sb.style.transform = 'translateX(' + ((prog - 1) * 100).toFixed(3) + '%)';
-    ov.style.transition = 'none';
-    ov.style.opacity = prog.toFixed(3);
-    /* Fully extended reads as "close"; otherwise the arrow tracks direction. */
-    if (prog >= 0.995) setMenuIcon('close');
-    else setMenuIcon('arrow', dir);
-  }
-  /* Drop the inline styles so the CSS classes animate the rest of the way. */
-  function settle(open) {
-    sb.style.transition = ''; sb.style.transform = '';
-    ov.style.transition = ''; ov.style.opacity = '';
-    if (open) openSb(); else closeSb();
-  }
-
-  document.addEventListener('touchstart', e => {
-    if (!isMobile() || e.touches.length !== 1) return;
-    const t = e.touches[0];
-    const open = sb.classList.contains('open');
-    /* Gestures that begin inside an open mind map belong to the map. */
-    if (e.target && e.target.closest && e.target.closest('.mind-map-wrap.on')) return;
-    if (!open && inHScroll(e.target)) return;
-    active = true; horizontal = false;
-    sx = t.clientX; sy = t.clientY;
-    startOpen = open; w = sb.offsetWidth || 264;
-    dir = 'right'; dirX = t.clientX; lastX = t.clientX;
-    lastT = performance.now(); vel = 0; prog = open ? 1 : 0;
-  }, { passive: true });
-
-  document.addEventListener('touchmove', e => {
-    if (!active || e.touches.length !== 1) return;
-    const t = e.touches[0];
-    const dx = t.clientX - sx, dy = t.clientY - sy;
-    if (!horizontal) {
-      if (Math.abs(dx) < 12 && Math.abs(dy) < 12) return;
-      if (Math.abs(dy) > Math.abs(dx)) { active = false; return; }  /* vertical scroll wins */
-      horizontal = true;
-      document.body.classList.add('sb-dragging');
-      ov.classList.add('on');
-      /* Stop the chat behind the drawer from scrolling under the finger. */
-      try { e.preventDefault(); } catch (_) {}
+    /* Drop the inline styles so the CSS classes animate the rest of the way. */
+    function settle(open) {
+        sb.style.transition = '';
+        sb.style.transform = '';
+        ov.style.transition = '';
+        ov.style.opacity = '';
+        if (open)
+            openSb();
+        else
+            closeSb();
     }
-    const now = performance.now();
-    const dt = Math.max(1, now - lastT);
-    vel = vel * 0.75 + ((t.clientX - lastX) / dt) * 0.25;
-    lastX = t.clientX; lastT = now;
-    /* Only flip the arrow on real travel, so sensor jitter can't flicker it. */
-    if (Math.abs(t.clientX - dirX) > 2) { dir = t.clientX > dirX ? 'right' : 'left'; dirX = t.clientX; }
-    paint(startOpen ? 1 + dx / w : dx / w);
-  }, { passive: false });
-
-  function end() {
-    const wasDrag = horizontal;
-    active = false; horizontal = false;
-    document.body.classList.remove('sb-dragging');
-    if (!wasDrag) return;
-    /* A fling commits on its own direction, otherwise it's just past halfway. */
-    settle(vel > 0.45 ? true : vel < -0.45 ? false : prog > 0.5);
-  }
-  document.addEventListener('touchend', end, { passive: true });
-  document.addEventListener('touchcancel', end, { passive: true });
+    document.addEventListener('touchstart', e => {
+        if (!isMobile() || e.touches.length !== 1)
+            return;
+        const t = e.touches[0];
+        const open = sb.classList.contains('open');
+        /* Gestures that begin inside an open mind map belong to the map. */
+        if (e.target && e.target.closest && e.target.closest('.mind-map-wrap.on'))
+            return;
+        if (!open && inHScroll(e.target))
+            return;
+        active = true;
+        horizontal = false;
+        sx = t.clientX;
+        sy = t.clientY;
+        startOpen = open;
+        w = sb.offsetWidth || 264;
+        dir = 'right';
+        dirX = t.clientX;
+        lastX = t.clientX;
+        lastT = performance.now();
+        vel = 0;
+        prog = open ? 1 : 0;
+    }, { passive: true });
+    document.addEventListener('touchmove', e => {
+        if (!active || e.touches.length !== 1)
+            return;
+        const t = e.touches[0];
+        const dx = t.clientX - sx, dy = t.clientY - sy;
+        if (!horizontal) {
+            if (Math.abs(dx) < 12 && Math.abs(dy) < 12)
+                return;
+            if (Math.abs(dy) > Math.abs(dx)) {
+                active = false;
+                return;
+            } /* vertical scroll wins */
+            horizontal = true;
+            document.body.classList.add('sb-dragging');
+            ov.classList.add('on');
+            /* Stop the chat behind the drawer from scrolling under the finger. */
+            try {
+                e.preventDefault();
+            }
+            catch (_) { }
+        }
+        const now = performance.now();
+        const dt = Math.max(1, now - lastT);
+        vel = vel * 0.75 + ((t.clientX - lastX) / dt) * 0.25;
+        lastX = t.clientX;
+        lastT = now;
+        /* Only flip the arrow on real travel, so sensor jitter can't flicker it. */
+        if (Math.abs(t.clientX - dirX) > 2) {
+            dir = t.clientX > dirX ? 'right' : 'left';
+            dirX = t.clientX;
+        }
+        paint(startOpen ? 1 + dx / w : dx / w);
+    }, { passive: false });
+    function end() {
+        const wasDrag = horizontal;
+        active = false;
+        horizontal = false;
+        document.body.classList.remove('sb-dragging');
+        if (!wasDrag)
+            return;
+        /* A fling commits on its own direction, otherwise it's just past halfway. */
+        settle(vel > 0.45 ? true : vel < -0.45 ? false : prog > 0.5);
+    }
+    document.addEventListener('touchend', end, { passive: true });
+    document.addEventListener('touchcancel', end, { passive: true });
 })();
-
 /* ════════════════════════════════════════
    MIND MAP FOCUS MODE
    The container only takes the page over while a finger is actually on it. A
@@ -280,151 +331,186 @@ $('sbOverlay').onclick = closeSb;
    normally even with the map still open.
    ════════════════════════════════════════ */
 (function mindMapFocus() {
-  const DOWN  = ['pointerdown', 'mousedown', 'touchstart'];
-  const UP    = ['pointerup', 'pointercancel', 'mouseup', 'touchend', 'touchcancel'];
-  const TRAIL = ['click', 'dblclick', 'contextmenu'];
-  const COOL  = 150;    /* the click a mouse fires right as the button comes up */
-  const STUCK = 25000;  /* a held gesture must never be able to lock the page */
-
-  const inMap = t => !!(t && t.nodeType === 1 && t.closest('.mind-map-wrap.on'));
-  
-  /* Check if a touch/pointer event's current position is over an open mind map */
-  const pointInMap = e => {
-    if (!e) return false;
-    const x = e.clientX ?? (e.touches?.[0]?.clientX) ?? (e.changedTouches?.[0]?.clientX);
-    const y = e.clientY ?? (e.touches?.[0]?.clientY) ?? (e.changedTouches?.[0]?.clientY);
-    if (x === undefined || y === undefined) return false;
-    const el = document.elementFromPoint(x, y);
-    return !!(el && el.closest && el.closest('.mind-map-wrap.on'));
-  };
-
-  let on = false;
-  let live = false;   /* a gesture that began on an open map is still down */
-  let cool = 0;       /* ms until which that gesture's trailing click stays dead */
-  let since = 0;      /* when live went true, for the stuck watchdog */
-
-  function sync() {
-    const next = !!document.querySelector('.mind-map-wrap.on');
-    if (next === on) return;
-    on = next;
-    document.body.classList.toggle('mm-open', on);
-    /* Closing the map always hands the page straight back. */
-    if (!on) { live = false; cool = 0; }
-  }
-
-  function closeAllMaps() {
-    document.querySelectorAll('.mind-map-wrap.on').forEach(w => {
-      w.classList.remove('on');
-      const row = w.closest('.msg');
-      const btn = row && row.querySelector('.mm-btn');
-      if (btn) btn.classList.remove('active');
+    const DOWN = ['pointerdown', 'mousedown', 'touchstart'];
+    const UP = ['pointerup', 'pointercancel', 'mouseup', 'touchend', 'touchcancel'];
+    const TRAIL = ['click', 'dblclick', 'contextmenu'];
+    const COOL = 150; /* the click a mouse fires right as the button comes up */
+    const STUCK = 25000; /* a held gesture must never be able to lock the page */
+    const inMap = t => !!(t && t.nodeType === 1 && t.closest('.mind-map-wrap.on'));
+    /* Check if a touch/pointer event's current position is over an open mind map */
+    const pointInMap = e => {
+        if (!e)
+            return false;
+        const x = e.clientX ?? (e.touches?.[0]?.clientX) ?? (e.changedTouches?.[0]?.clientX);
+        const y = e.clientY ?? (e.touches?.[0]?.clientY) ?? (e.changedTouches?.[0]?.clientY);
+        if (x === undefined || y === undefined)
+            return false;
+        const el = document.elementFromPoint(x, y);
+        return !!(el && el.closest && el.closest('.mind-map-wrap.on'));
+    };
+    let on = false;
+    let live = false; /* a gesture that began on an open map is still down */
+    let cool = 0; /* ms until which that gesture's trailing click stays dead */
+    let since = 0; /* when live went true, for the stuck watchdog */
+    function sync() {
+        const next = !!document.querySelector('.mind-map-wrap.on');
+        if (next === on)
+            return;
+        on = next;
+        document.body.classList.toggle('mm-open', on);
+        /* Closing the map always hands the page straight back. */
+        if (!on) {
+            live = false;
+            cool = 0;
+        }
+    }
+    function closeAllMaps() {
+        document.querySelectorAll('.mind-map-wrap.on').forEach(w => {
+            w.classList.remove('on');
+            const row = w.closest('.msg');
+            const btn = row && row.querySelector('.mm-btn');
+            if (btn)
+                btn.classList.remove('active');
+        });
+        sync();
+    }
+    function stop(e) {
+        e.stopPropagation();
+        if (e.cancelable)
+            e.preventDefault();
+    }
+    function guard(e) {
+        const t = e.target;
+        if (!t || t.nodeType !== 1)
+            return;
+        /* Ending a gesture is never blocked — it only hands the page back, with a
+           short grace for the click a mouse fires after letting go. */
+        if (UP.includes(e.type)) {
+            if (live) {
+                live = false;
+                cool = performance.now() + COOL;
+            }
+            return;
+        }
+        /* For DOWN events: only lock if the gesture STARTS on the map */
+        if (DOWN.includes(e.type)) {
+            if (inMap(t)) {
+                live = true;
+                since = performance.now();
+                cool = 0;
+            }
+            return;
+        }
+        /* For MOVE events (touchmove, mousemove, wheel): only block if the
+           CURRENT pointer position is over the map. This allows the page to work
+           normally when the finger/cursor leaves the map container. */
+        if (e.type === 'touchmove' || e.type === 'mousemove' || e.type === 'wheel') {
+            if (!pointInMap(e))
+                return; // finger/cursor not on map -> let page handle it
+            /* Finger/cursor IS on map -> ensure live is true so the map gets the gesture */
+            if (!live) {
+                live = true;
+                since = performance.now();
+            }
+            return; // don't stop() - let the map's own handlers process the move
+        }
+        /* For trailing clicks (TRAIL): block only during the cool-down after a
+           map gesture ends, and only if the click lands on the map. */
+        const trail = TRAIL.includes(e.type) && performance.now() < cool;
+        if (trail && inMap(t)) {
+            stop(e);
+            return;
+        }
+        /* Outside the container, with no active map gesture -> page works normally */
+    }
+    /* Register only the events we need to intercept */
+    DOWN.concat(UP, TRAIL).forEach(type => {
+        document.addEventListener(type, guard, { capture: true, passive: false });
     });
-    sync();
-  }
-
-  function stop(e) {
-    e.stopPropagation();
-    if (e.cancelable) e.preventDefault();
-  }
-
-  function guard(e) {
-    const t = e.target;
-    if (!t || t.nodeType !== 1) return;
-
-    /* Ending a gesture is never blocked — it only hands the page back, with a
-       short grace for the click a mouse fires after letting go. */
-    if (UP.includes(e.type)) {
-      if (live) { live = false; cool = performance.now() + COOL; }
-      return;
-    }
-
-    /* For DOWN events: only lock if the gesture STARTS on the map */
-    if (DOWN.includes(e.type)) {
-      if (inMap(t)) { live = true; since = performance.now(); cool = 0; }
-      return;
-    }
-
-    /* For MOVE events (touchmove, mousemove, wheel): only block if the
-       CURRENT pointer position is over the map. This allows the page to work
-       normally when the finger/cursor leaves the map container. */
-    if (e.type === 'touchmove' || e.type === 'mousemove' || e.type === 'wheel') {
-      if (!pointInMap(e)) return; // finger/cursor not on map -> let page handle it
-      /* Finger/cursor IS on map -> ensure live is true so the map gets the gesture */
-      if (!live) { live = true; since = performance.now(); }
-      return; // don't stop() - let the map's own handlers process the move
-    }
-
-    /* For trailing clicks (TRAIL): block only during the cool-down after a
-       map gesture ends, and only if the click lands on the map. */
-    const trail = TRAIL.includes(e.type) && performance.now() < cool;
-    if (trail && inMap(t)) { stop(e); return; }
-
-    /* Outside the container, with no active map gesture -> page works normally */
-  }
-
-  /* Register only the events we need to intercept */
-  DOWN.concat(UP, TRAIL).forEach(type => {
-    document.addEventListener(type, guard, { capture: true, passive: false });
-  });
-  /* Move/wheel need special handling - check current pointer position */
-  ['touchmove', 'mousemove', 'wheel'].forEach(type => {
-    document.addEventListener(type, guard, { capture: true, passive: false });
-  });
-
-  /* Nothing holds the page hostage across a tab switch or a lost focus. */
-  window.addEventListener('blur', () => { live = false; cool = 0; });
-  document.addEventListener('visibilitychange', () => {
-    if (document.hidden) { live = false; cool = 0; }
-  });
-
-  /* Escape always gets you out. */
-  document.addEventListener('keydown', e => {
-    if (e.key !== 'Escape' || !on) return;
-    e.stopPropagation();
-    if (e.cancelable) e.preventDefault();
-    closeAllMaps();
-  }, { capture: true, passive: false });
-
-  /* Track open/close however it happens: the toggle, a removed message, a re-render. */
-  const root = document.getElementById('chat') || document.body;
-  const involvesMap = n => n.nodeType === 1 &&
-    (n.classList.contains('mind-map-wrap') || !!n.querySelector('.mind-map-wrap'));
-  new MutationObserver(list => {
-    for (const m of list) {
-      if (m.type === 'attributes' &&
-          m.target.classList && m.target.classList.contains('mind-map-wrap')) { sync(); return; }
-      if (m.type === 'childList') {
-        for (const n of m.addedNodes) if (involvesMap(n)) { sync(); return; }
-        for (const n of m.removedNodes) if (involvesMap(n)) { sync(); return; }
-      }
-    }
-  }).observe(root, { subtree: true, childList: true, attributes: true, attributeFilter: ['class'] });
+    /* Move/wheel need special handling - check current pointer position */
+    ['touchmove', 'mousemove', 'wheel'].forEach(type => {
+        document.addEventListener(type, guard, { capture: true, passive: false });
+    });
+    /* Nothing holds the page hostage across a tab switch or a lost focus. */
+    window.addEventListener('blur', () => { live = false; cool = 0; });
+    document.addEventListener('visibilitychange', () => {
+        if (document.hidden) {
+            live = false;
+            cool = 0;
+        }
+    });
+    /* Escape always gets you out. */
+    document.addEventListener('keydown', e => {
+        if (e.key !== 'Escape' || !on)
+            return;
+        e.stopPropagation();
+        if (e.cancelable)
+            e.preventDefault();
+        closeAllMaps();
+    }, { capture: true, passive: false });
+    /* Track open/close however it happens: the toggle, a removed message, a re-render. */
+    const root = document.getElementById('chat') || document.body;
+    const involvesMap = n => n.nodeType === 1 &&
+        (n.classList.contains('mind-map-wrap') || !!n.querySelector('.mind-map-wrap'));
+    new MutationObserver(list => {
+        for (const m of list) {
+            if (m.type === 'attributes' &&
+                m.target.classList && m.target.classList.contains('mind-map-wrap')) {
+                sync();
+                return;
+            }
+            if (m.type === 'childList') {
+                for (const n of m.addedNodes)
+                    if (involvesMap(n)) {
+                        sync();
+                        return;
+                    }
+                for (const n of m.removedNodes)
+                    if (involvesMap(n)) {
+                        sync();
+                        return;
+                    }
+            }
+        }
+    }).observe(root, { subtree: true, childList: true, attributes: true, attributeFilter: ['class'] });
 })();
-
 /* Desktop rail: collapse the sidebar to an icon strip. Device-level pref. */
 const SB_RAIL_KEY = 'musa-ui-sbRail';
 function applySbRail(on) {
-  document.body.classList.toggle('sb-rail', !!on);
-  const btn = $('sbRailBtn');
-  if (btn) btn.title = on ? 'Expand sidebar' : 'Collapse sidebar';
+    document.body.classList.toggle('sb-rail', !!on);
+    const btn = $('sbRailBtn');
+    if (btn)
+        btn.title = on ? 'Expand sidebar' : 'Collapse sidebar';
 }
-try { applySbRail(localStorage.getItem(SB_RAIL_KEY) === '1'); } catch (e) {}
+try {
+    applySbRail(localStorage.getItem(SB_RAIL_KEY) === '1');
+}
+catch (e) { }
 $('sbRailBtn').onclick = () => {
-  const on = !document.body.classList.contains('sb-rail');
-  applySbRail(on);
-  try { localStorage.setItem(SB_RAIL_KEY, on ? '1' : '0'); } catch (e) {}
+    const on = !document.body.classList.contains('sb-rail');
+    applySbRail(on);
+    try {
+        localStorage.setItem(SB_RAIL_KEY, on ? '1' : '0');
+    }
+    catch (e) { }
 };
 /* In the rail the tool buttons show icons only — give each a native tooltip. */
 document.querySelectorAll('#toolsSection .pm-item').forEach(it => {
-  if (!it.title) it.title = (it.textContent || '').trim();
+    if (!it.title)
+        it.title = (it.textContent || '').trim();
 });
-
 /* Sidebar search — filters the list live; Enter opens the full message search. */
-$('sbSearchInput').addEventListener('input', function() {
-  renderHistory(this.value.trim().toLowerCase());
+$('sbSearchInput').addEventListener('input', function () {
+    renderHistory(this.value.trim().toLowerCase());
 });
-$('sbSearchInput').addEventListener('keydown', function(e) {
-  if (e.key === 'Enter') { e.preventDefault(); openGlobalSearch(this.value.trim()); }
-  if (e.key === 'Escape') { this.value = ''; renderHistory(); this.blur(); }
+$('sbSearchInput').addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') {
+        e.preventDefault();
+        openGlobalSearch(this.value.trim());
+    }
+    if (e.key === 'Escape') {
+        this.value = '';
+        renderHistory();
+        this.blur();
+    }
 });
-

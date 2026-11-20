@@ -1,0 +1,45 @@
+/**
+ * Musa AI - Main Stylesheet
+ * Imports all modular CSS files in order.
+ *
+ * index.html links src/css/*.css directly (the canonical static build), so
+ * this aggregate stylesheet is only used by tooling that wants a single entry.
+ */
+
+/* Base tokens and reset */
+@import '../css/00-base.css';
+/* Authentication screens */
+@import '../css/01-auth.css';
+/* Layout and sidebar */
+@import '../css/02-layout-sidebar.css';
+/* Header */
+@import '../css/03-header.css';
+/* Chat input */
+@import '../css/04-chat-input.css';
+/* Chat extras */
+@import '../css/05-chat-extras.css';
+/* Interactions */
+@import '../css/06-interactions.css';
+/* Images */
+@import '../css/07-images.css';
+/* Panels */
+@import '../css/08-panels.css';
+/* Mobile toasts */
+@import '../css/09-mobile-toasts.css';
+/* Docs & Settings */
+@import '../css/10-docs-settings.css';
+/* Typography & Motion */
+@import '../css/11-typography-motion.css';
+/* Onboarding */
+@import '../css/12-onboarding.css';
+/* Extras */
+@import '../css/13-extras.css';
+/* Mobile overrides */
+@import '../css/14-mobile-overrides.css';
+/* Motion */
+@import '../css/15-motion.css';
+/* Features */
+@import '../css/16-features.css';
+
+/* Vite-specific additions */
+@import './vite-enhancements.css';

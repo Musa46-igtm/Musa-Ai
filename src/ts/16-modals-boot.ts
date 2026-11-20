@@ -1,0 +1,265 @@
+/* ════════════════════════════════════════
+   MODAL SYSTEM
+   ════════════════════════════════════════ */
+function openModal(title, bodyHtml, onClose = null) {
+  $('modalTitle').textContent = title;
+  $('modalBody').innerHTML = bodyHtml;
+  const ov = $('modalOverlay');
+  if (ov._closeTimer) { clearTimeout(ov._closeTimer); ov._closeTimer = null; }
+  ov.classList.remove('closing');
+  ov.style.display = 'flex';
+  ov._onClose = onClose || null;
+  dialogOpen(ov);
+}
+function closeModal() {
+  const ov = $('modalOverlay');
+  if (ov.style.display === 'none' || ov.classList.contains('closing')) return;
+  if (ov._onClose) { const fn = ov._onClose; ov._onClose = null; fn(); }
+  dialogClose(ov);
+  const finish = () => {
+    ov.classList.remove('closing');
+    ov.style.display = 'none';
+    $('modalBody').innerHTML = '';
+  };
+  if (prefersReducedMotion()) { finish(); return; }
+  ov.classList.add('closing');
+  ov._closeTimer = setTimeout(() => { ov._closeTimer = null; finish(); }, 160);
+}
+$('modalClose').onclick = closeModal;
+$('modalOverlay').onclick = e => { if (e.target === $('modalOverlay')) closeModal(); };
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('modalOverlay').style.display !== 'none') closeModal(); });
+
+/* NOTE: memory + custom-instructions editing lives in
+   Settings → Personalization. The Tools menu keeps only unique tools. */
+
+/* ════════════════════════════════════════
+   FONT SIZE
+   ════════════════════════════════════════ */
+let _fontSize = parseInt(localStorage.getItem('musa_fontsize') || '15');
+function applyFontSize(sz) {
+  _fontSize = Math.max(12, Math.min(20, sz));
+  document.documentElement.style.setProperty('--prose-size', _fontSize + 'px');
+// @ts-ignore legacy classic-script port
+  document.querySelectorAll('.msg-prose').forEach(el => el.style.fontSize = _fontSize + 'px');
+// @ts-ignore legacy classic-script port
+  localStorage.setItem('musa_fontsize', _fontSize);
+}
+applyFontSize(_fontSize);
+
+function openFontModal() {
+  openModal('Font Size',
+    `<p style="font-size:13px;color:var(--text-2);margin-bottom:20px;">Adjust the chat message text size.</p>
+    <div style="display:flex;align-items:center;gap:16px;margin-bottom:24px;">
+      <button onclick="applyFontSize(_fontSize-1);document.getElementById('fsVal').textContent=_fontSize+'px';" style="width:36px;height:36px;background:var(--bg-3);border:1px solid var(--border-md);border-radius:50%;color:var(--text-0);font-size:18px;cursor:pointer;display:flex;align-items:center;justify-content:center;">−</button>
+      <span id="fsVal" style="flex:1;text-align:center;font-size:22px;font-weight:700;">${_fontSize}px</span>
+      <button onclick="applyFontSize(_fontSize+1);document.getElementById('fsVal').textContent=_fontSize+'px';" style="width:36px;height:36px;background:var(--bg-3);border:1px solid var(--border-md);border-radius:50%;color:var(--text-0);font-size:18px;cursor:pointer;display:flex;align-items:center;justify-content:center;">+</button>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+      ${[12,13,14,15,16,18].map(s=>`<button onclick="applyFontSize(${s});document.getElementById('fsVal').textContent='${s}px';" style="flex:1;min-width:48px;background:var(--bg-3);border:1px solid var(--border-md);border-radius:var(--r-sm);padding:8px;font-size:13px;color:var(--text-0);cursor:pointer;">${s}px</button>`).join('')}
+    </div>
+    <button onclick="closeModal();toast('Font size saved!','ok');" style="width:100%;margin-top:16px;background:var(--accent);color:var(--bg-0);border:none;border-radius:var(--r-md);padding:11px;font-size:14px;font-weight:600;cursor:pointer;">Done</button>`
+  );
+  syncProfileUI();
+}
+
+
+/* ════════════════════════════════════════
+   KEYBOARD SHORTCUTS MODAL
+   ════════════════════════════════════════ */
+$('sbShortcutsBtn').onclick = () => {
+  closeSb();
+  const shortcuts = [
+    ['Ctrl / ⌘ + K',     'New chat'],
+    ['Ctrl / ⌘ + /',     'Focus input'],
+    ['Ctrl / ⌘ + B',     'Toggle sidebar'],
+    ['Enter',            'Send message'],
+    ['Shift + Enter',    'New line'],
+    ['Escape',           'Close modal / menu'],
+  ];
+  openModal('Keyboard Shortcuts',
+    `<div style="display:flex;flex-direction:column;gap:8px;">
+      ${shortcuts.map(([k,v]) => `
+        <div style="display:flex;align-items:center;justify-content:space-between;padding:10px 14px;background:var(--bg-3);border-radius:var(--r-sm);">
+          <span style="font-size:13px;color:var(--text-1);">${v}</span>
+          <kbd style="background:var(--bg-4);border:1px solid var(--border-md);border-radius:6px;padding:4px 10px;font-size:12px;font-family:var(--mono);color:var(--text-0);">${k}</kbd>
+        </div>`).join('')}
+    </div>`
+  );
+};
+
+/* ════════════════════════════════════════
+   TIME CAPSULE MODAL
+   ════════════════════════════════════════ */
+function buildTimeCapsuleModal() {
+  const pending = getCapsules();
+  const pendingHtml = pending.length ? `
+    <div style="margin-bottom:18px;">
+      <div style="font-size:11px;color:var(--text-2);font-weight:600;text-transform:uppercase;letter-spacing:.07em;margin-bottom:8px;">Pending Capsules (${pending.length})</div>
+      <div id="tcCountdownContainer">
+      ${pending.map((c,i) => {
+        const pct = capsuleProgress(c);
+        const delivDate = capsuleDeliveryDate(c);
+        const preview = c.text.length > 52 ? c.text.slice(0, 52) + '…' : c.text;
+        return `<div class="tc-pending-item" data-capsule-idx="${i}">
+          <div class="tc-pending-top">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="var(--amber)" stroke-width="2"><path d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+            <span class="tc-pending-text" title="${esc(c.text)}">${esc(preview)}</span>
+            <span class="tc-pending-time">${capsuleCountdown(c)}</span>
+            <button class="tc-del-btn" onclick="window.deleteCapsule(${i})" title="Cancel capsule">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+            </button>
+          </div>
+          <div class="tc-progress-track">
+            <div class="tc-progress-fill" style="width:${pct}%"></div>
+          </div>
+          <div class="tc-delivery-date">Delivers ${delivDate}</div>
+        </div>`;
+      }).join('')}
+      </div>
+    </div>` : '';
+
+  const perm = !('Notification' in window) ? 'unavailable' : Notification.permission;
+  const notifBanner = perm === 'unavailable' ? '' :
+    perm === 'granted'
+      ? `<div style="display:flex;align-items:center;gap:6px;padding:8px 12px;background:rgba(34,197,94,0.1);border:1px solid rgba(34,197,94,0.2);border-radius:var(--r-sm);margin-bottom:14px;font-size:12px;color:var(--green);">
+           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+           Notifications on — you'll be alerted even in other tabs
+         </div>` :
+    perm === 'denied'
+      ? `<div style="padding:8px 12px;background:rgba(245,158,11,0.1);border:1px solid rgba(245,158,11,0.2);border-radius:var(--r-sm);margin-bottom:14px;font-size:12px;color:var(--amber);">
+           Notifications blocked by browser. Go to browser settings, then Site Settings, then Notifications to allow.
+         </div>` :
+      `<button id="tcNotifBtn" style="width:100%;background:var(--bg-3);border:1px solid var(--border-md);color:var(--text-0);border-radius:var(--r-sm);padding:9px 14px;font-size:13px;cursor:pointer;display:flex;align-items:center;gap:8px;margin-bottom:14px;">
+         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+         Enable Notifications for delivery alerts
+       </button>`;
+
+  return `${notifBanner}${pendingHtml}
+    <div style="font-size:11px;color:var(--text-2);font-weight:600;text-transform:uppercase;letter-spacing:.07em;margin-bottom:8px;">New Capsule</div>
+    <textarea id="tcArea" style="width:100%;height:110px;background:var(--bg-3);border:1px solid var(--border-md);border-radius:var(--r-md);padding:12px;color:var(--text-0);font-size:14px;resize:none;outline:none;margin-bottom:12px;font-family:var(--font);" placeholder="Write a message to your future self…"></textarea>
+    <div style="margin-bottom:6px;">
+      <label style="font-size:11px;color:var(--text-2);font-weight:600;text-transform:uppercase;letter-spacing:.07em;display:block;margin-bottom:6px;">Deliver in</label>
+      <select id="tcDelay" style="width:100%;background:var(--bg-3);border:1px solid var(--border-md);color:var(--text-0);padding:9px 12px;border-radius:var(--r-sm);outline:none;font-size:14px;" onchange="window._updateTcPreview()">
+        <option value="30000">30 seconds (test)</option>
+        <option value="1800000">30 minutes</option>
+        <option value="3600000">1 hour</option>
+        <option value="86400000" selected>1 day</option>
+        <option value="259200000">3 days</option>
+        <option value="604800000">1 week</option>
+        <option value="1209600000">2 weeks</option>
+        <option value="2592000000">1 month</option>
+        <option value="7776000000">3 months</option>
+        <option value="15552000000">6 months</option>
+        <option value="31536000000">1 year</option>
+        <option value="94608000000">3 years</option>
+      </select>
+    </div>
+    <div id="tcDeliveryPreview" style="font-size:11px;color:var(--text-3);margin-bottom:14px;padding:0 2px;"></div>
+    <button id="tcSealBtn" style="width:100%;background:var(--accent);color:var(--bg-0);border:none;border-radius:var(--r-md);padding:12px;font-size:14px;font-weight:600;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+      Seal Capsule
+    </button>`;
+}
+
+$('sbTimeCapsuleBtn').onclick = () => {
+  closeSb();
+  openModal('Time Capsule', buildTimeCapsuleModal());
+  _wireCapsuleModal();
+};
+
+function _wireCapsuleModal() {
+  /* Enable Notifications button — must be wired after modal renders */
+  const notifBtn = document.getElementById('tcNotifBtn');
+  if (notifBtn) {
+    notifBtn.onclick = () => {
+      if (!('Notification' in window)) return;
+      Notification.requestPermission().then(perm => {
+        /* Rebuild the modal body now that permission status changed */
+        $('modalBody').innerHTML = buildTimeCapsuleModal();
+        _wireCapsuleModal();
+        if (perm === 'granted') toast('Notifications enabled!', 'ok');
+        else if (perm === 'denied') toast('Notifications blocked — check browser settings', 'err');
+      }).catch(() => {});
+    };
+  }
+
+  /* Delivery date preview */
+  window._updateTcPreview = function() {
+    const sel = document.getElementById('tcDelay');
+    const prev = document.getElementById('tcDeliveryPreview');
+    if (!sel || !prev) return;
+    const delay = parseInt(sel.value);
+    const deliverAt = new Date(Date.now() + delay);
+    prev.textContent = 'Delivers: ' + deliverAt.toLocaleString([], { weekday:'short', month:'short', day:'numeric', year:'numeric', hour:'2-digit', minute:'2-digit' });
+  };
+  window._updateTcPreview();
+
+  const sealBtn = document.getElementById('tcSealBtn');
+  if (!sealBtn) return;
+  sealBtn.onclick = () => {
+    const text  = document.getElementById('tcArea').value.trim();
+    const delay = parseInt(document.getElementById('tcDelay').value);
+    if (!text) { toast('Write something first!', 'err'); return; }
+    const now = Date.now();
+    const caps = getCapsules();
+    caps.push({ id: now, text, createdAt: now, deliverAt: now + delay });
+    setCapsules(caps);
+    const deliverAt = new Date(now + delay);
+    const delivLabel = deliverAt.toLocaleString([], { month:'short', day:'numeric', year:'numeric', hour:'2-digit', minute:'2-digit' });
+    toast('Capsule sealed! Arrives ' + delivLabel, 'ok');
+    closeModal();
+  };
+};
+
+window.deleteCapsule = function(idx) {
+  if (!user) return;
+  const caps = getCapsules();
+  caps.splice(idx, 1);
+  setCapsules(caps);
+  closeModal();
+  $('sbTimeCapsuleBtn').click();
+};
+
+/* ════════════════════════════════════════
+   CLEAR ALL CHATS
+   ════════════════════════════════════════ */
+/* NOTE: delete-all lives in Settings → Data controls → Danger zone. */
+
+/* ════════════════════════════════════════
+   ON-SCREEN KEYBOARD AWARENESS
+   Size the app to the VISIBLE viewport so the composer's bottom edge rides
+   along with the soft keyboard (WhatsApp-style) instead of hiding behind it.
+   visualViewport is the only thing that reports the keyboard across iOS and
+   Android, so we drive a --app-h variable from it on every change.
+   ════════════════════════════════════════ */
+(function setupKeyboardAwareViewport() {
+  const vv = window.visualViewport;
+  if (!vv) return;
+  const root = document.documentElement;
+  let raf = 0;
+  const apply = () => {
+    raf = 0;
+    root.style.setProperty('--app-h', Math.round(vv.height) + 'px');
+    document.body.classList.toggle('kb-open', window.innerHeight - vv.height > 80);
+  };
+  const schedule = () => { if (!raf) raf = requestAnimationFrame(apply); };
+  vv.addEventListener('resize', schedule);
+  vv.addEventListener('scroll', schedule);
+  window.addEventListener('orientationchange', schedule);
+  window.addEventListener('resize', schedule);
+  apply();
+})();
+
+/* ════════════════════════════════════════
+   BOOT
+   ════════════════════════════════════════ */
+boot();
+/* Give icon-only controls an accessible name from their tooltip. */
+ensureAccessibleNames();
+setInterval(checkCapsules, 10000);
+/* Live countdown ticker: update capsule countdowns every second */
+setInterval(updateCapsuleCountdowns, 1000);
+/* Usage meter reset-time string: update every minute */
+setInterval(renderUsageMeter, 60000);
+/* Rate limit chip countdown: update every 30 seconds */
+setInterval(updateRateLimitChip, 30000);

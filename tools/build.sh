@@ -1,15 +1,15 @@
 #!/usr/bin/env bash
 # Generate the asset wiring for the static site.
 #
-# Sources are served DIRECTLY from src/ — there is no bundle. Each fragment is a
-# classic <script>/<link>, so load order is the only contract: files are emitted
-# in lexical order (00-, 01-, …), exactly as before. This script:
-#   1. writes one <link>/<script> tag per fragment into index.html, each with a
-#      content-hash ?v= so browsers never keep a stale copy;
+# CSS stays as individual stylesheets; JavaScript is served as one classic
+# bundle generated from the TypeScript ports. This script:
+#   1. writes one <link> per CSS file and one <script> for src/js/app.bundle.js,
+#      each with a content-hash ?v= so browsers never keep a stale copy;
 #   2. writes the same list into the service worker SHELL;
 #   3. derives the SW CACHE name from every source + index.html.
 #
-# Add a file to src/ and run this — never hand-edit the generated blocks.
+# Run npm run build:classic first so the bundle matches src/ts, then run this —
+# never hand-edit the generated blocks.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -34,13 +34,11 @@ for f in "$@"; do
 done
 
 : > "$JS_BLOCK"
-set -- src/js/*.js
-[ -e "$1" ] || { echo "build: no JS sources under src/js" >&2; exit 1; }
-for f in "$@"; do
-  h="$(hash_of "$f")"
-  printf '  <script src="./%s?v=%s"></script>\n' "$f" "$h" >> "$JS_BLOCK"
-  printf "  './%s?v=%s',\n" "$f" "$h" >> "$SHELL_BLOCK"
-done
+BUNDLE=src/js/app.bundle.js
+[ -e "$BUNDLE" ] || { echo "build: $BUNDLE missing — run npm run build:classic" >&2; exit 1; }
+h="$(hash_of "$BUNDLE")"
+printf '  <script src="./%s?v=%s"></script>\n' "$BUNDLE" "$h" >> "$JS_BLOCK"
+printf "  './%s?v=%s',\n" "$BUNDLE" "$h" >> "$SHELL_BLOCK"
 
 # Replace everything between two marker lines, keeping the markers themselves.
 replace_block() {
@@ -61,5 +59,5 @@ SW_V="musa-ai-$(cat src/css/*.css src/js/*.js index.html | sha256sum | cut -c1-1
 sed -i -E "s#const CACHE = 'musa-ai-[^']+';#const CACHE = '${SW_V}';#" sw.js
 
 echo "css    $(ls src/css/*.css | wc -l | tr -d ' ') fragments"
-echo "js     $(ls src/js/*.js | wc -l | tr -d ' ') fragments"
+echo "js     app.bundle.js ($(( $(ls src/js/*.js | wc -l | tr -d ' ') - 1 )) fragments)"
 echo "sw     ${SW_V}"

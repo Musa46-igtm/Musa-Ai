@@ -1,0 +1,740 @@
+/* ════════════════════════════════════════
+   IMAGE GENERATION + GALLERY
+   Generated images are saved to Puter cloud storage and referenced by a
+   long-lived signed URL, so chats and the gallery stay lightweight.
+   ════════════════════════════════════════ */
+
+function getGallery() { return getSetting('gallery', []) || []; }
+function setGallery(list) { setSetting('gallery', list); }
+
+async function persistGeneratedImage(dataUrl) {
+  const id = 'gen_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  let url = dataUrl;
+  try {
+    const blob = await (await fetch(dataUrl)).blob();
+    const ext = (blob.type.split('/')[1] || 'png').replace('jpeg', 'jpg');
+    const path = `musa-ai/gallery/${id}.${ext}`;
+    await puter.fs.write(path, blob, { createMissingParents: true });
+    const signed = await puter.fs.getReadURL(path, '365d');
+    if (signed) url = signed;
+  } catch (e) { devLog('Could not persist generated image: ' + e.message, 'err'); }
+  return { id, url };
+}
+
+function addToGallery(entry) {
+  if (tempChat) return; // gallery is persistent — skip temporary images
+  const list = getGallery();
+  list.unshift(entry);
+  setGallery(list.slice(0, 60));
+}
+
+/* ════════════════════════════════════════
+   IMAGE CARD + ACTIONS (save / share / copy)
+   Generated images render as a compact card (like a chat image attachment).
+   Tapping it opens a full-screen viewer that keeps the same three actions.
+   ════════════════════════════════════════ */
+const ICON_DOWNLOAD = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>';
+const ICON_SHARE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.6" y1="10.6" x2="15.4" y2="6.4"/><line x1="8.6" y1="13.4" x2="15.4" y2="17.6"/></svg>';
+const ICON_COPY = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>';
+const ICON_EXPAND = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>';
+const ICON_CLOSE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>';
+const ICON_IMAGE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>';
+const ICON_VARY = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 4.6L18.5 9l-4.6 1.9L12 15.5l-1.9-4.6L5.5 9l4.6-1.4z"/><path d="M18.5 15l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z"/></svg>';
+const ICON_UPSCALE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21V7"/><polyline points="7 12 12 7 17 12"/><path d="M5 3h14"/></svg>';
+const ICON_PIN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V6h1a2 2 0 0 0 0-4H8a2 2 0 0 0 0 4h1z"/></svg>';
+
+function buildImageCard(img) {
+  const label = img.label || img.prompt || 'Generated image';
+  const prompt = esc(label);
+  const title = img.kind === 'variation' ? 'Variation' : img.kind === 'upscale' ? 'Enhanced image' : 'Generated image';
+  return `
+    <div class="gen-image">
+      <div class="gen-image-head">
+        <span class="gen-image-title">${ICON_IMAGE}${title}</span>
+        <span class="gen-image-hint">Click to expand</span>
+      </div>
+      <button type="button" class="gen-image-thumb" title="Open full size">
+        <img src="${esc(img.url)}" alt="${esc(img.alt || label)}" loading="lazy" decoding="async" />
+        <span class="gen-image-expand">${ICON_EXPAND}Open full size</span>
+      </button>
+      <div class="gen-image-foot">
+        <p class="gen-image-prompt">${prompt}</p>
+        <div class="gen-image-acts">
+          <button type="button" data-act="save" title="Save image">${ICON_DOWNLOAD}Save</button>
+          <button type="button" data-act="share" title="Share image">${ICON_SHARE}Share</button>
+          <button type="button" data-act="copy" title="Copy image">${ICON_COPY}Copy</button>
+          <button type="button" data-act="vary" title="Create a variation">${ICON_VARY}Vary</button>
+          <button type="button" data-act="upscale" title="Upscale and enhance">${ICON_UPSCALE}Upscale</button>
+        </div>
+      </div>
+    </div>`;
+}
+
+function wireImageCard(scope, img) {
+  const thumb = scope.querySelector('.gen-image-thumb');
+  const thumbImg = thumb ? thumb.querySelector('img') : null;
+  const label = img.label || img.prompt;
+  if (thumb) thumb.onclick = () => {
+    /* Show the already-decoded preview for an instant full view, but keep the
+       persisted URL for save/share/copy. */
+    const display = (thumbImg && (thumbImg.currentSrc || thumbImg.src)) || img.url;
+    openImageViewer(display, label, img.url, img);
+  };
+  const acts = {
+    save: () => saveImageSmart(img),
+    share: () => shareImage(img.url, label),
+    copy: () => copyImage(img.url),
+    vary: () => createImageVariation(img),
+    upscale: () => upscaleImage(img),
+  };
+  scope.querySelectorAll('.gen-image-acts [data-act]').forEach(b => { b.onclick = acts[b.dataset.act]; });
+}
+
+/* Image-to-image: ask the model for a fresh take or a higher-detail version
+   of an existing image, using it as the input reference. */
+function createImageVariation(img) {
+  if (busy || window.__aiRunning) return;
+  const base = img.label || img.prompt || 'this image';
+  generateImage(
+    `Create a fresh variation of the attached image. Keep the same subject and overall style, but change the composition, camera angle, pose, lighting, and finer details. Original description: ${img.prompt || base}`,
+    { inputImage: img.url, quality: 'medium', kind: 'variation', label: `Variation of: ${base}` }
+  );
+}
+
+function upscaleImage(img) {
+  if (busy || window.__aiRunning) return;
+  const base = img.label || img.prompt || 'this image';
+  generateImage(
+    `Upscale and enhance the attached image. Increase resolution, sharpness, and fine detail while preserving the exact composition, subject, and content. Original description: ${img.prompt || base}`,
+    { inputImage: img.url, quality: 'high', kind: 'upscale', label: `Upscale of: ${base}` }
+  );
+}
+
+async function fetchImageBlob(url) {
+  const res = await fetch(url, { mode: 'cors' });
+  if (!res.ok) throw new Error('fetch failed');
+  return await res.blob();
+}
+
+function blobToPng(blob) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    const objUrl = URL.createObjectURL(blob);
+    img.onload = () => {
+      try {
+        const c = document.createElement('canvas');
+        c.width = img.naturalWidth; c.height = img.naturalHeight;
+        c.getContext('2d').drawImage(img, 0, 0);
+        c.toBlob(b => { URL.revokeObjectURL(objUrl); b ? resolve(b) : reject(new Error('convert failed')); }, 'image/png');
+      } catch (e) { URL.revokeObjectURL(objUrl); reject(e); }
+    };
+    img.onerror = () => { URL.revokeObjectURL(objUrl); reject(new Error('load failed')); };
+    img.src = objUrl;
+  });
+}
+
+/* Ask the AI for a short, descriptive kebab-case filename for an image.
+   Falls back to a slug of the prompt if the model/network is unavailable. */
+const _imgNameCache = {};
+function slugifyName(s) {
+  return String(s || '').toLowerCase()
+    .replace(/\.(png|jpe?g|webp|gif)$/i, '')
+    .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')
+    .split('-').filter(Boolean).slice(0, 5).join('-') || 'musa-ai-image';
+}
+async function aiImageName(img) {
+  const basis = (typeof img === 'string' ? img : (img && (img.prompt || img.label))) || '';
+  if (!basis.trim()) return 'musa-ai-image';
+  const key = basis.slice(0, 160);
+  if (_imgNameCache[key]) return _imgNameCache[key];
+  try {
+    if (window.puter && typeof puter.ai?.chat === 'function') {
+      const res = await puter.ai.chat([
+        { role: 'system', content: 'You name image files. Reply with ONLY a short lowercase filename in kebab-case: 2 to 5 words, letters/numbers/hyphens only, no extension, no quotes, no punctuation, no explanation.' },
+        { role: 'user', content: 'Image description: ' + basis },
+      ], { model: UTILITY_MODEL });
+      let raw = typeof res === 'string' ? res : (res?.message?.content ?? res?.text ?? '');
+      if (Array.isArray(raw)) raw = raw[0]?.text || '';
+      const slug = slugifyName(raw);
+      if (slug && slug !== 'musa-ai-image') { _imgNameCache[key] = slug; return slug; }
+    }
+  } catch { /* fall back below */ }
+  const fallback = slugifyName(basis);
+  _imgNameCache[key] = fallback;
+  return fallback;
+}
+
+/* Save/download an image, letting the AI pick a descriptive filename first. */
+async function saveImageSmart(img, label = '') {
+  const url = (typeof img === 'string') ? img : (img && img.url);
+  if (!url) return;
+  const basis = (typeof img === 'string') ? (label || '') : img;
+  let name = 'musa-ai-image';
+  try { name = await aiImageName(basis); } catch { /* keep default */ }
+  downloadImage(url, name + '.png');
+}
+
+
+async function downloadImage(url, name = 'musa-ai-image.png') {
+  try {
+    const blob = await fetchImageBlob(url);
+    const ext = (blob.type.split('/')[1] || 'png').replace('jpeg', 'jpg');
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = name.replace(/\.png$/, '.' + ext);
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    toast('Image saved', 'ok');
+  } catch { window.open(url, '_blank', 'noopener'); }
+}
+
+async function copyImage(url) {
+  try {
+    if (!navigator.clipboard || !window.ClipboardItem) throw new Error('unsupported');
+    let blob = await fetchImageBlob(url);
+// @ts-ignore legacy classic-script port
+    if (blob.type !== 'image/png') blob = await blobToPng(blob);
+    await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+    toast('Image copied', 'ok');
+  } catch {
+    try { await navigator.clipboard.writeText(url); toast('Image link copied', 'ok'); }
+    catch { toast('Could not copy image', 'err'); }
+  }
+}
+
+async function shareImage(url, prompt) {
+  try {
+    const blob = await fetchImageBlob(url);
+    const file = new File([blob], 'musa-ai-image.png', { type: blob.type || 'image/png' });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      await navigator.share({ files: [file], title: 'Musa AI image', text: prompt || '' });
+      return;
+    }
+    if (navigator.share) { await navigator.share({ title: 'Musa AI image', text: prompt || '', url }); return; }
+    throw new Error('share unsupported');
+  } catch (e) {
+    if (e && e.name === 'AbortError') return;
+    try { await navigator.clipboard.writeText(url); toast('Link copied — share it anywhere', 'ok'); }
+    catch { toast('Sharing not supported on this device', 'err'); }
+  }
+}
+
+function openImageViewer(url, prompt, actionUrl, source) {
+  document.querySelectorAll('.img-viewer').forEach(el => el.remove());
+  const acts = actionUrl || url;
+  const canEdit = !!source;
+  const el = document.createElement('div');
+  el.className = 'img-viewer';
+  el.innerHTML = `
+    <div class="img-viewer-bar">
+      <span class="img-viewer-title">${esc((prompt || 'Generated image').slice(0, 90))}</span>
+      <div class="img-viewer-acts">
+        <button type="button" data-act="save" title="Save">${ICON_DOWNLOAD}<span>Save</span></button>
+        <button type="button" data-act="share" title="Share">${ICON_SHARE}<span>Share</span></button>
+        <button type="button" data-act="copy" title="Copy">${ICON_COPY}<span>Copy</span></button>
+        ${canEdit ? `<button type="button" data-act="vary" title="Create a variation">${ICON_VARY}<span>Vary</span></button>
+        <button type="button" data-act="upscale" title="Upscale and enhance">${ICON_UPSCALE}<span>Upscale</span></button>` : ''}
+        <button type="button" data-act="close" class="iv-close" title="Close">${ICON_CLOSE}</button>
+      </div>
+    </div>
+    <div class="img-viewer-stage">
+      <div class="img-viewer-spinner"></div>
+      <img class="iv-img" src="${esc(url)}" alt="${esc(prompt || 'Generated image')}" decoding="async" />
+    </div>`;
+  document.body.appendChild(el);
+  const stage = el.querySelector('.img-viewer-stage');
+  const img = el.querySelector('.iv-img');
+  const reveal = () => stage.classList.add('loaded');
+// @ts-ignore legacy classic-script port
+  if (img.complete && img.naturalWidth) reveal();
+  else { img.addEventListener('load', reveal, { once: true }); img.addEventListener('error', reveal, { once: true }); }
+  requestAnimationFrame(() => el.classList.add('on'));
+  const close = () => { el.classList.remove('on'); setTimeout(() => el.remove(), 180); document.removeEventListener('keydown', onKey); };
+  el.addEventListener('click', e => {
+    if (e.target === el || e.target === stage) close();
+  });
+  el.querySelector('[data-act="save"]').onclick = () => saveImageSmart({ url: acts, prompt: (source && (source.prompt || source.label)) || prompt }, prompt);
+  el.querySelector('[data-act="share"]').onclick = () => shareImage(acts, prompt);
+  el.querySelector('[data-act="copy"]').onclick = () => copyImage(acts);
+  if (canEdit) {
+    el.querySelector('[data-act="vary"]').onclick = () => { close(); createImageVariation(source); };
+    el.querySelector('[data-act="upscale"]').onclick = () => { close(); upscaleImage(source); };
+  }
+  el.querySelector('[data-act="close"]').onclick = close;
+  const onKey = e => { if (e.key === 'Escape') close(); };
+  document.addEventListener('keydown', onKey);
+}
+
+function openGallery() {
+  closeSb();
+  const list = getGallery();
+  const grid = list.length
+    ? `<div class="gallery-grid">${list.map((g, i) => `
+        <div class="gallery-item" data-prompt="${esc(g.prompt || '')}">
+          <img src="${esc(g.url)}" alt="${esc(g.prompt || 'Generated image')}" loading="lazy" />
+          <div class="gallery-meta">
+            <span class="gallery-prompt" title="${esc(g.prompt || '')}">${esc(g.prompt || 'Untitled')}</span>
+            <div class="gallery-acts">
+              <button data-dl="${i}" title="Download"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg></button>
+              <button data-del="${i}" title="Delete"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
+            </div>
+          </div>
+        </div>`).join('')}</div>`
+    : `<div class="gallery-empty">No images yet. Turn on <b>Image Mode</b> and describe something to create.</div>`;
+  openModal('Image Gallery', `<div class="gallery-intro">Everything you've generated, synced across devices.</div>${grid}`);
+  const body = $('modalBody');
+  body.querySelectorAll('[data-dl]').forEach(btn => {
+    btn.onclick = () => {
+      const g = getGallery()[+btn.dataset.dl];
+      if (g) saveImageSmart(g);
+    };
+  });
+  body.querySelectorAll('[data-del]').forEach(btn => {
+    btn.onclick = () => {
+      const l = getGallery(); l.splice(+btn.dataset.del, 1); setGallery(l); openGallery();
+    };
+  });
+  body.querySelectorAll('.gallery-item').forEach(item => {
+    const img = item.querySelector('img');
+    const prompt = item.dataset.prompt || 'Generated image';
+    if (img) img.onclick = () => openImageViewer(img.src, prompt, img.src, { url: img.src, prompt });
+  });
+}
+
+function buildImageLoader() {
+  return `
+    <div class="gen-image gen-image-loading">
+      <div class="gen-image-head">
+        <span class="gen-image-title">${ICON_IMAGE}Generating image</span>
+      </div>
+      <div class="gen-image-thumb gen-loader">
+        <div class="gen-loader-glow"></div>
+        <div class="gen-loader-scrim"></div>
+        <span class="gen-loader-label">Creating your image</span>
+      </div>
+    </div>`;
+}
+
+/* Swap the temporary in-memory data URL for the persisted signed URL in the
+   saved chat, even if the user has since navigated to another conversation. */
+function patchStoredImageMessage(genChatId, ts, msg) {
+  if (tempChat) return; // nothing was ever stored
+  if (chatId === genChatId) { saveChat().catch(e => devLog('saveChat failed: ' + (e && e.message || e), 'err')); return; }
+  try {
+    const d = store();
+    const ci = d.chats.findIndex(c => c.id === genChatId);
+    if (ci === -1) return;
+    const list = d.chats[ci].msgs || [];
+    const mi = list.findIndex(m => m.ts === ts);
+    if (mi !== -1) { list[mi] = msg; d.chats[ci].msgs = list; d.chats[ci].updatedAt = Date.now(); save(d); }
+  } catch { /* non-fatal */ }
+}
+
+async function generateImage(prompt, opts = {}) {
+  if (window.__aiRunning) { devLog('generateImage ignored — already generating', 'warn'); setBusy(false); return; }
+  window.__aiRunning = true;
+  setBusy(true);
+  _userScrolled = false;
+
+// @ts-ignore legacy classic-script port
+  const quality = opts.quality || 'low';
+// @ts-ignore legacy classic-script port
+  const label = opts.label || prompt;
+
+  const pending = document.createElement('div');
+  pending.className = 'msg ai';
+  pending.innerHTML = `<div class="msg-inner"><div class="ai-av"><svg viewBox="0 0 44 44"><path d="M22 2L38.17 11.5L38.17 30.5L22 40L5.83 30.5L5.83 11.5Z"/><path d="M14 29L14 17L22 25.5L30 17L30 29" stroke="var(--bg-0)" stroke-width="3" fill="none"/></svg></div><div class="msg-body"><div class="msg-meta"><span class="msg-name">Musa AI</span></div>${buildImageLoader()}</div></div>`;
+  $('chat').appendChild(pending); scrollBot(true);
+
+  try {
+    const req = { model: 'nano-banana', quality };
+    // nano-banana = Gemini 2.0 Flash Experimental (image generation)
+// @ts-ignore legacy classic-script port
+    if (opts.inputImage) req.input_image = opts.inputImage;
+    const imgEl = await puter.ai.txt2img(prompt, req);
+    const dataUrl = imgEl?.src;
+    if (!dataUrl) throw new Error('no image was returned');
+
+    /* Paint instantly from the in-memory data URL, then persist to cloud in
+       the background and swap the stored reference to a lightweight signed
+       URL. This removes the long wait before the image appears. */
+    const alt = String(label).replace(/[[\]()]/g, ' ').trim().slice(0, 80) || 'Generated image';
+    const image = { url: dataUrl, prompt, label, alt, pending: true };
+// @ts-ignore legacy classic-script port
+    if (opts.kind) image.kind = opts.kind;
+// @ts-ignore legacy classic-script port
+    if (opts.inputImage) { image.input = opts.inputImage; image.quality = quality; }
+    const ts = new Date().toISOString();
+    const msg = { role:'ai', text: `![${alt}](${dataUrl})\n\n*"${label}"*`, image, tone:'default', ts, model: selectedModel };
+    const genChatId = chatId;
+    chatMsgs.push(msg);
+    pending.remove();
+    renderMsg(msg.text, 'ai', false, null, null, chatMsgs.length - 1, false, ts, selectedModel, image);
+    /* Smooth reveal: blur/scale the freshly generated card into place. */
+    requestAnimationFrame(() => {
+      const card = $('chat').querySelector('.msg.ai:last-child .gen-image');
+      if (card) card.classList.add('gen-reveal');
+    });
+    trackUsage(prompt.length, 0);
+    toast('Image ready!', 'ok');
+    /* Suggest what to do with the image next — variations, edits, styles. */
+    addImageFollowups(label || prompt).catch(() => {});
+
+    persistGeneratedImage(dataUrl).then(({ id, url }) => {
+      image.url = url;
+      image.pending = false;
+      msg.text = `![${alt}](${url})\n\n*"${label}"*`;
+      addToGallery({ id, prompt: label, url, ts: Date.now() });
+      patchStoredImageMessage(genChatId, ts, msg);
+    }).catch(() => { patchStoredImageMessage(genChatId, ts, msg); });
+  } catch (e) {
+    pending.remove();
+    const msg = (e && e.message) || 'unknown error';
+    devLog('Image generation failed: ' + msg, 'err');
+    renderMsg('Image generation failed: ' + msg, 'ai', false);
+  } finally {
+    window.__aiRunning = false;
+    setBusy(false);
+    if (tempChat) refreshHistory();
+  }
+}
+
+$('sbGalleryBtn').onclick = () => openGallery();
+
+/* Follow-up chips for a freshly generated image — variations, edits, styles.
+   Shares the chip UI with text follow-ups but asks image-forward questions. */
+async function addImageFollowups(desc) {
+  if (!getSetting('followups', true)) return;
+  try {
+    const res = await puter.ai.chat([
+      { role:'system', content:'The user just generated the image described below. Suggest 3 short follow-up actions they might want next: variations, edits, style changes, or scenes to extend it. Return ONLY a JSON array of 3 strings. No markdown, no preamble.' },
+      { role:'user',   content: (desc || '').substring(0, 400) }
+    ], { model:UTILITY_MODEL });
+    let raw = '';
+    if (typeof res === 'string') raw = res;
+    else if (res?.message?.content) raw = Array.isArray(res.message.content) ? res.message.content[0].text : res.message.content;
+    else if (res?.text) raw = res.text;
+    raw = raw.replace(/```json|```/g, '').trim();
+    const match = raw.match(/\[[\s\S]*?\]/);
+    if (!match) return;
+    const suggestions = JSON.parse(match[0]);
+    if (!Array.isArray(suggestions)) return;
+    const lastAi = $('chat').querySelector('.msg.ai:last-child .msg-body');
+    renderFollowups({ kind: 'image', suggestions, lastAi });
+  } catch(e) { devLog('Image followup gen failed: ' + e.message, 'err'); }
+}
+
+/* ════════════════════════════════════════
+   DOCUMENT (PDF / Word) GENERATION
+   The AI wraps a requested document in a [DOCUMENT]…[CONTENT]…[END DOCUMENT]
+   block; this parses it and hands back an interactive card that can build a
+   real downloadable PDF (print dialog) or Word-compatible .doc.
+   ════════════════════════════════════════ */
+function parseDocBlock(text) {
+  const m = /\[DOCUMENT\]([\s\S]*?)\[CONTENT\]\s*([\s\S]*?)\[END\s*DOCUMENT\]/i.exec(text || '');
+  if (!m) return null;
+  const head = m[1] || '';
+  const type = /type\s*[:=]\s*(pdf|word|docx|doc)/i.exec(head);
+  const ttl = /title\s*[:=]\s*([^\n\r]+)/i.exec(head);
+  let content = (m[2] || '').trim();
+  content = content.replace(/^```(?:markdown|md)?\s*$/im, '').replace(/^```\s*$/m, '').trim();
+  return {
+    type: type && type[1].toLowerCase() !== 'pdf' ? 'word' : 'pdf',
+    title: (ttl ? ttl[1].trim() : 'Document').slice(0, 90),
+    content
+  };
+}
+
+/* Fallback for a document stream that got cut off mid-marker: strip the
+   wrapper lines so the user never sees raw [DOCUMENT]/[CONTENT]/[END
+   DOCUMENT] text — just the partial document body. */
+function cleanPartialDoc(text) {
+  const i = text.search(/\[CONTENT\]/i);
+  if (i >= 0) {
+    const head = text.slice(0, i)
+      .replace(/^\s*\[DOCUMENT\]\s*$/gim, '')
+      .replace(/^\s*(type|title)\s*[:=]\s*[^\n\r]*$/gim, '')
+      .trim();
+    const body = text.slice(i)
+      .replace(/^\s*\[CONTENT\]\s*$/gim, '')
+      .replace(/\s*\[END\s*DOCUMENT\]\s*$/i, '');
+    return (head ? head + '\n\n' : '') + body;
+  }
+  return text
+    .replace(/^\s*\[DOCUMENT\]\s*$/gim, '')
+    .replace(/^\s*(type|title)\s*[:=]\s*[^\n\r]*$/gim, '')
+    .replace(/\s*\[END\s*DOCUMENT\]\s*$/i, '')
+    .trim();
+}
+
+const ICON_DL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>';
+
+function buildDocCard(d) {
+  const isPdf = d.type === 'pdf';
+  const words = d.content.trim().split(/\s+/).filter(Boolean).length;
+  const icon = isPdf
+    ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg>'
+    : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg>';
+  return `<div class="doc-card">
+    <div class="doc-badge ${isPdf ? 'pdf' : 'word'}">${icon}</div>
+    <div class="doc-meta">
+      <div class="doc-title">${esc(d.title)}</div>
+      <div class="doc-sub">${isPdf ? 'PDF' : 'Word'} document · ${words} words · ${(d.content.length / 1024).toFixed(1)} KB</div>
+    </div>
+    <div class="doc-actions">
+      <button class="doc-btn pdf${d.type === 'pdf' ? ' primary' : ''}" data-k="pdf">${ICON_DL}Download PDF</button>
+      <button class="doc-btn word${d.type === 'word' ? ' primary' : ''}" data-k="word">${ICON_DL}Word (.doc)</button>
+    </div>
+  </div>`;
+}
+
+function wireDocCard(host, d) {
+  host.querySelectorAll('.doc-btn').forEach(b => {
+    b.onclick = () => {
+      if (b.dataset.k === 'pdf') downloadPdfDoc(d.title, d.content);
+      else downloadWordDoc(d.title, d.content);
+    };
+  });
+}
+
+function dlsanitize(name, ext) {
+  const clean = (name || '').replace(/[\\/:*?"<>|#%{}\[\]`"'&!]+/g, '').trim().replace(/\s+/g, '_').slice(0, 80);
+  return (clean || 'document') + ext;
+}
+
+/* Word-compatible HTML saved as .doc — opens and edits in Word, zero deps. */
+const WORD_CSS = `body{font-family:Calibri,Arial,sans-serif;font-size:11pt;color:#1a1a1a;line-height:1.5;margin:40px auto;max-width:760px;}h1,h2,h3,h4{color:#111;}h1{font-size:20pt;}h2{font-size:16pt;}h3{font-size:13pt;}p{margin:0 0 10pt;}ul,ol{margin:0 0 10pt 26pt;}li{margin-bottom:4pt;}pre{font-family:Consolas,'Courier New',monospace;font-size:9.5pt;background:#f5f5f5;border:1px solid #ddd;border-radius:4pt;padding:10pt;white-space:pre-wrap;}code{font-family:Consolas,'Courier New',monospace;background:#f2f2f2;padding:1pt 3pt;}blockquote{border-left:3pt solid #ccc;margin:0 0 10pt;padding-left:10pt;color:#555;}table{border-collapse:collapse;width:100%;margin:10pt 0;}th,td{border:1px solid #ccc;padding:6pt 8pt;text-align:left;}th{background:#f0f0f0;}a{color:#1a4d8f;}hr{border:none;border-top:1px solid #ddd;margin:14pt 0;}`;
+
+function downloadWordDoc(title, content) {
+  const bodyHtml = renderMarkdown(content);
+  const html = `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="utf-8"><title>${esc(title)}</title><style>${WORD_CSS}</style></head><body>${bodyHtml}</body></html>`;
+  const blob = new Blob(['\ufeff', html], { type: 'application/msword' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = dlsanitize(title, '.doc');
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+  toast('Word document downloaded', 'ok');
+}
+
+/* PDF via the browser's native print dialog (Save as PDF). The hidden print
+   sheet reuses the app's markdown + syntax highlighting for full fidelity. */
+function downloadPdfDoc(title, content) {
+  let area = $('printArea');
+  if (!area) { area = document.createElement('div'); area.id = 'printArea'; document.body.appendChild(area); }
+  area.innerHTML = `<div class="print-doc"><h1 class="print-title">${esc(title)}</h1><div class="print-body">${renderMarkdown(content)}</div></div>`;
+  const body = area.querySelector('.print-body');
+  if (body) { applyCode(body); typesetMath(body); }
+  window.print();
+  setTimeout(() => { area.innerHTML = ''; }, 500);
+}
+
+/* ════════════════════════════════════════
+   PWA INSTALL
+   The service worker (sw.js) makes the app installable; this surfaces a
+   menu entry when the browser offers an install prompt (Chromium), with an
+   iOS/menu hint as a fallback.
+   ════════════════════════════════════════ */
+let _installEvt = null;
+window.addEventListener('beforeinstallprompt', e => {
+  e.preventDefault(); _installEvt = e;
+  const b = $('sbInstallBtn'); if (b) b.style.display = 'flex';
+  const m = $('moreInstallBtn'); if (m) m.style.display = 'flex';
+});
+window.addEventListener('appinstalled', () => {
+  _installEvt = null;
+  const b = $('sbInstallBtn'); if (b) b.style.display = 'none';
+  const m = $('moreInstallBtn'); if (m) m.style.display = 'none';
+  toast('Musa AI installed!', 'ok');
+});
+$('sbInstallBtn').onclick = async () => {
+  closeSb();
+  if (_installEvt) {
+    _installEvt.prompt();
+    try { await _installEvt.userChoice; } catch { /* dismissed */ }
+    _installEvt = null;
+    const sb = $('sbInstallBtn'); if (sb) sb.style.display = 'none';
+    const mi = $('moreInstallBtn'); if (mi) mi.style.display = 'none';
+  } else {
+    toast('Open your browser menu, then "Add to Home screen"', 'ok');
+  }
+};
+
+/* ════════════════════════════════════════
+   CODE BLOCKS
+   ════════════════════════════════════════ */
+function typesetMath(container) {
+  if (!container || typeof window.renderMathInElement !== 'function') return;
+  try {
+    renderMathInElement(container, {
+      delimiters: [
+        { left: '$$', right: '$$', display: true },
+        { left: '\\[', right: '\\]', display: true },
+        { left: '$', right: '$', display: false },
+        { left: '\\(', right: '\\)', display: false },
+      ],
+      ignoredTags: ['script', 'noscript', 'style', 'textarea', 'pre', 'code', 'option'],
+      throwOnError: false,
+    });
+  } catch { /* leave raw text if KaTeX fails */ }
+}
+
+function applyCode(container) {
+  container.querySelectorAll('pre').forEach(pre => {
+    if (pre.querySelector('.code-hdr')) return;
+    const code = pre.querySelector('code'); if (!code) return;
+    /* Mermaid blocks are turned into live diagrams by renderMermaid() */
+    if (/\blanguage-mermaid\b|\blang-mermaid\b/.test(code.className)) return;
+    const raw = code.textContent;
+    const lm = code.className.match(/language-(\w+)/);
+    const lang = lm ? lm[1] : 'text';
+    if (window.hljs) hljs.highlightElement(code);
+    const hdr = document.createElement('div'); hdr.className = 'code-hdr';
+    const runnable = ['javascript','js','html'].includes(lang.toLowerCase());
+    const previewable = ['javascript','js','html','css'].includes(lang.toLowerCase());
+    hdr.innerHTML = `
+      <span class="code-hdr-lang">${esc(lang)}</span>
+      <div class="code-acts">
+        ${previewable ? `<button class="code-act cb-preview"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg> Preview</button>` : ''}
+        ${runnable ? `<button class="code-act cb-run"><svg viewBox="0 0 24 24" fill="currentColor" stroke="none"><polygon points="7 5 19 12 7 19"/></svg> Run</button>` : ''}
+        <button class="code-act cb-copy">Copy</button>
+        <button class="code-act cb-dl"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg> Save</button>
+      </div>`;
+    pre.insertBefore(hdr, pre.firstChild);
+    const prevBtn = hdr.querySelector('.cb-preview');
+    if (prevBtn) prevBtn.onclick = () => openArtifact(raw, lang);
+    hdr.querySelector('.cb-copy').onclick = async () => { await navigator.clipboard.writeText(raw).catch(() => {}); toast('Copied!', 'ok'); };
+    hdr.querySelector('.cb-dl').onclick = () => {
+      const extMap = { javascript:'js', js:'js', html:'html', python:'py', css:'css', typescript:'ts', ts:'ts', rust:'rs', go:'go', c:'c', cpp:'cpp', bash:'sh', shell:'sh' };
+      const ext = extMap[lang.toLowerCase()] || 'txt';
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([raw], {type:'text/plain'}));
+      a.download = `code.${ext}`; a.click(); URL.revokeObjectURL(a.href);
+      toast('Saved!', 'ok');
+    };
+    const runBtn = hdr.querySelector('.cb-run');
+    if (runBtn) runBtn.onclick = () => {
+      try {
+        let content = raw;
+        if (lang === 'javascript' || lang === 'js') {
+          content = `<!DOCTYPE html><html><body style="background:#111;color:#eee;font-family:monospace;padding:20px"><script>${raw}<\/script></body></html>`;
+        }
+        const url = URL.createObjectURL(new Blob([content], {type:'text/html'}));
+        window.open(url, '_blank');
+        setTimeout(() => URL.revokeObjectURL(url), 5000);
+      } catch { toast('Failed to run code', 'err'); }
+    };
+  });
+  renderMermaid(container);
+  typesetMath(container);
+}
+
+/* ════════════════════════════════════════
+   ARTIFACT PREVIEW PANEL
+   Renders a code block (HTML/CSS/JS) live in a sandboxed side panel.
+   ════════════════════════════════════════ */
+let _artifactDoc = '';
+function artifactDocument(code, lang) {
+  const l = String(lang || '').toLowerCase();
+  if (l === 'html') return code;
+  if (l === 'css') {
+    return `<!DOCTYPE html><html><head><meta charset="utf-8"><style>${code}</style></head><body><h1>Heading</h1><p>Paragraph text with a <a href="#">link</a> and <strong>bold</strong>.</p><button>Button</button><ul><li>Item one</li><li>Item two</li></ul></body></html>`;
+  }
+  const safe = String(code).replace(/<\/script>/gi, '<\\/script>');
+  return `<!DOCTYPE html><html><head><meta charset="utf-8"><style>body{font-family:system-ui,-apple-system,sans-serif;padding:16px;color:#111}</style></head><body><div id="app"></div><script>${safe}<\/script></body></html>`;
+}
+function openArtifact(code, lang) {
+  _artifactDoc = artifactDocument(code, lang);
+  $('artifactFrame').srcdoc = _artifactDoc;
+  $('artifactPanel').classList.add('on');
+}
+function closeArtifact() { $('artifactPanel').classList.remove('on'); }
+$('artifactClose').onclick = closeArtifact;
+$('artifactRefresh').onclick = () => {
+  const f = $('artifactFrame');
+  f.srcdoc = '';
+  requestAnimationFrame(() => { f.srcdoc = _artifactDoc; });
+};
+$('artifactOpen').onclick = () => {
+  if (!_artifactDoc) return;
+  const url = URL.createObjectURL(new Blob([_artifactDoc], { type: 'text/html' }));
+  window.open(url, '_blank');
+  setTimeout(() => URL.revokeObjectURL(url), 5000);
+};
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && $('artifactPanel').classList.contains('on')) closeArtifact();
+});
+
+/* ════════════════════════════════════════
+   MERMAID DIAGRAMS
+   ```mermaid fenced blocks are swapped for rendered SVG. Diagrams are
+   re-rendered when the theme changes so they always match the UI.
+   ════════════════════════════════════════ */
+let _mermaidLoading = null;
+function ensureMermaid() {
+  if (window.mermaid) return Promise.resolve(true);
+  if (_mermaidLoading) return _mermaidLoading;
+  _mermaidLoading = loadScriptOnce('./vendor/mermaid/mermaid.min.js')
+    .then(() => !!window.mermaid)
+    .catch(e => {
+      devLog('Mermaid load failed: ' + (e && e.message || e), 'warn');
+      _mermaidLoading = null; // allow a retry on the next diagram
+      return false;
+    });
+  return _mermaidLoading;
+}
+
+function initMermaid() {
+  if (!window.mermaid) return false;
+  const dark = document.body.getAttribute('data-theme') !== 'light';
+  try {
+    mermaid.initialize({
+      startOnLoad: false,
+      securityLevel: 'strict',
+      theme: dark ? 'dark' : 'default',
+      fontFamily: 'Inter, system-ui, sans-serif',
+    });
+    return true;
+  } catch (e) { devLog('Mermaid init failed: ' + e.message, 'warn'); return false; }
+}
+
+async function renderMermaid(container) {
+  const codes = container.querySelectorAll('pre > code.language-mermaid, pre > code.lang-mermaid');
+  if (!codes.length) return;
+  /* The 3.5 MB library is only fetched when a reply actually contains a
+     diagram. Until then the fenced block simply stays as highlighted code. */
+  if (!(await ensureMermaid())) return;
+  if (!initMermaid()) return;
+  for (const code of codes) {
+    const pre = code.closest('pre');
+    if (!pre || !pre.isConnected || pre.dataset.mermaidBusy) continue;
+    pre.dataset.mermaidBusy = '1';
+    const src = code.textContent.trim();
+    if (!src) { delete pre.dataset.mermaidBusy; continue; }
+    try {
+      const { svg } = await mermaid.render('mmd_' + Math.random().toString(36).slice(2, 9), src);
+      const wrap = document.createElement('div');
+      wrap.className = 'mermaid-diagram';
+      wrap.dataset.src = src;
+      wrap.innerHTML = svg;
+      pre.replaceWith(wrap);
+    } catch (e) {
+      delete pre.dataset.mermaidBusy;
+      devLog('Mermaid render failed: ' + (e && e.message || e), 'warn');
+    }
+  }
+}
+
+async function refreshMermaid() {
+  const wraps = document.querySelectorAll('.mermaid-diagram[data-src]');
+  if (!wraps.length) return;
+  if (!(await ensureMermaid())) return;
+  if (!initMermaid()) return;
+  for (const wrap of wraps) {
+    try {
+      const { svg } = await mermaid.render('mmd_' + Math.random().toString(36).slice(2, 9), wrap.dataset.src);
+      wrap.innerHTML = svg;
+    } catch { /* leave the previous render in place */ }
+  }
+}
+

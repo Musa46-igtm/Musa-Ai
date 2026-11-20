@@ -111,8 +111,35 @@ bash tools/check.sh      # build + specs + fail if index.html/sw.js are stale
 npx serve .              # preview at http://localhost:3000
 ```
 
-The build needs only `bash` and `coreutils`; Node is only required for the tests.
-GitHub Actions runs the same checks on every push.
+The static wiring step needs only `bash` and `coreutils`; Node is required to
+regenerate the app sources and run the tests. GitHub Actions runs the same
+checks on every push.
+
+### Vite + TypeScript build
+
+All 18 classic fragments have TypeScript sources in `src/ts/` (plus
+`src/ts/globals.d.ts` for the UMD globals they share). `npm run build:classic`
+uses `tsconfig.classic.json` with `module: none` to emit them back to their exact
+`src/js/*.js` paths, then `tools/build-app.mjs` concatenates them in load order
+into two generated files:
+
+| File | Used by | Format |
+| --- | --- | --- |
+| `src/js/app.bundle.js` | committed static `index.html` | one classic `<script>` |
+| `src/app-generated.ts` | Vite (`src/main.ts` imports it) | one ES module |
+
+The static page therefore loads **one** JS file. Vite removes that classic
+script tag from `dist/index.html` and loads the module entry instead, so the app
+never runs twice. The fragment files are still emitted for source parity/debugging
+and are copied into `dist/`, but no HTML page executes them individually.
+The earlier `src/*.ts` foundation modules (`auth.ts`, `chat.ts`, …) remain in the
+repo as references; they are no longer imported by `main.ts`, so no unused
+initialisers or duplicate handlers ship.
+
+`npm run build` now runs the classic compile, the bundle generator, the static
+wiring (`tools/build.sh`), `tsc --noEmit`, and Vite in that order. Run
+`bash tools/check.sh` for the full local verification. CI's git-diff check
+catches stale generated files.
 
 ### DOM / sanitizer tests
 

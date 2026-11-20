@@ -1,19 +1,17 @@
-/* ══════════ MOBILE POLISH ══════════ */
+/* ═══════════════════════════════════════════════════════════════
+   MOBILE POLISH, TOASTS, DESKTOP REFINEMENTS — Glass, spring, OKLCH
+   ═══════════════════════════════════════════════════════════════ */
+
+/* ══════ MOBILE POLISH ══════ */
 @media (max-width: 767px) {
   html, body { height: var(--app-h, 100dvh); }
-  /* Ride up/down with the soft keyboard (WhatsApp-style): the app is sized to
-     the visible viewport, so the composer's bottom edge follows the keyboard. */
   body.kb-open .input-zone { padding-bottom: max(12px, env(safe-area-inset-bottom, 12px)); }
 
-  /* ── Header: frosted, compact ── */
-  header {
-    height: 54px; min-height: 54px; padding: 0 10px;
-  }
+  header { height: 54px; min-height: 54px; padding: 0 10px; }
   #menuBtn { width: 36px; height: 36px; padding: 8px; margin-right: 6px; }
   .mode-chip { padding: 4px 8px; }
   .hdr-btn { width: 34px; height: 34px; }
 
-  /* ── Sidebar: drawer with safe areas ── */
   #sidebar {
     width: min(86vw, 320px);
     padding-top: env(safe-area-inset-top, 0px);
@@ -23,7 +21,6 @@
   .sb-new { padding: 13px 14px; }
   .sb-item { padding-top: 11px; padding-bottom: 11px; }
 
-  /* ── Chat scroll area ── */
   #chatWrap { padding-top: 2px; }
   #chat {
     padding: 10px 0 8px;
@@ -33,7 +30,6 @@
   }
   #chat::-webkit-scrollbar { display: none; }
 
-  /* ── Messages ── */
   .msg { padding: 4px 12px; }
   .msg-inner { gap: 9px; max-width: 100%; }
   .ai-av { width: 26px; height: 26px; border-radius: 7px; }
@@ -50,16 +46,12 @@
   .msg-prose table { font-size: 13px; }
   .msg-prose th, .msg-prose td { padding: 7px 10px; white-space: nowrap; }
 
-  /* Touch has no hover: keep actions reachable and tappable */
+  /* Touch: keep actions reachable */
   .msg-actions { opacity: 1; margin-top: 7px; gap: 6px 8px; }
   .msg-act { padding: 8px 10px; font-size: 12px; }
   .msg-act svg { width: 14px; height: 14px; }
-
-  /* Reactions are hover-only on desktop; on touch there is no hover, so the
-     tray (and its + button) must simply be visible. */
   .reaction-tray, .reaction-add-btn { opacity: 1; }
 
-  /* ── Composer ── */
   .input-zone {
     position: relative; z-index: 5;
     padding: 6px 10px 10px;
@@ -74,17 +66,18 @@
   }
   .input-box {
     border-radius: 22px; padding: 8px 10px;
-    background: color-mix(in srgb, var(--bg-2) 92%, transparent);
-    backdrop-filter: blur(14px);
-    -webkit-backdrop-filter: blur(14px);
-    box-shadow: 0 8px 28px rgba(0,0,0,0.38), inset 0 1px 0 rgba(255,255,255,0.04);
+    background: var(--glass-bg);
+    backdrop-filter: blur(14px) saturate(1.4);
+    -webkit-backdrop-filter: blur(14px) saturate(1.4);
+    box-shadow: 0 8px 28px rgba(0,0,0,0.38), inset 0 1px 0 var(--glass-border);
+    border: 1px solid var(--glass-border);
   }
   body[data-theme="light"] .input-box { box-shadow: 0 8px 28px rgba(0,0,0,0.12), inset 0 1px 0 rgba(255,255,255,0.6); }
   .input-box:focus-within {
     box-shadow: 0 0 0 3px var(--accent-soft), 0 10px 30px rgba(0,0,0,0.4);
+    border-color: var(--accent);
   }
 
-  /* tools drop to their own row, textarea takes the top row */
   .input-row { flex-wrap: wrap; align-items: flex-end; gap: 4px; }
   .input-row textarea {
     order: 1; font-size: 16px; line-height: 1.45;
@@ -95,13 +88,12 @@
   .send-btn svg { width: 17px; height: 17px; }
   .input-left {
     order: 2; width: 100%; justify-content: space-between; gap: 0;
-    padding-top: 6px; margin-top: 2px; border-top: 1px solid var(--border);
+    padding-top: 6px; margin-top: 2px; border-top: 1px solid var(--glass-border);
   }
   .in-btn { width: 38px; height: 38px; }
   .in-btn svg { width: 18px; height: 18px; }
   .in-btn:hover { background: transparent; }
 
-  /* Keep the friendly guide lines under the input, just compact. */
   .input-foot {
     display: flex; flex-wrap: wrap; justify-content: center; align-items: center;
     column-gap: 12px; row-gap: 1px; margin-top: 6px; padding: 0 6px;
@@ -109,18 +101,18 @@
   }
   .input-hint { font-size: 11.5px; }
 
-  /* ── Bottom-sheet modal ── */
+  /* Bottom-sheet modal */
   #modalOverlay { align-items: flex-end !important; padding: 0 !important; }
   #modalBox {
     max-width: 100% !important; max-height: 88dvh !important;
     border-radius: 22px 22px 0 0 !important;
     padding-bottom: env(safe-area-inset-bottom, 0px);
-    animation: sheetUp 0.24s var(--ease) both !important;
+    animation: sheetUp var(--dur-fast) var(--ease-spring) both !important;
   }
   @keyframes sheetUp { from { transform: translateY(24px); opacity: 0; } to { transform: none; opacity: 1; } }
 }
 
-/* ── Toast readable on narrow screens ── */
+/* Toast readable on narrow screens */
 @media (max-width: 560px) {
   .toast {
     max-width: 92vw; white-space: normal; text-align: center;
@@ -135,27 +127,22 @@
   .qa-more:hover { transform: none; }
 }
 
-/* ══════════ GLASSY NOTIFICATIONS (toasts) ══════════ */
+/* ══════ GLASSY TOASTS ══════ */
 .toast {
   display: flex; align-items: center; gap: 10px;
   background:
     linear-gradient(150deg, color-mix(in srgb, var(--text-0) 10%, transparent), transparent 48%),
-    color-mix(in srgb, var(--bg-2) 32%, transparent);
-  backdrop-filter: blur(30px) saturate(2.2);
-  -webkit-backdrop-filter: blur(30px) saturate(2.2);
-  border: 1px solid color-mix(in srgb, var(--text-0) 18%, transparent);
+    var(--glass-bg-strong);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  border: 1px solid var(--glass-border-strong);
   color: var(--text-0);
   padding: 11px 18px 11px 15px;
   border-radius: 16px;
-  box-shadow:
-    0 18px 55px -14px rgba(0,0,0,0.7),
-    0 3px 10px rgba(0,0,0,0.25),
-    inset 0 1px 0 rgba(255,255,255,0.17),
-    inset 0 -1px 0 rgba(0,0,0,0.18);
+  box-shadow: var(--glass-shadow-strong);
   transform: translateX(-50%) translateY(-22px) scale(0.96);
-  transition: transform 0.34s var(--spring), opacity 0.26s var(--ease);
+  transition: transform var(--dur-normal) var(--ease-spring), opacity var(--dur-fast) var(--ease-smooth);
 }
-/* Inner glass reflection so the inside looks just as glassy as the rim. */
 .toast::after {
   content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; z-index: 0;
   background: radial-gradient(130% 170% at 14% -10%, rgba(255,255,255,0.16), transparent 44%);
@@ -164,87 +151,77 @@
 .toast::before {
   content: ''; flex: none; width: 8px; height: 8px; border-radius: 50%; position: relative; z-index: 1;
   background: var(--toast-accent, var(--accent));
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--toast-accent, var(--accent)) 20%, transparent), 0 0 12px color-mix(in srgb, var(--toast-accent, var(--accent)) 60%, transparent);
+  box-shadow: 0 0 0 3px oklch(from var(--toast-accent, var(--accent)) l c h / 0.2), 0 0 12px oklch(from var(--toast-accent, var(--accent)) l c h / 0.6);
 }
 .toast.on { transform: translateX(-50%) translateY(0) scale(1); opacity: 1; }
-.toast.ok  { border-color: color-mix(in srgb, var(--green) 42%, transparent); }
-.toast.ok::before  { background: var(--green); box-shadow: 0 0 0 3px rgba(34,197,94,0.2), 0 0 14px rgba(34,197,94,0.55); }
-.toast.err { border-color: color-mix(in srgb, var(--red) 46%, transparent); }
-.toast.err::before { background: var(--red); box-shadow: 0 0 0 3px rgba(239,68,68,0.2), 0 0 14px rgba(239,68,68,0.55); }
+.toast.ok  { border-color: var(--green-glow); }
+.toast.ok::before  { background: var(--green); box-shadow: 0 0 0 3px var(--green-soft), 0 0 14px var(--green-glow); }
+.toast.err { border-color: var(--red-glow); }
+.toast.err::before { background: var(--red); box-shadow: 0 0 0 3px var(--red-soft), 0 0 14px var(--red-glow); }
 .toast-action { margin-left: 0; text-decoration: none; border-bottom: 1px solid currentColor; padding-bottom: 1px; }
 
 @media (max-width: 560px) {
-  .toast {
-    max-width: 92vw; white-space: normal; line-height: 1.4;
-    padding: 11px 16px 11px 14px; gap: 8px;
-  }
+  .toast { max-width: 92vw; white-space: normal; line-height: 1.4; padding: 11px 16px 11px 14px; gap: 8px; }
 }
 
-/* ══════════════════════════════════════════════════════════
-   DESKTOP EXPERIENCE  —  glass, ambient glow and depth.
-   Deliberately its own look (not a scaled-up phone UI):
-   translucent surfaces, tinted light, roomy message column,
-   hover-lit AI cards and an inset scrollbar.
-   ══════════════════════════════════════════════════════════ */
+/* ══════ DESKTOP REFINEMENTS ══════ */
 @media (min-width: 768px) {
-  /* A touch more room for the chat list on bigger screens. */
   :root { --sidebar-w: 296px; }
 
-  /* Ambient tinted light behind the whole app */
+  /* Ambient tinted light */
   body::before {
     content: ''; position: fixed; inset: 0; z-index: -1; pointer-events: none;
     background:
-      radial-gradient(52vw 52vw at 8% -12%, color-mix(in srgb, var(--accent) 11%, transparent), transparent 62%),
-      radial-gradient(46vw 46vw at 108% 112%, color-mix(in srgb, var(--accent) 12%, transparent), transparent 60%),
-      radial-gradient(40vw 40vw at 92% 4%, color-mix(in srgb, var(--accent) 5%, transparent), transparent 65%);
+      radial-gradient(52vw 52vw at 8% -12%, var(--accent-soft), transparent 62%),
+      radial-gradient(46vw 46vw at 108% 112%, var(--accent-soft), transparent 60%),
+      radial-gradient(40vw 40vw at 92% 4%, oklch(from var(--accent) l c h / 0.05), transparent 65%);
   }
 
-  /* Frosted chrome */
   #sidebar {
-    background: color-mix(in srgb, var(--bg-1) 76%, transparent);
-    backdrop-filter: blur(24px) saturate(1.4);
-    -webkit-backdrop-filter: blur(24px) saturate(1.4);
-    box-shadow: 1px 0 0 rgba(255,255,255,0.03), 30px 0 70px -50px rgba(0,0,0,0.9);
+    background: var(--glass-bg-strong);
+    backdrop-filter: var(--glass-blur);
+    -webkit-backdrop-filter: var(--glass-blur);
+    box-shadow: 1px 0 0 var(--glass-border), 30px 0 70px -50px rgba(0,0,0,0.9);
+    border-right: 1px solid var(--glass-border);
   }
   header {
-    border-bottom-color: color-mix(in srgb, var(--text-0) 8%, transparent);
-    box-shadow: 0 12px 34px -24px rgba(0,0,0,0.55);
+    border-bottom-color: var(--glass-border);
+    box-shadow: var(--glass-shadow);
   }
   .input-box {
-    background: color-mix(in srgb, var(--bg-2) 74%, transparent);
-    backdrop-filter: blur(18px) saturate(1.3);
-    -webkit-backdrop-filter: blur(18px) saturate(1.3);
+    background: var(--glass-bg);
+    backdrop-filter: var(--glass-blur);
+    -webkit-backdrop-filter: var(--glass-blur);
+    border: 1px solid var(--glass-border);
   }
   .input-box:focus-within {
     box-shadow: 0 0 0 3px var(--accent-soft), 0 16px 46px -16px var(--accent-glow);
+    border-color: var(--accent);
   }
 
-  /* Sidebar active chat: gradient wash + glowing rail */
   .sb-item { border: 1px solid transparent; }
-  .sb-item:hover { border-color: color-mix(in srgb, var(--text-0) 7%, transparent); }
+  .sb-item:hover { border-color: var(--glass-border); }
   .sb-item.active {
     background: linear-gradient(90deg, var(--accent-soft), transparent 78%);
-    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 12%, transparent);
+    box-shadow: inset 0 0 0 1px var(--accent-soft);
   }
   .sb-item.active::before { height: 68%; box-shadow: 0 0 14px var(--accent-glow); }
 
-  /* Roomy, hover-lit conversation */
   .msg-inner { max-width: 840px; }
   .msg.ai .msg-inner {
     padding: 9px 13px; border-radius: 18px;
-    transition: background 0.32s var(--ease);
+    transition: background var(--dur-normal) var(--ease-smooth);
   }
-  .msg.ai:hover .msg-inner { background: color-mix(in srgb, var(--bg-1) 62%, transparent); }
+  .msg.ai:hover .msg-inner { background: var(--glass-bg); }
   .msg-prose { --prose-size: 15.5px; }
 
-  /* Inset, hover-lit scrollbar */
   ::-webkit-scrollbar { width: 10px; height: 10px; }
   ::-webkit-scrollbar-thumb {
-    background: color-mix(in srgb, var(--text-3) 50%, transparent);
+    background: oklch(from var(--text-3) l c h / 0.5);
     border: 3px solid transparent; border-radius: 99px; background-clip: padding-box;
   }
   ::-webkit-scrollbar-thumb:hover {
-    background: color-mix(in srgb, var(--text-2) 70%, transparent);
+    background: oklch(from var(--text-2) l c h / 0.7);
     background-clip: padding-box;
   }
 }
@@ -253,9 +230,7 @@
   .toast, .msg.ai .msg-inner { transition: none !important; }
 }
 
-/* ══════════════════════════════════════════════════════════
-   SIDEBAR — date sections
-   ══════════════════════════════════════════════════════════ */
+/* ══════ SIDEBAR DATE SECTIONS ══════ */
 .sb-group {
   padding: 14px 14px 5px;
   font-size: 10px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase;
@@ -265,18 +240,16 @@
 #sbRailBtn {
   display: none; background: transparent; border: none; color: var(--text-2);
   cursor: pointer; padding: 4px; border-radius: 7px;
-  transition: background var(--dur), color var(--dur);
+  transition: background var(--dur-fast), color var(--dur-fast);
 }
-#sbRailBtn:hover { background: var(--bg-hover); color: var(--text-0); }
+#sbRailBtn:hover { background: var(--bg-hover-strong); color: var(--text-0); }
 
-/* ══════════════════════════════════════════════════════════
-   DESKTOP REFINEMENT II — rail sidebar, header, type, bubbles
-   ══════════════════════════════════════════════════════════ */
+/* ══════ DESKTOP REFINEMENT II — rail sidebar, header, type, bubbles ══════ */
 @media (min-width: 768px) {
   #sbRailBtn { display: flex; align-items: center; justify-content: center; }
-  #sidebar { transition: width 0.24s var(--ease); }
+  #sidebar { transition: width var(--dur-normal) var(--ease-smooth); }
 
-  /* ── Collapsed icon rail: New chat + tools only ── */
+  /* Collapsed icon rail: New chat + tools only */
   body.sb-rail { --sidebar-w: 84px; }
   body.sb-rail .sb-top { justify-content: center; padding-left: 0; padding-right: 0; }
   body.sb-rail .sb-brand,
@@ -289,53 +262,52 @@
   body.sb-rail .sb-tools-btn,
   body.sb-rail .sb-profile-row > svg { display: none !important; }
 
-  /* Prominent new-chat button */
   body.sb-rail .sb-new {
     align-self: center; width: 52px; height: 52px; margin: 14px 0 16px;
     padding: 0; border-radius: 16px; justify-content: center; gap: 0; font-size: 0;
-    background: linear-gradient(150deg, color-mix(in srgb, var(--accent) 84%, #fff 16%), var(--accent));
+    background: linear-gradient(135deg, var(--accent), var(--accent-strong));
     box-shadow: 0 12px 26px -10px var(--accent-glow), inset 0 1px 0 rgba(255,255,255,0.4);
-    transition: transform var(--dur), box-shadow var(--dur);
+    transition: transform var(--dur-fast), box-shadow var(--dur-fast);
   }
   body.sb-rail .sb-new:hover { opacity: 1; transform: translateY(-2px) scale(1.04); }
+  body.sb-rail .sb-new:active { transform: scale(0.98); }
   body.sb-rail .sb-new svg { width: 23px; height: 23px; display: block; }
 
-  /* Tools, expanded as a vertical icon strip */
   body.sb-rail .sb-tools { flex: 1; padding: 0; overflow-y: auto; overflow-x: hidden; }
   body.sb-rail .sb-tools-menu {
     display: flex; position: static; left: auto; right: auto; bottom: auto;
     background: transparent; border: none; box-shadow: none;
     padding: 10px 10px 0; gap: 4px; max-height: none; overflow: visible;
-    border-top: 1px solid color-mix(in srgb, var(--text-0) 7%, transparent);
+    border-top: 1px solid var(--glass-border);
   }
   body.sb-rail .sb-tools-menu .pm-item {
     justify-content: center; gap: 0; padding: 12px 0; font-size: 0;
     border-radius: 11px; color: var(--text-2);
   }
-  body.sb-rail .sb-tools-menu .pm-item:hover { background: var(--bg-hover); color: var(--text-0); }
+  body.sb-rail .sb-tools-menu .pm-item:hover { background: var(--bg-hover-strong); color: var(--text-0); }
   body.sb-rail .sb-tools-menu .pm-item.red { color: var(--red); }
   body.sb-rail .sb-tools-menu .pm-item svg { width: 18px; height: 18px; }
 
   body.sb-rail .sb-profile-row { justify-content: center; padding: 10px 0; }
 
-  /* ── Header / top bar ── */
+  /* Header / top bar */
   header { height: 66px; min-height: 66px; padding: 0 20px; }
   .model-btn {
     padding: 7px 15px 7px 12px; font-size: 14px; border-radius: 12px;
-    background: color-mix(in srgb, var(--bg-2) 68%, transparent);
-    box-shadow: inset 0 1px 0 rgba(255,255,255,0.05);
-    transition: background var(--dur), border-color var(--dur), transform var(--dur);
+    background: var(--glass-bg);
+    box-shadow: inset 0 1px 0 var(--glass-border);
+    transition: background var(--dur-fast), border-color var(--dur-fast), transform var(--dur-fast);
   }
   .model-btn:hover { transform: translateY(-1px); }
   .mode-chip { padding: 5px 12px; }
   .hdr-actions { gap: 5px; }
   .hdr-btn {
     width: 36px; height: 36px; border-radius: 10px;
-    transition: background var(--dur), color var(--dur), transform var(--dur);
+    transition: background var(--dur-fast), color var(--dur-fast), transform var(--dur-instant);
   }
   .hdr-btn:hover { transform: translateY(-1px); }
 
-  /* ── Typography & rhythm ── */
+  /* Typography & rhythm */
   .msg { padding: 11px 28px; }
   .msg-inner { max-width: 880px; gap: 16px; }
   .msg-prose { --prose-size: 16px; line-height: 1.78; }
@@ -347,33 +319,31 @@
   .msg-name { font-size: 14px; letter-spacing: -0.015em; }
   .msg-meta { margin-bottom: 7px; }
 
-  /* ── Messages & bubbles ── */
+  /* Messages & bubbles */
   .ai-av {
     width: 34px; height: 34px; border-radius: 11px;
-    background: linear-gradient(150deg, color-mix(in srgb, var(--accent) 86%, #fff 14%), var(--accent));
+    background: linear-gradient(135deg, var(--accent), var(--accent-strong));
     box-shadow: 0 6px 18px -7px var(--accent-glow), inset 0 1px 0 rgba(255,255,255,0.35);
   }
   .ai-av svg { width: 18px; height: 18px; }
   .msg.ai .msg-inner {
     padding: 12px 14px; border-radius: 20px;
     border: 1px solid transparent;
-    transition: background 0.32s var(--ease), border-color 0.32s var(--ease);
+    transition: background var(--dur-normal) var(--ease-smooth), border-color var(--dur-normal) var(--ease-smooth);
   }
   .msg.ai:hover .msg-inner {
-    background: color-mix(in srgb, var(--bg-1) 60%, transparent);
-    border-color: color-mix(in srgb, var(--text-0) 6%, transparent);
+    background: var(--glass-bg);
+    border-color: var(--glass-border);
   }
   .msg.user .msg-prose {
-    background: linear-gradient(160deg, color-mix(in srgb, var(--accent) 16%, var(--bg-2)), var(--bg-2));
-    border: 1px solid color-mix(in srgb, var(--accent) 24%, var(--border));
+    background: linear-gradient(160deg, var(--accent-soft), var(--glass-bg));
+    border: 1px solid var(--accent-soft);
     padding: 13px 19px; border-radius: 20px 20px 5px 20px; font-size: 15.5px;
     box-shadow: 0 10px 28px -18px rgba(0,0,0,0.8);
   }
 
-  /* ── Composer ── */
+  /* Composer */
   .input-zone { padding-bottom: 22px; }
   .input-box { max-width: 832px; padding: 13px 16px; border-radius: 22px; }
   .input-row textarea { font-size: 15.5px; }
 }
-
-

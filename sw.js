@@ -4,7 +4,7 @@
    and font is same-origin (./vendor). Text, markdown, code and maths work
    offline from a fresh install; Mermaid and PDF.js are cached the first time
    they are used. */
-const CACHE = 'musa-ai-9036b76c11';
+const CACHE = 'musa-ai-756d99f19c';
 const SHELL = [
   './',
   './index.html',
@@ -15,41 +15,24 @@ const SHELL = [
   './apple-touch-icon.png',
   /* Source fragments, regenerated in load order by tools/build.sh. */
   /* build:src */
-  './src/css/00-base.css?v=d28576a6',
-  './src/css/01-auth.css?v=b5c923dd',
-  './src/css/02-layout-sidebar.css?v=cd49dc18',
-  './src/css/03-header.css?v=9261ac05',
-  './src/css/04-chat-input.css?v=0de2ed5e',
-  './src/css/05-chat-extras.css?v=781788f5',
-  './src/css/06-interactions.css?v=4eae4b62',
-  './src/css/07-images.css?v=090b964f',
-  './src/css/08-panels.css?v=8d19fbda',
-  './src/css/09-mobile-toasts.css?v=ba25ec6b',
-  './src/css/10-docs-settings.css?v=7894d190',
+  './src/css/00-base.css?v=81683bb7',
+  './src/css/01-auth.css?v=9d09f131',
+  './src/css/02-layout-sidebar.css?v=bf967305',
+  './src/css/03-header.css?v=37116206',
+  './src/css/04-chat-input.css?v=b1b6c22c',
+  './src/css/05-chat-extras.css?v=545b6c0f',
+  './src/css/06-interactions.css?v=19b1a6b2',
+  './src/css/07-images.css?v=6d3a389f',
+  './src/css/08-panels.css?v=d2ad00f0',
+  './src/css/09-mobile-toasts.css?v=58d65e67',
+  './src/css/10-docs-settings.css?v=69589d37',
   './src/css/11-typography-motion.css?v=b97f0a89',
-  './src/css/12-onboarding.css?v=19cad112',
+  './src/css/12-onboarding.css?v=59b42378',
   './src/css/13-extras.css?v=c04a9588',
   './src/css/14-mobile-overrides.css?v=d29d0f7b',
   './src/css/15-motion.css?v=495d40f1',
   './src/css/16-features.css?v=32598b41',
-  './src/js/00-polyfills-state.js?v=64fb81f0',
-  './src/js/00-pure.js?v=4c840916',
-  './src/js/01-usage-model-catalog.js?v=8b15c661',
-  './src/js/02-utils-devlog.js?v=65e6bb80',
-  './src/js/03-temp-chat-onboarding.js?v=d369943c',
-  './src/js/04-storage-sync-settings.js?v=2953bdee',
-  './src/js/05-auth-sidebar-mindmap.js?v=47696781',
-  './src/js/06-theme-model-selector.js?v=5c5e2159',
-  './src/js/07-tone-branches-history.js?v=8a727bca',
-  './src/js/08-search-menus.js?v=daf82047',
-  './src/js/09-input-voice-attach.js?v=6197ddd3',
-  './src/js/10-render-message.js?v=d0c808b0',
-  './src/js/11-mindmap-speech-typing.js?v=9db80710',
-  './src/js/12-images-docs-artifacts.js?v=e06c972f',
-  './src/js/13-prompts-followups-send.js?v=69752c5b',
-  './src/js/14-shortcuts-memory.js?v=a73e87c0',
-  './src/js/15-commands-send-capsule.js?v=50fc62fb',
-  './src/js/16-modals-boot.js?v=cd089094',
+  './src/js/app.bundle.js?v=a3883148',
   /* /build:src */
   /* Vendored rendering libraries — pinned in-repo, so precaching them is
      safe and keeps the text/code/maths experience complete offline. */
