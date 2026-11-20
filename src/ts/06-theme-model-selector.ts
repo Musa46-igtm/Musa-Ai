@@ -338,6 +338,21 @@ function markModelLimited(id) {
   return !!next;
 }
 
+/* Stream the live reply into its prose node. A document's wrapper markers
+   would flash as raw text, so show a placeholder instead — but only inject it
+   once. Rewriting innerHTML on every chunk would recreate the spinner element
+   and restart its rotation before it could complete a cycle. */
+function setStreamingProse(prose, text) {
+  if (!prose) return;
+  if (/\[DOCUMENT\]/i.test(text)) {
+    if (!prose.querySelector('.doc-preparing')) {
+      prose.innerHTML = '<div class="doc-preparing"><span class="doc-prep-spin"></span><span>Preparing document…</span></div>';
+    }
+  } else {
+    prose.innerHTML = renderMarkdown(text);
+  }
+}
+
 /* Extract the core AI call logic for retry support */
 async function callAI(userMsg, imgDataUrl, isRegen = false) {
   /* The caller (doSend / regen) already owns the busy lifecycle and sets
@@ -431,12 +446,7 @@ async function callAI(userMsg, imgDataUrl, isRegen = false) {
         const now = Date.now();
         if (!force && now - lastFlush < 60) return;
         lastFlush = now; streamDirty = false;
-        /* While a document is being written, its [DOCUMENT]/[CONTENT]/[END
-           DOCUMENT] wrappers would flash as plain text — show a clean
-           placeholder until the stream finishes and the card renders. */
-        prose.innerHTML = /\[DOCUMENT\]/i.test(fullText)
-          ? '<div class="doc-preparing"><span class="doc-prep-spin"></span><span>Preparing document…</span></div>'
-          : renderMarkdown(fullText);
+        setStreamingProse(prose, fullText);
         if (!_userScrolled) scrollBot(false);
       };
       for await (const part of res) {
@@ -528,7 +538,7 @@ async function callAI(userMsg, imgDataUrl, isRegen = false) {
       try { if (getSetting('autospeak', false)) speakText(text); } catch {}
     }
     applyCode($('chat').querySelector('.msg.ai:last-child .msg-prose'));
-    addFollowups(effText).catch(() => {});
+    addFollowups(effText, ts, chatId).catch(() => {});
     trackUsage(userMsg.length, text.length);
     saveChat().catch(e => devLog('saveChat failed: ' + (e && e.message || e), 'err'));
     /* Quietly mine this exchange for durable facts (throttled, mini model). */

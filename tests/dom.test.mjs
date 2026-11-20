@@ -208,4 +208,25 @@ if (!jsdom) {
     ]);
     assert.ok(win.document.querySelector('link[data-musa-katex]'));
   });
+
+  test('document spinner survives every streaming chunk', () => {
+    const src = read('src/js/06-theme-model-selector.js');
+    const m = /function setStreamingProse\(prose, text\) \{[\s\S]*?\n\}/.exec(src);
+    assert.ok(m, 'streaming prose helper missing');
+    win.eval(m[0]);
+
+    const prose = win.document.createElement('div');
+    win.setStreamingProse(prose, '[DOCUMENT]\ntype: pdf\n[CONTENT]\nHello');
+    const spinner = prose.querySelector('.doc-prep-spin');
+    assert.ok(spinner, 'preparing spinner was not shown');
+    for (let i = 0; i < 12; i++) {
+      win.setStreamingProse(prose, '[DOCUMENT]\ntype: pdf\n[CONTENT]\nHello ' + i);
+    }
+    assert.equal(prose.querySelectorAll('.doc-prep-spin').length, 1);
+    assert.equal(prose.querySelector('.doc-prep-spin'), spinner, 'spinner node was recreated (animation restarts)');
+    assert.match(prose.textContent, /Preparing document/);
+
+    win.setStreamingProse(prose, 'plain **text**');
+    assert.match(prose.innerHTML, /<strong>text<\/strong>/);
+  });
 }

@@ -292,5 +292,5 @@ body[data-theme="light"] .msg-prose pre { background:var(--bg-2); }
 .presence-dot.off { background:var(--text-3); animation:none; }
 @keyframes presencePulse { 0% { box-shadow:0 0 0 0 var(--accent-glow); } 70% { box-shadow:0 0 0 6px oklch(from var(--accent) l c h / 0); } 100% { box-shadow:0 0 0 0 oklch(from var(--accent) l c h / 0); } }
 
-@keyframes spin { to { transform:rotate(360deg); } }
+@keyframes spin { from { transform:rotate(0deg); } to { transform:rotate(360deg); } }
 .spin { width:14px; height:14px; border:2px solid var(--border-md); border-top-color:var(--accent); border-radius:50%; animation:spin .6s linear infinite; }

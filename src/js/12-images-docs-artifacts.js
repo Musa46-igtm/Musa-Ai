@@ -429,7 +429,7 @@ async function generateImage(prompt, opts = {}) {
         trackUsage(prompt.length, 0);
         toast('Image ready!', 'ok');
         /* Suggest what to do with the image next — variations, edits, styles. */
-        addImageFollowups(label || prompt).catch(() => { });
+        addImageFollowups(label || prompt, ts, genChatId).catch(() => { });
         persistGeneratedImage(dataUrl).then(({ id, url }) => {
             image.url = url;
             image.pending = false;
@@ -454,7 +454,7 @@ async function generateImage(prompt, opts = {}) {
 $('sbGalleryBtn').onclick = () => openGallery();
 /* Follow-up chips for a freshly generated image — variations, edits, styles.
    Shares the chip UI with text follow-ups but asks image-forward questions. */
-async function addImageFollowups(desc) {
+async function addImageFollowups(desc, msgTs = null, ownerChatId = null) {
     if (!getSetting('followups', true))
         return;
     try {
@@ -469,15 +469,11 @@ async function addImageFollowups(desc) {
             raw = Array.isArray(res.message.content) ? res.message.content[0].text : res.message.content;
         else if (res?.text)
             raw = res.text;
-        raw = raw.replace(/```json|```/g, '').trim();
-        const match = raw.match(/\[[\s\S]*?\]/);
-        if (!match)
+        const suggestions = parseFollowupJson(raw);
+        if (!suggestions)
             return;
-        const suggestions = JSON.parse(match[0]);
-        if (!Array.isArray(suggestions))
-            return;
-        const lastAi = $('chat').querySelector('.msg.ai:last-child .msg-body');
-        renderFollowups({ kind: 'image', suggestions, lastAi });
+        const lastAi = findFollowupTarget(msgTs, ownerChatId);
+        renderFollowups({ kind: 'image', suggestions, lastAi, ownerChatId });
     }
     catch (e) {
         devLog('Image followup gen failed: ' + e.message, 'err');
@@ -540,7 +536,7 @@ function buildDocCard(d) {
     </div>
     <div class="doc-actions">
       <button class="doc-btn pdf${d.type === 'pdf' ? ' primary' : ''}" data-k="pdf">${ICON_DL}Download PDF</button>
-      <button class="doc-btn word${d.type === 'word' ? ' primary' : ''}" data-k="word">${ICON_DL}Word (.doc)</button>
+      <button class="doc-btn word${d.type === 'word' ? ' primary' : ''}" data-k="word">${ICON_DL}Word (.docx)</button>
     </div>
   </div>`;
 }
@@ -558,39 +554,8 @@ function dlsanitize(name, ext) {
     const clean = (name || '').replace(/[\\/:*?"<>|#%{}\[\]`"'&!]+/g, '').trim().replace(/\s+/g, '_').slice(0, 80);
     return (clean || 'document') + ext;
 }
-/* Word-compatible HTML saved as .doc — opens and edits in Word, zero deps. */
-const WORD_CSS = `body{font-family:Calibri,Arial,sans-serif;font-size:11pt;color:#1a1a1a;line-height:1.5;margin:40px auto;max-width:760px;}h1,h2,h3,h4{color:#111;}h1{font-size:20pt;}h2{font-size:16pt;}h3{font-size:13pt;}p{margin:0 0 10pt;}ul,ol{margin:0 0 10pt 26pt;}li{margin-bottom:4pt;}pre{font-family:Consolas,'Courier New',monospace;font-size:9.5pt;background:#f5f5f5;border:1px solid #ddd;border-radius:4pt;padding:10pt;white-space:pre-wrap;}code{font-family:Consolas,'Courier New',monospace;background:#f2f2f2;padding:1pt 3pt;}blockquote{border-left:3pt solid #ccc;margin:0 0 10pt;padding-left:10pt;color:#555;}table{border-collapse:collapse;width:100%;margin:10pt 0;}th,td{border:1px solid #ccc;padding:6pt 8pt;text-align:left;}th{background:#f0f0f0;}a{color:#1a4d8f;}hr{border:none;border-top:1px solid #ddd;margin:14pt 0;}`;
-function downloadWordDoc(title, content) {
-    const bodyHtml = renderMarkdown(content);
-    const html = `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="utf-8"><title>${esc(title)}</title><style>${WORD_CSS}</style></head><body>${bodyHtml}</body></html>`;
-    const blob = new Blob(['\ufeff', html], { type: 'application/msword' });
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = dlsanitize(title, '.doc');
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(a.href), 1500);
-    toast('Word document downloaded', 'ok');
-}
-/* PDF via the browser's native print dialog (Save as PDF). The hidden print
-   sheet reuses the app's markdown + syntax highlighting for full fidelity. */
-function downloadPdfDoc(title, content) {
-    let area = $('printArea');
-    if (!area) {
-        area = document.createElement('div');
-        area.id = 'printArea';
-        document.body.appendChild(area);
-    }
-    area.innerHTML = `<div class="print-doc"><h1 class="print-title">${esc(title)}</h1><div class="print-body">${renderMarkdown(content)}</div></div>`;
-    const body = area.querySelector('.print-body');
-    if (body) {
-        applyCode(body);
-        typesetMath(body);
-    }
-    window.print();
-    setTimeout(() => { area.innerHTML = ''; }, 500);
-}
+/* Real DOCX / PDF generation lives in 17-doc-export.ts (ZIP/OOXML and a
+   self-contained PDF writer). The download buttons in this fragment call it. */
 /* ════════════════════════════════════════
    PWA INSTALL
    The service worker (sw.js) makes the app installable; this surfaces a

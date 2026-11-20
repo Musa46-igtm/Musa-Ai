@@ -25,7 +25,7 @@ Sign in with Google and your chats, memory, settings and usage sync live across 
 |---|---|---|---|
 | **Model picker** | Live catalog from Puter — OpenAI, Claude, Gemini and more — with searchable names and automatic fallback on rate limits | **Voice in & out** | Lifelike text-to-speech via Puter, with device voices as an offline fallback; live dictation or recorded transcription |
 | **Vision** | Attach an image and ask about it | **Branches** | Fork any reply into a parallel timeline |
-| **Documents** | Attach PDFs and text/code files for analysis | **Image generation** | Text-to-image with a synced gallery |
+| **Documents** | Attach PDFs and text/code files for analysis; generate real, designed `.docx` and `.pdf` files from a prompt | **Image generation** | Text-to-image with a synced gallery |
 | **Streaming** | Replies paint live as the model types | **Mermaid** | Diagrams rendered right in the chat |
 | **Tones** | Default · Creative · Concise · Brutally Honest · Playful | **Chaos Mode** | Every message reframed as a noir detective, medieval scholar, alien anthropologist, trickster god or time-traveler |
 | **Memory** | "Remember that…" sticks across chats, cloud-synced | **Time Capsules** | Write to your future self — delivered later with an AI reflection |
@@ -85,6 +85,7 @@ Your data lives in your Puter account, not on a server we run:
 - **Backups you own** — Data controls can export every chat and folder as JSON and merge it back later; quota pressure is surfaced instead of failing silently.
 - **Pinned, local dependencies** — marked, DOMPurify, highlight.js, Mermaid, PDF.js, KaTeX and both fonts are vendored under `vendor/` and loaded same-origin. Only Puter.js is remote, because auth and model calls need the network.
 - **Lazy heavy libraries** — Mermaid (~3.5 MB), PDF.js (~1.4 MB) and KaTeX (~300 KB) only load when a diagram, PDF or maths expression actually appears, so the first paint stays light. The service worker caches them on first use for offline access.
+- **Real document export** — generated reports are downloaded as genuine OOXML `.docx` packages and paginated PDFs, with styled headings, lists, code blocks, tables and page numbers. Both writers are dependency-free, so they work offline.
 
 ## Development
 

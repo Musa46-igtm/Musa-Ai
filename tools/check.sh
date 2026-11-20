@@ -12,7 +12,7 @@ if command -v node >/dev/null 2>&1; then
   if [ -z "${MUSA_JSDOM_DIR:-}" ] && [ -d "$HOME/.musa-test-deps/node_modules/jsdom" ]; then
     export MUSA_JSDOM_DIR="$HOME/.musa-test-deps"
   fi
-  node --test tests/run.mjs tests/dom.test.mjs
+  node --test tests/run.mjs tests/dom.test.mjs tests/docs.test.mjs
 else
   echo "node not found — skipping unit specs (CI runs them)"
 fi
