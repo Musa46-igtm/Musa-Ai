@@ -15,7 +15,6 @@ function setTempChat(on) {
     }
     catch { }
     /* Leave any open conversation — temporary is always a clean slate. */
-    const wasInChat = !!chatId;
     _modeLocked = false;
     chatId = null;
     chatMsgs = [];
@@ -24,30 +23,18 @@ function setTempChat(on) {
     if ($('chat'))
         $('chat').innerHTML = '';
     showWelcome();
+    /* Deliberately quiet: the home screen and header look identical in both
+       modes, and switching no longer announces itself with a toast. The sidebar
+       session label is the only visible tell; aria-pressed keeps it accessible. */
     const btn = $('tempChatBtn');
-    if (btn) {
-        btn.classList.toggle('on', on);
+    if (btn)
         btn.setAttribute('aria-pressed', on ? 'true' : 'false');
-    }
-    const banner = $('tempBanner');
-    if (banner)
-        banner.classList.toggle('on', on);
-    const sw = $('swTemp');
-    if (sw)
-        sw.classList.toggle('on', on);
-    const note = $('tempNote');
-    if (note)
-        note.classList.toggle('on', on);
     renderHistory();
     try {
         syncProfileUI();
     }
     catch { }
     closeSb();
-    if (wasInChat && on)
-        toast('Temporary chat on — nothing from here will be saved');
-    if (wasInChat && !on)
-        toast('Temporary chat finished');
 }
 /* Desktop rail page-switcher (mobile stacks every page, so this is a no-op there). */
 function openSettingsPage(key) {
@@ -434,7 +421,6 @@ function initProfileModal() {
         if (lbl)
             lbl.textContent = v.toFixed(1) + '×';
     };
-    $('tempBannerEndBtn').onclick = () => { setTempChat(false); };
     $('tempChatBtn').onclick = () => { setTempChat(!tempChat); };
 }
 /* Mirror the active mode onto the profile modal's mode control. */

@@ -209,9 +209,9 @@ function cycleMode(): void {
    ═══════════════════════════════════════════ */
 
 function renderTempChatBtn(): void {
-  const enabled = isTempChat();
-  tempChatBtn?.setAttribute('aria-pressed', String(enabled));
-  tempChatBtn?.classList.toggle('active', enabled);
+  /* State is exposed to assistive tech only — no visual active treatment, so
+     the header looks identical whether temporary mode is on or off. */
+  tempChatBtn?.setAttribute('aria-pressed', String(isTempChat()));
 }
 
 /* ═══════════════════════════════════════════

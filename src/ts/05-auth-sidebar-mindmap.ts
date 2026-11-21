@@ -99,8 +99,10 @@ async function authOK(id) {
   try { tempChat = localStorage.getItem('musa_temp_' + (user || 'anon')) === '1'; } catch {}
   if (tempChat) {
     const btn = $('tempChatBtn');
-    if (btn) { btn.classList.add('on'); btn.setAttribute('aria-pressed', 'true'); }
-    const banner = $('tempBanner'); if (banner) banner.classList.add('on');
+    if (btn) btn.setAttribute('aria-pressed', 'true');
+    /* renderHistory() above ran before the preference was restored, so the
+       quiet sidebar label needs one more pass to show up on first paint. */
+    renderHistory();
   }
   setGreeting();
   checkCapsules();

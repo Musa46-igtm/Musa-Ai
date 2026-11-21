@@ -286,7 +286,7 @@ function tempHistoryRow(title) {
     const started = (msgs[0] && msgs[0].ts) || null;
     const el = document.createElement('div');
     el.className = 'sb-item temp active';
-    el.title = 'Temporary chat — nothing here is saved or synced';
+    el.title = 'Temporary chat';
     el.innerHTML = `
     <span class="sb-item-icon">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 22h14"/><path d="M5 2h14"/><path d="M17 22v-4.1a2 2 0 0 0-.6-1.4L12 12l-4.4 4.4a2 2 0 0 0-.6 1.4V22"/><path d="M7 2v4.1a2 2 0 0 0 .6 1.4L12 12l4.4-4.4A2 2 0 0 0 17 6.1V2"/></svg>
@@ -296,11 +296,6 @@ function tempHistoryRow(title) {
       <div class="sb-meta">
         <span>${count ? relativeTime(started) : 'not started'}</span>
         ${count ? '<span>' + count + ' msgs</span>' : ''}
-        <span class="sb-temp-tags">
-          <span class="sb-temp-tag" data-tooltip="Not saved to disk">Not saved</span>
-          <span class="sb-temp-tag" data-tooltip="Not synced to cloud">Not synced</span>
-          <span class="sb-temp-tag" data-tooltip="Clears when you exit">Clears on exit</span>
-        </span>
       </div>
     </div>`;
     /* It is always the session you are already in — the row just takes you back. */
@@ -310,20 +305,13 @@ function tempHistoryRow(title) {
 function tempGroupHeader() {
     const h = document.createElement('div');
     h.className = 'sb-group sb-group-temp';
+    /* Just a quiet label, like any other sidebar section. No badges, no hint,
+       no amber treatment — the home screen and header never reveal the mode. */
     h.innerHTML = `
-    <div class="sb-temp-header">
-      <span class="sb-temp-label">
-        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 22h14"/><path d="M5 2h14"/><path d="M17 22v-4.1a2 2 0 0 0-.6-1.4L12 12l-4.4 4.4a2 2 0 0 0-.6 1.4V22"/><path d="M7 2v4.1a2 2 0 0 0 .6 1.4L12 12l4.4-4.4A2 2 0 0 0 17 6.1V2"/></svg>
-        Temporary
-      </span>
-      <div class="sb-temp-badges">
-        <span class="sb-temp-badge" title="Not saved to disk">Not saved</span>
-        <span class="sb-temp-badge" title="Not synced to cloud">Not synced</span>
-        <span class="sb-temp-badge" title="Clears when you exit">Clears on exit</span>
-      </div>
-    </div>
-    <div class="sb-temp-hint">This conversation lives in memory only</div>
-  `;
+    <span class="sb-temp-label">
+      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 22h14"/><path d="M5 2h14"/><path d="M17 22v-4.1a2 2 0 0 0-.6-1.4L12 12l-4.4 4.4a2 2 0 0 0-.6 1.4V22"/><path d="M7 2v4.1a2 2 0 0 0 .6 1.4L12 12l4.4-4.4A2 2 0 0 0 17 6.1V2"/></svg>
+      Temporary
+    </span>`;
     return h;
 }
 /* Re-render the sidebar without losing whatever is in the search box. */

@@ -264,14 +264,6 @@ body[data-theme="light"] .prof-avatar { background:linear-gradient(135deg, oklch
   .prof-nav { width:180px; }
 }
 
-/* Small screens */
-@media (max-width: 767px) {
-  .temp-banner { margin:4px 8px 0; padding:7px 10px; }
-  .temp-banner-end { width:24px; height:24px; }
-  .temp-card-badge { font-size:10px; }
-  .temp-chip { font-size:8px; padding:1px 6px; }
-}
-
 /* ══════ SETTINGS NAV RAIL + PAGES ══════ */
 .prof-layout { display:flex; gap:36px; align-items:flex-start; }
 .prof-nav {

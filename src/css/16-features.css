@@ -140,18 +140,13 @@ body[data-theme="light"] :focus-visible {
 }
 
 /* The blanket reset above also removed functional state indicators. Rebuild
-   them with borders/outlines so selection, pinning and temp mode stay legible. */
+   them with borders/outlines so selection and pinning stay legible. */
 body[data-theme="light"] .accent-dot.on {
   outline:2px solid var(--sw); outline-offset:2px;
 }
 body[data-theme="light"] .msg.pinned .msg-body {
   border-left:3px solid var(--accent); border-radius:2px; padding-left:10px;
 }
-body[data-theme="light"] .sb-item.temp {
-  border:1px solid oklch(from var(--amber) l c h / 0.45);
-}
-body[data-theme="light"] .sb-item.temp.active { border-color:var(--amber); }
-
 /* Expanded (still sandboxed) artifact preview. */
 #artifactPanel.wide { width:100vw; }
 

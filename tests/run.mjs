@@ -125,6 +125,26 @@ test('static index.html never references raw TypeScript', () => {
   assert.doesNotMatch(html, /<script[^>]+src=["'][^"']+\.ts/, 'the static deployment would 404');
 });
 
+test('temporary mode stays visually quiet outside the sidebar', () => {
+  const html = read('../index.html');
+  const css = cssFiles.map(f => read('../src/css/' + f)).join('\n');
+  const toggle = read('../src/ts/03-temp-chat-onboarding.ts');
+  const sidebar = read('../src/ts/08-search-menus.ts');
+
+  assert.doesNotMatch(html, /id="tempBanner"|temp-card-|temp-chip/,
+    'the home-screen temp banner and its chips must stay removed');
+  assert.doesNotMatch(toggle + sidebar, /sb-temp-badge|sb-temp-tag|sb-temp-hint|Not synced|Clears on exit/,
+    'sidebar notifier badges must stay removed');
+  assert.doesNotMatch(toggle, /tempBannerEndBtn|swTemp|tempNote/,
+    'dead banner/switch toggles must not come back');
+  assert.doesNotMatch(css, /\.temp-banner|\.temp-chip|\.sb-temp-badge|\.sb-temp-tag/,
+    'dead notifier styles should not be reintroduced');
+  assert.match(sidebar, /sb-temp-label/,
+    'the quiet sidebar label is the only visible tell that temp mode is on');
+  assert.doesNotMatch(read('../src/header.ts'), /classList\.toggle\('active'/,
+    'the header toggle must not light up in temp mode');
+});
+
 test('Vite config injects the ESM entry and strips the classic bundle', () => {
   const config = read('../vite.config.ts');
   assert.match(config, /src="\/src\/main\.ts"/, 'TS entry is not injected into the Vite build');
