@@ -121,6 +121,12 @@ body.focus-mode #moreFocusBtn {
 /* ═══════════════════════════════════════════════════════════════
    LIGHT THEME FINISHING — flat surfaces, accent carried throughout
    ═══════════════════════════════════════════════════════════════ */
+/* Resolved on <body> so every swatch choice feeds the line colour. */
+body {
+  --accent-line: var(--accent-soft);
+  --accent-line: color-mix(in oklch, var(--accent) 55%, transparent);
+}
+
 /* No drop shadows in light mode — depth comes from borders and tints. */
 body[data-theme="light"] *,
 body[data-theme="light"] *::before,
@@ -131,17 +137,33 @@ body[data-theme="light"] :focus-visible {
   outline:2px solid var(--accent); outline-offset:2px;
 }
 
-/* Let the accent show up across the whole light canvas, not just buttons. */
+/* Accent lines are clearly visible on the light canvas. */
 body[data-theme="light"] header,
-body[data-theme="light"] .prof-hdr { border-bottom-color:var(--accent-soft); }
-body[data-theme="light"] #sidebar  { border-right-color:var(--accent-soft); }
-body[data-theme="light"] .sb-section,
-body[data-theme="light"] .mem-group-title { color:var(--accent); }
+body[data-theme="light"] .prof-hdr,
+body[data-theme="light"] .prof-sec { border-bottom-color:var(--accent-line); }
+body[data-theme="light"] #sidebar  { border-right-color:var(--accent-line); }
 body[data-theme="light"] .sb-tools-btn,
 body[data-theme="light"] .model-btn,
 body[data-theme="light"] .sb-tools-menu,
 body[data-theme="light"] .model-drop,
 body[data-theme="light"] .hdr-menu,
-body[data-theme="light"] .tone-drop { border-color:var(--accent-soft); }
-body[data-theme="light"] .sb-item.active:not(.pinned)::before { background:var(--accent); }
+body[data-theme="light"] .tone-drop,
+body[data-theme="light"] .doc-card { border-color:var(--accent-line); }
+body[data-theme="light"] .sb-section,
+body[data-theme="light"] .mem-group-title,
+body[data-theme="light"] .tool-lead { color:var(--accent); }
+body[data-theme="light"] .sb-item.active {
+  background:color-mix(in oklch, var(--accent) 18%, transparent);
+}
+/* Full-height marker — no short line that cuts off mid-row. */
+body[data-theme="light"] .sb-item.active:not(.pinned)::before {
+  top:0; height:100%; transform:none; width:3px;
+  background:var(--accent); box-shadow:none; border-radius:0 3px 3px 0;
+}
+body[data-theme="light"] .sb-item.pinned .sb-item-icon { color:var(--accent); }
+body[data-theme="light"] .hdr-btn:hover,
+body[data-theme="light"] .tool-btn.ghost:hover,
+body[data-theme="light"] .doc-btn:hover {
+  color:var(--accent); background:var(--accent-soft); border-color:var(--accent-line);
+}
 body[data-theme="light"] .doc-badge.pdf { background:var(--accent-soft); color:var(--accent); }
