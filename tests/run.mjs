@@ -220,6 +220,19 @@ test('image generation uses supported Puter models with a stale-ID fallback', ()
     'prompt/balance errors must surface instead of being swallowed by fallback');
 });
 
+test('follow-up dropdown is a solid, roomy popover', () => {
+  const css = read('../src/css/05-chat-extras.css');
+  const dropdown = css.slice(css.indexOf('.fups-dropdown {'), css.indexOf('.fups.open .fups-dropdown'));
+
+  assert.match(dropdown, /background:\s*var\(--pop-bg\)/,
+    'the follow-up menu must use the opaque popover surface, not translucent glass');
+  assert.doesNotMatch(dropdown, /background:\s*var\(--glass-bg/);
+  assert.match(dropdown, /min-width:\s*(?:3[6-9]\d|[4-9]\d\d)px/,
+    'the menu needs a wider minimum so suggestions are not cramped');
+  assert.match(dropdown, /max-width:\s*min\((?:6[4-9]\d|[7-9]\d\d)px/,
+    'the menu should use the available horizontal space');
+});
+
 test('Vite config injects the ESM entry and strips the classic bundle', () => {
   const config = read('../vite.config.ts');
   assert.match(config, /src="\/src\/main\.ts"/, 'TS entry is not injected into the Vite build');

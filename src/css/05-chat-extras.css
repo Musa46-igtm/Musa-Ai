@@ -105,9 +105,12 @@
   position: absolute;
   bottom: calc(100% + 8px);
   left: 0;
-  min-width: 280px;
-  max-width: min(420px, 90vw);
-  background: var(--glass-bg-strong);
+  min-width: 360px;
+  max-width: min(640px, 92vw);
+  /* --glass-bg-strong is only ~14% white in dark mode — far too see-through
+     for a menu that holds readable text. Use the same solid popover surface
+     as the other dropdowns in the app. */
+  background: var(--pop-bg);
   border: 1px solid var(--glass-border-strong);
   border-radius: var(--r-md);
   box-shadow: var(--glass-shadow-strong);
@@ -200,7 +203,7 @@
 
 /* Mobile: constrain width */
 @media (max-width: 480px) {
-  .fups-dropdown { min-width: 240px; }
+  .fups-dropdown { width: min(360px, calc(100vw - 32px)); min-width: 0; max-width: none; }
   .fup-chip { font-size: 12.5px; padding: 10px 12px; }
   .fup-chip:hover { padding-left: 16px; }
 }
