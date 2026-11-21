@@ -95,6 +95,9 @@
                           0 2px 8px oklch(0 0 0 / 0.25);
   --glass-blur: saturate(180%) blur(20px);
 
+  /* Popovers: mostly solid so underlying text never bleeds through */
+  --pop-bg: oklch(0.13 0 0 / 0.94);
+
   /* ═══════════════════════════════════════════
      MOTION TOKENS
      ══════════════════════════════════════════ */
@@ -157,6 +160,7 @@ body[data-theme="light"] {
                    0 1px 3px oklch(0 0 0 / 0.06);
   --glass-shadow-strong: 0 8px 48px oklch(0 0 0 / 0.15),
                           0 2px 8px oklch(0 0 0 / 0.08);
+  --pop-bg: oklch(1 0 0 / 0.94);
 }
 
 /* Accent variants — data-accent attribute on body */

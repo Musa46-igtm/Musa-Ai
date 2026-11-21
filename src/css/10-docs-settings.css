@@ -18,8 +18,12 @@
 .doc-badge.pdf  { background: var(--red-soft); color: var(--red); }
 .doc-badge.word { background: oklch(0.6 0.2 250 / 0.14); color: oklch(0.6 0.2 250); }
 .doc-badge.odt  { background: oklch(0.62 0.16 155 / 0.14); color: oklch(0.62 0.16 155); }
-.doc-meta { flex: 1; min-width: 0; }
-.doc-title { font-weight: 600; font-size: 14.5px; color: var(--text-0); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.doc-meta { flex: 1; min-width: 0; max-width: 100%; }
+.doc-title {
+  font-weight:600; font-size:14.5px; color:var(--text-0); max-width:100%;
+  display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical;
+  overflow:hidden; white-space:normal; overflow-wrap:anywhere; word-break:break-word;
+}
 .doc-sub { font-size: 11.5px; color: var(--text-3); margin-top: 2px; }
 .doc-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 .doc-btn {

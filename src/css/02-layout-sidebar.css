@@ -187,7 +187,7 @@
 .sb-tools-btn.open .sb-tools-chev { transform:rotate(180deg); }
 .sb-tools-menu {
   position:absolute; bottom:calc(100% + 6px); left:8px; right:8px;
-  background:var(--bg-1); border:1px solid var(--glass-border-strong); border-radius:var(--r-md);
+  background:var(--pop-bg); border:1px solid var(--glass-border-strong); border-radius:var(--r-md);
   padding:8px; box-shadow:var(--glass-shadow-strong);
   display:none; flex-direction:column; gap:5px; backdrop-filter: var(--glass-blur);
   max-height:min(60vh, 420px); overflow-y:auto; z-index:50;
@@ -197,7 +197,7 @@
 /* Tone Selector — glassy */
 .tone-drop {
   position:absolute; bottom:calc(100% + 12px); left:0;
-  background:var(--bg-1); border:1px solid var(--glass-border-strong); border-radius:var(--r-md);
+  background:var(--pop-bg); border:1px solid var(--glass-border-strong); border-radius:var(--r-md);
   padding:8px; min-width:186px; box-shadow:var(--glass-shadow-strong);
   display:none; flex-direction:column; gap:5px; z-index:100;
   backdrop-filter: var(--glass-blur);

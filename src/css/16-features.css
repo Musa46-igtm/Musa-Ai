@@ -117,3 +117,31 @@ body[data-theme="light"]:not([data-accent]) {
 body.focus-mode #moreFocusBtn {
   color: var(--accent);
 }
+
+/* ═══════════════════════════════════════════════════════════════
+   LIGHT THEME FINISHING — flat surfaces, accent carried throughout
+   ═══════════════════════════════════════════════════════════════ */
+/* No drop shadows in light mode — depth comes from borders and tints. */
+body[data-theme="light"] *,
+body[data-theme="light"] *::before,
+body[data-theme="light"] *::after { box-shadow: none !important; }
+
+/* Keep a clear, shadow-free focus indicator for keyboard users. */
+body[data-theme="light"] :focus-visible {
+  outline:2px solid var(--accent); outline-offset:2px;
+}
+
+/* Let the accent show up across the whole light canvas, not just buttons. */
+body[data-theme="light"] header,
+body[data-theme="light"] .prof-hdr { border-bottom-color:var(--accent-soft); }
+body[data-theme="light"] #sidebar  { border-right-color:var(--accent-soft); }
+body[data-theme="light"] .sb-section,
+body[data-theme="light"] .mem-group-title { color:var(--accent); }
+body[data-theme="light"] .sb-tools-btn,
+body[data-theme="light"] .model-btn,
+body[data-theme="light"] .sb-tools-menu,
+body[data-theme="light"] .model-drop,
+body[data-theme="light"] .hdr-menu,
+body[data-theme="light"] .tone-drop { border-color:var(--accent-soft); }
+body[data-theme="light"] .sb-item.active:not(.pinned)::before { background:var(--accent); }
+body[data-theme="light"] .doc-badge.pdf { background:var(--accent-soft); color:var(--accent); }

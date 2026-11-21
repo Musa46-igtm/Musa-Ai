@@ -4,7 +4,7 @@
    and font is same-origin (./vendor). Text, markdown, code and maths work
    offline from a fresh install; Mermaid and PDF.js are cached the first time
    they are used. */
-const CACHE = 'musa-ai-e8e346f339';
+const CACHE = 'musa-ai-411b13ffac';
 const SHELL = [
   './',
   './index.html',
@@ -15,23 +15,23 @@ const SHELL = [
   './apple-touch-icon.png',
   /* Source fragments, regenerated in load order by tools/build.sh. */
   /* build:src */
-  './src/css/00-base.css?v=70627c3a',
+  './src/css/00-base.css?v=a0ba9cea',
   './src/css/01-auth.css?v=9d09f131',
-  './src/css/02-layout-sidebar.css?v=9d69d241',
-  './src/css/03-header.css?v=d36d458b',
+  './src/css/02-layout-sidebar.css?v=1d98b1de',
+  './src/css/03-header.css?v=d59ec35d',
   './src/css/04-chat-input.css?v=46737dc0',
   './src/css/05-chat-extras.css?v=545b6c0f',
   './src/css/06-interactions.css?v=d660e20b',
   './src/css/07-images.css?v=6d3a389f',
   './src/css/08-panels.css?v=d2ad00f0',
   './src/css/09-mobile-toasts.css?v=cb147d15',
-  './src/css/10-docs-settings.css?v=e36d1bab',
+  './src/css/10-docs-settings.css?v=5e48005d',
   './src/css/11-typography-motion.css?v=b97f0a89',
-  './src/css/12-onboarding.css?v=26c6e1ab',
+  './src/css/12-onboarding.css?v=c6a21a95',
   './src/css/13-extras.css?v=c04a9588',
   './src/css/14-mobile-overrides.css?v=d29d0f7b',
   './src/css/15-motion.css?v=495d40f1',
-  './src/css/16-features.css?v=b3504a1f',
+  './src/css/16-features.css?v=9943cb3e',
   './src/js/app.bundle.js?v=8b13427b',
   /* /build:src */
   /* Vendored rendering libraries — pinned in-repo, so precaching them is
