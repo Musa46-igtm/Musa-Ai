@@ -220,6 +220,20 @@ test('image generation uses supported Puter models with a stale-ID fallback', ()
     'prompt/balance errors must surface instead of being swallowed by fallback');
 });
 
+test('model picker from settings does not leave the sidebar drawer open', () => {
+  const profile = read('../src/ts/03-temp-chat-onboarding.ts');
+  const menus = read('../src/ts/08-search-menus.ts');
+
+  const handler = profile.slice(profile.indexOf("$('profModelOpen').onclick"));
+  const modelOpen = handler.slice(0, handler.indexOf('};'));
+  assert.match(modelOpen, /closeProfile\(\)/);
+  assert.match(modelOpen, /closeSb\(\)/,
+    'the mobile drawer must close before the header picker is revealed on home');
+
+  assert.match(menus, /\$\('profileRow'\)\.onclick[\s\S]{0,120}closeSb\(\)/,
+    'opening settings from the sidebar should close the drawer behind it');
+});
+
 test('follow-up dropdown is a solid, roomy popover', () => {
   const css = read('../src/css/05-chat-extras.css');
   const dropdown = css.slice(css.indexOf('.fups-dropdown {'), css.indexOf('.fups.open .fups-dropdown'));

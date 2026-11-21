@@ -1520,9 +1520,12 @@ function initProfileModal() {
         renderHistory();
         toast('All chats deleted', 'ok');
     };
-    /* Model — one picker, opened from here or the header */
+    /* Model — one picker, opened from here or the header. Settings came from
+       the sidebar drawer, so close that too or it hangs open behind the picker
+       on mobile (the header dropdown lives back on the home screen). */
     $('profModelOpen').onclick = () => {
         closeProfile();
+        closeSb();
         setTimeout(openModelDrop, 160);
     };
     /* Mode */
@@ -5646,7 +5649,7 @@ function doDelete(id) {
 /* ════════════════════════════════════════
    PROFILE MENU — the sidebar row opens the profile/settings modal
    ════════════════════════════════════════ */
-$('profileRow').onclick = e => { e.stopPropagation(); openProfile(); };
+$('profileRow').onclick = e => { e.stopPropagation(); closeSb(); openProfile(); };
 /* ════════════════════════════════════════
    TOOLS DROPDOWN
    ════════════════════════════════════════ */
