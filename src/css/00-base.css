@@ -85,10 +85,10 @@
   /* ═══════════════════════════════════════════
      GLASSMORPHISM SYSTEM
      ══════════════════════════════════════════ */
-  --glass-bg: oklch(1 0 0 / 0.04);
-  --glass-bg-strong: oklch(1 0 0 / 0.08);
-  --glass-border: oklch(1 0 0 / 0.08);
-  --glass-border-strong: oklch(1 0 0 / 0.14);
+  --glass-bg: oklch(1 0 0 / 0.075);
+  --glass-bg-strong: oklch(1 0 0 / 0.14);
+  --glass-border: oklch(1 0 0 / 0.13);
+  --glass-border-strong: oklch(1 0 0 / 0.24);
   --glass-shadow: 0 4px 24px oklch(0 0 0 / 0.3),
                    0 1px 3px oklch(0 0 0 / 0.2);
   --glass-shadow-strong: 0 8px 48px oklch(0 0 0 / 0.4),
@@ -149,10 +149,10 @@ body[data-theme="light"] {
   --text-3: oklch(0.55 0 0);
   --border: oklch(0 0 0 / 0.06);
   --border-md: oklch(0 0 0 / 0.10);
-  --glass-bg: oklch(0 0 0 / 0.03);
-  --glass-bg-strong: oklch(0 0 0 / 0.06);
-  --glass-border: oklch(0 0 0 / 0.06);
-  --glass-border-strong: oklch(0 0 0 / 0.12);
+  --glass-bg: oklch(0 0 0 / 0.055);
+  --glass-bg-strong: oklch(0 0 0 / 0.10);
+  --glass-border: oklch(0 0 0 / 0.10);
+  --glass-border-strong: oklch(0 0 0 / 0.18);
   --glass-shadow: 0 4px 24px oklch(0 0 0 / 0.1),
                    0 1px 3px oklch(0 0 0 / 0.06);
   --glass-shadow-strong: 0 8px 48px oklch(0 0 0 / 0.15),

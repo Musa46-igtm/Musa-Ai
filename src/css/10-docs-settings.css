@@ -160,8 +160,8 @@ body.reduce-motion .doc-prep-spin { animation: docSpin 2.4s linear infinite !imp
   position:sticky; top:0; z-index:5;
   display:flex; align-items:center; justify-content:space-between; gap:12px;
   padding:16px 0; margin:0 -32px; padding-left:32px; padding-right:32px;
-  background:var(--glass-bg-strong); backdrop-filter:var(--glass-blur);
-  -webkit-backdrop-filter:var(--glass-blur); border-bottom:1px solid var(--glass-border);
+  background:var(--bg-1); backdrop-filter:var(--glass-blur);
+  -webkit-backdrop-filter:var(--glass-blur); border-bottom:1px solid var(--glass-border-strong);
 }
 .prof-back {
   display:inline-flex; align-items:center; gap:8px; cursor:pointer;
@@ -399,3 +399,70 @@ body.reduce-motion *, body.reduce-motion *::before, body.reduce-motion *::after 
 .mem-del:hover { color:var(--red); background:var(--red-soft); transform:scale(1.1); }
 .mem-del:active { transform:scale(.94); }
 .mem-empty { font-size:13px; color:var(--text-3); padding:6px 0; }
+
+/* ══════ SIDEBAR TOOLS — calculator & memory browser modals ══════ */
+.tool-lead { font-size:13px; color:var(--text-2); line-height:1.5; margin:0 0 16px; }
+.tool-actions { display:flex; gap:8px; margin-top:16px; }
+.tool-btn {
+  flex:1; padding:10px 14px; border-radius:var(--r-md); font-size:13px; font-weight:600;
+  cursor:pointer; border:1px solid var(--glass-border-strong);
+  transition:background var(--dur-fast), transform var(--dur-instant), border-color var(--dur-fast);
+}
+.tool-btn.primary { background:var(--accent); color:var(--accent-on); border-color:transparent; }
+.tool-btn.primary:hover { filter:brightness(1.08); transform:translateY(-1px); }
+.tool-btn.ghost { background:var(--bg-3); color:var(--text-1); }
+.tool-btn.ghost:hover { background:var(--bg-hover-strong); color:var(--text-0); }
+.tool-btn:active { transform:scale(.97); }
+
+.calc-wrap { display:flex; gap:8px; }
+.calc-input {
+  flex:1; min-width:0; background:var(--bg-0); border:1px solid var(--glass-border-strong);
+  border-radius:var(--r-sm); padding:11px 14px; color:var(--text-0); font-size:15px; font-family:var(--mono);
+  outline:none; transition:border-color var(--dur-fast), box-shadow var(--dur-fast);
+}
+.calc-input:focus { border-color:var(--accent); box-shadow:0 0 0 3px var(--accent-soft); }
+.calc-wrap .tool-btn { flex:0 0 auto; }
+.calc-result {
+  margin-top:12px; padding:18px; min-height:62px; word-break:break-all;
+  background:var(--bg-0); border:1px solid var(--glass-border-strong); border-radius:var(--r-md);
+  font-family:var(--mono); font-size:24px; font-weight:700; color:var(--accent);
+  display:flex; align-items:center; justify-content:flex-end;
+}
+.calc-result.err { color:var(--red); font-size:13px; font-family:var(--font); justify-content:flex-start; }
+.calc-keys { display:grid; grid-template-columns:repeat(5, 1fr); gap:6px; margin-top:12px; }
+.calc-key {
+  background:var(--bg-3); border:1px solid var(--glass-border); border-radius:var(--r-sm);
+  color:var(--text-0); font-size:14px; font-weight:600; padding:10px 4px; cursor:pointer;
+  transition:background var(--dur-fast), transform var(--dur-instant);
+}
+.calc-key:hover { background:var(--bg-hover-strong); border-color:var(--glass-border-strong); }
+.calc-key:active { transform:scale(.94); }
+
+.mem-search {
+  width:100%; box-sizing:border-box; background:var(--bg-0); border:1px solid var(--glass-border-strong);
+  border-radius:var(--r-sm); padding:10px 13px; color:var(--text-0); font-size:13px; outline:none;
+  margin-bottom:16px; transition:border-color var(--dur-fast), box-shadow var(--dur-fast);
+}
+.mem-search:focus { border-color:var(--accent); box-shadow:0 0 0 3px var(--accent-soft); }
+.mem-group-title {
+  display:flex; align-items:center; justify-content:space-between;
+  font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.07em;
+  color:var(--text-3); margin:14px 0 8px;
+}
+.mem-group-title span {
+  background:var(--bg-3); border-radius:999px; padding:2px 8px; font-size:10px; color:var(--text-2);
+}
+.mem-note-box {
+  background:var(--bg-0); border:1px solid var(--glass-border-strong); border-radius:var(--r-md);
+  padding:12px 14px; font-size:13px; line-height:1.55; color:var(--text-1);
+  white-space:pre-wrap; word-break:break-word;
+}
+.mem-fact-list { display:flex; flex-direction:column; gap:6px; }
+.mem-fact {
+  background:var(--glass-bg); border:1px solid var(--glass-border); border-radius:var(--r-sm);
+  padding:10px 12px; font-size:13px; line-height:1.5; color:var(--text-1);
+}
+.mem-empty-inline { font-size:12.5px; color:var(--text-3); padding:8px 2px; }
+
+/* Agent mode status dot in the Tools menu */
+.mode-dot.off { background:var(--text-3); box-shadow:none; opacity:.55; }

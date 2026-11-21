@@ -74,6 +74,7 @@ interface Node {
 
 interface Element {
   value?: any;
+  style?: any;
   dataset?: any;
   onclick?: any;
   disabled?: boolean;
