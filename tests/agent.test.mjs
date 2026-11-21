@@ -282,6 +282,26 @@ test('agent loop is bounded by AGENT_MAX_STEPS', async () => {
   assert.ok(!result.text.includes('musa-tool'));
 });
 
+test('agent trail reports why a tool step failed', async () => {
+  const ctx = loadAgent();
+  ctx.executeAgentTool = async () => ({ ok: false, error: 'Web search could not reach any source right now (offline).' });
+  const messages = [{ role: 'system', content: 's' }, { role: 'user', content: 'go' }];
+  let turn = 0;
+  const callModel = async () => (++turn === 1
+    ? '```musa-tool\n{"name":"web_search","args":{"query":"news"}}\n```'
+    : 'No results available.');
+  const result = await ctx.runAgentLoop({
+    messages,
+    firstText: await callModel(),
+    callModel,
+    signal: undefined,
+  });
+  assert.equal(result.text, 'No results available.');
+  assert.equal(result.trail.length, 1);
+  assert.match(result.trail[0], /^Web search — news — Web search could not reach any source right now \(offline\)\.$/);
+  assert.doesNotMatch(result.trail[0], /declined\/failed/);
+});
+
 /* ── Web tools ────────────────────────────────────────────────── */
 
 test('active tool list follows the web access and agent mode switches', () => {
@@ -337,7 +357,69 @@ test('search falls back from Puter to the free DuckDuckGo endpoint', async () =>
   assert.equal(r.ok, true);
   assert.equal(r.source, 'DuckDuckGo');
   assert.deepEqual([...r.results].map(x => x.url), ['https://example.com/answer', 'https://example.com/more']);
-  assert.match(seen[0], /api\.duckduckgo\.com/);
+  assert.ok(seen.some(u => u.includes('api.duckduckgo.com')), 'Instant Answer fallback must still be tried');
+});
+
+/* A trimmed fixture in the exact shape r.jina.ai produces for DDG HTML. */
+const JINA_DDG_FIXTURE = [
+  'Title: Chelsea vs Leeds Premier League Nov 21 2026 final score at DuckDuckGo',
+  '',
+  'Markdown Content:',
+  '## [Chelsea 1-4 Leeds (Nov 21, 2026) Final Score - ESPN](https://duckduckgo.com/l/?uddg=https%3A%2F%2Fwww.espn.com%2Fsoccer%2Fmatch%2F_%2FgameId%2F401879236%2Fleeds%2Dunited%2Dchelsea&rut=abc)',
+  '',
+  '[![Image 1](https://external-content.duckduckgo.com/ip3/www.espn.com.ico)](https://duckduckgo.com/l/?uddg=https%3A%2F%2Fwww.espn.com%2Fsoccer%2Fmatch%2F_%2FgameId%2F401879236%2Fleeds%2Dunited%2Dchelsea&rut=abc)[www.espn.com/soccer/match/_/gameId/401879236/leeds-united-chelsea](https://duckduckgo.com/l/?uddg=https%3A%2F%2Fwww.espn.com%2Fsoccer%2Fmatch%2F_%2FgameId%2F401879236%2Fleeds%2Dunited%2Dchelsea&rut=abc)',
+  '',
+  '[Game summary of the **Chelsea****vs**. **Leeds** United English **Premier****League** game, **final****score** 1-4, from November **21**, **2026** on ESPN.](https://duckduckgo.com/l/?uddg=https%3A%2F%2Fwww.espn.com%2Fsoccer%2Fmatch%2F_%2FgameId%2F401879236%2Fleeds%2Dunited%2Dchelsea&rut=abc)',
+  '',
+  '## [Fox Sports boxscore](https://duckduckgo.com/l/?uddg=https%3A%2F%2Fwww.foxsports.com%2Fsoccer%2Fboxscore&rut=def)',
+  '',
+  '[See how **Chelsea****vs**. **Leeds** United ended, **final****score** 1-4.](https://duckduckgo.com/l/?uddg=https%3A%2F%2Fwww.foxsports.com%2Fsoccer%2Fboxscore&rut=def)',
+].join('\n');
+
+test('Jina-rendered DuckDuckGo results decode to real, safe source URLs', () => {
+  const ctx = loadAgent();
+  assert.equal(ctx.decodeDdgUrl('https://duckduckgo.com/l/?uddg=https%3A%2F%2Fwww.espn.com%2Fscore&rut=x'), 'https://www.espn.com/score');
+  assert.equal(ctx.decodeDdgUrl('//duckduckgo.com/l/?uddg=https%3A%2F%2Fexample.com%2Fa'), 'https://example.com/a');
+  assert.equal(ctx.decodeDdgUrl('https://example.com/direct'), 'https://example.com/direct');
+  assert.equal(
+    ctx.decodeDdgUrl('https://duckduckgo.com/l/?uddg=http%3A%2F%2F127.0.0.1%2Fadmin'),
+    'https://duckduckgo.com/l/?uddg=http%3A%2F%2F127.0.0.1%2Fadmin',
+    'a private uddg target must not be followed',
+  );
+
+  const parsed = ctx.parseJinaDdg(JINA_DDG_FIXTURE);
+  assert.equal(parsed.length, 2);
+  assert.equal(parsed[0].title, 'Chelsea 1-4 Leeds (Nov 21, 2026) Final Score - ESPN');
+  assert.equal(parsed[0].url, 'https://www.espn.com/soccer/match/_/gameId/401879236/leeds-united-chelsea');
+  assert.match(parsed[0].snippet, /Chelsea vs\. Leeds United English Premier League game, final score 1-4/);
+  assert.doesNotMatch(parsed[0].snippet, /Image 1|external-content|www\.espn\.com\/soccer/);
+  assert.equal(parsed[1].url, 'https://www.foxsports.com/soccer/boxscore');
+});
+
+test('live-score queries succeed through the Jina DuckDuckGo results fallback', async () => {
+  const seen = [];
+  const ctx = loadAgent({
+    puter: { ai: { chat: async () => { throw new Error('no puter search'); } } },
+    fetch: async (url) => {
+      seen.push(url);
+      return { ok: true, status: 200, text: async () => url.includes('r.jina.ai/https://html.duckduckgo.com/html/')
+        ? JINA_DDG_FIXTURE
+        : JSON.stringify({ RelatedTopics: [] }) };
+    },
+  });
+  const r = await ctx.webSearch('Chelsea vs Leeds Premier League Nov 21 2026 final score');
+  assert.equal(r.ok, true);
+  assert.equal(r.source, 'DuckDuckGo web results');
+  assert.match(r.results[0].title, /1-4/);
+  assert.match(seen[0], /r\.jina\.ai\/https:\/\/html\.duckduckgo\.com\/html\/\?q=/);
+});
+
+test('search failures name the sources that failed', async () => {
+  const ctx = loadAgent({ fetch: async () => { throw new Error('offline'); } });
+  const r = await ctx.webSearch('anything');
+  assert.equal(r.ok, false);
+  assert.match(r.error, /DuckDuckGo HTML: offline/);
+  assert.match(r.error, /Wikipedia: offline/);
 });
 
 test('free search APIs go through the Puter proxy when it is available', async () => {

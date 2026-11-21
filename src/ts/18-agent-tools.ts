@@ -272,7 +272,8 @@ async function runAgentLoop(ctx) {
       if (signal && signal.aborted) break;
       devLog('Agent tool: ' + call.name, 'ok');
       const result = await executeAgentTool(call, ctx);
-      trail.push(agentToolLabel(call.name, call.args) + (result.ok ? '' : ' — declined/failed'));
+      const reason = result.ok ? '' : ' — ' + String(result.error || 'failed').replace(/\s+/g, ' ').slice(0, 120);
+      trail.push(agentToolLabel(call.name, call.args) + reason);
       results.push({ tool: call.name, ...result });
     }
     messages.push({

@@ -340,11 +340,16 @@ test('web access is wired through prompts, loops, commands and settings', () => 
   assert.match(web, /api\.duckduckgo\.com/, 'a free no-key search fallback must exist');
   assert.match(web, /en\.wikipedia\.org\/w\/api\.php/, 'a second free search fallback must exist');
   assert.match(web, /r\.jina\.ai/, 'a page-reading fallback must exist');
+  assert.match(web, /r\.jina\.ai\/https:\/\/html\.duckduckgo\.com\/html\/\?q=/,
+    'Jina-rendered DDG HTML results must cover live queries the Instant Answer API cannot answer');
+  assert.match(web, /function parseJinaDdg/);
+  assert.match(web, /searchParams\.get\('uddg'\)/, 'DDG redirect links must be decoded before citation');
 
   assert.match(agent, /const WEB_TOOL_LIST = \[/);
   assert.match(agent, /function activeToolList\(\)/);
   assert.match(agent, /name === 'web_search'/);
   assert.match(agent, /name === 'visit_website'/);
+  assert.match(agent, /result\.error/, 'failed steps must report the reason in the activity trail');
   assert.match(prompt, /activeToolList\(\)/);
   assert.match(prompt, /PROACTIVE WEB USE/, 'the model must be told to search when unsure');
   assert.match(prompt, /cite the actual source URLs/, 'retrieved sources must be cited');

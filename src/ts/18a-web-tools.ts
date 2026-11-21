@@ -1,9 +1,11 @@
 /* ═══════════════════════════════════════════════════════════════
    WEB TOOLS — real search and page reading, with no API keys
 
-   Search tries Puter's built-in `web_search` first, then free no-key
-   endpoints (DuckDuckGo Instant Answer, Wikipedia opensearch). Page reading
-   tries `puter.net.fetch` (CORS-free), then r.jina.ai, then a plain fetch.
+   Search tries Puter's built-in `web_search` first, then DuckDuckGo HTML
+   results through the r.jina.ai reader (which covers live/current queries the
+   Instant Answer API cannot answer), then DuckDuckGo Instant Answer and
+   Wikipedia opensearch. Page reading tries `puter.net.fetch` (CORS-free),
+   then r.jina.ai, then a plain fetch.
    Only public http(s) URLs are accepted, and everything is clamped before it
    reaches the model so a hostile page cannot flood the conversation.
    ═══════════════════════════════════════════════════════════════ */
@@ -138,6 +140,65 @@ function pushWebResult(list: any[], seen: any, url: any, title: any, snippet: an
   });
 }
 
+/* DuckDuckGo wraps result links in /l/?uddg=<target>. Cite the real page. */
+function decodeDdgUrl(raw: any): string {
+  let s = String(raw || '').trim();
+  if (!s) return '';
+  if (s.startsWith('//')) s = 'https:' + s;
+  try {
+    const u = new URL(s);
+    if (/^duckduckgo\.com$|^www\.duckduckgo\.com$/.test(u.hostname.toLowerCase())) {
+      const target = u.searchParams.get('uddg');
+      if (target) {
+        const decoded = target.startsWith('//') ? 'https:' + target : target;
+        if (safeWebUrl(decoded)) return decoded;
+      }
+    }
+  } catch { /* not a redirect — fall through to the original link */ }
+  return s;
+}
+
+/* Jina returns markdown, so snippets keep their bold markers and links. */
+function stripJinaMarkdown(raw: any): string {
+  let s = String(raw || '');
+  s = s.replace(/\*\*(?=\*\*)/g, ' ')   /* **word****word** → two words */
+       .replace(/\*\*|__|`/g, '')
+       .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+       .replace(/!\[[^\]]*\]/g, '')
+       .replace(/\[truncated\]/gi, '');
+  return s.replace(/\s+/g, ' ').trim();
+}
+
+/* Parse the `## [title](url)` + `[snippet](url)` shape of Jina's rendering
+   of the DuckDuckGo HTML results page. */
+function parseJinaDdg(raw: any) {
+  const results: any[] = [];
+  const seen = new Set();
+  let current: any = null;
+  const flush = () => {
+    if (current) pushWebResult(results, seen, current.url, current.title, current.snippet);
+    current = null;
+  };
+  for (const line of String(raw || '').split('\n')) {
+    const heading = line.match(/^##\s+\[([^\]]+)\]\(([^)\s]+)\)\s*$/);
+    if (heading) {
+      flush();
+      current = { title: stripJinaMarkdown(heading[1]), url: decodeDdgUrl(heading[2]), snippet: '' };
+      continue;
+    }
+    if (!current) continue;
+    /* The favicon line also carries a bare-domain link — it is not a snippet. */
+    if (/!\[|external-content\.duckduckgo\.com/i.test(line)) continue;
+    const snippet = line.match(/^\[([^\]]+)\]\(([^)\s]+)\)\s*$/);
+    if (snippet && current.snippet.length < 600) {
+      const text = stripJinaMarkdown(snippet[1]);
+      if (text) current.snippet += (current.snippet ? ' ' : '') + text;
+    }
+  }
+  flush();
+  return results.slice(0, WEB_SEARCH_MAX_RESULTS);
+}
+
 function parsePuterSearch(reply: any) {
   const results: any[] = [];
   const seen = new Set();
@@ -213,6 +274,21 @@ async function webSearch(rawQuery: any, signal?: AbortSignal) {
     } catch (e) { errors.push('Puter: ' + ((e && e.message) || e)); }
   }
 
+  /* Full DDG search results via Jina's reader. The Instant Answer API below is
+     fast but empty for live events (e.g. a score from today); these results
+     carry real titles, snippets and source URLs. */
+  try {
+    const u = 'https://r.jina.ai/https://html.duckduckgo.com/html/?q=' + encodeURIComponent(query);
+    const res = await webFetchAny(u, signal);
+    if (!res || res.ok === false) throw new Error('HTTP ' + (res && res.status));
+    const raw = await webResponseText(res);
+    if (/AssertionFailureError|Failed to goto|"status":\s*42\d/i.test(raw.slice(0, 500))) {
+      throw new Error('reader could not load the results page');
+    }
+    const results = parseJinaDdg(raw);
+    if (results.length) return { ok: true, results, source: 'DuckDuckGo web results' };
+  } catch (e) { errors.push('DuckDuckGo HTML: ' + ((e && e.message) || e)); }
+
   try {
     const u = 'https://api.duckduckgo.com/?q=' + encodeURIComponent(query) + '&format=json&no_html=1&skip_disambig=1';
     const res = await webFetchAny(u, signal);
@@ -230,8 +306,12 @@ async function webSearch(rawQuery: any, signal?: AbortSignal) {
     if (results.length) return { ok: true, results, source: 'Wikipedia' };
   } catch (e) { errors.push('Wikipedia: ' + ((e && e.message) || e)); }
 
-  devLog('Web search failed: ' + errors.join(' | '), 'err');
-  return { ok: false, error: 'Web search could not reach any source right now.' };
+  const detail = errors.map(e => String(e).replace(/\s+/g, ' ').slice(0, 80)).join(' | ').slice(0, 220);
+  devLog('Web search failed: ' + detail, 'err');
+  return {
+    ok: false,
+    error: 'Web search could not reach any source right now' + (detail ? ' (' + detail + ')' : '') + '.',
+  };
 }
 
 /* ── Page reading ─────────────────────────────────────────────── */
