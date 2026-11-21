@@ -314,7 +314,7 @@ button:focus-visible,
 
 /* Model Dropdown — Premium */
 .model-drop {
-  background: var(--glass-bg-strong);
+  background: var(--bg-1);
   border: 1px solid var(--glass-border-strong);
   border-radius: var(--btn-radius-lg);
   box-shadow: var(--glass-shadow-strong);

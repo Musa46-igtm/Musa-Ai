@@ -149,8 +149,8 @@ body[data-theme="light"] {
   --text-3: oklch(0.55 0 0);
   --border: oklch(0 0 0 / 0.06);
   --border-md: oklch(0 0 0 / 0.10);
-  --glass-bg: oklch(0 0 0 / 0.055);
-  --glass-bg-strong: oklch(0 0 0 / 0.10);
+  --glass-bg: oklch(1 0 0 / 0.55);
+  --glass-bg-strong: oklch(1 0 0 / 0.82);
   --glass-border: oklch(0 0 0 / 0.10);
   --glass-border-strong: oklch(0 0 0 / 0.18);
   --glass-shadow: 0 4px 24px oklch(0 0 0 / 0.1),

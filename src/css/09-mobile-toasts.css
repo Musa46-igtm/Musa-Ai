@@ -181,8 +181,12 @@
     background: var(--glass-bg-strong);
     backdrop-filter: var(--glass-blur);
     -webkit-backdrop-filter: var(--glass-blur);
-    box-shadow: 1px 0 0 var(--glass-border), 30px 0 70px -50px rgba(0,0,0,0.9);
+    box-shadow: 1px 0 0 var(--glass-border), 12px 0 32px -28px rgba(0,0,0,0.35);
     border-right: 1px solid var(--glass-border);
+  }
+  body[data-theme="light"] #sidebar {
+    background:var(--bg-1);
+    box-shadow:1px 0 0 var(--glass-border), 8px 0 24px -20px rgba(0,0,0,0.2);
   }
   header {
     border-bottom-color: var(--glass-border);
