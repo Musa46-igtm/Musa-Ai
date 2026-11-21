@@ -20,8 +20,11 @@ function renderMsg(text, role, animate = true, imgDataUrl = null, msgTone = null
         ? new Date(msgTs).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
         : new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
     const modelTag = role === 'ai' ? `<span class="msg-model-tag">${esc(modelLabel(msgModel || selectedModel))}</span>` : '';
-    const toneTag = role === 'ai' && activeTone && activeTone !== 'default'
-        ? `<span class="msg-tone-tag" style="background:${TONES[activeTone].color}33; color:${TONES[activeTone].color};">${TONES[activeTone].label}</span>`
+    /* Stored/synced messages can carry an unknown tone (old client, edited
+       backup). Never let that throw and truncate the rest of the chat. */
+    const toneDef = activeTone && TONES[activeTone];
+    const toneTag = role === 'ai' && toneDef && activeTone !== 'default'
+        ? `<span class="msg-tone-tag" style="background:${toneDef.color}33; color:${toneDef.color};">${toneDef.label}</span>`
         : '';
     /* Branch button — only shown on AI messages, only when on main thread (or not in a shared-root position) */
     const canBranch = role === 'ai' && !isShared && activeBranch === null && msgIndex !== null;
@@ -149,10 +152,11 @@ function renderMsg(text, role, animate = true, imgDataUrl = null, msgTone = null
     }
     else {
         let imgHtml = '';
-        if (imgDataUrl)
-            imgHtml = `<img src="${imgDataUrl}" style="max-width:240px;border-radius:10px;margin-bottom:8px;display:block;" alt="Attached image" />`;
+        const safeImg = safeImgSrc(imgDataUrl);
+        if (safeImg)
+            imgHtml = `<img src="${safeImg}" style="max-width:240px;border-radius:10px;margin-bottom:8px;display:block;" alt="Attached image" />`;
         const canEdit = msgIndex !== null && activeBranch === null;
-        const canOcr = !!imgDataUrl;
+        const canOcr = !!safeImg;
         const userActs = (canEdit || canOcr || msgIndex !== null)
             ? `<div class="msg-actions">
           ${canEdit ? `<button class="msg-act act-edit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>Edit</button>
@@ -416,7 +420,7 @@ function openEditMessage(index) {
         return;
     openModal('Edit message', `
     <div class="edit-msg-wrap">
-      ${msg.img ? `<img class="edit-msg-img" src="${msg.img}" alt="Attached image" />` : ''}
+      ${safeImgSrc(msg.img) ? `<img class="edit-msg-img" src="${safeImgSrc(msg.img)}" alt="Attached image" />` : ''}
       <textarea id="editMsgArea" class="edit-msg-area" rows="4">${esc(msg.text)}</textarea>
       <div class="edit-msg-acts">
         <button class="edit-msg-cancel" id="editMsgCancel">Cancel</button>

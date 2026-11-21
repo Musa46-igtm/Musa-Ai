@@ -2,6 +2,10 @@
    MODAL SYSTEM
    ════════════════════════════════════════ */
 function openModal(title, bodyHtml, onClose = null) {
+  /* A context menu or tools dropdown opened just before a keyboard-triggered
+     modal would otherwise float above the backdrop and stay clickable. */
+  try { closeCtx(); } catch {}
+  try { closeToolsMenu(); } catch {}
   $('modalTitle').textContent = title;
   $('modalBody').innerHTML = bodyHtml;
   const ov = $('modalOverlay');
@@ -68,23 +72,7 @@ function openFontModal() {
    ════════════════════════════════════════ */
 $('sbShortcutsBtn').onclick = () => {
   closeSb();
-  const shortcuts = [
-    ['Ctrl / ⌘ + K',     'New chat'],
-    ['Ctrl / ⌘ + /',     'Focus input'],
-    ['Ctrl / ⌘ + B',     'Toggle sidebar'],
-    ['Enter',            'Send message'],
-    ['Shift + Enter',    'New line'],
-    ['Escape',           'Close modal / menu'],
-  ];
-  openModal('Keyboard Shortcuts',
-    `<div style="display:flex;flex-direction:column;gap:8px;">
-      ${shortcuts.map(([k,v]) => `
-        <div style="display:flex;align-items:center;justify-content:space-between;padding:10px 14px;background:var(--bg-3);border-radius:var(--r-sm);">
-          <span style="font-size:13px;color:var(--text-1);">${v}</span>
-          <kbd style="background:var(--bg-4);border:1px solid var(--border-md);border-radius:6px;padding:4px 10px;font-size:12px;font-family:var(--mono);color:var(--text-0);">${k}</kbd>
-        </div>`).join('')}
-    </div>`
-  );
+  openShortcuts(); // one shared list — both entry points show the same bindings
 };
 
 /* ════════════════════════════════════════

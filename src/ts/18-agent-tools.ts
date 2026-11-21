@@ -107,15 +107,17 @@ function agentToolLabel(name, args) {
 
 /* Resolve from the buttons AND from Escape / overlay dismissal so a modal can
    never leave a tool call hanging. */
-function confirmAgentTool(name, args) {
+function confirmAgentTool(name, args, signal) {
   return new Promise((resolve) => {
-    let settled = false;
+    let settled = false, closeAfter = true;
     const finish = (allowed) => {
       if (settled) return;
       settled = true;
       const ov = $('modalOverlay');
       if (ov && ov._onClose) ov._onClose = null;
-      closeModal();
+      /* Escape/overlay already called closeModal; calling it again from the
+         onClose callback used to schedule a second, untracked hide timer. */
+      if (closeAfter) closeModal();
       resolve(!!allowed);
     };
     const safeArgs = esc(agentToolLabel(name, args || {}));
@@ -129,7 +131,7 @@ function confirmAgentTool(name, args) {
       '<button class="field-save agent-deny">Don’t allow</button>' +
       '<button class="field-save agent-allow">Allow once</button>' +
       '</div></div>',
-      () => finish(false)
+      () => { closeAfter = false; finish(false); }
     );
     const body = $('modalBody');
     if (!body) { finish(false); return; }
@@ -137,6 +139,12 @@ function confirmAgentTool(name, args) {
     const deny = body.querySelector('.agent-deny');
     if (allow) allow.onclick = () => finish(true);
     if (deny) deny.onclick = () => finish(false);
+    /* STOP / watchdog must release a pending approval instead of leaving the
+       app stuck in "Generating…" until the user touches the modal. */
+    if (signal) {
+      if (signal.aborted) finish(false);
+      else signal.addEventListener('abort', () => finish(false), { once: true });
+    }
   });
 }
 
@@ -144,9 +152,11 @@ async function executeAgentTool(call, ctx) {
   const name = call.name;
   const spec = AGENT_TOOL_LIST.find(t => t.name === name);
   if (!spec) return { ok: false, error: 'Unknown tool: ' + name };
+  if (ctx && ctx.signal && ctx.signal.aborted) return { ok: false, error: 'Stopped.' };
   const readOnly = (name === 'calculator' || name === 'search_memory' || name === 'chat_context' || name === 'list_chats');
   if (!readOnly && getSetting('agentapproval', true)) {
-    const allowed = await confirmAgentTool(name, call.args);
+    const allowed = await confirmAgentTool(name, call.args, ctx && ctx.signal);
+    if (ctx && ctx.signal && ctx.signal.aborted) return { ok: false, error: 'Stopped.' };
     if (!allowed) return { ok: false, error: 'The user declined this action. Continue without it.' };
   }
   try {
@@ -244,6 +254,12 @@ async function runAgentLoop(ctx) {
   }
 
   let finalText = stripToolBlocks(text);
+  /* Hitting the step bound while the last turn still held a tool block used to
+     strip it to '' and show "empty response". Report the work actually done. */
+  if (!finalText.trim() && trail.length) {
+    finalText = 'I reached the tool limit for this turn. Here is what I found:\n\n' +
+      trail.map(t => '• ' + t).join('\n');
+  }
   if (!/\[DOCUMENT\]/i.test(finalText)) {
     for (const d of pendingDocs) {
       finalText += '\n\n[DOCUMENT]\ntype: ' + d.type + '\ntitle: ' + d.title + '\n[CONTENT]\n' + d.content + '\n[END DOCUMENT]';

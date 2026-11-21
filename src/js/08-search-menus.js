@@ -1,6 +1,7 @@
 /* ════════════════════════════════════════
    VISION — OCR (read text from an image)
    ════════════════════════════════════════ */
+let _ocrSeq = 0;
 async function runOcr(imgDataUrl, sourceMessageText) {
     if (!imgDataUrl) {
         toast('No image to read.');
@@ -10,9 +11,14 @@ async function runOcr(imgDataUrl, sourceMessageText) {
         toast('OCR is unavailable right now.');
         return;
     }
-    openModal('Read image text', '<div class="ocr-loading"><div class="spin"></div>Reading the image…</div>');
+    const seq = ++_ocrSeq;
+    /* Closing the loading modal invalidates this request so its late result
+       cannot pop up and steal focus later. */
+    openModal('Read image text', '<div class="ocr-loading"><div class="spin"></div>Reading the image…</div>', () => { _ocrSeq++; });
     try {
         const out = await puter.ai.img2txt(imgDataUrl);
+        if (seq !== _ocrSeq)
+            return;
         const txt = (typeof out === 'string' ? out : (out && (out.text || out.message || out.toString()))) || '';
         openModal('Extracted text', `
       <div class="ocr-box">
@@ -27,6 +33,8 @@ async function runOcr(imgDataUrl, sourceMessageText) {
             btn.onclick = async () => { await navigator.clipboard.writeText(txt.trim()).catch(() => { }); toast('Copied!', 'ok'); };
     }
     catch (e) {
+        if (seq !== _ocrSeq)
+            return;
         devLog('OCR failed: ' + e.message, 'err');
         openModal('Read image text', `<p class="share-note">Couldn't read that image: ${esc(e.message)}</p>`);
     }
@@ -672,6 +680,10 @@ document.addEventListener('click', e => {
     if (!menu || !btn || !menu.classList.contains('on'))
         return;
     if (!btn.contains(e.target) && !menu.contains(e.target))
+        closeToolsMenu();
+});
+document.addEventListener('keydown', e => {
+    if (e.key === 'Escape')
         closeToolsMenu();
 });
 $('profSignOut').onclick = () => { closeProfile(); signOutUser(); };

@@ -37,6 +37,7 @@ let user = null, chatId = null, chatMsgs = [], busy = false;
 let abortRequested = false, _stopSignal = null;
 let selectedModel = 'gpt-5.4-nano';
 let _modelRetryDepth = 0;
+let _rateRetryTimer = null;
 let currentTone = 'default';
 let chaosMode = false;
 let imageMode = false;
@@ -74,6 +75,19 @@ function esc(s) {
         .replace(/</g, '&lt;')
         .replace(/>/g, '&gt;')
         .replace(/"/g, '&quot;');
+}
+/* Image sources arrive from stored messages, backup imports and cloud sync —
+   never interpolate them straight into an attribute. Allow only raster data
+   URLs, http(s), and blob URLs; everything else becomes an empty src. */
+function safeImgSrc(v) {
+    const s = String(v || '').trim();
+    if (/^data:image\/(?:png|jpe?g|gif|webp|bmp);base64,[a-z0-9+/=\s]+$/i.test(s))
+        return s;
+    if (/^https?:\/\/[^\s"']+$/i.test(s))
+        return s;
+    if (/^blob:[^\s"']+$/i.test(s))
+        return s;
+    return '';
 }
 function relativeTime(iso) {
     const diff = Date.now() - new Date(iso).getTime();
@@ -115,6 +129,7 @@ function buildIndex(d) {
         v: IDX_VERSION,
         updatedAt: d.updatedAt || Date.now(),
         deleted: d.deleted || [],
+        deletedFolders: d.deletedFolders || [],
         folders: d.folders || [],
         chats: (d.chats || []).map(metaOf).filter(Boolean),
     };
@@ -174,10 +189,13 @@ function mergeStore(local, remote) {
     });
     // @ts-ignore legacy classic-script port
     const chats = Object.values(byId).filter(c => !deleted.has(c.id));
+    const deletedFolders = new Set([...(local.deletedFolders || []), ...(remote.deletedFolders || [])]);
     const folders = {};
-    [...(remote.folders || []), ...(local.folders || [])].forEach(f => { if (f && f.id)
-        folders[f.id] = f; });
-    return { chats, deleted: [...deleted], folders: Object.values(folders) };
+    [...(remote.folders || []), ...(local.folders || [])].forEach(f => {
+        if (f && f.id && !deletedFolders.has(f.id))
+            folders[f.id] = f;
+    });
+    return { chats, deleted: [...deleted], deletedFolders: [...deletedFolders], folders: Object.values(folders) };
 }
 function isLegacyStore(remote) {
     return !!(remote && !remote.v && Array.isArray(remote.chats));
@@ -622,10 +640,19 @@ function aiConfigured() {
     const cfg = getAIConfig();
     return !!(cfg.enabled && cfg.baseUrl && cfg.apiKey);
 }
+/* Third-party error bodies are untrusted and sometimes echo request data.
+   Keep only status-safe punctuation so they can be shown in a toast safely. */
+function safeProviderError(err) {
+    const raw = (err && (err.message || err.type || err.code)) || 'error';
+    return String(raw).replace(/[^\w .:-]/g, '').slice(0, 120);
+}
 /* Keep the user's key out of dev logs and error strings. */
 function customApiModel(requested, cfg) {
     if (requested === UTILITY_MODEL && cfg.utilityModel)
         return cfg.utilityModel;
+    /* The catalog inserts a placeholder model id; never send it literally. */
+    if (requested === 'custom-model')
+        requested = '';
     return cfg.model || requested || 'gpt-4o-mini';
 }
 function normalizeOpenAiReply(json) {
@@ -653,7 +680,13 @@ async function* openAiStream(body, signal) {
     if (!body)
         return;
     if (typeof body.getReader !== 'function') {
-        const json = JSON.parse(await body.text());
+        let json = null;
+        try {
+            json = JSON.parse(await body.text());
+        }
+        catch { }
+        if (json && json.error)
+            throw new Error('Custom API: ' + safeProviderError(json.error));
         const text = normalizeOpenAiReply(json).text;
         if (text)
             yield { text };
@@ -662,40 +695,81 @@ async function* openAiStream(body, signal) {
     const reader = body.getReader();
     const decoder = new TextDecoder();
     let buffer = '';
+    let dataLines = [];
+    /* SSE allows data across several `data:` lines — join them before parsing. */
+    const flushEvent = () => {
+        if (!dataLines.length)
+            return null;
+        const data = dataLines.join('\n');
+        dataLines = [];
+        if (data === '[DONE]')
+            return '__done__';
+        let json;
+        try {
+            json = JSON.parse(data);
+        }
+        catch {
+            return null;
+        }
+        /* Some providers report rate limits as HTTP-200 SSE error frames. If we
+           swallow these, the app never sees a 429 and never offers a fallback. */
+        if (json && json.error)
+            throw new Error('Custom API: ' + safeProviderError(json.error) + ' (rate_limit_error)');
+        const ch = json && Array.isArray(json.choices) ? json.choices[0] : null;
+        const delta = ch ? (ch.delta ? ch.delta.content : ch.text) : null;
+        if (!delta)
+            return null;
+        return Array.isArray(delta)
+            ? delta.map(p => typeof p === 'string' ? p : (p && p.text) || '').join('')
+            : String(delta);
+    };
+    const handleLine = line => {
+        const l = String(line).trim();
+        if (!l)
+            return flushEvent(); // blank line ends the event
+        if (!l.startsWith('data:'))
+            return null;
+        dataLines.push(l.slice(5).trim());
+        return null;
+    };
     try {
         while (!(signal && signal.aborted)) {
             const { value, done } = await reader.read();
-            if (done)
-                break;
-            buffer += decoder.decode(value, { stream: true });
+            buffer += decoder.decode(value || new Uint8Array(), { stream: !done });
             let nl;
             while ((nl = buffer.indexOf('\n')) >= 0) {
-                const line = buffer.slice(0, nl).trim();
+                const line = buffer.slice(0, nl);
                 buffer = buffer.slice(nl + 1);
-                if (!line.startsWith('data:'))
-                    continue;
-                const data = line.slice(5).trim();
-                if (data === '[DONE]')
+                const out = handleLine(line);
+                if (out === '__done__')
                     return;
-                if (!data)
-                    continue;
-                let json;
-                try {
-                    json = JSON.parse(data);
-                }
-                catch {
-                    continue;
-                }
-                const delta = json && json.choices && json.choices[0]
-                    ? (json.choices[0].delta ? json.choices[0].delta.content : json.choices[0].text)
-                    : null;
-                if (!delta)
-                    continue;
-                yield { text: Array.isArray(delta) ? delta.map(p => typeof p === 'string' ? p : (p && p.text) || '').join('') : String(delta) };
+                if (out)
+                    yield { text: out };
             }
+            if (done)
+                break;
+        }
+        if (!signal || !signal.aborted) {
+            /* Parse the final unterminated line and flush a trailing multibyte char. */
+            buffer += decoder.decode();
+            if (buffer.trim()) {
+                const out = handleLine(buffer);
+                if (out === '__done__')
+                    return;
+                if (out)
+                    yield { text: out };
+            }
+            const final = flushEvent();
+            if (final && final !== '__done__')
+                yield { text: final };
         }
     }
     finally {
+        try {
+            if (reader.cancel)
+                reader.cancel();
+        }
+        catch { }
         try {
             reader.releaseLock();
         }
@@ -715,6 +789,7 @@ async function aiChat(messages, opts = {}) {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
+                'Accept': stream ? 'text/event-stream' : 'application/json',
                 'Authorization': 'Bearer ' + cfg.apiKey,
             },
             body: JSON.stringify({
@@ -731,17 +806,33 @@ async function aiChat(messages, opts = {}) {
         throw new Error('Connection failed: ' + ((e && e.message) || e));
     }
     if (!res.ok) {
-        let detail = '';
-        try {
-            detail = (await res.text()).slice(0, 300);
-        }
-        catch { }
-        /* Include the status so isRateLimitError() still recognises 429s. */
-        throw new Error('Custom API HTTP ' + res.status + (detail ? ': ' + detail : ''));
+        /* Never echo an untrusted error body into toasts / chat / dev log. Keep
+           only the numeric status so isRateLimitError() still recognises 429s. */
+        const statusText = String(res.statusText || '').replace(/[^\w ]/g, '').slice(0, 60);
+        throw new Error('Custom API HTTP ' + res.status + (statusText ? ' ' + statusText : ''));
     }
-    if (stream)
+    if (stream) {
+        const ct = (res.headers && typeof res.headers.get === 'function' ? res.headers.get('content-type') : '') || '';
+        /* Many compatible endpoints ignore stream:true and return plain JSON.
+           Taking the SSE path unconditionally dropped those replies entirely. */
+        if (!/text\/event-stream/i.test(ct)) {
+            let json = null;
+            try {
+                json = await res.json();
+            }
+            catch { }
+            if (json && json.error)
+                throw new Error('Custom API: ' + safeProviderError(json.error));
+            const text = normalizeOpenAiReply(json).text;
+            return (async function* () { if (text)
+                yield { text }; })();
+        }
         return openAiStream(res.body, opts.signal);
-    return normalizeOpenAiReply(await res.json());
+    }
+    const json = await res.json().catch(() => null);
+    if (json && json.error)
+        throw new Error('Custom API: ' + safeProviderError(json.error));
+    return normalizeOpenAiReply(json);
 }
 /* Cheap connectivity check used by the Settings → Connections page. */
 async function testAIConnection() {
@@ -782,7 +873,9 @@ function sanitizeHtmlFallback(html) {
             if (name.startsWith('on') || name === 'srcdoc') {
                 node.removeAttribute(attr.name);
             }
-            else if ((name === 'href' || name === 'src' || name === 'xlink:href') && /^(javascript|data:text\/html)/i.test(value)) {
+            else if ((name === 'href' || name === 'src' || name === 'xlink:href') &&
+                /^(javascript|data:text\/html)/i.test(value.replace(/[\u0000-\u0020]+/g, ''))) {
+                // URL parsers ignore tabs/newlines anywhere in a URL; compare a stripped copy.
                 node.removeAttribute(attr.name);
             }
         }
@@ -811,6 +904,26 @@ function sanitizeHtml(html) {
         FORBID_ATTR: ['srcdoc'],
         ALLOW_DATA_ATTR: true,
     });
+}
+/* Mermaid emits SVG with its own <style> blocks — the regular markdown
+   sanitizer forbids those, so use DOMPurify's SVG profile here. */
+function sanitizeSvg(svg) {
+    const p = window.DOMPurify;
+    if (p && typeof p.sanitize === 'function') {
+        return p.sanitize(String(svg || ''), { USE_PROFILES: { svg: true, svgFilters: true } });
+    }
+    return sanitizeHtmlFallback(svg);
+}
+/* One source of truth for "is a blocking dialog open?" — used so global
+   shortcuts never act on the page behind a modal / Settings / onboarding. */
+function isOverlayOpen() {
+    const el = id => $(id);
+    const modal = el('modalOverlay');
+    const prof = el('profileModal');
+    const onboard = el('onboardOverlay');
+    return !!(modal && modal.style.display !== 'none') ||
+        !!(prof && prof.classList.contains('on')) ||
+        !!(onboard && onboard.classList.contains('on'));
 }
 function renderMarkdown(text) {
     const raw = window.marked ? marked.parse(String(text || '')) : esc(text).replace(/\n/g, '<br>');
@@ -1040,7 +1153,14 @@ function devLog(msg, type = '', _source = 'devlog') {
     p.scrollTop = 0;
 }
 function getDevLog() { return getSetting('devlog', []); }
-function setDevLog(v) { localStorage.setItem(userKey('devlog'), JSON.stringify(v)); }
+function setDevLog(v) {
+    /* A full localStorage must never throw out of devLog() — that would reject
+       the agent loop and cascade through its error handler. */
+    try {
+        localStorage.setItem(userKey('devlog'), JSON.stringify(v));
+    }
+    catch { }
+}
 function escapeHtml(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
 /* Dev log helpers */
 function renderDevLogFromStore() {
@@ -1082,6 +1202,7 @@ function exportDevLog() {
     a.href = URL.createObjectURL(blob);
     a.download = 'devlog_' + new Date().toISOString().slice(0, 10) + '.txt';
     a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
     toast('Dev log exported', 'ok');
 }
 function clearDevLog() {
@@ -1778,26 +1899,46 @@ function save(d) {
     }
     catch (e) {
         /* Local quota is full — usually inline image data. Keep every chat and
-           every message, but drop the oldest inline images so the store still
-           saves. The images remain visible until reload; cloud copies are
-           trimmed separately per chat. */
+           every message, but drop the oldest inline images first, stopping as
+           soon as the store fits. Both `img` and `image.url` data payloads count. */
         devLog('Local storage full — trimming old inline images', 'warn');
         let slimmed = false;
         try {
-            const slim = { ...d, chats: d.chats.map(c => ({
-                    ...c,
-                    msgs: (c.msgs || []).map(m => (m && typeof m.img === 'string' && m.img.startsWith('data:')) ? { ...m, img: '' } : m),
-                })) };
-            localStorage.setItem('musa2_' + user, JSON.stringify(slim));
-            slimmed = true;
+            const slim = { ...d, chats: d.chats.map(c => ({ ...c, msgs: [...(c.msgs || [])] })) };
+            const withImages = [];
+            slim.chats.forEach(c => (c.msgs || []).forEach(m => {
+                if (m && ((typeof m.img === 'string' && m.img.startsWith('data:')) ||
+                    (m.image && typeof m.image.url === 'string' && m.image.url.startsWith('data:'))))
+                    withImages.push(m);
+            }));
+            /* Oldest first: the new messages and their images stay intact. */
+            for (const m of withImages) {
+                if (typeof m.img === 'string' && m.img.startsWith('data:'))
+                    m.img = '';
+                if (m.image && typeof m.image.url === 'string' && m.image.url.startsWith('data:'))
+                    m.image.url = '';
+                try {
+                    localStorage.setItem('musa2_' + user, JSON.stringify(slim));
+                    slimmed = true;
+                    break;
+                }
+                catch { }
+            }
         }
         catch { /* still full — keep the in-memory copy */ }
         warnQuota(!slimmed);
     }
-    cloudPushIndex(d);
-    (d.chats || []).forEach(c => queueChatPush(c));
-    bumpCloudVersion(); // signal other devices/tabs that something changed
+    /* Order matters: publish the index and chat bodies BEFORE the rev marker.
+       A device that sees a new rev must never pull a stale index. */
     broadcastChange(); // instant same-browser notification
+    if (window.puter && typeof puter.kv?.set === 'function') {
+        const jobs = [cloudPushIndex(d)];
+        (d.chats || []).forEach(c => jobs.push(queueChatPush(c)));
+        Promise.all(jobs).then(() => bumpCloudVersion());
+    }
+    else {
+        bumpCloudVersion();
+    }
 }
 /* Surface quota pressure instead of failing silently. Rate-limited so a burst
    of saves doesn't stack toasts. */
@@ -1912,17 +2053,20 @@ function applyBackup(data) {
    that chat is gone everywhere. This prevents the classic union-merge
    "resurrection" bug where a deleted chat reappears after sync.
    ════════════════════════════════════════ */
+/* Resolves true only on a confirmed write. Callers that gate retries (chat
+   body signatures, rev bumps) depend on knowing whether the write landed. */
 function cloudPush(key, value) {
     try {
         if (!window.puter || typeof puter.kv?.set !== 'function')
-            return Promise.resolve();
-        return Promise.resolve(puter.kv.set(key, value)).catch(e => {
+            return Promise.resolve(false);
+        return Promise.resolve(puter.kv.set(key, value)).then(() => true).catch(e => {
             devLog('cloudPush failed: ' + (e && e.message || e), 'warn');
+            return false;
         });
     }
     catch (e) {
         devLog('cloudPush sync error: ' + (e && e.message || e), 'warn');
-        return Promise.resolve();
+        return Promise.resolve(false);
     }
 }
 async function cloudPull(key) {
@@ -1956,7 +2100,7 @@ let _cloudSeedTried = false;
 function chatCloudKey(id) { return 'musa_chat_' + (user || 'anon') + '_' + id; }
 function cloudPushIndex(d) {
     if (!user || !window.puter || typeof puter.kv?.set !== 'function')
-        return;
+        return Promise.resolve(false);
     const idx = buildIndex(d);
     let size = utf8Len(JSON.stringify(idx));
     if (size > 380 * 1024) {
@@ -1970,14 +2114,19 @@ function cloudPushIndex(d) {
 }
 function queueChatPush(c, force = false) {
     if (!c || !c.id || !user)
-        return;
+        return Promise.resolve(false);
     if (!window.puter || typeof puter.kv?.set !== 'function')
-        return;
+        return Promise.resolve(false);
     const sig = sigOf(c);
     if (!force && _chatPushSigs.get(c.id) === sig)
-        return;
-    _chatPushSigs.set(c.id, sig);
-    cloudPush(chatCloudKey(c.id), fitChatForCloud(c));
+        return Promise.resolve(true);
+    /* Record the signature only after a confirmed write; otherwise a transient
+       KV failure leaves the body missing while the index advertises the chat. */
+    return cloudPush(chatCloudKey(c.id), fitChatForCloud(c)).then(ok => {
+        if (ok)
+            _chatPushSigs.set(c.id, sig);
+        return ok;
+    });
 }
 function seedPushSigs(d) {
     _chatPushSigs = new Map();
@@ -2047,13 +2196,20 @@ async function migrateLegacyRemote(remote, local, isLive) {
 /* Fill in chat bodies for metadata rows discovered on first login. Batched
    so a large library doesn't stall or flood Puter. */
 let _hydratingChats = false;
+let _hydratePending = new Set();
 async function hydrateMissingChats(ids) {
-    if (_hydratingChats || !ids || !ids.length)
+    if (!ids || !ids.length)
+        return;
+    /* Requests arriving mid-hydration are queued, not dropped — otherwise new
+       placeholder ids stay empty until some unrelated rev change re-queues them. */
+    ids.forEach(id => _hydratePending.add(id));
+    if (_hydratingChats)
         return;
     _hydratingChats = true;
     try {
-        for (let i = 0; i < ids.length; i += 4) {
-            const batch = ids.slice(i, i + 4);
+        while (_hydratePending.size) {
+            const batch = [..._hydratePending].slice(0, 4);
+            batch.forEach(id => _hydratePending.delete(id));
             const bodies = await Promise.all(batch.map(id => cloudPull(chatCloudKey(id))));
             const d = store();
             let any = false, activeHydrated = false;
@@ -2087,7 +2243,7 @@ async function hydrateMissingChats(ids) {
                     }
                 }
             }
-            if (i + 4 < ids.length)
+            if (_hydratePending.size)
                 await new Promise(r => setTimeout(r, 120));
         }
     }
@@ -2095,7 +2251,15 @@ async function hydrateMissingChats(ids) {
         _hydratingChats = false;
     }
 }
-async function cloudSyncUser(isLive = false) {
+let _syncChain = Promise.resolve();
+function cloudSyncUser(isLive = false) {
+    /* Serialize every full sync — poll, login and BroadcastChannel all funnel
+       through here. Overlapping merges each write their own `out` snapshot and
+       can lose tombstones/folders from the other one. */
+    _syncChain = _syncChain.then(() => _cloudSyncUserBody(isLive)).catch(() => { });
+    return _syncChain;
+}
+async function _cloudSyncUserBody(isLive = false) {
     try {
         if (!user || !window.puter || typeof puter.kv?.get !== 'function')
             return;
@@ -2122,7 +2286,7 @@ async function cloudSyncUser(isLive = false) {
         const remoteIds = new Set((remote.chats || []).map(m => m && m.id));
         const merged = [];
         const toHydrate = [];
-        let changed = false;
+        let changed = false, localOnlyAdded = false;
         for (const meta of (remote.chats || [])) {
             if (!meta || !meta.id || deleted.has(meta.id))
                 continue;
@@ -2171,19 +2335,31 @@ async function cloudSyncUser(isLive = false) {
             merged.push(c);
             queueChatPush(c);
             changed = true;
+            localOnlyAdded = true;
         }
+        const deletedFolders = new Set([...(local.deletedFolders || []), ...(remote.deletedFolders || [])]);
         const folderMap = {};
-        [...(remote.folders || []), ...(local.folders || [])].forEach(f => { if (f && f.id)
-            folderMap[f.id] = f; });
-        const out = { chats: merged, deleted: [...deleted], folders: Object.values(folderMap), updatedAt: Date.now() };
-        /* Tell the cloud about tombstones this device learned/created. */
+        [...(remote.folders || []), ...(local.folders || [])].forEach(f => {
+            if (f && f.id && !deletedFolders.has(f.id))
+                folderMap[f.id] = f;
+        });
+        const out = {
+            chats: merged, deleted: [...deleted], deletedFolders: [...deletedFolders],
+            folders: Object.values(folderMap), updatedAt: Date.now(),
+        };
+        /* Publish local-only chats AND tombstones, then bump the rev so other
+           devices actually re-pull. Previously offline chats were pushed as bodies
+           only and stayed invisible forever in the cloud index. */
         const remoteDelSet = new Set(remote.deleted || []);
-        if ([...deleted].some(id => !remoteDelSet.has(id)))
+        if (localOnlyAdded || [...deleted].some(id => !remoteDelSet.has(id))) {
             cloudPushIndex(out);
+            bumpCloudVersion();
+        }
         const beforeMeta = JSON.stringify((local.chats || []).map(metaOf));
         const afterMeta = JSON.stringify(merged.map(metaOf));
         const structurallyChanged = changed || beforeMeta !== afterMeta ||
             (local.deleted || []).length !== deleted.size ||
+            (local.deletedFolders || []).length !== deletedFolders.size ||
             (local.folders || []).length !== Object.keys(folderMap).length;
         if (structurallyChanged) {
             try {
@@ -2356,8 +2532,13 @@ async function pullSettingsUsage() {
                         ringSw('swDraftWarn', !!remote);
                     else if (base === 'autospeak')
                         ringSw('swAutospeak', !!remote);
-                    else if (base === 'agentmode')
+                    else if (base === 'agentmode') {
                         ringSw('swAgentMode', !!remote);
+                        try {
+                            updateAgentDot();
+                        }
+                        catch { }
+                    }
                     else if (base === 'agentapproval')
                         ringSw('swAgentApproval', !!remote);
                     else if (base === 'voiceEngine') {
@@ -2540,13 +2721,16 @@ function setSetting(base, value) {
 function migrateLegacySettings() {
     try {
         const legacyNotes = localStorage.getItem('musa_notes');
-        if (legacyNotes !== null && !localStorage.getItem(userKey('notes'))) {
-            setSetting('notes', legacyNotes);
+        if (legacyNotes !== null) {
+            if (!localStorage.getItem(userKey('notes')))
+                setMemory(legacyNotes);
+            // Always remove: leaving it lets a different account import the same note.
             localStorage.removeItem('musa_notes');
         }
         const legacySP = localStorage.getItem('musa_sysprompt');
-        if (legacySP !== null && !localStorage.getItem(userKey('sysprompt'))) {
-            setSetting('sysprompt', legacySP);
+        if (legacySP !== null) {
+            if (!localStorage.getItem(userKey('sysprompt')))
+                setSysPrompt(legacySP);
             localStorage.removeItem('musa_sysprompt');
         }
     }
@@ -2568,62 +2752,49 @@ async function syncSettingsFromCloud() {
             catch {
                 return null;
             } })();
-            /* Prefer the remote value when it's "newer/more complete".
-               For notes & sysprompt: take remote if it's longer (more content).
-               For capsules: merge by id (union of both device's capsules).
-               For reactions: union of both devices, keeping the higher count per emoji. */
-            if (base === 'capsules') {
-                const a = Array.isArray(local) ? local : [];
-                const b = Array.isArray(remote) ? remote : [];
-                const byId = {};
-                a.forEach(c => byId[c.id] = c);
-                let added = 0;
-                b.forEach(c => { if (!byId[c.id]) {
-                    byId[c.id] = c;
-                    added++;
-                } });
-                const merged = Object.values(byId);
-                localStorage.setItem(userKey(base), JSON.stringify(merged));
-                if (added)
-                    devLog('Synced ' + added + ' capsule(s) from cloud', 'ok');
-            }
-            else if (base === 'reactions') {
-                const a = (local && typeof local === 'object' && !Array.isArray(local)) ? local : {};
-                const b = (remote && typeof remote === 'object' && !Array.isArray(remote)) ? remote : {};
-                const merged = {};
-                for (const k of Object.keys(a))
-                    merged[k] = Object.assign({}, a[k]);
-                let added = 0;
-                for (const k of Object.keys(b)) {
-                    const dst = merged[k] || (merged[k] = {});
-                    for (const em of Object.keys(b[k] || {})) {
-                        const n = Math.max(Number(dst[em]) || 0, Number(b[k][em]) || 0);
-                        if (n > (Number(dst[em]) || 0))
-                            added++;
-                        dst[em] = n;
-                    }
-                }
-                localStorage.setItem(userKey(base), JSON.stringify(merged));
-                if (added)
-                    devLog('Synced ' + added + ' reaction(s) from cloud', 'ok');
-            }
-            else {
-                const remoteStr = JSON.stringify(remote), localStr = JSON.stringify(local ?? '');
-                if (remoteStr.length > localStr.length) {
-                    localStorage.setItem(userKey(base), JSON.stringify(remote));
-                }
+            /* Timestamp last-write-wins. The old rules (union / longest-wins) made
+               deletions impossible: a trimmed memory, removed capsule or reaction
+               decrement always came back from a stale device on next login. Legacy
+               untimestamped values still fall back to "longer wins" once. */
+            const isWrapped = v => !!(v && typeof v === 'object' && !Array.isArray(v) && Number.isFinite(+v.ts));
+            const rv = isWrapped(remote) ? remote : { ts: 0, v: remote };
+            const lv = isWrapped(local) ? local : { ts: 0, v: local };
+            let winner = null;
+            if (+rv.ts > +lv.ts)
+                winner = rv;
+            else if (+rv.ts === +lv.ts && JSON.stringify(rv.v ?? '').length > JSON.stringify(lv.v ?? '').length)
+                winner = rv;
+            if (winner) {
+                localStorage.setItem(userKey(base), JSON.stringify(winner));
+                if (base === 'capsules')
+                    devLog('Synced capsules from cloud', 'ok');
             }
         }
         catch { /* cloud unavailable for this key — skip */ }
     }
 }
-/* Convenience accessors used throughout the app */
-function getMemory() { return getSetting('notes', ''); }
-function setMemory(v) { setSetting('notes', v); }
-function getSysPrompt() { return getSetting('sysprompt', ''); }
-function setSysPrompt(v) { setSetting('sysprompt', v); }
-function getCapsules() { return getSetting('capsules', []); }
-function setCapsules(v) { setSetting('capsules', v); }
+/* Convenience accessors used throughout the app.
+   Memory / system prompt / capsules / reactions carry their own timestamp so a
+   deliberate delete or trim wins the cross-device merge (plain "longest wins"
+   resurrected old content). Legacy plain values are still read correctly. */
+function unwrapTs(v, field, fallback) {
+    if (v && typeof v === 'object' && !Array.isArray(v) && field in v)
+        return v[field];
+    return v === null || v === undefined ? fallback : v;
+}
+function getMemory() { const v = unwrapTs(getSetting('notes', ''), 'v', ''); return typeof v === 'string' ? v : ''; }
+function setMemory(v) { setSetting('notes', { ts: Date.now(), v: String(v || '') }); }
+function getSysPrompt() { const v = unwrapTs(getSetting('sysprompt', ''), 'v', ''); return typeof v === 'string' ? v : ''; }
+function setSysPrompt(v) { setSetting('sysprompt', { ts: Date.now(), v: String(v || '') }); }
+function getCapsules() {
+    const v = unwrapTs(getSetting('capsules', []), 'items', []);
+    /* Malformed synced/imported capsules must not throw inside the delivery
+       interval or the capsule modal. */
+    return Array.isArray(v)
+        ? v.filter(c => c && typeof c.text === 'string' && Number.isFinite(Number(c.deliverAt)))
+        : [];
+}
+function setCapsules(v) { setSetting('capsules', { ts: Date.now(), items: Array.isArray(v) ? v : [] }); }
 
 /* ════════════════════════════════════════
    AUTH
@@ -2667,6 +2838,35 @@ async function authOK(id) {
     $('authScreen').classList.add('gone');
     user = id;
     localStorage.setItem('musa_user_id', id);
+    /* Account switch (or sign-in without reload) must never carry the previous
+       account's in-memory conversation/branches/temp state into the new one. */
+    chatId = null;
+    chatMsgs = [];
+    branches = [];
+    activeBranch = null;
+    _modeLocked = false;
+    busy = false;
+    abortRequested = false;
+    tempChat = false;
+    window.__aiRunning = false;
+    if (_rateRetryTimer) {
+        clearTimeout(_rateRetryTimer);
+        _rateRetryTimer = null;
+    }
+    const _chatEl = $('chat');
+    if (_chatEl)
+        _chatEl.innerHTML = '';
+    _lastUsageSig = '';
+    /* boot() ran before we knew the user, so it could only read anon settings.
+       Re-apply the signed-in account's own local preferences immediately. */
+    try {
+        document.body.setAttribute('data-theme', effectiveTheme(storedThemeChoice()));
+        document.body.classList.toggle('compact', getSetting('density', 'comfortable') === 'compact');
+        document.body.classList.toggle('reduce-motion', !!getSetting('reducemotion', false));
+        applyAccent(getSetting('accent', 'sand'));
+        setFocusMode(!!getSetting('focusmode', false), true, false);
+    }
+    catch { }
     migrateLocalUsage(); // fold old local-date usage into the new UTC key
     $('sbAvatar').textContent = id.charAt(0).toUpperCase();
     $('sbUname').textContent = id.split('@')[0];
@@ -3069,6 +3269,10 @@ $('sbOverlay').onclick = closeSb;
     /* Escape always gets you out. */
     document.addEventListener('keydown', e => {
         if (e.key !== 'Escape' || !on)
+            return;
+        /* A modal/Settings/onboarding owns Escape first — this capture handler
+           otherwise stops the key before the modal's bubble listener sees it. */
+        if (typeof isOverlayOpen === 'function' && isOverlayOpen())
             return;
         e.stopPropagation();
         if (e.cancelable)
@@ -3647,8 +3851,13 @@ async function callAI(userMsg, imgDataUrl, isRegen = false) {
        instead so two generations can't overlap. */
     if (window.__aiRunning) {
         devLog('callAI ignored — already generating', 'warn');
-        setBusy(false);
         return;
+    }
+    /* A pending rate-limit retry belongs to the previous attempt. Cancel it so
+       it cannot fire into a brand-new generation and desync the STOP state. */
+    if (_rateRetryTimer) {
+        clearTimeout(_rateRetryTimer);
+        _rateRetryTimer = null;
     }
     window.__aiRunning = true;
     /* A document request gets a downloadable file even when the model ignores
@@ -3704,7 +3913,8 @@ async function callAI(userMsg, imgDataUrl, isRegen = false) {
     }
     setBusy(true);
     _userScrolled = false;
-    abortRequested = false;
+    /* abortRequested is cleared by doSend/regenerate before they start work.
+       Resetting it here would swallow a STOP pressed during their pre-await. */
     /* Show the typing indicator while we wait for the model (only when a
        real response is coming — not for memory interception, which is separate). */
     showTyping();
@@ -3712,11 +3922,18 @@ async function callAI(userMsg, imgDataUrl, isRegen = false) {
        STOP button actually cancel a hung request instead of no-op'ing. */
     const controller = (typeof AbortController !== 'undefined') ? new AbortController() : null;
     const _signal = controller ? controller.signal : undefined;
-    _stopSignal = () => { abortRequested = true; if (controller)
-        try {
-            controller.abort();
+    _stopSignal = () => {
+        abortRequested = true;
+        if (_rateRetryTimer) {
+            clearTimeout(_rateRetryTimer);
+            _rateRetryTimer = null;
         }
-        catch { } };
+        if (controller)
+            try {
+                controller.abort();
+            }
+            catch { }
+    };
     /* Watchdog: if a call never completes (network hang, provider stall),
        force-release the UI after 90s so the user is never stuck. Each agent
        turn rearms it so a multi-step run is not killed by the first timer. */
@@ -3847,7 +4064,7 @@ async function callAI(userMsg, imgDataUrl, isRegen = false) {
             _modelRetryDepth = 0;
             return;
         }
-        if (isRateLimitError(err.message)) {
+        if (isRateLimitError(err && err.message)) {
             /* A 429 from a custom endpoint must not switch Puter's model. */
             const switched = aiConfigured() ? false : markModelLimited(selectedModel);
             _modelRetryDepth++;
@@ -3858,7 +4075,14 @@ async function callAI(userMsg, imgDataUrl, isRegen = false) {
                 renderMsg('That model is at its limit right now. Try again in a few minutes, or pick another model from the header.', 'ai', true);
                 return;
             }
-            setTimeout(() => callAI(userMsg, imgDataUrl, isRegen), 400);
+            _rateRetryTimer = setTimeout(() => {
+                _rateRetryTimer = null;
+                callAI(userMsg, imgDataUrl, isRegen);
+            }, 400);
+            /* Do NOT return here without clearing the re-entrancy flag: the
+               scheduled retry will reuse this same callAI. The finally block still
+               clears __aiRunning, which is correct because the retry is the next
+               generation and will set it again. */
             return;
         }
         devLog('AI error: ' + (err && err.message || err), 'err');
@@ -3941,10 +4165,11 @@ function updateRateLimitChip() {
         modelPick.appendChild(chip);
 }
 function isRateLimitError(msg) {
-    const m = (msg || '').toLowerCase();
-    return m.includes('rate limit') || m.includes('rate_limit') || m.includes('quota') ||
-        m.includes('429') || m.includes('too many requests') || m.includes('limit exceeded') ||
-        m.includes('model_rate_limit') || m.includes('insufficient_quota');
+    const m = String(msg || '').toLowerCase();
+    return m.includes('rate limit') || m.includes('rate_limit') || m.includes('rate-limited') ||
+        m.includes('rate_limit_error') || m.includes('too many requests') ||
+        m.includes('limit exceeded') || m.includes('insufficient_quota') ||
+        /\b429\b/.test(m);
 }
 
 /* ════════════════════════════════════════
@@ -4722,6 +4947,9 @@ function deleteFolder(id) {
         return;
     const d = store();
     d.folders = d.folders.filter(x => x.id !== id);
+    d.deletedFolders = d.deletedFolders || [];
+    if (!d.deletedFolders.includes(id))
+        d.deletedFolders.push(id);
     d.chats.forEach(c => { if (c.folder === id)
         delete c.folder; });
     save(d);
@@ -4779,6 +5007,7 @@ function openFolderPicker(chatId) {
 /* ════════════════════════════════════════
    VISION — OCR (read text from an image)
    ════════════════════════════════════════ */
+let _ocrSeq = 0;
 async function runOcr(imgDataUrl, sourceMessageText) {
     if (!imgDataUrl) {
         toast('No image to read.');
@@ -4788,9 +5017,14 @@ async function runOcr(imgDataUrl, sourceMessageText) {
         toast('OCR is unavailable right now.');
         return;
     }
-    openModal('Read image text', '<div class="ocr-loading"><div class="spin"></div>Reading the image…</div>');
+    const seq = ++_ocrSeq;
+    /* Closing the loading modal invalidates this request so its late result
+       cannot pop up and steal focus later. */
+    openModal('Read image text', '<div class="ocr-loading"><div class="spin"></div>Reading the image…</div>', () => { _ocrSeq++; });
     try {
         const out = await puter.ai.img2txt(imgDataUrl);
+        if (seq !== _ocrSeq)
+            return;
         const txt = (typeof out === 'string' ? out : (out && (out.text || out.message || out.toString()))) || '';
         openModal('Extracted text', `
       <div class="ocr-box">
@@ -4805,6 +5039,8 @@ async function runOcr(imgDataUrl, sourceMessageText) {
             btn.onclick = async () => { await navigator.clipboard.writeText(txt.trim()).catch(() => { }); toast('Copied!', 'ok'); };
     }
     catch (e) {
+        if (seq !== _ocrSeq)
+            return;
         devLog('OCR failed: ' + e.message, 'err');
         openModal('Read image text', `<p class="share-note">Couldn't read that image: ${esc(e.message)}</p>`);
     }
@@ -5452,6 +5688,10 @@ document.addEventListener('click', e => {
     if (!btn.contains(e.target) && !menu.contains(e.target))
         closeToolsMenu();
 });
+document.addEventListener('keydown', e => {
+    if (e.key === 'Escape')
+        closeToolsMenu();
+});
 $('profSignOut').onclick = () => { closeProfile(); signOutUser(); };
 async function signOutUser() {
     stopLiveSync(); // halt the live-sync loop on sign-out
@@ -5896,7 +6136,7 @@ function renderAttachPreview() {
             d.innerHTML = `<div class="a-doc-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg></div><div class="a-doc-meta"><span class="a-doc-name">${esc(a.name || 'document')}</span><span class="a-doc-sub">${esc((a.ext || 'txt').toUpperCase())} · ~${kb} KB text</span></div>${rm}`;
         }
         else {
-            d.innerHTML = `<img src="${a.dataUrl}" alt="${esc(a.name || 'image')}">${rm}`;
+            d.innerHTML = `<img src="${safeImgSrc(a.dataUrl)}" alt="${esc(a.name || 'image')}">${rm}`;
         }
         p.appendChild(d);
     });
@@ -5998,8 +6238,11 @@ function renderMsg(text, role, animate = true, imgDataUrl = null, msgTone = null
         ? new Date(msgTs).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
         : new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
     const modelTag = role === 'ai' ? `<span class="msg-model-tag">${esc(modelLabel(msgModel || selectedModel))}</span>` : '';
-    const toneTag = role === 'ai' && activeTone && activeTone !== 'default'
-        ? `<span class="msg-tone-tag" style="background:${TONES[activeTone].color}33; color:${TONES[activeTone].color};">${TONES[activeTone].label}</span>`
+    /* Stored/synced messages can carry an unknown tone (old client, edited
+       backup). Never let that throw and truncate the rest of the chat. */
+    const toneDef = activeTone && TONES[activeTone];
+    const toneTag = role === 'ai' && toneDef && activeTone !== 'default'
+        ? `<span class="msg-tone-tag" style="background:${toneDef.color}33; color:${toneDef.color};">${toneDef.label}</span>`
         : '';
     /* Branch button — only shown on AI messages, only when on main thread (or not in a shared-root position) */
     const canBranch = role === 'ai' && !isShared && activeBranch === null && msgIndex !== null;
@@ -6127,10 +6370,11 @@ function renderMsg(text, role, animate = true, imgDataUrl = null, msgTone = null
     }
     else {
         let imgHtml = '';
-        if (imgDataUrl)
-            imgHtml = `<img src="${imgDataUrl}" style="max-width:240px;border-radius:10px;margin-bottom:8px;display:block;" alt="Attached image" />`;
+        const safeImg = safeImgSrc(imgDataUrl);
+        if (safeImg)
+            imgHtml = `<img src="${safeImg}" style="max-width:240px;border-radius:10px;margin-bottom:8px;display:block;" alt="Attached image" />`;
         const canEdit = msgIndex !== null && activeBranch === null;
-        const canOcr = !!imgDataUrl;
+        const canOcr = !!safeImg;
         const userActs = (canEdit || canOcr || msgIndex !== null)
             ? `<div class="msg-actions">
           ${canEdit ? `<button class="msg-act act-edit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>Edit</button>
@@ -6394,7 +6638,7 @@ function openEditMessage(index) {
         return;
     openModal('Edit message', `
     <div class="edit-msg-wrap">
-      ${msg.img ? `<img class="edit-msg-img" src="${msg.img}" alt="Attached image" />` : ''}
+      ${safeImgSrc(msg.img) ? `<img class="edit-msg-img" src="${safeImgSrc(msg.img)}" alt="Attached image" />` : ''}
       <textarea id="editMsgArea" class="edit-msg-area" rows="4">${esc(msg.text)}</textarea>
       <div class="edit-msg-acts">
         <button class="edit-msg-cancel" id="editMsgCancel">Cancel</button>
@@ -7416,8 +7660,8 @@ function openImageViewer(url, prompt, actionUrl, source) {
     const img = el.querySelector('.iv-img');
     const reveal = () => stage.classList.add('loaded');
     // @ts-ignore legacy classic-script port
-    if (img.complete && img.naturalWidth)
-        reveal();
+    if (img.complete)
+        reveal(); // includes cached failures — never leave the spinner up forever
     else {
         img.addEventListener('load', reveal, { once: true });
         img.addEventListener('error', reveal, { once: true });
@@ -7895,23 +8139,21 @@ function applyCode(container) {
             const extMap = { javascript: 'js', js: 'js', html: 'html', python: 'py', css: 'css', typescript: 'ts', ts: 'ts', rust: 'rs', go: 'go', c: 'c', cpp: 'cpp', bash: 'sh', shell: 'sh' };
             const ext = extMap[lang.toLowerCase()] || 'txt';
             const a = document.createElement('a');
-            a.href = URL.createObjectURL(new Blob([raw], { type: 'text/plain' }));
+            const url = URL.createObjectURL(new Blob([raw], { type: 'text/plain' }));
+            a.href = url;
             a.download = `code.${ext}`;
             a.click();
-            URL.revokeObjectURL(a.href);
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
             toast('Saved!', 'ok');
         };
         const runBtn = hdr.querySelector('.cb-run');
         if (runBtn)
             runBtn.onclick = () => {
+                /* NEVER open generated code as a top-level blob URL: blob: inherits this
+                   app's origin (localStorage holds chats + the custom API key). The
+                   artifact panel is a sandboxed iframe with an opaque origin. */
                 try {
-                    let content = raw;
-                    if (lang === 'javascript' || lang === 'js') {
-                        content = `<!DOCTYPE html><html><body style="background:#111;color:#eee;font-family:monospace;padding:20px"><script>${raw}<\/script></body></html>`;
-                    }
-                    const url = URL.createObjectURL(new Blob([content], { type: 'text/html' }));
-                    window.open(url, '_blank');
-                    setTimeout(() => URL.revokeObjectURL(url), 5000);
+                    openArtifact(raw, lang);
                 }
                 catch {
                     toast('Failed to run code', 'err');
@@ -7941,7 +8183,7 @@ function openArtifact(code, lang) {
     $('artifactFrame').srcdoc = _artifactDoc;
     $('artifactPanel').classList.add('on');
 }
-function closeArtifact() { $('artifactPanel').classList.remove('on'); }
+function closeArtifact() { $('artifactPanel').classList.remove('on', 'wide'); }
 $('artifactClose').onclick = closeArtifact;
 $('artifactRefresh').onclick = () => {
     const f = $('artifactFrame');
@@ -7951,9 +8193,11 @@ $('artifactRefresh').onclick = () => {
 $('artifactOpen').onclick = () => {
     if (!_artifactDoc)
         return;
-    const url = URL.createObjectURL(new Blob([_artifactDoc], { type: 'text/html' }));
-    window.open(url, '_blank');
-    setTimeout(() => URL.revokeObjectURL(url), 5000);
+    /* Expanded preview, still sandboxed — a blob in a new tab would expose the
+       app origin to whatever the model generated. */
+    const panel = $('artifactPanel');
+    panel.classList.add('wide');
+    toast('Expanded sandboxed preview', 'ok');
 };
 document.addEventListener('keydown', e => {
     if (e.key === 'Escape' && $('artifactPanel').classList.contains('on'))
@@ -8022,7 +8266,7 @@ async function renderMermaid(container) {
             const wrap = document.createElement('div');
             wrap.className = 'mermaid-diagram';
             wrap.dataset.src = src;
-            wrap.innerHTML = svg;
+            wrap.innerHTML = sanitizeSvg(svg); // external renderer output still gets a final sanitize pass
             pre.replaceWith(wrap);
         }
         catch (e) {
@@ -8042,7 +8286,7 @@ async function refreshMermaid() {
     for (const wrap of wraps) {
         try {
             const { svg } = await mermaid.render('mmd_' + Math.random().toString(36).slice(2, 9), wrap.dataset.src);
-            wrap.innerHTML = svg;
+            wrap.innerHTML = sanitizeSvg(svg);
         }
         catch { /* leave the previous render in place */ }
     }
@@ -8137,7 +8381,9 @@ function findFollowupTarget(msgTs, ownerChatId) {
     if (!chat)
         return null;
     const all = [...chat.querySelectorAll('.msg.ai')];
-    const msg = (msgTs && all.find(el => el.dataset.ts === msgTs)) || all[all.length - 1];
+    /* Never attach a stale result to the newest message just because the
+       original node was re-rendered away. */
+    const msg = msgTs ? all.find(el => el.dataset.ts === msgTs) : all[all.length - 1];
     return msg ? msg.querySelector('.msg-body') : null;
 }
 /* Models wrap JSON in prose or fences surprisingly often. Accept a bare array,
@@ -8410,6 +8656,9 @@ document.addEventListener('paste', async (e) => {
    KEYBOARD SHORTCUTS
    ════════════════════════════════════════ */
 document.addEventListener('keydown', e => {
+    /* Never act on the page behind a modal, Settings or the onboarding tour. */
+    if (typeof isOverlayOpen === 'function' && isOverlayOpen())
+        return;
     if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
         e.preventDefault();
         if (!busy) {
@@ -8460,7 +8709,7 @@ function openShortcuts() {
 }
 $('shortcutsBtn').onclick = openShortcuts;
 document.addEventListener('keydown', e => {
-    if (e.key === '?' && e.target !== $('inp') && $('modalOverlay').style.display === 'none' && !busy) {
+    if (e.key === '?' && e.target !== $('inp') && !isOverlayOpen() && !busy) {
         e.preventDefault();
         openShortcuts();
     }
@@ -8494,7 +8743,11 @@ function getReactions() {
     }
     catch { }
     try {
-        return JSON.parse(raw || '{}') || {};
+        const v = JSON.parse(raw || '{}');
+        /* Timestamped wrapper lets a decrement win the cross-device merge. */
+        if (v && typeof v === 'object' && v.items && typeof v.items === 'object')
+            return v.items;
+        return v || {};
     }
     catch {
         return {};
@@ -8502,11 +8755,11 @@ function getReactions() {
 }
 function saveReactions(data) {
     try {
-        setSetting('reactions', data);
+        setSetting('reactions', { ts: Date.now(), items: data });
     }
     catch {
         try {
-            localStorage.setItem(userKey('reactions'), JSON.stringify(data));
+            localStorage.setItem(userKey('reactions'), JSON.stringify({ ts: Date.now(), items: data }));
         }
         catch { }
     }
@@ -8658,7 +8911,7 @@ function saveToMemory(item) {
     const existing = getMemory() || '';
     const lines = existing.split('\n').map(l => l.trim()).filter(Boolean);
     // Avoid duplicates
-    if (lines.some(l => l.toLowerCase() === item.toLowerCase()))
+    if (lines.some(l => l.replace(/^[•\-\s]+/, '').toLowerCase() === item.toLowerCase()))
         return false;
     const newNotes = [...lines, '• ' + item].join('\n');
     setMemory(newNotes);
@@ -9033,6 +9286,12 @@ async function doSend() {
         toast('Please wait for the current response.');
         return;
     }
+    /* Clear any stale abort/retry from a previous turn before starting work. */
+    abortRequested = false;
+    if (_rateRetryTimer) {
+        clearTimeout(_rateRetryTimer);
+        _rateRetryTimer = null;
+    }
     /* Get input value from welcome screen or chat composer */
     const isWelcome = !$('welcome').classList.contains('gone');
     const inputEl = isWelcome ? $('welcomeInput') : $('inp');
@@ -9060,7 +9319,9 @@ async function doSend() {
         savingRow.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#a5b4fc" stroke-width="2"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg> Saving to memory<div class="memory-saving-dots"><span></span><span></span><span></span></div>`;
         $('chat').appendChild(savingRow);
         scrollBot(true);
+        busy = true; // block a second send during the "Saving to memory…" pause
         await new Promise(r => setTimeout(r, 850));
+        busy = false;
         savingRow.remove();
         const saved = saveToMemory(memItem);
         if (saved) {
@@ -9208,47 +9469,49 @@ async function doSend() {
 /* ════════════════════════════════════════
    TIME CAPSULE
    ════════════════════════════════════════ */
+let _capsuleDelivering = false;
 function checkCapsules() {
-    if (!user)
+    if (!user || _capsuleDelivering || busy || tempChat)
         return;
     const now = Date.now();
     const capsules = getCapsules();
-    const remaining = capsules.filter(c => {
-        if (now < c.deliverAt)
-            return true; /* not yet */
-        /* ── Browser notification (works when tab is in background) ── */
-        if ('Notification' in window && Notification.permission === 'granted') {
-            /* Browser notifications removed — use in-app banner only. */
-        }
-        /* ── Polished in-app arrival banner ── */
-        const writtenDate = new Date(c.createdAt).toLocaleString([], { dateStyle: 'long', timeStyle: 'short' });
-        const preview = c.text.length > 120 ? c.text.slice(0, 120) + '…' : c.text;
-        const banner = document.createElement('div');
-        banner.className = 'capsule-arrival';
-        banner.innerHTML = `
-      <button class="capsule-arrival-close" onclick="this.closest('.capsule-arrival').remove()">×</button>
-      <div class="capsule-arrival-tag">
-        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-        Time Capsule Arrived
-      </div>
-      <div class="capsule-arrival-text">"${esc(preview)}"</div>
-      <div class="capsule-arrival-meta">Written ${writtenDate}</div>`;
-        document.body.appendChild(banner);
-        setTimeout(() => { if (banner.parentNode)
-            banner.remove(); }, 10000);
-        /* Open a fresh chat with the time capsule */
-        _modeLocked = false;
-        chatId = null;
-        chatMsgs = [];
-        $('chat').innerHTML = '';
-        showWelcome();
-        setTimeout(() => {
+    /* Deliver at most ONE due capsule per tick. Previously every due capsule
+       cleared the globals and scheduled its own callAI, so parallel streams
+       clobbered each other and the active chat. Temporary chats must never
+       create a persisted conversation, so delivery waits until temp mode exits. */
+    const idx = capsules.findIndex(c => now >= (+c.deliverAt || Infinity));
+    if (idx === -1)
+        return;
+    const c = capsules[idx];
+    _capsuleDelivering = true;
+    const writtenDate = new Date(c.createdAt).toLocaleString([], { dateStyle: 'long', timeStyle: 'short' });
+    const preview = c.text.length > 120 ? c.text.slice(0, 120) + '…' : c.text;
+    const banner = document.createElement('div');
+    banner.className = 'capsule-arrival';
+    banner.innerHTML = `
+    <button class="capsule-arrival-close" onclick="this.closest('.capsule-arrival').remove()">×</button>
+    <div class="capsule-arrival-tag">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+      Time Capsule Arrived
+    </div>
+    <div class="capsule-arrival-text">"${esc(preview)}"</div>
+    <div class="capsule-arrival-meta">Written ${writtenDate}</div>`;
+    document.body.appendChild(banner);
+    setTimeout(() => { if (banner.parentNode)
+        banner.remove(); }, 10000);
+    _modeLocked = false;
+    chatId = null;
+    chatMsgs = [];
+    $('chat').innerHTML = '';
+    showWelcome();
+    setTimeout(() => {
+        _capsuleDelivering = false;
+        if (tempChat || busy)
+            return; // defer; leave the capsule in storage for a later tick
+        try {
             const writtenDateFull = new Date(c.createdAt).toLocaleString([], { dateStyle: 'long', timeStyle: 'short' });
             $('chat').innerHTML = `<div class="tc-card"><div class="tc-meta"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg> Written on ${writtenDateFull}</div><div class="tc-body">${esc(c.text)}</div></div>`;
             showChat(true);
-            /* Register a REAL chat so what the user types next actually persists
-               (the old fake 'tc_'+id entry was never in the store, so those
-               conversations were silently lost on reload). */
             const ts = new Date().toISOString();
             chatId = Date.now().toString();
             const d = store();
@@ -9256,15 +9519,14 @@ function checkCapsules() {
             save(d);
             renderHistory();
             chatMsgs = [{ role: 'user', text: c.text, tone: 'default', ts }];
-            /* Pass the capsule text inside the prompt so the AI actually has the
-               message content to reflect on (callAI injects this into the request). */
             callAI(`I just opened a Time Capsule — a message I wrote to my future self:\n\n"""${c.text}"""\n\nReflect on it warmly: what it reveals about where I was back then, what might have changed since, and offer an encouraging thought about growth.`, null, false);
-        }, 400);
-        return false; /* remove from storage */
-    });
-    if (remaining.length !== capsules.length) {
-        setCapsules(remaining);
-    }
+            /* Drop the delivered capsule only after its chat is set up. */
+            setCapsules(getCapsules().filter(x => x.id !== c.id));
+        }
+        catch (e) {
+            devLog('Time capsule delivery failed: ' + (e && e.message || e), 'err');
+        }
+    }, 400);
 }
 /* Live-updating countdown strings for time capsule items */
 function capsuleCountdown(c) {
@@ -9317,6 +9579,16 @@ function updateCapsuleCountdowns() {
    MODAL SYSTEM
    ════════════════════════════════════════ */
 function openModal(title, bodyHtml, onClose = null) {
+    /* A context menu or tools dropdown opened just before a keyboard-triggered
+       modal would otherwise float above the backdrop and stay clickable. */
+    try {
+        closeCtx();
+    }
+    catch { }
+    try {
+        closeToolsMenu();
+    }
+    catch { }
     $('modalTitle').textContent = title;
     $('modalBody').innerHTML = bodyHtml;
     const ov = $('modalOverlay');
@@ -9389,21 +9661,7 @@ function openFontModal() {
    ════════════════════════════════════════ */
 $('sbShortcutsBtn').onclick = () => {
     closeSb();
-    const shortcuts = [
-        ['Ctrl / ⌘ + K', 'New chat'],
-        ['Ctrl / ⌘ + /', 'Focus input'],
-        ['Ctrl / ⌘ + B', 'Toggle sidebar'],
-        ['Enter', 'Send message'],
-        ['Shift + Enter', 'New line'],
-        ['Escape', 'Close modal / menu'],
-    ];
-    openModal('Keyboard Shortcuts', `<div style="display:flex;flex-direction:column;gap:8px;">
-      ${shortcuts.map(([k, v]) => `
-        <div style="display:flex;align-items:center;justify-content:space-between;padding:10px 14px;background:var(--bg-3);border-radius:var(--r-sm);">
-          <span style="font-size:13px;color:var(--text-1);">${v}</span>
-          <kbd style="background:var(--bg-4);border:1px solid var(--border-md);border-radius:6px;padding:4px 10px;font-size:12px;font-family:var(--mono);color:var(--text-0);">${k}</kbd>
-        </div>`).join('')}
-    </div>`);
+    openShortcuts(); // one shared list — both entry points show the same bindings
 };
 /* ════════════════════════════════════════
    TIME CAPSULE MODAL
@@ -9939,7 +10197,11 @@ function buildDocxXml(title, blocks) {
             const makeCell = (cell, head) => `<w:tc><w:tcPr><w:tcW w:w="0" w:type="auto"/>${head ? '<w:shd w:fill="F2F0EB"/>' : ''}</w:tcPr>${docxPara(cell, null, rels)}</w:tc>`;
             const headerRow = `<w:tr>${b.head.map(c => makeCell(c, true)).join('')}</w:tr>`;
             const bodyRows = b.rows.map(row => `<w:tr>${row.map(c => makeCell(c, false)).join('')}</w:tr>`).join('');
-            body += `<w:tbl><w:tblPr><w:tblW w:w="5000" w:type="pct"/><w:tblBorders><w:top w:val="single" w:sz="4" w:color="DED8CA"/><w:left w:val="single" w:sz="4" w:color="DED8CA"/><w:bottom w:val="single" w:sz="4" w:color="DED8CA"/><w:right w:val="single" w:sz="4" w:color="DED8CA"/><w:insideH w:val="single" w:sz="4" w:color="EBE6DA"/><w:insideV w:val="single" w:sz="4" w:color="EBE6DA"/></w:tblBorders></w:tblPr>${headerRow}${bodyRows}</w:tbl>`;
+            /* CT_Tbl requires tblGrid between tblPr and the first row; without it
+               Word reports the document as corrupt and offers to repair it. */
+            const colCount = Math.max(1, (b.head && b.head.length) || 1);
+            const tblGrid = `<w:tblGrid>${Array(colCount).fill('<w:gridCol w:w="' + Math.round(5000 / colCount) + '"/>').join('')}</w:tblGrid>`;
+            body += `<w:tbl><w:tblPr><w:tblW w:w="5000" w:type="pct"/><w:tblBorders><w:top w:val="single" w:sz="4" w:color="DED8CA"/><w:left w:val="single" w:sz="4" w:color="DED8CA"/><w:bottom w:val="single" w:sz="4" w:color="DED8CA"/><w:right w:val="single" w:sz="4" w:color="DED8CA"/><w:insideH w:val="single" w:sz="4" w:color="EBE6DA"/><w:insideV w:val="single" w:sz="4" w:color="EBE6DA"/></w:tblBorders></w:tblPr>${tblGrid}${headerRow}${bodyRows}</w:tbl>`;
             body += docxPara([], null, rels);
         }
     }
@@ -10520,9 +10782,9 @@ function agentToolLabel(name, args) {
 }
 /* Resolve from the buttons AND from Escape / overlay dismissal so a modal can
    never leave a tool call hanging. */
-function confirmAgentTool(name, args) {
+function confirmAgentTool(name, args, signal) {
     return new Promise((resolve) => {
-        let settled = false;
+        let settled = false, closeAfter = true;
         const finish = (allowed) => {
             if (settled)
                 return;
@@ -10530,7 +10792,10 @@ function confirmAgentTool(name, args) {
             const ov = $('modalOverlay');
             if (ov && ov._onClose)
                 ov._onClose = null;
-            closeModal();
+            /* Escape/overlay already called closeModal; calling it again from the
+               onClose callback used to schedule a second, untracked hide timer. */
+            if (closeAfter)
+                closeModal();
             resolve(!!allowed);
         };
         const safeArgs = esc(agentToolLabel(name, args || {}));
@@ -10541,7 +10806,7 @@ function confirmAgentTool(name, args) {
             '<div class="agent-approve-actions">' +
             '<button class="field-save agent-deny">Don’t allow</button>' +
             '<button class="field-save agent-allow">Allow once</button>' +
-            '</div></div>', () => finish(false));
+            '</div></div>', () => { closeAfter = false; finish(false); });
         const body = $('modalBody');
         if (!body) {
             finish(false);
@@ -10553,6 +10818,14 @@ function confirmAgentTool(name, args) {
             allow.onclick = () => finish(true);
         if (deny)
             deny.onclick = () => finish(false);
+        /* STOP / watchdog must release a pending approval instead of leaving the
+           app stuck in "Generating…" until the user touches the modal. */
+        if (signal) {
+            if (signal.aborted)
+                finish(false);
+            else
+                signal.addEventListener('abort', () => finish(false), { once: true });
+        }
     });
 }
 async function executeAgentTool(call, ctx) {
@@ -10560,9 +10833,13 @@ async function executeAgentTool(call, ctx) {
     const spec = AGENT_TOOL_LIST.find(t => t.name === name);
     if (!spec)
         return { ok: false, error: 'Unknown tool: ' + name };
+    if (ctx && ctx.signal && ctx.signal.aborted)
+        return { ok: false, error: 'Stopped.' };
     const readOnly = (name === 'calculator' || name === 'search_memory' || name === 'chat_context' || name === 'list_chats');
     if (!readOnly && getSetting('agentapproval', true)) {
-        const allowed = await confirmAgentTool(name, call.args);
+        const allowed = await confirmAgentTool(name, call.args, ctx && ctx.signal);
+        if (ctx && ctx.signal && ctx.signal.aborted)
+            return { ok: false, error: 'Stopped.' };
         if (!allowed)
             return { ok: false, error: 'The user declined this action. Continue without it.' };
     }
@@ -10670,6 +10947,12 @@ async function runAgentLoop(ctx) {
             break;
     }
     let finalText = stripToolBlocks(text);
+    /* Hitting the step bound while the last turn still held a tool block used to
+       strip it to '' and show "empty response". Report the work actually done. */
+    if (!finalText.trim() && trail.length) {
+        finalText = 'I reached the tool limit for this turn. Here is what I found:\n\n' +
+            trail.map(t => '• ' + t).join('\n');
+    }
     if (!/\[DOCUMENT\]/i.test(finalText)) {
         for (const d of pendingDocs) {
             finalText += '\n\n[DOCUMENT]\ntype: ' + d.type + '\ntitle: ' + d.title + '\n[CONTENT]\n' + d.content + '\n[END DOCUMENT]';

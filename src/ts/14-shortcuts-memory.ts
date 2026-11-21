@@ -2,6 +2,8 @@
    KEYBOARD SHORTCUTS
    ════════════════════════════════════════ */
 document.addEventListener('keydown', e => {
+  /* Never act on the page behind a modal, Settings or the onboarding tour. */
+  if (typeof isOverlayOpen === 'function' && isOverlayOpen()) return;
   if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
     e.preventDefault();
     if (!busy) { _modeLocked = false; chatId = null; chatMsgs = []; $('chat').innerHTML = ''; showWelcome(); }
@@ -42,7 +44,7 @@ function openShortcuts() {
 }
 $('shortcutsBtn').onclick = openShortcuts;
 document.addEventListener('keydown', e => {
-  if (e.key === '?' && e.target !== $('inp') && $('modalOverlay').style.display === 'none' && !busy) {
+  if (e.key === '?' && e.target !== $('inp') && !isOverlayOpen() && !busy) {
     e.preventDefault(); openShortcuts();
   }
 });
@@ -74,11 +76,16 @@ function getReactions() {
     raw = localStorage.getItem(k);
     if (raw === null && legacy !== k) raw = localStorage.getItem(legacy);
   } catch {}
-  try { return JSON.parse(raw || '{}') || {}; } catch { return {}; }
+  try {
+    const v = JSON.parse(raw || '{}');
+    /* Timestamped wrapper lets a decrement win the cross-device merge. */
+    if (v && typeof v === 'object' && v.items && typeof v.items === 'object') return v.items;
+    return v || {};
+  } catch { return {}; }
 }
 function saveReactions(data) {
-  try { setSetting('reactions', data); }
-  catch { try { localStorage.setItem(userKey('reactions'), JSON.stringify(data)); } catch {} }
+  try { setSetting('reactions', { ts: Date.now(), items: data }); }
+  catch { try { localStorage.setItem(userKey('reactions'), JSON.stringify({ ts: Date.now(), items: data })); } catch {} }
 }
 
 function renderReactionTray(tray, key) {
@@ -209,7 +216,7 @@ function saveToMemory(item) {
   const existing = getMemory() || '';
   const lines = existing.split('\n').map(l => l.trim()).filter(Boolean);
   // Avoid duplicates
-  if (lines.some(l => l.toLowerCase() === item.toLowerCase())) return false;
+  if (lines.some(l => l.replace(/^[•\-\s]+/, '').toLowerCase() === item.toLowerCase())) return false;
   const newNotes = [...lines, '• ' + item].join('\n');
   setMemory(newNotes);
   return true;

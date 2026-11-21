@@ -12,6 +12,16 @@ function esc(s) {
     .replace(/>/g,'&gt;')
     .replace(/"/g,'&quot;');
 }
+/* Image sources arrive from stored messages, backup imports and cloud sync —
+   never interpolate them straight into an attribute. Allow only raster data
+   URLs, http(s), and blob URLs; everything else becomes an empty src. */
+function safeImgSrc(v) {
+  const s = String(v || '').trim();
+  if (/^data:image\/(?:png|jpe?g|gif|webp|bmp);base64,[a-z0-9+/=\s]+$/i.test(s)) return s;
+  if (/^https?:\/\/[^\s"']+$/i.test(s)) return s;
+  if (/^blob:[^\s"']+$/i.test(s)) return s;
+  return '';
+}
 
 function relativeTime(iso) {
   const diff = Date.now() - new Date(iso).getTime();
@@ -46,6 +56,7 @@ function buildIndex(d) {
     v: IDX_VERSION,
     updatedAt: d.updatedAt || Date.now(),
     deleted: d.deleted || [],
+    deletedFolders: d.deletedFolders || [],
     folders: d.folders || [],
     chats: (d.chats || []).map(metaOf).filter(Boolean),
   };
@@ -89,9 +100,12 @@ function mergeStore(local, remote) {
   });
 // @ts-ignore legacy classic-script port
   const chats = Object.values(byId).filter(c => !deleted.has(c.id));
+  const deletedFolders = new Set([...(local.deletedFolders || []), ...(remote.deletedFolders || [])]);
   const folders = {};
-  [...(remote.folders || []), ...(local.folders || [])].forEach(f => { if (f && f.id) folders[f.id] = f; });
-  return { chats, deleted: [...deleted], folders: Object.values(folders) };
+  [...(remote.folders || []), ...(local.folders || [])].forEach(f => {
+    if (f && f.id && !deletedFolders.has(f.id)) folders[f.id] = f;
+  });
+  return { chats, deleted: [...deleted], deletedFolders: [...deletedFolders], folders: Object.values(folders) };
 }
 function isLegacyStore(remote) {
   return !!(remote && !remote.v && Array.isArray(remote.chats));

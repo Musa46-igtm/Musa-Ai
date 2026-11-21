@@ -377,7 +377,10 @@ async function callAI(userMsg, imgDataUrl, isRegen = false) {
      busy=true BEFORE calling us. So we must NOT early-return on busy here,
      or the AI call would never run. Guard re-entrancy with a dedicated flag
      instead so two generations can't overlap. */
-  if (window.__aiRunning) { devLog('callAI ignored — already generating', 'warn'); setBusy(false); return; }
+  if (window.__aiRunning) { devLog('callAI ignored — already generating', 'warn'); return; }
+  /* A pending rate-limit retry belongs to the previous attempt. Cancel it so
+     it cannot fire into a brand-new generation and desync the STOP state. */
+  if (_rateRetryTimer) { clearTimeout(_rateRetryTimer); _rateRetryTimer = null; }
   window.__aiRunning = true;
   /* A document request gets a downloadable file even when the model ignores
      the [DOCUMENT] marker and just writes the document body. */
@@ -433,7 +436,8 @@ async function callAI(userMsg, imgDataUrl, isRegen = false) {
 
   setBusy(true);
   _userScrolled = false;
-  abortRequested = false;
+  /* abortRequested is cleared by doSend/regenerate before they start work.
+     Resetting it here would swallow a STOP pressed during their pre-await. */
   /* Show the typing indicator while we wait for the model (only when a
      real response is coming — not for memory interception, which is separate). */
   showTyping();
@@ -442,7 +446,11 @@ async function callAI(userMsg, imgDataUrl, isRegen = false) {
      STOP button actually cancel a hung request instead of no-op'ing. */
   const controller = (typeof AbortController !== 'undefined') ? new AbortController() : null;
   const _signal = controller ? controller.signal : undefined;
-  _stopSignal = () => { abortRequested = true; if (controller) try { controller.abort(); } catch {} };
+  _stopSignal = () => {
+    abortRequested = true;
+    if (_rateRetryTimer) { clearTimeout(_rateRetryTimer); _rateRetryTimer = null; }
+    if (controller) try { controller.abort(); } catch {}
+  };
 
   /* Watchdog: if a call never completes (network hang, provider stall),
      force-release the UI after 90s so the user is never stuck. Each agent
@@ -552,7 +560,7 @@ async function callAI(userMsg, imgDataUrl, isRegen = false) {
       _modelRetryDepth = 0;
       return;
     }
-    if (isRateLimitError(err.message)) {
+    if (isRateLimitError(err && err.message)) {
       /* A 429 from a custom endpoint must not switch Puter's model. */
       const switched = aiConfigured() ? false : markModelLimited(selectedModel);
       _modelRetryDepth++;
@@ -563,7 +571,14 @@ async function callAI(userMsg, imgDataUrl, isRegen = false) {
         renderMsg('That model is at its limit right now. Try again in a few minutes, or pick another model from the header.', 'ai', true);
         return;
       }
-      setTimeout(() => callAI(userMsg, imgDataUrl, isRegen), 400);
+      _rateRetryTimer = setTimeout(() => {
+        _rateRetryTimer = null;
+        callAI(userMsg, imgDataUrl, isRegen);
+      }, 400);
+      /* Do NOT return here without clearing the re-entrancy flag: the
+         scheduled retry will reuse this same callAI. The finally block still
+         clears __aiRunning, which is correct because the retry is the next
+         generation and will set it again. */
       return;
     }
     devLog('AI error: ' + (err && err.message || err), 'err');
@@ -637,9 +652,10 @@ function updateRateLimitChip() {
 }
 
 function isRateLimitError(msg) {
-  const m = (msg || '').toLowerCase();
-  return m.includes('rate limit') || m.includes('rate_limit') || m.includes('quota') ||
-         m.includes('429') || m.includes('too many requests') || m.includes('limit exceeded') ||
-         m.includes('model_rate_limit') || m.includes('insufficient_quota');
+  const m = String(msg || '').toLowerCase();
+  return m.includes('rate limit') || m.includes('rate_limit') || m.includes('rate-limited') ||
+         m.includes('rate_limit_error') || m.includes('too many requests') ||
+         m.includes('limit exceeded') || m.includes('insufficient_quota') ||
+         /\b429\b/.test(m);
 }
 

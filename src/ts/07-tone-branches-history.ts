@@ -674,6 +674,8 @@ function deleteFolder(id) {
   if (!confirm(`Delete folder "${f.name}"? Chats inside are kept.`)) return;
   const d = store();
   d.folders = d.folders.filter(x => x.id !== id);
+  d.deletedFolders = d.deletedFolders || [];
+  if (!d.deletedFolders.includes(id)) d.deletedFolders.push(id);
   d.chats.forEach(c => { if (c.folder === id) delete c.folder; });
   save(d);
   if (activeFolder === id) activeFolder = null;

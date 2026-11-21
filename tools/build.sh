@@ -55,7 +55,9 @@ replace_block index.html '<!-- build:css -->'    '<!-- /build:css -->' "$CSS_BLO
 replace_block index.html '<!-- build:js -->'     '<!-- /build:js -->'  "$JS_BLOCK"
 replace_block sw.js      '/* build:src */'       '/* /build:src */'    "$SHELL_BLOCK"
 
-SW_V="musa-ai-$(cat src/css/*.css src/js/*.js index.html | sha256sum | cut -c1-10)"
+# Cover every precached static asset — icon/manifest/vendor-only deploys must
+# also invalidate the SW cache, otherwise old icons are served forever.
+SW_V="musa-ai-$( { cat src/css/*.css src/js/*.js index.html manifest.webmanifest apple-touch-icon.png icon-192.png icon-512.png icon-maskable-512.png; find vendor -type f -print | sort | xargs cat; } | sha256sum | cut -c1-10)"
 sed -i -E "s#const CACHE = 'musa-ai-[^']+';#const CACHE = '${SW_V}';#" sw.js
 
 echo "css    $(ls src/css/*.css | wc -l | tr -d ' ') fragments"

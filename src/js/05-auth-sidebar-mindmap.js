@@ -40,6 +40,35 @@ async function authOK(id) {
     $('authScreen').classList.add('gone');
     user = id;
     localStorage.setItem('musa_user_id', id);
+    /* Account switch (or sign-in without reload) must never carry the previous
+       account's in-memory conversation/branches/temp state into the new one. */
+    chatId = null;
+    chatMsgs = [];
+    branches = [];
+    activeBranch = null;
+    _modeLocked = false;
+    busy = false;
+    abortRequested = false;
+    tempChat = false;
+    window.__aiRunning = false;
+    if (_rateRetryTimer) {
+        clearTimeout(_rateRetryTimer);
+        _rateRetryTimer = null;
+    }
+    const _chatEl = $('chat');
+    if (_chatEl)
+        _chatEl.innerHTML = '';
+    _lastUsageSig = '';
+    /* boot() ran before we knew the user, so it could only read anon settings.
+       Re-apply the signed-in account's own local preferences immediately. */
+    try {
+        document.body.setAttribute('data-theme', effectiveTheme(storedThemeChoice()));
+        document.body.classList.toggle('compact', getSetting('density', 'comfortable') === 'compact');
+        document.body.classList.toggle('reduce-motion', !!getSetting('reducemotion', false));
+        applyAccent(getSetting('accent', 'sand'));
+        setFocusMode(!!getSetting('focusmode', false), true, false);
+    }
+    catch { }
     migrateLocalUsage(); // fold old local-date usage into the new UTC key
     $('sbAvatar').textContent = id.charAt(0).toUpperCase();
     $('sbUname').textContent = id.split('@')[0];
@@ -442,6 +471,10 @@ $('sbOverlay').onclick = closeSb;
     /* Escape always gets you out. */
     document.addEventListener('keydown', e => {
         if (e.key !== 'Escape' || !on)
+            return;
+        /* A modal/Settings/onboarding owns Escape first — this capture handler
+           otherwise stops the key before the modal's bubble listener sees it. */
+        if (typeof isOverlayOpen === 'function' && isOverlayOpen())
             return;
         e.stopPropagation();
         if (e.cancelable)

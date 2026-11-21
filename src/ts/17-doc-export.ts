@@ -311,7 +311,11 @@ function buildDocxXml(title, blocks) {
       const makeCell = (cell, head) => `<w:tc><w:tcPr><w:tcW w:w="0" w:type="auto"/>${head ? '<w:shd w:fill="F2F0EB"/>' : ''}</w:tcPr>${docxPara(cell, null, rels)}</w:tc>`;
       const headerRow = `<w:tr>${b.head.map(c => makeCell(c, true)).join('')}</w:tr>`;
       const bodyRows = b.rows.map(row => `<w:tr>${row.map(c => makeCell(c, false)).join('')}</w:tr>`).join('');
-      body += `<w:tbl><w:tblPr><w:tblW w:w="5000" w:type="pct"/><w:tblBorders><w:top w:val="single" w:sz="4" w:color="DED8CA"/><w:left w:val="single" w:sz="4" w:color="DED8CA"/><w:bottom w:val="single" w:sz="4" w:color="DED8CA"/><w:right w:val="single" w:sz="4" w:color="DED8CA"/><w:insideH w:val="single" w:sz="4" w:color="EBE6DA"/><w:insideV w:val="single" w:sz="4" w:color="EBE6DA"/></w:tblBorders></w:tblPr>${headerRow}${bodyRows}</w:tbl>`;
+      /* CT_Tbl requires tblGrid between tblPr and the first row; without it
+         Word reports the document as corrupt and offers to repair it. */
+      const colCount = Math.max(1, (b.head && b.head.length) || 1);
+      const tblGrid = `<w:tblGrid>${Array(colCount).fill('<w:gridCol w:w="' + Math.round(5000 / colCount) + '"/>').join('')}</w:tblGrid>`;
+      body += `<w:tbl><w:tblPr><w:tblW w:w="5000" w:type="pct"/><w:tblBorders><w:top w:val="single" w:sz="4" w:color="DED8CA"/><w:left w:val="single" w:sz="4" w:color="DED8CA"/><w:bottom w:val="single" w:sz="4" w:color="DED8CA"/><w:right w:val="single" w:sz="4" w:color="DED8CA"/><w:insideH w:val="single" w:sz="4" w:color="EBE6DA"/><w:insideV w:val="single" w:sz="4" w:color="EBE6DA"/></w:tblBorders></w:tblPr>${tblGrid}${headerRow}${bodyRows}</w:tbl>`;
       body += docxPara([], null, rels);
     }
   }

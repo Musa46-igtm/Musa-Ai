@@ -89,26 +89,28 @@ Your data lives in your Puter account, not on a server we run:
 
 ## Development
 
-The deployed site is plain static files. The browser loads the source fragments
-directly from `src/` — there is no bundle:
+The deployed site is plain static files. `src/ts/*.ts` is the source of truth;
+the browser receives one classic bundle plus individual stylesheets:
 
 ```
-src/js/*.js      → served as individual <script> tags, in lexical order
-src/css/*.css    → served as individual <link> tags, in lexical order
-vendor/          → pinned third-party libraries (see vendor/NOTICE.md)
-tests/           → pure-helper + jsdom sanitizer/backup specs
+src/ts/*.ts        → compiled to src/js/*.js, then concatenated into one bundle
+src/js/app.bundle.js → served as the single <script> tag
+src/css/*.css      → served as individual <link> tags, in lexical order
+vendor/            → pinned third-party libraries (see vendor/NOTICE.md)
+tests/             → pure-helper + jsdom + docs + agent specs
 ```
 
-`tools/build.sh` writes those tags into `index.html` in lexical order with a
-per-file content hash (`?v=`), mirrors the list into the service-worker shell,
-and derives the SW cache name from every source file. Adding a fragment is just
-a matter of dropping it in `src/` and rerunning the build; the generated blocks
-are marked with `build:*` comments, so do not edit them by hand.
+`npm run build:classic` recompiles the TypeScript fragments and rebuilds
+`app.bundle.js` / `src/app-generated.ts`. `tools/build.sh` writes the versioned
+tags into `index.html`, mirrors them into the service-worker shell, and derives
+the SW cache name from every precached asset. Generated blocks are marked with
+`build:*` comments — never edit them by hand.
 
 ```bash
+npm run build:classic    # compile TS → fragments → app.bundle.js + generated module
 bash tools/build.sh      # regenerate asset tags, hashes and SW cache name
-node --test tests/run.mjs  # pure-helper specs (also: open tests/unit.html)
-bash tools/check.sh      # build + specs + fail if index.html/sw.js are stale
+npm test                 # all four spec files
+bash tools/check.sh      # compile + build + specs + fail on stale generated files
 npx serve .              # preview at http://localhost:3000
 ```
 
@@ -118,7 +120,7 @@ checks on every push.
 
 ### Vite + TypeScript build
 
-All 18 classic fragments have TypeScript sources in `src/ts/` (plus
+All 22 classic fragments have TypeScript sources in `src/ts/` (plus
 `src/ts/globals.d.ts` for the UMD globals they share). `npm run build:classic`
 uses `tsconfig.classic.json` with `module: none` to emit them back to their exact
 `src/js/*.js` paths, then `tools/build-app.mjs` concatenates them in load order

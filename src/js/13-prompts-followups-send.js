@@ -87,7 +87,9 @@ function findFollowupTarget(msgTs, ownerChatId) {
     if (!chat)
         return null;
     const all = [...chat.querySelectorAll('.msg.ai')];
-    const msg = (msgTs && all.find(el => el.dataset.ts === msgTs)) || all[all.length - 1];
+    /* Never attach a stale result to the newest message just because the
+       original node was re-rendered away. */
+    const msg = msgTs ? all.find(el => el.dataset.ts === msgTs) : all[all.length - 1];
     return msg ? msg.querySelector('.msg-body') : null;
 }
 /* Models wrap JSON in prose or fences surprisingly often. Accept a bare array,

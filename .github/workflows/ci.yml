@@ -15,8 +15,8 @@ jobs:
           node-version: 22
       - name: Install dependencies
         run: npm install --no-audit --no-fund
-      - name: Regenerate static wiring
-        run: bash tools/build.sh
+      - name: Compile classic bundle and regenerate static wiring
+        run: npm run build:classic && bash tools/build.sh
       - name: Install DOM test dependency (dev-only, not committed)
         run: npm install --no-save --no-audit --no-fund --no-package-lock jsdom@26
       - name: TypeScript typecheck
@@ -25,7 +25,7 @@ jobs:
         run: node --input-type=module --check < src/app-generated.ts
       - name: Vite production build
         run: npm run build
-      - name: Unit + sanitizer specs
-        run: node --test tests/run.mjs tests/dom.test.mjs
+      - name: Unit + sanitizer + docs + agent specs
+        run: node --test tests/run.mjs tests/dom.test.mjs tests/docs.test.mjs tests/agent.test.mjs
       - name: Committed asset wiring must match src/
         run: git diff --exit-code -- index.html sw.js src/js src/app-generated.ts

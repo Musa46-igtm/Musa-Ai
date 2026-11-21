@@ -25,26 +25,46 @@ function save(d) {
     }
     catch (e) {
         /* Local quota is full — usually inline image data. Keep every chat and
-           every message, but drop the oldest inline images so the store still
-           saves. The images remain visible until reload; cloud copies are
-           trimmed separately per chat. */
+           every message, but drop the oldest inline images first, stopping as
+           soon as the store fits. Both `img` and `image.url` data payloads count. */
         devLog('Local storage full — trimming old inline images', 'warn');
         let slimmed = false;
         try {
-            const slim = { ...d, chats: d.chats.map(c => ({
-                    ...c,
-                    msgs: (c.msgs || []).map(m => (m && typeof m.img === 'string' && m.img.startsWith('data:')) ? { ...m, img: '' } : m),
-                })) };
-            localStorage.setItem('musa2_' + user, JSON.stringify(slim));
-            slimmed = true;
+            const slim = { ...d, chats: d.chats.map(c => ({ ...c, msgs: [...(c.msgs || [])] })) };
+            const withImages = [];
+            slim.chats.forEach(c => (c.msgs || []).forEach(m => {
+                if (m && ((typeof m.img === 'string' && m.img.startsWith('data:')) ||
+                    (m.image && typeof m.image.url === 'string' && m.image.url.startsWith('data:'))))
+                    withImages.push(m);
+            }));
+            /* Oldest first: the new messages and their images stay intact. */
+            for (const m of withImages) {
+                if (typeof m.img === 'string' && m.img.startsWith('data:'))
+                    m.img = '';
+                if (m.image && typeof m.image.url === 'string' && m.image.url.startsWith('data:'))
+                    m.image.url = '';
+                try {
+                    localStorage.setItem('musa2_' + user, JSON.stringify(slim));
+                    slimmed = true;
+                    break;
+                }
+                catch { }
+            }
         }
         catch { /* still full — keep the in-memory copy */ }
         warnQuota(!slimmed);
     }
-    cloudPushIndex(d);
-    (d.chats || []).forEach(c => queueChatPush(c));
-    bumpCloudVersion(); // signal other devices/tabs that something changed
+    /* Order matters: publish the index and chat bodies BEFORE the rev marker.
+       A device that sees a new rev must never pull a stale index. */
     broadcastChange(); // instant same-browser notification
+    if (window.puter && typeof puter.kv?.set === 'function') {
+        const jobs = [cloudPushIndex(d)];
+        (d.chats || []).forEach(c => jobs.push(queueChatPush(c)));
+        Promise.all(jobs).then(() => bumpCloudVersion());
+    }
+    else {
+        bumpCloudVersion();
+    }
 }
 /* Surface quota pressure instead of failing silently. Rate-limited so a burst
    of saves doesn't stack toasts. */
@@ -159,17 +179,20 @@ function applyBackup(data) {
    that chat is gone everywhere. This prevents the classic union-merge
    "resurrection" bug where a deleted chat reappears after sync.
    ════════════════════════════════════════ */
+/* Resolves true only on a confirmed write. Callers that gate retries (chat
+   body signatures, rev bumps) depend on knowing whether the write landed. */
 function cloudPush(key, value) {
     try {
         if (!window.puter || typeof puter.kv?.set !== 'function')
-            return Promise.resolve();
-        return Promise.resolve(puter.kv.set(key, value)).catch(e => {
+            return Promise.resolve(false);
+        return Promise.resolve(puter.kv.set(key, value)).then(() => true).catch(e => {
             devLog('cloudPush failed: ' + (e && e.message || e), 'warn');
+            return false;
         });
     }
     catch (e) {
         devLog('cloudPush sync error: ' + (e && e.message || e), 'warn');
-        return Promise.resolve();
+        return Promise.resolve(false);
     }
 }
 async function cloudPull(key) {
@@ -203,7 +226,7 @@ let _cloudSeedTried = false;
 function chatCloudKey(id) { return 'musa_chat_' + (user || 'anon') + '_' + id; }
 function cloudPushIndex(d) {
     if (!user || !window.puter || typeof puter.kv?.set !== 'function')
-        return;
+        return Promise.resolve(false);
     const idx = buildIndex(d);
     let size = utf8Len(JSON.stringify(idx));
     if (size > 380 * 1024) {
@@ -217,14 +240,19 @@ function cloudPushIndex(d) {
 }
 function queueChatPush(c, force = false) {
     if (!c || !c.id || !user)
-        return;
+        return Promise.resolve(false);
     if (!window.puter || typeof puter.kv?.set !== 'function')
-        return;
+        return Promise.resolve(false);
     const sig = sigOf(c);
     if (!force && _chatPushSigs.get(c.id) === sig)
-        return;
-    _chatPushSigs.set(c.id, sig);
-    cloudPush(chatCloudKey(c.id), fitChatForCloud(c));
+        return Promise.resolve(true);
+    /* Record the signature only after a confirmed write; otherwise a transient
+       KV failure leaves the body missing while the index advertises the chat. */
+    return cloudPush(chatCloudKey(c.id), fitChatForCloud(c)).then(ok => {
+        if (ok)
+            _chatPushSigs.set(c.id, sig);
+        return ok;
+    });
 }
 function seedPushSigs(d) {
     _chatPushSigs = new Map();
@@ -294,13 +322,20 @@ async function migrateLegacyRemote(remote, local, isLive) {
 /* Fill in chat bodies for metadata rows discovered on first login. Batched
    so a large library doesn't stall or flood Puter. */
 let _hydratingChats = false;
+let _hydratePending = new Set();
 async function hydrateMissingChats(ids) {
-    if (_hydratingChats || !ids || !ids.length)
+    if (!ids || !ids.length)
+        return;
+    /* Requests arriving mid-hydration are queued, not dropped — otherwise new
+       placeholder ids stay empty until some unrelated rev change re-queues them. */
+    ids.forEach(id => _hydratePending.add(id));
+    if (_hydratingChats)
         return;
     _hydratingChats = true;
     try {
-        for (let i = 0; i < ids.length; i += 4) {
-            const batch = ids.slice(i, i + 4);
+        while (_hydratePending.size) {
+            const batch = [..._hydratePending].slice(0, 4);
+            batch.forEach(id => _hydratePending.delete(id));
             const bodies = await Promise.all(batch.map(id => cloudPull(chatCloudKey(id))));
             const d = store();
             let any = false, activeHydrated = false;
@@ -334,7 +369,7 @@ async function hydrateMissingChats(ids) {
                     }
                 }
             }
-            if (i + 4 < ids.length)
+            if (_hydratePending.size)
                 await new Promise(r => setTimeout(r, 120));
         }
     }
@@ -342,7 +377,15 @@ async function hydrateMissingChats(ids) {
         _hydratingChats = false;
     }
 }
-async function cloudSyncUser(isLive = false) {
+let _syncChain = Promise.resolve();
+function cloudSyncUser(isLive = false) {
+    /* Serialize every full sync — poll, login and BroadcastChannel all funnel
+       through here. Overlapping merges each write their own `out` snapshot and
+       can lose tombstones/folders from the other one. */
+    _syncChain = _syncChain.then(() => _cloudSyncUserBody(isLive)).catch(() => { });
+    return _syncChain;
+}
+async function _cloudSyncUserBody(isLive = false) {
     try {
         if (!user || !window.puter || typeof puter.kv?.get !== 'function')
             return;
@@ -369,7 +412,7 @@ async function cloudSyncUser(isLive = false) {
         const remoteIds = new Set((remote.chats || []).map(m => m && m.id));
         const merged = [];
         const toHydrate = [];
-        let changed = false;
+        let changed = false, localOnlyAdded = false;
         for (const meta of (remote.chats || [])) {
             if (!meta || !meta.id || deleted.has(meta.id))
                 continue;
@@ -418,19 +461,31 @@ async function cloudSyncUser(isLive = false) {
             merged.push(c);
             queueChatPush(c);
             changed = true;
+            localOnlyAdded = true;
         }
+        const deletedFolders = new Set([...(local.deletedFolders || []), ...(remote.deletedFolders || [])]);
         const folderMap = {};
-        [...(remote.folders || []), ...(local.folders || [])].forEach(f => { if (f && f.id)
-            folderMap[f.id] = f; });
-        const out = { chats: merged, deleted: [...deleted], folders: Object.values(folderMap), updatedAt: Date.now() };
-        /* Tell the cloud about tombstones this device learned/created. */
+        [...(remote.folders || []), ...(local.folders || [])].forEach(f => {
+            if (f && f.id && !deletedFolders.has(f.id))
+                folderMap[f.id] = f;
+        });
+        const out = {
+            chats: merged, deleted: [...deleted], deletedFolders: [...deletedFolders],
+            folders: Object.values(folderMap), updatedAt: Date.now(),
+        };
+        /* Publish local-only chats AND tombstones, then bump the rev so other
+           devices actually re-pull. Previously offline chats were pushed as bodies
+           only and stayed invisible forever in the cloud index. */
         const remoteDelSet = new Set(remote.deleted || []);
-        if ([...deleted].some(id => !remoteDelSet.has(id)))
+        if (localOnlyAdded || [...deleted].some(id => !remoteDelSet.has(id))) {
             cloudPushIndex(out);
+            bumpCloudVersion();
+        }
         const beforeMeta = JSON.stringify((local.chats || []).map(metaOf));
         const afterMeta = JSON.stringify(merged.map(metaOf));
         const structurallyChanged = changed || beforeMeta !== afterMeta ||
             (local.deleted || []).length !== deleted.size ||
+            (local.deletedFolders || []).length !== deletedFolders.size ||
             (local.folders || []).length !== Object.keys(folderMap).length;
         if (structurallyChanged) {
             try {
@@ -603,8 +658,13 @@ async function pullSettingsUsage() {
                         ringSw('swDraftWarn', !!remote);
                     else if (base === 'autospeak')
                         ringSw('swAutospeak', !!remote);
-                    else if (base === 'agentmode')
+                    else if (base === 'agentmode') {
                         ringSw('swAgentMode', !!remote);
+                        try {
+                            updateAgentDot();
+                        }
+                        catch { }
+                    }
                     else if (base === 'agentapproval')
                         ringSw('swAgentApproval', !!remote);
                     else if (base === 'voiceEngine') {
@@ -787,13 +847,16 @@ function setSetting(base, value) {
 function migrateLegacySettings() {
     try {
         const legacyNotes = localStorage.getItem('musa_notes');
-        if (legacyNotes !== null && !localStorage.getItem(userKey('notes'))) {
-            setSetting('notes', legacyNotes);
+        if (legacyNotes !== null) {
+            if (!localStorage.getItem(userKey('notes')))
+                setMemory(legacyNotes);
+            // Always remove: leaving it lets a different account import the same note.
             localStorage.removeItem('musa_notes');
         }
         const legacySP = localStorage.getItem('musa_sysprompt');
-        if (legacySP !== null && !localStorage.getItem(userKey('sysprompt'))) {
-            setSetting('sysprompt', legacySP);
+        if (legacySP !== null) {
+            if (!localStorage.getItem(userKey('sysprompt')))
+                setSysPrompt(legacySP);
             localStorage.removeItem('musa_sysprompt');
         }
     }
@@ -815,59 +878,46 @@ async function syncSettingsFromCloud() {
             catch {
                 return null;
             } })();
-            /* Prefer the remote value when it's "newer/more complete".
-               For notes & sysprompt: take remote if it's longer (more content).
-               For capsules: merge by id (union of both device's capsules).
-               For reactions: union of both devices, keeping the higher count per emoji. */
-            if (base === 'capsules') {
-                const a = Array.isArray(local) ? local : [];
-                const b = Array.isArray(remote) ? remote : [];
-                const byId = {};
-                a.forEach(c => byId[c.id] = c);
-                let added = 0;
-                b.forEach(c => { if (!byId[c.id]) {
-                    byId[c.id] = c;
-                    added++;
-                } });
-                const merged = Object.values(byId);
-                localStorage.setItem(userKey(base), JSON.stringify(merged));
-                if (added)
-                    devLog('Synced ' + added + ' capsule(s) from cloud', 'ok');
-            }
-            else if (base === 'reactions') {
-                const a = (local && typeof local === 'object' && !Array.isArray(local)) ? local : {};
-                const b = (remote && typeof remote === 'object' && !Array.isArray(remote)) ? remote : {};
-                const merged = {};
-                for (const k of Object.keys(a))
-                    merged[k] = Object.assign({}, a[k]);
-                let added = 0;
-                for (const k of Object.keys(b)) {
-                    const dst = merged[k] || (merged[k] = {});
-                    for (const em of Object.keys(b[k] || {})) {
-                        const n = Math.max(Number(dst[em]) || 0, Number(b[k][em]) || 0);
-                        if (n > (Number(dst[em]) || 0))
-                            added++;
-                        dst[em] = n;
-                    }
-                }
-                localStorage.setItem(userKey(base), JSON.stringify(merged));
-                if (added)
-                    devLog('Synced ' + added + ' reaction(s) from cloud', 'ok');
-            }
-            else {
-                const remoteStr = JSON.stringify(remote), localStr = JSON.stringify(local ?? '');
-                if (remoteStr.length > localStr.length) {
-                    localStorage.setItem(userKey(base), JSON.stringify(remote));
-                }
+            /* Timestamp last-write-wins. The old rules (union / longest-wins) made
+               deletions impossible: a trimmed memory, removed capsule or reaction
+               decrement always came back from a stale device on next login. Legacy
+               untimestamped values still fall back to "longer wins" once. */
+            const isWrapped = v => !!(v && typeof v === 'object' && !Array.isArray(v) && Number.isFinite(+v.ts));
+            const rv = isWrapped(remote) ? remote : { ts: 0, v: remote };
+            const lv = isWrapped(local) ? local : { ts: 0, v: local };
+            let winner = null;
+            if (+rv.ts > +lv.ts)
+                winner = rv;
+            else if (+rv.ts === +lv.ts && JSON.stringify(rv.v ?? '').length > JSON.stringify(lv.v ?? '').length)
+                winner = rv;
+            if (winner) {
+                localStorage.setItem(userKey(base), JSON.stringify(winner));
+                if (base === 'capsules')
+                    devLog('Synced capsules from cloud', 'ok');
             }
         }
         catch { /* cloud unavailable for this key — skip */ }
     }
 }
-/* Convenience accessors used throughout the app */
-function getMemory() { return getSetting('notes', ''); }
-function setMemory(v) { setSetting('notes', v); }
-function getSysPrompt() { return getSetting('sysprompt', ''); }
-function setSysPrompt(v) { setSetting('sysprompt', v); }
-function getCapsules() { return getSetting('capsules', []); }
-function setCapsules(v) { setSetting('capsules', v); }
+/* Convenience accessors used throughout the app.
+   Memory / system prompt / capsules / reactions carry their own timestamp so a
+   deliberate delete or trim wins the cross-device merge (plain "longest wins"
+   resurrected old content). Legacy plain values are still read correctly. */
+function unwrapTs(v, field, fallback) {
+    if (v && typeof v === 'object' && !Array.isArray(v) && field in v)
+        return v[field];
+    return v === null || v === undefined ? fallback : v;
+}
+function getMemory() { const v = unwrapTs(getSetting('notes', ''), 'v', ''); return typeof v === 'string' ? v : ''; }
+function setMemory(v) { setSetting('notes', { ts: Date.now(), v: String(v || '') }); }
+function getSysPrompt() { const v = unwrapTs(getSetting('sysprompt', ''), 'v', ''); return typeof v === 'string' ? v : ''; }
+function setSysPrompt(v) { setSetting('sysprompt', { ts: Date.now(), v: String(v || '') }); }
+function getCapsules() {
+    const v = unwrapTs(getSetting('capsules', []), 'items', []);
+    /* Malformed synced/imported capsules must not throw inside the delivery
+       interval or the capsule modal. */
+    return Array.isArray(v)
+        ? v.filter(c => c && typeof c.text === 'string' && Number.isFinite(Number(c.deliverAt)))
+        : [];
+}
+function setCapsules(v) { setSetting('capsules', { ts: Date.now(), items: Array.isArray(v) ? v : [] }); }

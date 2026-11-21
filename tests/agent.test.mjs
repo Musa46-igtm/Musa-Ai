@@ -270,5 +270,8 @@ test('agent loop is bounded by AGENT_MAX_STEPS', async () => {
   });
   assert.equal(calls, 5, 'one first turn plus four bounded loop turns');
   assert.equal(result.trail.length, 4);
-  assert.equal(result.text, '');
+  // Hitting the bound must report the work done, not render an empty reply.
+  assert.match(result.text, /tool limit/);
+  assert.match(result.text, /Calculator — 1\+1/);
+  assert.ok(!result.text.includes('musa-tool'));
 });

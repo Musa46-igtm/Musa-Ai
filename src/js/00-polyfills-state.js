@@ -34,6 +34,7 @@ let user = null, chatId = null, chatMsgs = [], busy = false;
 let abortRequested = false, _stopSignal = null;
 let selectedModel = 'gpt-5.4-nano';
 let _modelRetryDepth = 0;
+let _rateRetryTimer = null;
 let currentTone = 'default';
 let chaosMode = false;
 let imageMode = false;

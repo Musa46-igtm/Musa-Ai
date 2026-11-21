@@ -47,10 +47,19 @@ function aiConfigured() {
     const cfg = getAIConfig();
     return !!(cfg.enabled && cfg.baseUrl && cfg.apiKey);
 }
+/* Third-party error bodies are untrusted and sometimes echo request data.
+   Keep only status-safe punctuation so they can be shown in a toast safely. */
+function safeProviderError(err) {
+    const raw = (err && (err.message || err.type || err.code)) || 'error';
+    return String(raw).replace(/[^\w .:-]/g, '').slice(0, 120);
+}
 /* Keep the user's key out of dev logs and error strings. */
 function customApiModel(requested, cfg) {
     if (requested === UTILITY_MODEL && cfg.utilityModel)
         return cfg.utilityModel;
+    /* The catalog inserts a placeholder model id; never send it literally. */
+    if (requested === 'custom-model')
+        requested = '';
     return cfg.model || requested || 'gpt-4o-mini';
 }
 function normalizeOpenAiReply(json) {
@@ -78,7 +87,13 @@ async function* openAiStream(body, signal) {
     if (!body)
         return;
     if (typeof body.getReader !== 'function') {
-        const json = JSON.parse(await body.text());
+        let json = null;
+        try {
+            json = JSON.parse(await body.text());
+        }
+        catch { }
+        if (json && json.error)
+            throw new Error('Custom API: ' + safeProviderError(json.error));
         const text = normalizeOpenAiReply(json).text;
         if (text)
             yield { text };
@@ -87,40 +102,81 @@ async function* openAiStream(body, signal) {
     const reader = body.getReader();
     const decoder = new TextDecoder();
     let buffer = '';
+    let dataLines = [];
+    /* SSE allows data across several `data:` lines — join them before parsing. */
+    const flushEvent = () => {
+        if (!dataLines.length)
+            return null;
+        const data = dataLines.join('\n');
+        dataLines = [];
+        if (data === '[DONE]')
+            return '__done__';
+        let json;
+        try {
+            json = JSON.parse(data);
+        }
+        catch {
+            return null;
+        }
+        /* Some providers report rate limits as HTTP-200 SSE error frames. If we
+           swallow these, the app never sees a 429 and never offers a fallback. */
+        if (json && json.error)
+            throw new Error('Custom API: ' + safeProviderError(json.error) + ' (rate_limit_error)');
+        const ch = json && Array.isArray(json.choices) ? json.choices[0] : null;
+        const delta = ch ? (ch.delta ? ch.delta.content : ch.text) : null;
+        if (!delta)
+            return null;
+        return Array.isArray(delta)
+            ? delta.map(p => typeof p === 'string' ? p : (p && p.text) || '').join('')
+            : String(delta);
+    };
+    const handleLine = line => {
+        const l = String(line).trim();
+        if (!l)
+            return flushEvent(); // blank line ends the event
+        if (!l.startsWith('data:'))
+            return null;
+        dataLines.push(l.slice(5).trim());
+        return null;
+    };
     try {
         while (!(signal && signal.aborted)) {
             const { value, done } = await reader.read();
-            if (done)
-                break;
-            buffer += decoder.decode(value, { stream: true });
+            buffer += decoder.decode(value || new Uint8Array(), { stream: !done });
             let nl;
             while ((nl = buffer.indexOf('\n')) >= 0) {
-                const line = buffer.slice(0, nl).trim();
+                const line = buffer.slice(0, nl);
                 buffer = buffer.slice(nl + 1);
-                if (!line.startsWith('data:'))
-                    continue;
-                const data = line.slice(5).trim();
-                if (data === '[DONE]')
+                const out = handleLine(line);
+                if (out === '__done__')
                     return;
-                if (!data)
-                    continue;
-                let json;
-                try {
-                    json = JSON.parse(data);
-                }
-                catch {
-                    continue;
-                }
-                const delta = json && json.choices && json.choices[0]
-                    ? (json.choices[0].delta ? json.choices[0].delta.content : json.choices[0].text)
-                    : null;
-                if (!delta)
-                    continue;
-                yield { text: Array.isArray(delta) ? delta.map(p => typeof p === 'string' ? p : (p && p.text) || '').join('') : String(delta) };
+                if (out)
+                    yield { text: out };
             }
+            if (done)
+                break;
+        }
+        if (!signal || !signal.aborted) {
+            /* Parse the final unterminated line and flush a trailing multibyte char. */
+            buffer += decoder.decode();
+            if (buffer.trim()) {
+                const out = handleLine(buffer);
+                if (out === '__done__')
+                    return;
+                if (out)
+                    yield { text: out };
+            }
+            const final = flushEvent();
+            if (final && final !== '__done__')
+                yield { text: final };
         }
     }
     finally {
+        try {
+            if (reader.cancel)
+                reader.cancel();
+        }
+        catch { }
         try {
             reader.releaseLock();
         }
@@ -140,6 +196,7 @@ async function aiChat(messages, opts = {}) {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
+                'Accept': stream ? 'text/event-stream' : 'application/json',
                 'Authorization': 'Bearer ' + cfg.apiKey,
             },
             body: JSON.stringify({
@@ -156,17 +213,33 @@ async function aiChat(messages, opts = {}) {
         throw new Error('Connection failed: ' + ((e && e.message) || e));
     }
     if (!res.ok) {
-        let detail = '';
-        try {
-            detail = (await res.text()).slice(0, 300);
-        }
-        catch { }
-        /* Include the status so isRateLimitError() still recognises 429s. */
-        throw new Error('Custom API HTTP ' + res.status + (detail ? ': ' + detail : ''));
+        /* Never echo an untrusted error body into toasts / chat / dev log. Keep
+           only the numeric status so isRateLimitError() still recognises 429s. */
+        const statusText = String(res.statusText || '').replace(/[^\w ]/g, '').slice(0, 60);
+        throw new Error('Custom API HTTP ' + res.status + (statusText ? ' ' + statusText : ''));
     }
-    if (stream)
+    if (stream) {
+        const ct = (res.headers && typeof res.headers.get === 'function' ? res.headers.get('content-type') : '') || '';
+        /* Many compatible endpoints ignore stream:true and return plain JSON.
+           Taking the SSE path unconditionally dropped those replies entirely. */
+        if (!/text\/event-stream/i.test(ct)) {
+            let json = null;
+            try {
+                json = await res.json();
+            }
+            catch { }
+            if (json && json.error)
+                throw new Error('Custom API: ' + safeProviderError(json.error));
+            const text = normalizeOpenAiReply(json).text;
+            return (async function* () { if (text)
+                yield { text }; })();
+        }
         return openAiStream(res.body, opts.signal);
-    return normalizeOpenAiReply(await res.json());
+    }
+    const json = await res.json().catch(() => null);
+    if (json && json.error)
+        throw new Error('Custom API: ' + safeProviderError(json.error));
+    return normalizeOpenAiReply(json);
 }
 /* Cheap connectivity check used by the Settings → Connections page. */
 async function testAIConnection() {

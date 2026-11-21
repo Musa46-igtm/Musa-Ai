@@ -2,7 +2,9 @@
    into a VM so the exact browser source is what gets tested. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync } from 'node:fs';
+import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { join as joinPath } from 'node:path';
+import { createHash } from 'node:crypto';
 import vm from 'node:vm';
 
 const read = p => readFileSync(new URL(p, import.meta.url), 'utf8');
@@ -89,6 +91,33 @@ test('service worker precaches the exact versioned URLs from index.html', () => 
   const shellUrls = [...sw.matchAll(/'(\.\/src\/(?:js|css)\/[^']+)'/g)].map(m => m[1].slice(2));
   assert.ok(htmlUrls.length > 0, 'no versioned asset URLs found in index.html');
   assert.deepEqual(shellUrls, htmlUrls, 'SW shell and index.html disagree; run tools/build.sh');
+});
+
+test('versioned asset hashes and SW cache name match the real file bytes', () => {
+  const html = read('../index.html');
+  const sw = read('../sw.js');
+  const sha8 = p => createHash('sha256')
+    .update(readFileSync(new URL('../' + p, import.meta.url))).digest('hex').slice(0, 8);
+  const refs = [...html.matchAll(/(?:src|href)="\.\/(src\/(?:js|css)\/[^"?]+)\?v=([0-9a-f]{8})"/g)];
+  assert.ok(refs.length, 'no versioned asset references found in index.html');
+  for (const m of refs) assert.equal(m[2], sha8(m[1]), 'stale ?v= hash for ' + m[1]);
+
+  const declared = (sw.match(/const CACHE = 'musa-ai-([0-9a-f]+)';/) || [])[1];
+  assert.ok(declared, 'SW CACHE name is missing or malformed');
+  const walk = dir => readdirSync(new URL('../' + dir + '/', import.meta.url)).sort().flatMap(f => {
+    const rel = dir + '/' + f;
+    return statSync(new URL('../' + rel, import.meta.url)).isDirectory() ? walk(rel) : [rel];
+  });
+  const vendorFiles = walk('vendor');
+  const inputs = [
+    ...cssFiles.map(f => 'src/css/' + f),
+    ...jsFiles.map(f => 'src/js/' + f),
+    'index.html', 'manifest.webmanifest', 'apple-touch-icon.png',
+    'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', ...vendorFiles,
+  ];
+  const h = createHash('sha256');
+  for (const f of inputs) h.update(readFileSync(new URL('../' + f, import.meta.url)));
+  assert.equal(declared, h.digest('hex').slice(0, 10), 'SW cache name does not match the build.sh input set');
 });
 
 test('static index.html never references raw TypeScript', () => {

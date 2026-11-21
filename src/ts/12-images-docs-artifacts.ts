@@ -246,7 +246,7 @@ function openImageViewer(url, prompt, actionUrl, source) {
   const img = el.querySelector('.iv-img');
   const reveal = () => stage.classList.add('loaded');
 // @ts-ignore legacy classic-script port
-  if (img.complete && img.naturalWidth) reveal();
+  if (img.complete) reveal(); // includes cached failures — never leave the spinner up forever
   else { img.addEventListener('load', reveal, { once: true }); img.addEventListener('error', reveal, { once: true }); }
   requestAnimationFrame(() => el.classList.add('on'));
   const close = () => { el.classList.remove('on'); setTimeout(() => el.remove(), 180); document.removeEventListener('keydown', onKey); };
@@ -664,21 +664,19 @@ function applyCode(container) {
       const extMap = { javascript:'js', js:'js', html:'html', python:'py', css:'css', typescript:'ts', ts:'ts', rust:'rs', go:'go', c:'c', cpp:'cpp', bash:'sh', shell:'sh' };
       const ext = extMap[lang.toLowerCase()] || 'txt';
       const a = document.createElement('a');
-      a.href = URL.createObjectURL(new Blob([raw], {type:'text/plain'}));
-      a.download = `code.${ext}`; a.click(); URL.revokeObjectURL(a.href);
+      const url = URL.createObjectURL(new Blob([raw], {type:'text/plain'}));
+      a.href = url;
+      a.download = `code.${ext}`; a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
       toast('Saved!', 'ok');
     };
     const runBtn = hdr.querySelector('.cb-run');
     if (runBtn) runBtn.onclick = () => {
-      try {
-        let content = raw;
-        if (lang === 'javascript' || lang === 'js') {
-          content = `<!DOCTYPE html><html><body style="background:#111;color:#eee;font-family:monospace;padding:20px"><script>${raw}<\/script></body></html>`;
-        }
-        const url = URL.createObjectURL(new Blob([content], {type:'text/html'}));
-        window.open(url, '_blank');
-        setTimeout(() => URL.revokeObjectURL(url), 5000);
-      } catch { toast('Failed to run code', 'err'); }
+      /* NEVER open generated code as a top-level blob URL: blob: inherits this
+         app's origin (localStorage holds chats + the custom API key). The
+         artifact panel is a sandboxed iframe with an opaque origin. */
+      try { openArtifact(raw, lang); }
+      catch { toast('Failed to run code', 'err'); }
     };
   });
   renderMermaid(container);
@@ -704,7 +702,7 @@ function openArtifact(code, lang) {
   $('artifactFrame').srcdoc = _artifactDoc;
   $('artifactPanel').classList.add('on');
 }
-function closeArtifact() { $('artifactPanel').classList.remove('on'); }
+function closeArtifact() { $('artifactPanel').classList.remove('on', 'wide'); }
 $('artifactClose').onclick = closeArtifact;
 $('artifactRefresh').onclick = () => {
   const f = $('artifactFrame');
@@ -713,9 +711,11 @@ $('artifactRefresh').onclick = () => {
 };
 $('artifactOpen').onclick = () => {
   if (!_artifactDoc) return;
-  const url = URL.createObjectURL(new Blob([_artifactDoc], { type: 'text/html' }));
-  window.open(url, '_blank');
-  setTimeout(() => URL.revokeObjectURL(url), 5000);
+  /* Expanded preview, still sandboxed — a blob in a new tab would expose the
+     app origin to whatever the model generated. */
+  const panel = $('artifactPanel');
+  panel.classList.add('wide');
+  toast('Expanded sandboxed preview', 'ok');
 };
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape' && $('artifactPanel').classList.contains('on')) closeArtifact();
@@ -772,7 +772,7 @@ async function renderMermaid(container) {
       const wrap = document.createElement('div');
       wrap.className = 'mermaid-diagram';
       wrap.dataset.src = src;
-      wrap.innerHTML = svg;
+      wrap.innerHTML = sanitizeSvg(svg); // external renderer output still gets a final sanitize pass
       pre.replaceWith(wrap);
     } catch (e) {
       delete pre.dataset.mermaidBusy;
@@ -789,7 +789,7 @@ async function refreshMermaid() {
   for (const wrap of wraps) {
     try {
       const { svg } = await mermaid.render('mmd_' + Math.random().toString(36).slice(2, 9), wrap.dataset.src);
-      wrap.innerHTML = svg;
+      wrap.innerHTML = sanitizeSvg(svg);
     } catch { /* leave the previous render in place */ }
   }
 }

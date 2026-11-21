@@ -22,7 +22,9 @@ function sanitizeHtmlFallback(html) {
             if (name.startsWith('on') || name === 'srcdoc') {
                 node.removeAttribute(attr.name);
             }
-            else if ((name === 'href' || name === 'src' || name === 'xlink:href') && /^(javascript|data:text\/html)/i.test(value)) {
+            else if ((name === 'href' || name === 'src' || name === 'xlink:href') &&
+                /^(javascript|data:text\/html)/i.test(value.replace(/[\u0000-\u0020]+/g, ''))) {
+                // URL parsers ignore tabs/newlines anywhere in a URL; compare a stripped copy.
                 node.removeAttribute(attr.name);
             }
         }
@@ -51,6 +53,26 @@ function sanitizeHtml(html) {
         FORBID_ATTR: ['srcdoc'],
         ALLOW_DATA_ATTR: true,
     });
+}
+/* Mermaid emits SVG with its own <style> blocks — the regular markdown
+   sanitizer forbids those, so use DOMPurify's SVG profile here. */
+function sanitizeSvg(svg) {
+    const p = window.DOMPurify;
+    if (p && typeof p.sanitize === 'function') {
+        return p.sanitize(String(svg || ''), { USE_PROFILES: { svg: true, svgFilters: true } });
+    }
+    return sanitizeHtmlFallback(svg);
+}
+/* One source of truth for "is a blocking dialog open?" — used so global
+   shortcuts never act on the page behind a modal / Settings / onboarding. */
+function isOverlayOpen() {
+    const el = id => $(id);
+    const modal = el('modalOverlay');
+    const prof = el('profileModal');
+    const onboard = el('onboardOverlay');
+    return !!(modal && modal.style.display !== 'none') ||
+        !!(prof && prof.classList.contains('on')) ||
+        !!(onboard && onboard.classList.contains('on'));
 }
 function renderMarkdown(text) {
     const raw = window.marked ? marked.parse(String(text || '')) : esc(text).replace(/\n/g, '<br>');
@@ -280,7 +302,14 @@ function devLog(msg, type = '', _source = 'devlog') {
     p.scrollTop = 0;
 }
 function getDevLog() { return getSetting('devlog', []); }
-function setDevLog(v) { localStorage.setItem(userKey('devlog'), JSON.stringify(v)); }
+function setDevLog(v) {
+    /* A full localStorage must never throw out of devLog() — that would reject
+       the agent loop and cascade through its error handler. */
+    try {
+        localStorage.setItem(userKey('devlog'), JSON.stringify(v));
+    }
+    catch { }
+}
 function escapeHtml(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
 /* Dev log helpers */
 function renderDevLogFromStore() {
@@ -322,6 +351,7 @@ function exportDevLog() {
     a.href = URL.createObjectURL(blob);
     a.download = 'devlog_' + new Date().toISOString().slice(0, 10) + '.txt';
     a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
     toast('Dev log exported', 'ok');
 }
 function clearDevLog() {
