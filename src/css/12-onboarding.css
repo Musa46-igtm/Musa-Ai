@@ -535,6 +535,23 @@ body.on-welcome .input-zone {
   text-wrap: pretty;
 }
 
+/* Quiet temporary-chat marker on the home screen. A small pill, not the old
+   full-width banner — the sidebar stays the detailed place to check. */
+.welcome-temp-note {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  margin: -12px auto 20px; padding: 5px 11px;
+  font-size: 11px; font-weight: 600; letter-spacing: .02em;
+  color: var(--text-2);
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-border);
+  border-radius: 99px;
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+}
+/* Author display rules otherwise beat the UA [hidden] rule. */
+.welcome-temp-note[hidden] { display: none; }
+.welcome-temp-note svg { color: var(--amber); flex-shrink: 0; }
+
 /* Composer — The main input area */
 .welcome-composer {
   background: var(--glass-bg);

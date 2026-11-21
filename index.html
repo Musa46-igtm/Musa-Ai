@@ -45,7 +45,7 @@
   <link rel="stylesheet" href="./src/css/09-mobile-toasts.css?v=cb147d15">
   <link rel="stylesheet" href="./src/css/10-docs-settings.css?v=1cf14a25">
   <link rel="stylesheet" href="./src/css/11-typography-motion.css?v=b97f0a89">
-  <link rel="stylesheet" href="./src/css/12-onboarding.css?v=c6a21a95">
+  <link rel="stylesheet" href="./src/css/12-onboarding.css?v=495382a7">
   <link rel="stylesheet" href="./src/css/13-extras.css?v=c04a9588">
   <link rel="stylesheet" href="./src/css/14-mobile-overrides.css?v=d29d0f7b">
   <link rel="stylesheet" href="./src/css/15-motion.css?v=495d40f1">
@@ -336,6 +336,11 @@
 
       <h1 class="welcome-headline" id="wGreet">Where should we begin?</h1>
       <p class="welcome-sub" id="wSub">Ask anything, upload images, generate code, create images — your private AI workspace.</p>
+
+      <div class="welcome-temp-note" id="welcomeTempNote" role="status" hidden>
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 22h14"/><path d="M5 2h14"/><path d="M17 22v-4.1a2 2 0 0 0-.6-1.4L12 12l-4.4 4.4a2 2 0 0 0-.6 1.4V22"/><path d="M7 2v4.1a2 2 0 0 0 .6 1.4L12 12l4.4-4.4A2 2 0 0 0 17 6.1V2"/></svg>
+        <span>Temporary chat</span>
+      </div>
 
       <div class="welcome-composer">
         <div class="composer-inner">
@@ -741,7 +746,7 @@
 </div>
 
 <!-- build:js -->
-  <script src="./src/js/app.bundle.js?v=768b8c2c"></script>
+  <script src="./src/js/app.bundle.js?v=49486e19"></script>
 <!-- /build:js -->
 
 <script>

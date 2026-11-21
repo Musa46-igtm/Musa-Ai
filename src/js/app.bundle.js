@@ -2901,6 +2901,7 @@ async function authOK(id) {
         /* renderHistory() above ran before the preference was restored, so the
            quiet sidebar label needs one more pass to show up on first paint. */
         renderHistory();
+        syncWelcomeTempNote();
     }
     setGreeting();
     checkCapsules();
@@ -4558,6 +4559,13 @@ function setGreeting() {
         g = 'Good evening';
     $('wGreet').textContent = g + '. How can I help?';
 }
+/* Small home-screen marker for temporary mode. Kept in one place so every
+   route back to the welcome screen stays in sync with the sidebar label. */
+function syncWelcomeTempNote() {
+    const note = $('welcomeTempNote');
+    if (note)
+        note.hidden = !tempChat;
+}
 /* ════════════════════════════════════════
    SCREEN TRANSITIONS
    ════════════════════════════════════════ */
@@ -4576,6 +4584,7 @@ function showWelcome() {
         pb.innerHTML = '';
     }
     setGreeting();
+    syncWelcomeTempNote();
     renderHistory();
     /* Hide the main composer — otherwise it stays live and clickable behind
        the welcome overlay (which is pointer-events:none). */

@@ -103,6 +103,7 @@ async function authOK(id) {
     /* renderHistory() above ran before the preference was restored, so the
        quiet sidebar label needs one more pass to show up on first paint. */
     renderHistory();
+    syncWelcomeTempNote();
   }
   setGreeting();
   checkCapsules();

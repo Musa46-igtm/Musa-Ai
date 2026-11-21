@@ -376,6 +376,13 @@ function setGreeting() {
   $('wGreet').textContent = g + '. How can I help?';
 }
 
+/* Small home-screen marker for temporary mode. Kept in one place so every
+   route back to the welcome screen stays in sync with the sidebar label. */
+function syncWelcomeTempNote() {
+  const note = $('welcomeTempNote');
+  if (note) note.hidden = !tempChat;
+}
+
 /* ════════════════════════════════════════
    SCREEN TRANSITIONS
    ════════════════════════════════════════ */
@@ -388,6 +395,7 @@ function showWelcome() {
   const pb = $('pinnedBar');
   if (pb) { pb.classList.remove('on'); pb.innerHTML = ''; }
   setGreeting();
+  syncWelcomeTempNote();
   renderHistory();
   /* Hide the main composer — otherwise it stays live and clickable behind
      the welcome overlay (which is pointer-events:none). */

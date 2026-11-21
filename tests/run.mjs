@@ -125,14 +125,15 @@ test('static index.html never references raw TypeScript', () => {
   assert.doesNotMatch(html, /<script[^>]+src=["'][^"']+\.ts/, 'the static deployment would 404');
 });
 
-test('temporary mode stays visually quiet outside the sidebar', () => {
+test('temporary mode uses only quiet indicators on home and in the sidebar', () => {
   const html = read('../index.html');
   const css = cssFiles.map(f => read('../src/css/' + f)).join('\n');
   const toggle = read('../src/ts/03-temp-chat-onboarding.ts');
   const sidebar = read('../src/ts/08-search-menus.ts');
+  const welcome = read('../src/ts/07-tone-branches-history.ts');
 
   assert.doesNotMatch(html, /id="tempBanner"|temp-card-|temp-chip/,
-    'the home-screen temp banner and its chips must stay removed');
+    'the loud home-screen temp banner and its chips must stay removed');
   assert.doesNotMatch(toggle + sidebar, /sb-temp-badge|sb-temp-tag|sb-temp-hint|Not synced|Clears on exit/,
     'sidebar notifier badges must stay removed');
   assert.doesNotMatch(toggle, /tempBannerEndBtn|swTemp|tempNote/,
@@ -140,7 +141,14 @@ test('temporary mode stays visually quiet outside the sidebar', () => {
   assert.doesNotMatch(css, /\.temp-banner|\.temp-chip|\.sb-temp-badge|\.sb-temp-tag/,
     'dead notifier styles should not be reintroduced');
   assert.match(sidebar, /sb-temp-label/,
-    'the quiet sidebar label is the only visible tell that temp mode is on');
+    'the quiet sidebar section label must remain as a tell');
+  assert.match(html, /id="welcomeTempNote"[^>]*hidden/,
+    'the home-screen temp pill must start hidden');
+  assert.match(css, /\.welcome-temp-note\[hidden\]\s*\{\s*display:\s*none/,
+    'the hidden pill must be forced off despite its display rule');
+  assert.match(welcome, /function syncWelcomeTempNote/);
+  assert.match(welcome, /syncWelcomeTempNote\(\);/,
+    'every route back to home must sync the pill');
   assert.doesNotMatch(read('../src/header.ts'), /classList\.toggle\('active'/,
     'the header toggle must not light up in temp mode');
 });
