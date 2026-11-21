@@ -560,10 +560,12 @@ async function callAI(userMsg, imgDataUrl, isRegen = false) {
     removeTyping();
     removeStreaming();
 
-    /* Agent mode: let the model finish multi-step tasks with allow-listed
-       tools. Intermediate turns stay in the local `messages` array, so only
-       the final answer is pushed to chatMsgs by renderFinal below. */
-    if (getSetting('agentmode', false) && fullText.trim() && !abortRequested) {
+    /* Tool turns: full agent mode, or web access on its own so the model can
+       proactively search unfamiliar/current topics. Intermediate turns stay
+       in the local `messages` array, so only the final answer is pushed to
+       chatMsgs by renderFinal below. With no tools enabled this costs nothing
+       — parseToolCalls simply finds no blocks and the loop breaks at once. */
+    if (activeToolList().length && fullText.trim() && !abortRequested) {
       showTyping();
       try {
         const agent = await runAgentLoop({

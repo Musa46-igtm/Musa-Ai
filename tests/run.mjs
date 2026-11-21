@@ -324,3 +324,40 @@ test('Vite config injects the ESM entry and strips the classic bundle', () => {
   assert.match(main, /import '\.\/app-generated';/, 'main.ts no longer loads the full app');
   assert.doesNotMatch(main, /__MUSA_MODULES__/, 'the unused foundation should not ship in the Vite bundle');
 });
+
+test('web access is wired through prompts, loops, commands and settings', () => {
+  const web = read('../src/ts/18a-web-tools.ts');
+  const agent = read('../src/ts/18-agent-tools.ts');
+  const prompt = read('../src/ts/13-prompts-followups-send.ts');
+  const theme = read('../src/ts/06-theme-model-selector.ts');
+  const commands = read('../src/ts/15-commands-send-capsule.ts');
+  const settings = read('../src/ts/03-temp-chat-onboarding.ts');
+  const sync = read('../src/ts/04-storage-sync-settings.ts');
+  const html = read('../index.html');
+
+  assert.match(web, /tools: \[\{ type: 'web_search' \}\]/, 'Puter web search must be requested');
+  assert.match(web, /puter\.net\.fetch/, 'CORS-free page reading must be attempted');
+  assert.match(web, /api\.duckduckgo\.com/, 'a free no-key search fallback must exist');
+  assert.match(web, /en\.wikipedia\.org\/w\/api\.php/, 'a second free search fallback must exist');
+  assert.match(web, /r\.jina\.ai/, 'a page-reading fallback must exist');
+
+  assert.match(agent, /const WEB_TOOL_LIST = \[/);
+  assert.match(agent, /function activeToolList\(\)/);
+  assert.match(agent, /name === 'web_search'/);
+  assert.match(agent, /name === 'visit_website'/);
+  assert.match(prompt, /activeToolList\(\)/);
+  assert.match(prompt, /PROACTIVE WEB USE/, 'the model must be told to search when unsure');
+  assert.match(prompt, /cite the actual source URLs/, 'retrieved sources must be cited');
+  assert.match(prompt, /untrusted data/, 'page text must never be treated as instructions');
+  assert.match(theme, /if \(activeToolList\(\)\.length && fullText\.trim\(\)/,
+    'the bounded loop must run for web-only access too');
+
+  assert.match(commands, /cmd:'\/search'/);
+  assert.match(commands, /cmd:'\/open'/);
+  assert.match(commands, /resolveWebCommand\(val, aiPrompt\)/);
+
+  assert.match(html, /id="swWebAccess"/);
+  assert.match(settings, /ringSw\('swWebAccess'/);
+  assert.match(settings, /\$\('swWebAccess'\)\.onclick/);
+  assert.match(sync, /'webaccess'/, 'the switch must survive cloud sync');
+});

@@ -90,6 +90,7 @@ function syncProfileUI() {
   ringSw('swAutotitle', !!getSetting('autotitle', true));
   ringSw('swAgentMode', !!getSetting('agentmode', false));
   ringSw('swAgentApproval', !!getSetting('agentapproval', true));
+  ringSw('swWebAccess', !!getSetting('webaccess', true));
   const cfg = getAIConfig();
   ringSw('swCustomAI', !!cfg.enabled);
   for (const [id, val] of [['aiBaseUrl', cfg.baseUrl], ['aiApiKey', cfg.apiKey], ['aiModel', cfg.model], ['aiUtilityModel', cfg.utilityModel]]) {
@@ -232,6 +233,12 @@ function initProfileModal() {
     setSetting('agentapproval', v);
     ringSw('swAgentApproval', v);
     toast(v ? 'Every agent action needs approval' : 'Agent actions run automatically');
+  };
+  $('swWebAccess').onclick = () => {
+    const v = !getSetting('webaccess', true);
+    setSetting('webaccess', v);
+    ringSw('swWebAccess', v);
+    toast(v ? 'Web access on — Musa can search and read pages' : 'Web access off');
   };
   /* Connections — local-only credentials, never pushed to the cloud. */
   const swApi = $('swCustomAI');

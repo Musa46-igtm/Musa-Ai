@@ -55,10 +55,16 @@ function loadAgent(extra = {}) {
     buildSysPrompt: () => 'system prompt',
     cleanDocText: s => String(s || '').trim(),
     cleanDocTitle: s => String(s || '').trim(),
+    /* Web-fragment plumbing. Tests replace fetch/puter per case; the defaults
+       make sure no test can accidentally reach a real network. */
+    URL, URLSearchParams, AbortController, setTimeout, clearTimeout,
+    toast: () => {},
+    fetch: async () => { throw new Error('network disabled in tests'); },
     ...extra,
   };
   vm.createContext(ctx);
   vm.runInContext(read('src/js/18-agent-tools.js'), ctx, { filename: 'src/js/18-agent-tools.js' });
+  vm.runInContext(read('src/js/18a-web-tools.js'), ctx, { filename: 'src/js/18a-web-tools.js' });
   return ctx;
 }
 
@@ -274,4 +280,165 @@ test('agent loop is bounded by AGENT_MAX_STEPS', async () => {
   assert.match(result.text, /tool limit/);
   assert.match(result.text, /Calculator — 1\+1/);
   assert.ok(!result.text.includes('musa-tool'));
+});
+
+/* ── Web tools ────────────────────────────────────────────────── */
+
+test('active tool list follows the web access and agent mode switches', () => {
+  const web = loadAgent();
+  assert.deepEqual([...web.activeToolList()].map(t => t.name), ['web_search', 'visit_website']);
+
+  const agent = loadAgent({ getSetting: (k, d) => k === 'agentmode' ? true : d });
+  assert.equal(agent.activeToolList().length, 8, 'six local tools plus two web tools');
+  assert.ok(agent.activeToolList().some(t => t.name === 'write_document'));
+
+  const off = loadAgent({ getSetting: (k, d) => k === 'webaccess' ? false : d });
+  assert.deepEqual([...off.activeToolList()].map(t => t.name), []);
+});
+
+test('web URLs are strictly public http(s)', () => {
+  const ctx = loadAgent();
+  assert.equal(ctx.safeWebUrl('example.com/a'), 'https://example.com/a');
+  assert.equal(ctx.safeWebUrl('http://example.com'), 'http://example.com/');
+  assert.equal(ctx.safeWebUrl('https://example.com/#frag'), 'https://example.com/');
+  for (const bad of [
+    'file:///etc/passwd', 'javascript:alert(1)', 'ftp://example.com',
+    'http://localhost/x', 'http://127.0.0.1/', 'http://192.168.1.4',
+    'http://10.0.0.2', 'http://169.254.1.1', 'http://[::1]/',
+    'http://foo.local/', 'http://2130706433/',
+  ]) assert.equal(ctx.safeWebUrl(bad), null, bad);
+});
+
+test('fetched HTML becomes bounded readable text', () => {
+  const ctx = loadAgent();
+  const html = '<html><head><title>Story</title><style>.x{color:red}</style></head>'
+    + '<body><script>alert(1)</script><h1>Hi &amp; welcome</h1><p>Body&nbsp;text</p></body></html>';
+  const text = ctx.htmlToWebText(html);
+  assert.match(text, /Hi & welcome/);
+  assert.match(text, /Body text/);
+  assert.doesNotMatch(text, /alert\(1\)|color:red|<h1>/);
+  assert.ok(ctx.htmlToWebText('x'.repeat(20000)).length <= 9000, 'page text must be clamped');
+});
+
+test('search falls back from Puter to the free DuckDuckGo endpoint', async () => {
+  const seen = [];
+  const ctx = loadAgent({
+    puter: { ai: { chat: async () => { throw new Error('no puter search'); } } },
+    fetch: async (url) => {
+      seen.push(url);
+      return { ok: true, status: 200, text: async () => JSON.stringify({
+        AbstractURL: 'https://example.com/answer',
+        AbstractText: 'A direct answer',
+        RelatedTopics: [{ FirstURL: 'https://example.com/more', Text: 'More detail' }],
+      }) };
+    },
+  });
+  const r = await ctx.webSearch('test topic');
+  assert.equal(r.ok, true);
+  assert.equal(r.source, 'DuckDuckGo');
+  assert.deepEqual([...r.results].map(x => x.url), ['https://example.com/answer', 'https://example.com/more']);
+  assert.match(seen[0], /api\.duckduckgo\.com/);
+});
+
+test('free search APIs go through the Puter proxy when it is available', async () => {
+  const proxied = [];
+  const ctx = loadAgent({
+    puter: { net: { fetch: async (u) => {
+      proxied.push(u);
+      return { ok: true, text: async () => JSON.stringify({
+        RelatedTopics: [{ FirstURL: 'https://example.com/proxied', Text: 'Proxied result' }],
+      }) };
+    } } },
+    fetch: async () => { throw new Error('direct fetch should not be needed'); },
+  });
+  const r = await ctx.webSearch('proxy test');
+  assert.equal(r.ok, true);
+  assert.equal(r.source, 'DuckDuckGo');
+  assert.ok(proxied.some(u => u.startsWith('https://api.duckduckgo.com/')));
+});
+
+test('Puter web search results are accepted without hitting a fallback', async () => {
+  let fetched = false;
+  const ctx = loadAgent({
+    puter: { ai: { chat: async (_prompt, opts) => {
+      assert.equal(opts.tools[0].type, 'web_search');
+      return { search_results: [{ title: 'Docs', url: 'https://docs.example.com/x', snippet: 'Reference' }] };
+    } } },
+    fetch: async () => { fetched = true; throw new Error('fallback should not run'); },
+  });
+  const r = await ctx.webSearch('docs');
+  assert.equal(r.ok, true);
+  assert.equal(r.source, 'Puter web search');
+  assert.equal(fetched, false);
+});
+
+test('Wikipedia opensearch is the last-resort free source', async () => {
+  const ctx = loadAgent({
+    fetch: async (url) => ({
+      ok: true,
+      text: async () => url.includes('duckduckgo')
+        ? JSON.stringify({ RelatedTopics: [] })
+        : JSON.stringify(['q', ['Alpha', 'Beta'], ['desc a', 'desc b'],
+          ['https://en.wikipedia.org/wiki/Alpha', 'https://en.wikipedia.org/wiki/Beta']]),
+    }),
+  });
+  const r = await ctx.webSearch('alpha');
+  assert.equal(r.ok, true);
+  assert.equal(r.source, 'Wikipedia');
+  assert.equal(r.results.length, 2);
+});
+
+test('page reading prefers puter.net.fetch and clamps hostile pages', async () => {
+  let direct = 0;
+  const ctx = loadAgent({
+    puter: { net: { fetch: async (url, opts) => {
+      assert.equal(url, 'https://example.com/story');
+      assert.ok(opts.signal, 'the abort signal must reach the fetch');
+      return { ok: true, status: 200, text: async () => '<html><head><title>Story</title></head>'
+        + '<body><script>bad()</script><p>' + 'word '.repeat(4000) + '</p></body></html>' };
+    } } },
+    fetch: async () => { direct++; throw new Error('no direct fetch'); },
+  });
+  const r = await ctx.visitWebpage('example.com/story');
+  assert.equal(r.ok, true);
+  assert.equal(r.source, 'Puter');
+  assert.equal(r.page.title, 'Story');
+  assert.ok(r.page.text.length <= 9000);
+  assert.doesNotMatch(r.page.text, /bad\(\)/);
+  assert.equal(direct, 0);
+});
+
+test('unsafe page URLs are refused before any network call', async () => {
+  let called = false;
+  const ctx = loadAgent({ fetch: async () => { called = true; throw new Error('no network'); } });
+  const r = await ctx.visitWebpage('http://127.0.0.1/admin');
+  assert.equal(r.ok, false);
+  assert.match(r.error, /safe public web address/);
+  assert.equal(called, false);
+});
+
+test('web tools dispatch through the allow-list and the approval gate', async () => {
+  const approvals = [];
+  const ctx = loadAgent({ getSetting: (k, d) => k === 'agentmode' ? true : d });
+  /* Override AFTER loading: fragment function declarations own the global
+     names until we replace them here. */
+  ctx.confirmAgentTool = async (name) => { approvals.push(name); return true; };
+  ctx.webSearch = async () => ({ ok: true, source: 'test',
+    results: [{ title: 'R', url: 'https://r.example/x', snippet: 's' }] });
+  ctx.visitWebpage = async (u) => ({ ok: true, source: 'test',
+    page: { url: u, title: 'T', text: 'body' } });
+  const s = await ctx.executeAgentTool({ name: 'web_search', args: { query: 'hello' } }, {});
+  assert.equal(s.ok, true);
+  assert.match(s.note, /r\.example\/x/);
+  const v = await ctx.executeAgentTool({ name: 'visit_website', args: { url: 'https://example.com' } }, {});
+  assert.equal(v.ok, true);
+  assert.match(v.note, /Source: https:\/\/example\.com/);
+  assert.deepEqual(approvals, ['web_search', 'visit_website']);
+});
+
+test('web tools are unavailable when web access is switched off', async () => {
+  const ctx = loadAgent({ getSetting: (k, d) => k === 'webaccess' ? false : d });
+  const r = await ctx.executeAgentTool({ name: 'web_search', args: { query: 'x' } }, {});
+  assert.equal(r.ok, false);
+  assert.match(r.error, /Unknown tool/);
 });

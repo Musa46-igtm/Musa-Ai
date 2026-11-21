@@ -2,10 +2,10 @@
    AGENT TOOLS — bounded, approval-gated actions for Agent Mode
 
    The model asks for a tool with a fenced `musa-tool` JSON block. Only tools
-   on the allow-list below can run; unknown names are refused. Read-only tools
-   run silently, while anything that changes state asks for confirmation when
-   the "Ask before actions" setting is on. Tool traffic stays in the local
-   `messages` array — chat history never sees intermediate turns.
+   on the active allow-list can run; unknown names are refused. Read-only tools
+   run silently, while anything that changes state — including web access —
+   asks for confirmation when the "Ask before actions" setting is on. Tool
+   traffic stays in the local `messages` array; chat history never sees it.
    ═══════════════════════════════════════════════════════════════ */
 
 const AGENT_MAX_STEPS = 4;
@@ -18,6 +18,21 @@ const AGENT_TOOL_LIST = [
   { name: 'chat_context', label: 'Chat context', description: 'Read-only summary of the current chat, mode and date.', args: '{}' },
   { name: 'list_chats', label: 'List chats', description: 'Read-only list of the most recent conversation titles.', args: '{}' },
 ];
+
+/* Web tools are a separate switch so the assistant can look up unfamiliar or
+   current topics WITHOUT turning on full agent mode. Agent mode simply adds
+   the local state/document tools on top. */
+const WEB_TOOL_LIST = [
+  { name: 'web_search', label: 'Web search', description: 'Search the live web for current, recent or unfamiliar topics. Use this instead of guessing when a fact may have changed or you are unsure.', args: '{"query":"latest web framework release notes"}' },
+  { name: 'visit_website', label: 'Open website', description: 'Open a specific public http(s) page and read its text so you can summarise or quote it. Cite the URL in your answer.', args: '{"url":"https://example.com/article"}' },
+];
+
+function webAccessEnabled() { return getSetting('webaccess', true) !== false; }
+
+function activeToolList() {
+  const base = getSetting('agentmode', false) ? AGENT_TOOL_LIST.slice() : [];
+  return webAccessEnabled() ? base.concat(WEB_TOOL_LIST) : base;
+}
 
 /* Tiny arithmetic evaluator — no eval, no identifiers, no function calls. */
 function agentCalc(input) {
@@ -95,12 +110,16 @@ function stripToolBlocks(text) {
 }
 
 function agentToolLabel(name, args) {
-  const spec = AGENT_TOOL_LIST.find(t => t.name === name);
+  /* Labels are a display concern: look across the full catalogue so trails
+     still read nicely even when a switch has since disabled that tool. */
+  const spec = AGENT_TOOL_LIST.concat(WEB_TOOL_LIST).find(t => t.name === name);
   const label = spec ? spec.label : name;
   const detail = name === 'calculator' ? String(args.expr || '')
     : name === 'search_memory' ? String(args.query || '')
     : name === 'remember' ? String(args.fact || '').slice(0, 90)
     : name === 'write_document' ? String(args.title || 'document')
+    : name === 'web_search' ? String(args.query || '').slice(0, 90)
+    : name === 'visit_website' ? String(args.url || '').slice(0, 90)
     : '';
   return label + (detail ? ' — ' + detail : '');
 }
@@ -150,7 +169,7 @@ function confirmAgentTool(name, args, signal) {
 
 async function executeAgentTool(call, ctx) {
   const name = call.name;
-  const spec = AGENT_TOOL_LIST.find(t => t.name === name);
+  const spec = activeToolList().find(t => t.name === name);
   if (!spec) return { ok: false, error: 'Unknown tool: ' + name };
   if (ctx && ctx.signal && ctx.signal.aborted) return { ok: false, error: 'Stopped.' };
   const readOnly = (name === 'calculator' || name === 'search_memory' || name === 'chat_context' || name === 'list_chats');
@@ -211,6 +230,20 @@ async function executeAgentTool(call, ctx) {
         updatedAt: c.updatedAt || null,
       }));
       return { ok: true, chats };
+    }
+    if (name === 'web_search') {
+      const query = String(call.args.query || '').trim().slice(0, 200);
+      if (!query) return { ok: false, error: 'A search query is required.' };
+      const r = await webSearch(query, ctx && ctx.signal);
+      if (!r.ok) return { ok: false, error: r.error };
+      return { ok: true, results: r.results, source: r.source, note: formatWebResults(r.results) };
+    }
+    if (name === 'visit_website') {
+      const url = String(call.args.url || '').trim().slice(0, 2000);
+      if (!url) return { ok: false, error: 'A URL is required.' };
+      const r = await visitWebpage(url, ctx && ctx.signal);
+      if (!r.ok) return { ok: false, error: r.error };
+      return { ok: true, page: r.page, source: r.source, note: formatWebPage(r.page) };
     }
     return { ok: false, error: 'Tool not implemented.' };
   } catch (e) {

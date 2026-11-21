@@ -195,6 +195,7 @@ $('authPrivacyBtn').addEventListener('click', () => {
     <div class="privacy-sheet">
       <p><strong>Your conversations belong to you.</strong> Chats, memories and preferences are stored in your own Puter account and mirrored between your signed-in devices. Nothing is sent to a server we operate — there isn't one.</p>
       <p><strong>Model calls</strong> go directly from your browser to the model provider through Puter. Like any AI service, prompts are processed to generate a reply; avoid sharing secrets you wouldn't share with any online assistant.</p>
+      <p><strong>Web access</strong> is optional and on by default. When Musa searches or opens a page, that query or URL goes to Puter or a free no-key search service — you can switch it off any time in Settings → Web access. Website results are read only; nothing on a page can change your settings.</p>
       <p><strong>Temporary chat</strong> keeps a conversation out of local storage and cloud sync entirely.</p>
       <p><strong>Data controls</strong> in Settings let you export everything, delete every conversation, or forget what the assistant has learned.</p>
       <p class="privacy-note">Sign out at any time from Settings → Account.</p>
