@@ -43,7 +43,7 @@
   <link rel="stylesheet" href="./src/css/07-images.css?v=6d3a389f">
   <link rel="stylesheet" href="./src/css/08-panels.css?v=d2ad00f0">
   <link rel="stylesheet" href="./src/css/09-mobile-toasts.css?v=58d65e67">
-  <link rel="stylesheet" href="./src/css/10-docs-settings.css?v=b3ae1cca">
+  <link rel="stylesheet" href="./src/css/10-docs-settings.css?v=2e3105af">
   <link rel="stylesheet" href="./src/css/11-typography-motion.css?v=b97f0a89">
   <link rel="stylesheet" href="./src/css/12-onboarding.css?v=59b42378">
   <link rel="stylesheet" href="./src/css/13-extras.css?v=c04a9588">
@@ -504,6 +504,7 @@
           <button class="prof-nav-btn" data-page="personal"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 2l2.4 7.6L22 12l-7.6 2.4L12 22l-2.4-7.6L2 12l7.6-2.4z"/></svg>Personalization</button>
           <button class="prof-nav-btn" data-page="data"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>Data controls</button>
           <button class="prof-nav-btn" data-page="account"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>Account</button>
+          <button class="prof-nav-btn" data-page="connection"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg>Connections</button>
         </nav>
         <div class="prof-pages">
 
@@ -566,6 +567,14 @@
               <div class="pref-row">
                 <div class="pref-row-h"><span class="pref-label">Warn about unsent text</span><span class="pref-hint">Ask before leaving with a draft</span></div>
                 <button class="sw" id="swDraftWarn" role="switch" aria-label="Warn about unsent text"></button>
+              </div>
+              <div class="pref-row">
+                <div class="pref-row-h"><span class="pref-label">Agent mode</span><span class="pref-hint">Let Musa use safe tools to finish multi-step tasks</span></div>
+                <button class="sw" id="swAgentMode" role="switch" aria-label="Agent mode"></button>
+              </div>
+              <div class="pref-row">
+                <div class="pref-row-h"><span class="pref-label">Ask before actions</span><span class="pref-hint">Approve each tool the agent wants to run</span></div>
+                <button class="sw" id="swAgentApproval" role="switch" aria-label="Ask before agent actions"></button>
               </div>
             </div>
             <div class="prof-sec">
@@ -680,6 +689,38 @@
             </div>
           </div>
 
+          <div class="prof-page" id="pg-connection">
+            <div class="prof-page-head"><div class="prof-page-title">Connections</div><div class="prof-page-sub">Optional OpenAI-compatible API. Puter stays the default.</div></div>
+            <div class="prof-sec">
+              <div class="prof-sec-title">Chat provider</div>
+              <div class="pref-row">
+                <div class="pref-row-h"><span class="pref-label">Use a custom API</span><span class="pref-hint">OpenAI, OpenRouter, Groq, a local server…</span></div>
+                <button class="sw" id="swCustomAI" role="switch" aria-label="Use a custom API"></button>
+              </div>
+              <div class="pref-row">
+                <div class="pref-row-h"><span class="pref-label">Base URL</span><span class="pref-hint">Include /v1 if your provider needs it</span></div>
+                <input class="field-input" id="aiBaseUrl" type="url" spellcheck="false" placeholder="https://api.openai.com/v1">
+              </div>
+              <div class="pref-row">
+                <div class="pref-row-h"><span class="pref-label">API key</span><span class="pref-hint">Kept in this browser only — never cloud-synced</span></div>
+                <input class="field-input" id="aiApiKey" type="password" autocomplete="off" spellcheck="false" placeholder="sk-…">
+              </div>
+              <div class="pref-row">
+                <div class="pref-row-h"><span class="pref-label">Chat model</span><span class="pref-hint">The model id sent to your endpoint</span></div>
+                <input class="field-input" id="aiModel" type="text" spellcheck="false" placeholder="gpt-4o-mini">
+              </div>
+              <div class="pref-row">
+                <div class="pref-row-h"><span class="pref-label">Fast model</span><span class="pref-hint">Optional — used for titles, follow-ups and memory</span></div>
+                <input class="field-input" id="aiUtilityModel" type="text" spellcheck="false" placeholder="Same as chat model">
+              </div>
+              <div class="pref-row">
+                <button class="field-save" id="aiSave">Save connection</button>
+                <button class="field-save" id="aiTest" style="margin-left:8px;background:transparent;color:var(--text-1)">Test</button>
+              </div>
+              <div class="prof-note">Point the base URL at an OpenAI-compatible <code>/chat/completions</code> service. Image generation, speech and cloud sync still use Puter, so stay signed in if you need those.</div>
+            </div>
+          </div>
+
         </div>
       </div>
     </div>
@@ -700,7 +741,7 @@
 </div>
 
 <!-- build:js -->
-  <script src="./src/js/app.bundle.js?v=c957d2bd"></script>
+  <script src="./src/js/app.bundle.js?v=f3758707"></script>
 <!-- /build:js -->
 
 <script>

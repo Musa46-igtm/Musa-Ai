@@ -655,6 +655,116 @@ function buildPdfBlob(title, content) {
     return new Blob([pdf], { type: 'application/pdf' });
 }
 /* ════════════════════════════════════════
+   ODT — an OpenDocument Text package (also a ZIP)
+   ════════════════════════════════════════ */
+const ODT_AUTO_STYLES = `<style:style style:name="Standard" style:family="paragraph"><style:text-properties fo:font-family="&apos;Liberation Serif&apos;" fo:font-size="11pt" fo:color="#26241F"/></style:style>
+<style:style style:name="Subtitle" style:family="paragraph" style:parent-style-name="Standard"><style:paragraph-properties fo:margin-bottom="0.22in"/><style:text-properties fo:font-size="9.5pt" fo:color="#8A7D68"/></style:style>
+<style:style style:name="Title" style:family="paragraph" style:parent-style-name="Standard"><style:paragraph-properties fo:margin-bottom="0.04in"/><style:text-properties fo:font-size="26pt" fo:font-weight="bold" fo:color="#3F3A30"/></style:style>
+<style:style style:name="Heading1" style:family="paragraph" style:parent-style-name="Standard"><style:paragraph-properties fo:margin-top="0.22in" fo:margin-bottom="0.08in"/><style:text-properties fo:font-size="17pt" fo:font-weight="bold" fo:color="#6B6252"/></style:style>
+<style:style style:name="Heading2" style:family="paragraph" style:parent-style-name="Standard"><style:paragraph-properties fo:margin-top="0.18in" fo:margin-bottom="0.07in"/><style:text-properties fo:font-size="14pt" fo:font-weight="bold" fo:color="#6B6252"/></style:style>
+<style:style style:name="Heading3" style:family="paragraph" style:parent-style-name="Standard"><style:paragraph-properties fo:margin-top="0.15in" fo:margin-bottom="0.06in"/><style:text-properties fo:font-size="12pt" fo:font-weight="bold" fo:color="#4A4438"/></style:style>
+<style:style style:name="Heading4" style:family="paragraph" style:parent-style-name="Standard"><style:paragraph-properties fo:margin-top="0.12in" fo:margin-bottom="0.05in"/><style:text-properties fo:font-size="11pt" fo:font-weight="bold" fo:color="#4A4438"/></style:style>
+<style:style style:name="Quote" style:family="paragraph" style:parent-style-name="Standard"><style:paragraph-properties fo:margin-left="0.25in" fo:border-left="2pt solid #B9AE99" fo:padding-left="0.12in"/><style:text-properties fo:font-style="italic" fo:color="#5E584C"/></style:style>
+<style:style style:name="CodeBlock" style:family="paragraph" style:parent-style-name="Standard"><style:paragraph-properties fo:background-color="#F4F2ED" fo:padding="0.08in" fo:border="0.5pt solid #DED8CA"/><style:text-properties style:font-name="Liberation Mono" fo:font-family="&apos;Liberation Mono&apos;" fo:font-size="9.5pt" fo:color="#3F3A30"/></style:style>
+<style:style style:name="Rule" style:family="paragraph" style:parent-style-name="Standard"><style:paragraph-properties fo:margin-top="0.1in" fo:margin-bottom="0.1in" fo:border-bottom="0.5pt solid #DED8CA"/></style:style>
+<style:style style:name="TableHead" style:family="table-cell"><style:table-cell-properties fo:background-color="#F2F0EB" fo:border="0.5pt solid #DED8CA" fo:padding="0.06in"/><style:text-properties fo:font-weight="bold"/></style:style>
+<style:style style:name="TableCell" style:family="table-cell"><style:table-cell-properties fo:border="0.5pt solid #EBE6DA" fo:padding="0.06in"/></style:style>
+<style:style style:name="Bold" style:family="text"><style:text-properties fo:font-weight="bold"/></style:style>
+<style:style style:name="Italic" style:family="text"><style:text-properties fo:font-style="italic"/></style:style>
+<style:style style:name="Code" style:family="text"><style:text-properties style:font-name="Liberation Mono" fo:font-family="&apos;Liberation Mono&apos;" fo:background-color="#F2F0EB" fo:color="#3F3A30"/></style:style>
+<style:style style:name="Link" style:family="text"><style:text-properties fo:color="#6B6252" style:text-underline-style="solid"/></style:style>
+<text:list-style style:name="BulletList"><text:list-level-style-bullet text:level="1" text:bullet-char="•"><style:list-level-properties text:space-before="0.25in" text:min-label-width="0.2in"/></text:list-level-style-bullet></text:list-style>
+<text:list-style style:name="NumberList"><text:list-level-style-number text:level="1" style:num-format="1"><style:list-level-properties text:space-before="0.25in" text:min-label-width="0.2in"/></text:list-level-style-number></text:list-style>`;
+function odtRuns(runs) {
+    return runs.map(r => {
+        const raw = String(r.text == null ? '' : r.text);
+        const lead = (raw.match(/^ +/) || [''])[0].length;
+        let text = lead ? `<text:s text:c="${lead}"/>` + docxEsc(raw.slice(lead)) : docxEsc(raw);
+        if (r.code)
+            text = `<text:span text:style-name="Code">${text}</text:span>`;
+        if (r.bold)
+            text = `<text:span text:style-name="Bold">${text}</text:span>`;
+        if (r.italic)
+            text = `<text:span text:style-name="Italic">${text}</text:span>`;
+        if (r.href)
+            text = `<text:a xlink:href="${docxEsc(r.href)}" text:style-name="Link">${text}</text:a>`;
+        return text;
+    }).join('');
+}
+function buildOdtBlob(title, content) {
+    const enc = new TextEncoder();
+    const blocks = parseDocBlocks(content);
+    let body = '';
+    body += `<text:h text:outline-level="1" text:style-name="Title">${docxEsc(title)}</text:h>`;
+    body += `<text:p text:style-name="Subtitle">Musa AI · ${DOC_DATE()}</text:p>`;
+    blocks.forEach((b, index) => {
+        if (b.kind === 'heading') {
+            const level = Math.min(4, Math.max(1, b.level));
+            body += `<text:h text:outline-level="${level}" text:style-name="Heading${level}">${odtRuns(b.runs)}</text:h>`;
+        }
+        else if (b.kind === 'para') {
+            body += `<text:p text:style-name="Standard">${odtRuns(b.runs)}</text:p>`;
+        }
+        else if (b.kind === 'quote') {
+            body += `<text:p text:style-name="Quote">${odtRuns(b.runs)}</text:p>`;
+        }
+        else if (b.kind === 'rule') {
+            body += '<text:p text:style-name="Rule"/>';
+        }
+        else if (b.kind === 'code') {
+            b.text.split('\n').forEach(line => {
+                body += `<text:p text:style-name="CodeBlock">${odtRuns([{ text: line, code: true }])}</text:p>`;
+            });
+        }
+        else if (b.kind === 'list') {
+            const style = b.ordered ? 'NumberList' : 'BulletList';
+            body += `<text:list text:style-name="${style}">`;
+            b.items.forEach(item => {
+                body += `<text:list-item><text:p text:style-name="Standard">${odtRuns(item)}</text:p></text:list-item>`;
+            });
+            body += '</text:list>';
+        }
+        else if (b.kind === 'table') {
+            const cols = Math.max(b.head.length, ...b.rows.map(r => r.length));
+            body += `<table:table table:name="Table${index + 1}">`;
+            for (let c = 0; c < cols; c++)
+                body += '<table:table-column table:number-columns-repeated="1"/>';
+            const cell = (runs, style) => `<table:table-cell table:style-name="${style}"><text:p text:style-name="Standard">${odtRuns(runs)}</text:p></table:table-cell>`;
+            body += `<table:table-row>${b.head.map(c => cell(c, 'TableHead')).join('')}</table:table-row>`;
+            b.rows.forEach(row => {
+                body += `<table:table-row>${row.map(c => cell(c, 'TableCell')).join('')}</table:table-row>`;
+            });
+            body += '</table:table>';
+        }
+    });
+    const contentXml = `<?xml version="1.0" encoding="UTF-8"?>
+<office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" xmlns:xlink="http://www.w3.org/1999/xlink" office:version="1.2">
+<office:automatic-styles>${ODT_AUTO_STYLES}</office:automatic-styles>
+<office:body><office:text>${body}</office:text></office:body>
+</office:document-content>`;
+    const stylesXml = `<?xml version="1.0" encoding="UTF-8"?>
+<office:document-styles xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" office:version="1.2">
+<office:automatic-styles><style:page-layout style:name="pm1"><style:page-layout-properties fo:page-width="21cm" fo:page-height="29.7cm" style:print-orientation="portrait" fo:margin-top="2cm" fo:margin-bottom="2cm" fo:margin-left="2cm" fo:margin-right="2cm"/></style:page-layout></office:automatic-styles>
+<office:master-styles><style:master-page style:name="Standard" style:page-layout-name="pm1"/></office:master-styles>
+</office:document-styles>`;
+    const manifest = `<?xml version="1.0" encoding="UTF-8"?>
+<manifest:manifest xmlns:manifest="urn:oasis:names:tc:opendocument:xmlns:manifest:1.0" manifest:version="1.2">
+<manifest:file-entry manifest:full-path="/" manifest:version="1.2" manifest:media-type="application/vnd.oasis.opendocument.text"/>
+<manifest:file-entry manifest:full-path="content.xml" manifest:media-type="text/xml"/>
+<manifest:file-entry manifest:full-path="styles.xml" manifest:media-type="text/xml"/>
+<manifest:file-entry manifest:full-path="meta.xml" manifest:media-type="text/xml"/>
+</manifest:manifest>`;
+    const meta = `<?xml version="1.0" encoding="UTF-8"?>
+<office:document-meta xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:meta="urn:oasis:names:tc:opendocument:xmlns:meta:1.0" xmlns:dc="http://purl.org/dc/elements/1.1/" office:version="1.2"><office:meta><dc:title>${docxEsc(title)}</dc:title><dc:creator>Musa AI</dc:creator><meta:creation-date>${new Date().toISOString()}</meta:creation-date></office:meta></office:document-meta>`;
+    return zipBlob([
+        { name: 'mimetype', data: enc.encode('application/vnd.oasis.opendocument.text') },
+        { name: 'META-INF/manifest.xml', data: enc.encode(manifest) },
+        { name: 'content.xml', data: enc.encode(contentXml) },
+        { name: 'styles.xml', data: enc.encode(stylesXml) },
+        { name: 'meta.xml', data: enc.encode(meta) },
+    ], 'application/vnd.oasis.opendocument.text');
+}
+/* ════════════════════════════════════════
    DOWNLOAD ENTRY POINTS
    ════════════════════════════════════════ */
 function saveDocFile(blob, filename) {
@@ -687,5 +797,16 @@ function downloadPdfDoc(title, content) {
     catch (e) {
         devLog('PDF export failed: ' + ((e && e.message) || e), 'err');
         toast('Could not build the PDF', 'err');
+    }
+}
+function downloadOdtDoc(title, content) {
+    try {
+        toast('Building ODT document…', '');
+        saveDocFile(buildOdtBlob(title, content), dlsanitize(title, '.odt'));
+        toast('ODT document downloaded', 'ok');
+    }
+    catch (e) {
+        devLog('ODT export failed: ' + ((e && e.message) || e), 'err');
+        toast('Could not build the ODT document', 'err');
     }
 }

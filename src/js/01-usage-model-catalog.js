@@ -216,7 +216,8 @@ async function renderUsageMeter(force = false) {
             /* `force` re-renders from cache immediately, but the network round trip
                is always rate-limited to LIMIT_NET_MIN_MS and never runs twice at
                once — see the note where LIMIT_NET_MIN_MS is declared. */
-            const wantNet = !_limitInFlight && (now - _limitCacheTs >= LIMIT_NET_MIN_MS);
+            /* Puter quotas say nothing about a custom endpoint's usage. */
+            const wantNet = !aiConfigured() && !_limitInFlight && (now - _limitCacheTs >= LIMIT_NET_MIN_MS);
             if (wantNet) {
                 _limitInFlight = true;
                 try {

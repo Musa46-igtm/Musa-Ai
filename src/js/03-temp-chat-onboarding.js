@@ -139,6 +139,28 @@ function syncProfileUI() {
     ringSw('swFollowups', !!getSetting('followups', true));
     ringSw('swMemory', !!getSetting('memlearning', true));
     ringSw('swAutotitle', !!getSetting('autotitle', true));
+    ringSw('swAgentMode', !!getSetting('agentmode', false));
+    ringSw('swAgentApproval', !!getSetting('agentapproval', true));
+    const cfg = getAIConfig();
+    ringSw('swCustomAI', !!cfg.enabled);
+    for (const [id, val] of [['aiBaseUrl', cfg.baseUrl], ['aiApiKey', cfg.apiKey], ['aiModel', cfg.model], ['aiUtilityModel', cfg.utilityModel]]) {
+        const el = $(id);
+        if (el && document.activeElement !== el)
+            el.value = val;
+    }
+}
+/* Read the Connections page into the local-only config store. */
+function saveConnectionFromUI() {
+    const cfg = setAIConfig({
+        enabled: !!($('swCustomAI') && $('swCustomAI').classList.contains('on')),
+        baseUrl: (($('aiBaseUrl') || {}).value || '').trim(),
+        apiKey: (($('aiApiKey') || {}).value || '').trim(),
+        model: (($('aiModel') || {}).value || '').trim(),
+        utilityModel: (($('aiUtilityModel') || {}).value || '').trim(),
+    });
+    /* Refresh the header label without awaiting a network catalogue. */
+    loadModelCatalog(true).catch(() => { });
+    return cfg;
 }
 /* Highlight the currently-active choice inside a segmented control. */
 function ringSeg(containerId, btnClass, getVal, activeVal) {
@@ -279,6 +301,57 @@ function initProfileModal() {
         ringSw('swAutotitle', v);
         toast(v ? 'Auto-titling on' : 'Auto-titling off');
     };
+    $('swAgentMode').onclick = () => {
+        const v = !getSetting('agentmode', false);
+        setSetting('agentmode', v);
+        ringSw('swAgentMode', v);
+        toast(v ? 'Agent mode on — Musa can use tools' : 'Agent mode off');
+    };
+    $('swAgentApproval').onclick = () => {
+        const v = !getSetting('agentapproval', true);
+        setSetting('agentapproval', v);
+        ringSw('swAgentApproval', v);
+        toast(v ? 'Every agent action needs approval' : 'Agent actions run automatically');
+    };
+    /* Connections — local-only credentials, never pushed to the cloud. */
+    const swApi = $('swCustomAI');
+    if (swApi)
+        swApi.onclick = () => {
+            const v = !getAIConfig().enabled;
+            ringSw('swCustomAI', v);
+            const cfg = saveConnectionFromUI();
+            if (v && (!cfg.baseUrl || !cfg.apiKey)) {
+                toast('Add a base URL and API key below to use a custom provider', 'err');
+            }
+            else {
+                toast(v ? 'Custom API enabled' : 'Using Puter again');
+            }
+        };
+    const saveApi = $('aiSave');
+    if (saveApi)
+        saveApi.onclick = () => {
+            const cfg = saveConnectionFromUI();
+            toast(cfg.enabled && (!cfg.baseUrl || !cfg.apiKey) ? 'Add a base URL and key before enabling' : 'Connection saved on this device', cfg.enabled && (!cfg.baseUrl || !cfg.apiKey) ? 'err' : 'ok');
+        };
+    const testApi = $('aiTest');
+    if (testApi)
+        testApi.onclick = async () => {
+            const b = testApi, old = b.textContent;
+            saveConnectionFromUI();
+            b.disabled = true;
+            b.textContent = 'Testing…';
+            try {
+                const reply = await testAIConnection();
+                toast('Connected: ' + reply, 'ok');
+            }
+            catch (e) {
+                toast('Connection failed: ' + ((e && e.message) || e), 'err');
+            }
+            finally {
+                b.disabled = false;
+                b.textContent = old;
+            }
+        };
     $('swMemory').onclick = () => {
         const v = !getSetting('memlearning', true);
         setSetting('memlearning', v);

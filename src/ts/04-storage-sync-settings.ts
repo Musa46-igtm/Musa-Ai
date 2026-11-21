@@ -489,7 +489,7 @@ async function pullSettingsUsage() {
     for (const base of [
       'density', 'accent', 'focusmode', 'reducemotion', 'followups', 'autotitle', 'draftwarn', 'autospeak',
       'voiceEngine', 'voiceRate', 'voiceURI', 'ttsVoice', 'nickname',
-      'tone', 'chaos', 'activeBranch', 'memlearning'
+      'tone', 'chaos', 'activeBranch', 'memlearning', 'agentmode', 'agentapproval'
     ]) {
       try {
         const remote = await cloudPull(userKey(base));
@@ -510,6 +510,8 @@ async function pullSettingsUsage() {
           else if (base === 'autotitle') ringSw('swAutotitle', !!remote);
           else if (base === 'draftwarn') ringSw('swDraftWarn', !!remote);
           else if (base === 'autospeak') ringSw('swAutospeak', !!remote);
+          else if (base === 'agentmode') ringSw('swAgentMode', !!remote);
+          else if (base === 'agentapproval') ringSw('swAgentApproval', !!remote);
           else if (base === 'voiceEngine') { syncVoiceEngineUI(); ringSeg('profVoiceEngine', 'seg-btn', d => d.dataset.engine, remote); }
           else if (base === 'voiceRate') { const r = $('voiceRate'), rv = $('voiceRateVal'); if (r) r.value = remote; if (rv) rv.textContent = parseFloat(remote).toFixed(1) + '×'; }
           else if (base === 'voiceURI') { const v = $('voiceSelect'); if (v) v.value = remote; }

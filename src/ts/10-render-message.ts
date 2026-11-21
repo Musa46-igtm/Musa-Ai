@@ -287,7 +287,7 @@ async function continueMessage(index) {
       ...chatMsgs.slice(0, index + 1).map(x => ({ role: x.role === 'user' ? 'user' : 'assistant', content: x.text })),
       { role: 'user', content: 'Continue your previous response from exactly where it stopped. Do not repeat anything you already wrote and do not add any preamble — just carry straight on.' },
     ];
-    const res = await puter.ai.chat(messages, { model: selectedModel, signal: _signal, stream: true });
+    const res = await aiChat(messages, { model: selectedModel, signal: _signal, stream: true });
     let add = '';
     if (res && typeof res[Symbol.asyncIterator] === 'function') {
       for await (const part of res) {
@@ -378,7 +378,7 @@ function applyEditAndResend(index, text, img) {
    ════════════════════════════════════════ */
 async function extractConceptsAI(text) {
   try {
-    const res = await puter.ai.chat([
+    const res = await aiChat([
       { role:'system', content:'You are a concept extractor. Extract 5-7 key conceptual terms from the text. Return ONLY a JSON array of strings, e.g. ["Concept A","Concept B"].' },
       { role:'user',   content: text.substring(0, 1000) }
     ], { model:UTILITY_MODEL });

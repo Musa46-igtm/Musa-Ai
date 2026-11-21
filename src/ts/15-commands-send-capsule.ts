@@ -206,7 +206,7 @@ async function doSend() {
     setTimeout(() => $('chaosToggleBtn').classList.remove('chaos-wiggle'), 400);
     try {
       const reframing = CHAOS_PROMPTS[Math.floor(Math.random() * CHAOS_PROMPTS.length)];
-      const res = await puter.ai.chat([
+      const res = await aiChat([
         { role:'system', content: reframing },
         { role:'user',   content: val }
       ], { model:UTILITY_MODEL });

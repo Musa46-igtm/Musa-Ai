@@ -91,7 +91,7 @@ $('quickActionsBtn').onclick = () => {
     moreBtn.style.display = 'none';
     const head = $('qaAiHead'); if (head) head.style.display = 'flex';
     try {
-      const res = await puter.ai.chat([
+      const res = await aiChat([
         { role:'system', content:`You are a prompt-suggestion engine. The user is in ${modeTitle.toUpperCase()} MODE of an AI assistant. Suggest 4 short, practical prompt ideas that fit this mode. Return ONLY a JSON array of objects with keys "title" and "p" (p = the prompt text to prefill). No markdown, no preamble.` },
         { role:'user', content:'Give me 4 fresh prompt ideas for this mode.' }
       ], { model:UTILITY_MODEL });

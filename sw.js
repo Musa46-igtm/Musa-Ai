@@ -4,7 +4,7 @@
    and font is same-origin (./vendor). Text, markdown, code and maths work
    offline from a fresh install; Mermaid and PDF.js are cached the first time
    they are used. */
-const CACHE = 'musa-ai-a29c7d4fa7';
+const CACHE = 'musa-ai-a8dbfdf962';
 const SHELL = [
   './',
   './index.html',
@@ -25,14 +25,14 @@ const SHELL = [
   './src/css/07-images.css?v=6d3a389f',
   './src/css/08-panels.css?v=d2ad00f0',
   './src/css/09-mobile-toasts.css?v=58d65e67',
-  './src/css/10-docs-settings.css?v=b3ae1cca',
+  './src/css/10-docs-settings.css?v=2e3105af',
   './src/css/11-typography-motion.css?v=b97f0a89',
   './src/css/12-onboarding.css?v=59b42378',
   './src/css/13-extras.css?v=c04a9588',
   './src/css/14-mobile-overrides.css?v=d29d0f7b',
   './src/css/15-motion.css?v=495d40f1',
   './src/css/16-features.css?v=b3504a1f',
-  './src/js/app.bundle.js?v=c957d2bd',
+  './src/js/app.bundle.js?v=f3758707',
   /* /build:src */
   /* Vendored rendering libraries — pinned in-repo, so precaching them is
      safe and keeps the text/code/maths experience complete offline. */

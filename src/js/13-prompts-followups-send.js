@@ -28,7 +28,7 @@ Today's date: ${new Date().toLocaleDateString('en-US', { weekday: 'long', year: 
     if (currentMode === 'root')
         base += `\n\n[MODE: DEEP RESEARCH] Deep research mode. Go further than a normal answer: structure the analysis, surface assumptions and uncertainty, compare alternatives, and show the reasoning that leads to your conclusion. Be thorough, but never invent sources, data or certainty. Where the evidence is incomplete, say what is missing.`;
     /* Teach the assistant how to hand back a real PDF/Word file. */
-    base += `\n\n[CREATING FILES] If the user asks you to create, generate, save, or export a PDF, a Word document, a report, notes, an essay, or any file to be downloaded, output the WHOLE document wrapped in this exact marker and nothing else (no chat commentary before or after):
+    base += `\n\n[CREATING FILES] When the user asks for a PDF, Word document, ODT/OpenDocument file, report, notes, essay, letter or any downloadable document, write ONLY the finished document body in Markdown — no "sure, here it is" preamble and no offer to make a file. The app automatically packages your reply into a real .pdf, .docx and .odt file, so never say you cannot create the file. If you choose to emit the optional marker, use this exact form and put the entire document between [CONTENT] and [END DOCUMENT]:
 
 [DOCUMENT]
 type: pdf
@@ -37,7 +37,22 @@ title: The document title
 The full document, written in Markdown
 [END DOCUMENT]
 
-Use "type: word" for a Word document. The entire document must sit between [CONTENT] and [END DOCUMENT].`;
+Valid types are pdf, word, and odt.`;
+    /* Agent mode teaches a deliberately small, allow-listed tool protocol. */
+    if (getSetting('agentmode', false)) {
+        const toolLines = AGENT_TOOL_LIST.map(t => '• ' + t.name + ' — ' + t.description + ' Args: ' + t.args).join('\n');
+        base += `\n\n[AGENT MODE — TOOL USE ENABLED] You can finish multi-step tasks using the tools below. Use a tool when it genuinely helps: do arithmetic instead of estimating, search memory instead of guessing what the user told you, and attach a real file when a document is wanted. Tools that change state may ask the user for approval — accept a refusal gracefully.
+
+${toolLines}
+
+To call a tool, reply with ONLY a fenced block like this, with no prose before or after it:
+
+\`\`\`musa-tool
+{"name":"calculator","args":{"expr":"(12+8)*3"}}
+\`\`\`
+
+You may put several tool blocks in one reply. After the app shows you TOOL RESULTS, continue the task using them. When finished, reply with the final answer only — never include a tool block in your final answer, and never claim an action succeeded unless its tool result says so. At most ${AGENT_MAX_STEPS} tool rounds are allowed, so be decisive.`;
+    }
     if (currentTone !== 'default')
         base += `\n\n[TONE INSTRUCTION] ${TONES[currentTone].prompt}`;
     return base;
@@ -185,7 +200,7 @@ async function addFollowups(aiText, msgTs = null, ownerChatId = null) {
         return;
     let suggestions;
     try {
-        const res = await puter.ai.chat([
+        const res = await aiChat([
             { role: 'system', content: 'Based on this AI response, suggest 3 short follow-up questions the user might ask. Return ONLY a JSON array of 3 strings. No markdown, no preamble.' },
             { role: 'user', content: aiText.substring(0, 500) }
         ], { model: UTILITY_MODEL });

@@ -148,7 +148,7 @@ async function aiImageName(img) {
         return _imgNameCache[key];
     try {
         if (window.puter && typeof puter.ai?.chat === 'function') {
-            const res = await puter.ai.chat([
+            const res = await aiChat([
                 { role: 'system', content: 'You name image files. Reply with ONLY a short lowercase filename in kebab-case: 2 to 5 words, letters/numbers/hyphens only, no extension, no quotes, no punctuation, no explanation.' },
                 { role: 'user', content: 'Image description: ' + basis },
             ], { model: UTILITY_MODEL });
@@ -458,7 +458,7 @@ async function addImageFollowups(desc, msgTs = null, ownerChatId = null) {
     if (!getSetting('followups', true))
         return;
     try {
-        const res = await puter.ai.chat([
+        const res = await aiChat([
             { role: 'system', content: 'The user just generated the image described below. Suggest 3 short follow-up actions they might want next: variations, edits, style changes, or scenes to extend it. Return ONLY a JSON array of 3 strings. No markdown, no preamble.' },
             { role: 'user', content: (desc || '').substring(0, 400) }
         ], { model: UTILITY_MODEL });
@@ -480,25 +480,97 @@ async function addImageFollowups(desc, msgTs = null, ownerChatId = null) {
     }
 }
 /* ════════════════════════════════════════
-   DOCUMENT (PDF / Word) GENERATION
-   The AI wraps a requested document in a [DOCUMENT]…[CONTENT]…[END DOCUMENT]
-   block; this parses it and hands back an interactive card that can build a
-   real downloadable PDF (print dialog) or Word-compatible .doc.
+   DOCUMENT GENERATION — PDF / DOCX / ODT
+   The preferred model output is a [DOCUMENT]…[CONTENT]…[END DOCUMENT] block,
+   but models often ignore it and just write the document body. When the user
+   asked for a document we package that reply into a real file ourselves, and
+   accept a cut-off marker too, so a file is always produced.
    ════════════════════════════════════════ */
+function normalizeDocType(value) {
+    const v = String(value || '').toLowerCase();
+    if (/odt|odf|open.?office|libre/.test(v))
+        return 'odt';
+    if (/pdf/.test(v))
+        return 'pdf';
+    return 'word';
+}
+function cleanDocText(text) {
+    return String(text || '').trim()
+        .replace(/^```(?:markdown|md)?\s*$/im, '')
+        .replace(/^```\s*$/m, '')
+        .trim();
+}
+/* Accept the full marker, a stream that stopped after [CONTENT], or a header
+   with no body at all (which is not a document yet). */
 function parseDocBlock(text) {
-    const m = /\[DOCUMENT\]([\s\S]*?)\[CONTENT\]\s*([\s\S]*?)\[END\s*DOCUMENT\]/i.exec(text || '');
-    if (!m)
+    const src = String(text || '');
+    const full = /\[DOCUMENT\]\s*([\s\S]*?)\[CONTENT\]\s*([\s\S]*?)\[END\s*DOCUMENT\]/i.exec(src);
+    const partial = full ? null : /\[DOCUMENT\]\s*([\s\S]*?)\[CONTENT\]\s*([\s\S]*)$/i.exec(src);
+    if (!full && !partial)
         return null;
-    const head = m[1] || '';
-    const type = /type\s*[:=]\s*(pdf|word|docx|doc)/i.exec(head);
+    const head = (full || partial)[1] || '';
+    const content = cleanDocText((full || partial)[2]);
+    if (!content)
+        return null;
+    const type = /type\s*[:=]\s*([a-z0-9]+)/i.exec(head);
     const ttl = /title\s*[:=]\s*([^\n\r]+)/i.exec(head);
-    let content = (m[2] || '').trim();
-    content = content.replace(/^```(?:markdown|md)?\s*$/im, '').replace(/^```\s*$/m, '').trim();
     return {
-        type: type && type[1].toLowerCase() !== 'pdf' ? 'word' : 'pdf',
-        title: (ttl ? ttl[1].trim() : 'Document').slice(0, 90),
+        type: normalizeDocType(type ? type[1] : 'pdf'),
+        title: cleanDocTitle(ttl ? ttl[1] : '') || 'Document',
         content
     };
+}
+/* Does this user turn actually ask for a downloadable document? */
+function documentIntent(prompt) {
+    const p = String(prompt || '').toLowerCase();
+    if (!p.trim())
+        return null;
+    const fmt = /\b(?:as|in|to)\s+(?:an?\s+)?(pdf|docx?|odt|odf|word(?:\s+document)?|openoffice)\b/.exec(p)
+        || /\b(pdf|docx?|odt|odf|word\s+document|openoffice)\s+(?:file|document|version)\b/.exec(p);
+    const noun = /\b(report|essay|article|letter|memo|proposal|resume|cv|summary|outline|notes|document|doc|manual|guide|brochure|script|story|poem|assignment|thesis|write[- ]?up|specification|spec|contract|invoice|plan|list)\b/.exec(p);
+    const verb = /\b(write|create|generate|make|draft|prepare|produce|export|save|build|compose|give me|make me)\b/.test(p);
+    if (!fmt && !(verb && noun))
+        return null;
+    /* "create a word document…" has no "as/in/to" prefix but still names the
+       format — honour it instead of defaulting to PDF. */
+    const direct = /\b(pdf|docx?|odt|odf|word(?:\s+document)?|openoffice)\b/.exec(p);
+    return { type: normalizeDocType(fmt ? fmt[1] : direct ? direct[0] : 'pdf') };
+}
+function cleanDocTitle(value) {
+    return String(value || '')
+        .replace(/^[\s"'*_#]+|[\s"'*_#]+$/g, '')
+        .replace(/\[[^\]]*\]|\([^)]*\)/g, '')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .slice(0, 80);
+}
+function inferDocTitle(prompt, content) {
+    const heading = /^\s*#{1,3}\s+(.+?)\s*#*\s*$/m.exec(String(content || ''));
+    if (heading && cleanDocTitle(heading[1]).length > 2)
+        return cleanDocTitle(heading[1]);
+    const p = String(prompt || '').trim()
+        .replace(/^(?:please\s+)?(?:can|could|would)\s+you\s+/i, '')
+        .replace(/^(?:please\s+)?(?:write|create|generate|make|draft|prepare|produce|export|save|build|compose|give me|make me)\s+(?:me\s+)?(?:an?\s+|the\s+)?/i, '')
+        .replace(/\b(?:as|in|to)\s+(?:an?\s+)?(?:pdf|docx?|odt|odf|word(?:\s+document)?|openoffice)\b.*$/i, '')
+        .replace(/\b(?:pdf|docx?|odt|odf|word|openoffice)\s+(?:file|document)\b.*$/i, '')
+        .replace(/[.!?]+\s*$/, '')
+        .trim();
+    return cleanDocTitle(p) || 'Document';
+}
+/* Wrap a marker-less model reply into the same descriptor the card expects. */
+function makeDocFromReply(prompt, reply) {
+    const intent = documentIntent(prompt);
+    if (!intent)
+        return null;
+    let content = cleanDocText(reply);
+    if (content.length < 30)
+        return null;
+    /* Skip a conversational "Sure, here's your report:" lead-in when a real
+       heading follows — the heading reads better as the document's opening. */
+    const heading = content.search(/^#{1,3}\s+\S/m);
+    if (heading > 0 && heading < 240)
+        content = content.slice(heading).trim();
+    return { type: intent.type, title: inferDocTitle(prompt, content), content };
 }
 /* Fallback for a document stream that got cut off mid-marker: strip the
    wrapper lines so the user never sees raw [DOCUMENT]/[CONTENT]/[END
@@ -523,21 +595,23 @@ function cleanPartialDoc(text) {
 }
 const ICON_DL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>';
 function buildDocCard(d) {
-    const isPdf = d.type === 'pdf';
+    const type = normalizeDocType(d.type);
+    const isPdf = type === 'pdf';
     const words = d.content.trim().split(/\s+/).filter(Boolean).length;
-    const icon = isPdf
-        ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg>'
-        : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg>';
+    const label = type === 'pdf' ? 'PDF' : type === 'odt' ? 'ODT' : 'Word';
+    const icon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg>';
     return `<div class="doc-card">
-    <div class="doc-badge ${isPdf ? 'pdf' : 'word'}">${icon}</div>
+    <div class="doc-badge ${type}">${icon}</div>
     <div class="doc-meta">
       <div class="doc-title">${esc(d.title)}</div>
-      <div class="doc-sub">${isPdf ? 'PDF' : 'Word'} document · ${words} words · ${(d.content.length / 1024).toFixed(1)} KB</div>
+      <div class="doc-sub">${label} document · ${words} words · ${(d.content.length / 1024).toFixed(1)} KB</div>
     </div>
     <div class="doc-actions">
-      <button class="doc-btn pdf${d.type === 'pdf' ? ' primary' : ''}" data-k="pdf">${ICON_DL}Download PDF</button>
-      <button class="doc-btn word${d.type === 'word' ? ' primary' : ''}" data-k="word">${ICON_DL}Word (.docx)</button>
+      <button class="doc-btn pdf${isPdf ? ' primary' : ''}" data-k="pdf">${ICON_DL}PDF</button>
+      <button class="doc-btn word${type === 'word' ? ' primary' : ''}" data-k="word">${ICON_DL}Word (.docx)</button>
+      <button class="doc-btn odt${type === 'odt' ? ' primary' : ''}" data-k="odt">${ICON_DL}ODT (.odt)</button>
     </div>
+    <details class="doc-preview"><summary>Preview document content</summary><div class="doc-preview-body">${renderMarkdown(d.content)}</div></details>
   </div>`;
 }
 function wireDocCard(host, d) {
@@ -545,17 +619,22 @@ function wireDocCard(host, d) {
         b.onclick = () => {
             if (b.dataset.k === 'pdf')
                 downloadPdfDoc(d.title, d.content);
+            else if (b.dataset.k === 'odt')
+                downloadOdtDoc(d.title, d.content);
             else
                 downloadWordDoc(d.title, d.content);
         };
     });
+    const preview = host.querySelector('.doc-preview-body');
+    if (preview)
+        applyCode(preview);
 }
 function dlsanitize(name, ext) {
     const clean = (name || '').replace(/[\\/:*?"<>|#%{}\[\]`"'&!]+/g, '').trim().replace(/\s+/g, '_').slice(0, 80);
     return (clean || 'document') + ext;
 }
-/* Real DOCX / PDF generation lives in 17-doc-export.ts (ZIP/OOXML and a
-   self-contained PDF writer). The download buttons in this fragment call it. */
+/* Real DOCX / PDF / ODT generation lives in 17-doc-export.ts (ZIP/OOXML, ODF
+   and a self-contained PDF writer). The buttons in this fragment call it. */
 /* ════════════════════════════════════════
    PWA INSTALL
    The service worker (sw.js) makes the app installable; this surfaces a

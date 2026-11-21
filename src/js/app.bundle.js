@@ -1,4 +1,4 @@
-/* Musa AI classic bundle — generated from 19 TypeScript ports.
+/* Musa AI classic bundle — generated from 21 TypeScript ports.
    Do not edit. Run npm run build:classic. */
 /* ════════════════════════════════════════
    POLYFILLS
@@ -400,7 +400,8 @@ async function renderUsageMeter(force = false) {
             /* `force` re-renders from cache immediately, but the network round trip
                is always rate-limited to LIMIT_NET_MIN_MS and never runs twice at
                once — see the note where LIMIT_NET_MIN_MS is declared. */
-            const wantNet = !_limitInFlight && (now - _limitCacheTs >= LIMIT_NET_MIN_MS);
+            /* Puter quotas say nothing about a custom endpoint's usage. */
+            const wantNet = !aiConfigured() && !_limitInFlight && (now - _limitCacheTs >= LIMIT_NET_MIN_MS);
             if (wantNet) {
                 _limitInFlight = true;
                 try {
@@ -570,6 +571,191 @@ const CHAOS_PROMPTS = [
     "Rewrite the following message as a trickster god who enjoys metaphors and riddles.",
     "Rewrite the following message as a time traveler from the year 2050 who is nostalgic for primitive 2024 technology."
 ];
+
+/* ═══════════════════════════════════════════════════════════════
+   AI DISPATCH — Puter by default, optional OpenAI-compatible endpoint
+
+   Every text generation in the app goes through `aiChat()`. Unless the user
+   explicitly enables a custom connection in Settings → Connections, this is a
+   transparent pass-through to `puter.ai.chat`, so the existing auth, model
+   catalogue and sign-in flow keep working exactly as before.
+
+   The custom connection speaks POST {baseUrl}/chat/completions and returns
+   the same shapes the app already understands: an async iterable of
+   `{ text }` for streaming, or a normalised object for one-shot calls.
+   Credentials are written to localStorage only — never to the Puter KV that
+   syncs settings between devices.
+   ═══════════════════════════════════════════════════════════════ */
+function defaultAIConfig() {
+    return { enabled: false, baseUrl: '', apiKey: '', model: '', utilityModel: '' };
+}
+/* Deliberately NOT getSetting/setSetting: setSetting calls cloudPush. */
+function getAIConfig() {
+    const fallback = defaultAIConfig();
+    try {
+        const raw = localStorage.getItem(userKey('aiConnection'));
+        const cfg = raw ? JSON.parse(raw) : null;
+        if (!cfg || typeof cfg !== 'object')
+            return fallback;
+        return {
+            enabled: !!cfg.enabled,
+            baseUrl: String(cfg.baseUrl || '').trim(),
+            apiKey: String(cfg.apiKey || '').trim(),
+            model: String(cfg.model || '').trim(),
+            utilityModel: String(cfg.utilityModel || '').trim(),
+        };
+    }
+    catch {
+        return fallback;
+    }
+}
+function setAIConfig(cfg) {
+    const next = { ...defaultAIConfig(), ...(cfg || {}) };
+    try {
+        localStorage.setItem(userKey('aiConnection'), JSON.stringify(next));
+    }
+    catch { }
+    return next;
+}
+function aiConfigured() {
+    const cfg = getAIConfig();
+    return !!(cfg.enabled && cfg.baseUrl && cfg.apiKey);
+}
+/* Keep the user's key out of dev logs and error strings. */
+function customApiModel(requested, cfg) {
+    if (requested === UTILITY_MODEL && cfg.utilityModel)
+        return cfg.utilityModel;
+    return cfg.model || requested || 'gpt-4o-mini';
+}
+function normalizeOpenAiReply(json) {
+    const choice = json && Array.isArray(json.choices) ? json.choices[0] : null;
+    let content = choice
+        ? (choice.message && choice.message.content !== undefined ? choice.message.content : choice.text)
+        : (json && (json.content !== undefined ? json.content : json.text));
+    if (Array.isArray(content)) {
+        content = content.map(p => typeof p === 'string' ? p : ((p && (p.text || p.content)) || '')).join('');
+    }
+    const text = typeof content === 'string' ? content : (content == null ? '' : String(content));
+    const message = { role: 'assistant', content: text };
+    /* Duplicating every shape keeps all eight existing one-shot parsers happy. */
+    return {
+        text,
+        content: text,
+        message,
+        choices: [{ message, text }],
+        output: text,
+        usage: json && json.usage,
+    };
+}
+/* SSE → the `{ text }` chunks the streaming consumers already expect. */
+async function* openAiStream(body, signal) {
+    if (!body)
+        return;
+    if (typeof body.getReader !== 'function') {
+        const json = JSON.parse(await body.text());
+        const text = normalizeOpenAiReply(json).text;
+        if (text)
+            yield { text };
+        return;
+    }
+    const reader = body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = '';
+    try {
+        while (!(signal && signal.aborted)) {
+            const { value, done } = await reader.read();
+            if (done)
+                break;
+            buffer += decoder.decode(value, { stream: true });
+            let nl;
+            while ((nl = buffer.indexOf('\n')) >= 0) {
+                const line = buffer.slice(0, nl).trim();
+                buffer = buffer.slice(nl + 1);
+                if (!line.startsWith('data:'))
+                    continue;
+                const data = line.slice(5).trim();
+                if (data === '[DONE]')
+                    return;
+                if (!data)
+                    continue;
+                let json;
+                try {
+                    json = JSON.parse(data);
+                }
+                catch {
+                    continue;
+                }
+                const delta = json && json.choices && json.choices[0]
+                    ? (json.choices[0].delta ? json.choices[0].delta.content : json.choices[0].text)
+                    : null;
+                if (!delta)
+                    continue;
+                yield { text: Array.isArray(delta) ? delta.map(p => typeof p === 'string' ? p : (p && p.text) || '').join('') : String(delta) };
+            }
+        }
+    }
+    finally {
+        try {
+            reader.releaseLock();
+        }
+        catch { }
+    }
+}
+async function aiChat(messages, opts = {}) {
+    const cfg = getAIConfig();
+    if (!cfg.enabled || !cfg.baseUrl || !cfg.apiKey) {
+        return puter.ai.chat(messages, opts);
+    }
+    const base = cfg.baseUrl.replace(/\/+$/, '');
+    const stream = !!opts.stream;
+    let res;
+    try {
+        res = await fetch(base + '/chat/completions', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Authorization': 'Bearer ' + cfg.apiKey,
+            },
+            body: JSON.stringify({
+                model: customApiModel(opts.model, cfg),
+                messages: messages,
+                stream: stream,
+            }),
+            signal: opts.signal,
+        });
+    }
+    catch (e) {
+        if (e && e.name === 'AbortError')
+            throw e;
+        throw new Error('Connection failed: ' + ((e && e.message) || e));
+    }
+    if (!res.ok) {
+        let detail = '';
+        try {
+            detail = (await res.text()).slice(0, 300);
+        }
+        catch { }
+        /* Include the status so isRateLimitError() still recognises 429s. */
+        throw new Error('Custom API HTTP ' + res.status + (detail ? ': ' + detail : ''));
+    }
+    if (stream)
+        return openAiStream(res.body, opts.signal);
+    return normalizeOpenAiReply(await res.json());
+}
+/* Cheap connectivity check used by the Settings → Connections page. */
+async function testAIConnection() {
+    const cfg = getAIConfig();
+    if (!cfg.enabled || !cfg.baseUrl || !cfg.apiKey)
+        throw new Error('Enable the connection and fill in every field first.');
+    const res = await aiChat([
+        { role: 'system', content: 'Reply with exactly the word: ready' },
+        { role: 'user', content: 'Connection test' },
+    ], { model: UTILITY_MODEL });
+    const text = (res && (res.text || (res.message && res.message.content))) || '';
+    if (!text)
+        throw new Error('The endpoint returned an empty response.');
+    return String(text).trim().slice(0, 120);
+}
 
 /* ════════════════════════════════════════
    UTILITIES
@@ -1106,6 +1292,28 @@ function syncProfileUI() {
     ringSw('swFollowups', !!getSetting('followups', true));
     ringSw('swMemory', !!getSetting('memlearning', true));
     ringSw('swAutotitle', !!getSetting('autotitle', true));
+    ringSw('swAgentMode', !!getSetting('agentmode', false));
+    ringSw('swAgentApproval', !!getSetting('agentapproval', true));
+    const cfg = getAIConfig();
+    ringSw('swCustomAI', !!cfg.enabled);
+    for (const [id, val] of [['aiBaseUrl', cfg.baseUrl], ['aiApiKey', cfg.apiKey], ['aiModel', cfg.model], ['aiUtilityModel', cfg.utilityModel]]) {
+        const el = $(id);
+        if (el && document.activeElement !== el)
+            el.value = val;
+    }
+}
+/* Read the Connections page into the local-only config store. */
+function saveConnectionFromUI() {
+    const cfg = setAIConfig({
+        enabled: !!($('swCustomAI') && $('swCustomAI').classList.contains('on')),
+        baseUrl: (($('aiBaseUrl') || {}).value || '').trim(),
+        apiKey: (($('aiApiKey') || {}).value || '').trim(),
+        model: (($('aiModel') || {}).value || '').trim(),
+        utilityModel: (($('aiUtilityModel') || {}).value || '').trim(),
+    });
+    /* Refresh the header label without awaiting a network catalogue. */
+    loadModelCatalog(true).catch(() => { });
+    return cfg;
 }
 /* Highlight the currently-active choice inside a segmented control. */
 function ringSeg(containerId, btnClass, getVal, activeVal) {
@@ -1246,6 +1454,57 @@ function initProfileModal() {
         ringSw('swAutotitle', v);
         toast(v ? 'Auto-titling on' : 'Auto-titling off');
     };
+    $('swAgentMode').onclick = () => {
+        const v = !getSetting('agentmode', false);
+        setSetting('agentmode', v);
+        ringSw('swAgentMode', v);
+        toast(v ? 'Agent mode on — Musa can use tools' : 'Agent mode off');
+    };
+    $('swAgentApproval').onclick = () => {
+        const v = !getSetting('agentapproval', true);
+        setSetting('agentapproval', v);
+        ringSw('swAgentApproval', v);
+        toast(v ? 'Every agent action needs approval' : 'Agent actions run automatically');
+    };
+    /* Connections — local-only credentials, never pushed to the cloud. */
+    const swApi = $('swCustomAI');
+    if (swApi)
+        swApi.onclick = () => {
+            const v = !getAIConfig().enabled;
+            ringSw('swCustomAI', v);
+            const cfg = saveConnectionFromUI();
+            if (v && (!cfg.baseUrl || !cfg.apiKey)) {
+                toast('Add a base URL and API key below to use a custom provider', 'err');
+            }
+            else {
+                toast(v ? 'Custom API enabled' : 'Using Puter again');
+            }
+        };
+    const saveApi = $('aiSave');
+    if (saveApi)
+        saveApi.onclick = () => {
+            const cfg = saveConnectionFromUI();
+            toast(cfg.enabled && (!cfg.baseUrl || !cfg.apiKey) ? 'Add a base URL and key before enabling' : 'Connection saved on this device', cfg.enabled && (!cfg.baseUrl || !cfg.apiKey) ? 'err' : 'ok');
+        };
+    const testApi = $('aiTest');
+    if (testApi)
+        testApi.onclick = async () => {
+            const b = testApi, old = b.textContent;
+            saveConnectionFromUI();
+            b.disabled = true;
+            b.textContent = 'Testing…';
+            try {
+                const reply = await testAIConnection();
+                toast('Connected: ' + reply, 'ok');
+            }
+            catch (e) {
+                toast('Connection failed: ' + ((e && e.message) || e), 'err');
+            }
+            finally {
+                b.disabled = false;
+                b.textContent = old;
+            }
+        };
     $('swMemory').onclick = () => {
         const v = !getSetting('memlearning', true);
         setSetting('memlearning', v);
@@ -2067,7 +2326,7 @@ async function pullSettingsUsage() {
         for (const base of [
             'density', 'accent', 'focusmode', 'reducemotion', 'followups', 'autotitle', 'draftwarn', 'autospeak',
             'voiceEngine', 'voiceRate', 'voiceURI', 'ttsVoice', 'nickname',
-            'tone', 'chaos', 'activeBranch', 'memlearning'
+            'tone', 'chaos', 'activeBranch', 'memlearning', 'agentmode', 'agentapproval'
         ]) {
             try {
                 const remote = await cloudPull(userKey(base));
@@ -2096,6 +2355,10 @@ async function pullSettingsUsage() {
                         ringSw('swDraftWarn', !!remote);
                     else if (base === 'autospeak')
                         ringSw('swAutospeak', !!remote);
+                    else if (base === 'agentmode')
+                        ringSw('swAgentMode', !!remote);
+                    else if (base === 'agentapproval')
+                        ringSw('swAgentApproval', !!remote);
                     else if (base === 'voiceEngine') {
                         syncVoiceEngineUI();
                         ringSeg('profVoiceEngine', 'seg-btn', d => d.dataset.engine, remote);
@@ -3091,6 +3354,18 @@ catch {
     _models = MODEL_FALLBACK.slice();
 }
 async function loadModelCatalog(force = false) {
+    /* A custom endpoint has its own model list — the Puter catalogue and quota
+       have nothing to do with it. Surface the configured id in the picker so
+       message labels and the header stay meaningful. */
+    if (aiConfigured()) {
+        const cfg = getAIConfig();
+        const id = cfg.model || 'custom-model';
+        _models = normalizeModels([{ id, name: id, provider: 'custom' }]);
+        if (selectedModel !== id)
+            applyModelUI(id);
+        renderModelPicker('');
+        return;
+    }
     let cachedTs = 0;
     try {
         cachedTs = (JSON.parse(localStorage.getItem('musa_models_v1') || 'null') || {}).ts || 0;
@@ -3340,17 +3615,24 @@ function markModelLimited(id) {
     }, restoreIn);
     return !!next;
 }
+/* An SVG ring rotates as a single composited layer, so it cannot flicker the
+   way a repainted CSS border can on mobile. The node is injected once and then
+   left alone for the rest of the stream. */
+const DOC_PREPARING_HTML = '<div class="doc-preparing">' +
+    '<svg class="doc-prep-spin" viewBox="0 0 24 24" aria-hidden="true">' +
+    '<circle class="doc-prep-track" cx="12" cy="12" r="9"></circle>' +
+    '<circle class="doc-prep-arc" cx="12" cy="12" r="9"></circle>' +
+    '</svg><span>Preparing document…</span></div>';
 /* Stream the live reply into its prose node. A document's wrapper markers
    would flash as raw text, so show a placeholder instead — but only inject it
    once. Rewriting innerHTML on every chunk would recreate the spinner element
    and restart its rotation before it could complete a cycle. */
-function setStreamingProse(prose, text) {
+function setStreamingProse(prose, text, docMode = false) {
     if (!prose)
         return;
-    if (/\[DOCUMENT\]/i.test(text)) {
-        if (!prose.querySelector('.doc-preparing')) {
-            prose.innerHTML = '<div class="doc-preparing"><span class="doc-prep-spin"></span><span>Preparing document…</span></div>';
-        }
+    if (docMode || /\[DOCUMENT\]/i.test(text)) {
+        if (!prose.querySelector('.doc-preparing'))
+            prose.innerHTML = DOC_PREPARING_HTML;
     }
     else {
         prose.innerHTML = renderMarkdown(text);
@@ -3368,6 +3650,9 @@ async function callAI(userMsg, imgDataUrl, isRegen = false) {
         return;
     }
     window.__aiRunning = true;
+    /* A document request gets a downloadable file even when the model ignores
+       the [DOCUMENT] marker and just writes the document body. */
+    const wantsDoc = !!documentIntent(userMsg);
     const sysPrompt = buildSysPrompt();
     /* In branch view, chatMsgs only holds that branch's own messages. Prepend the
        shared main-thread history that led to the fork point so the AI doesn't lose
@@ -3431,25 +3716,39 @@ async function callAI(userMsg, imgDataUrl, isRegen = false) {
             controller.abort();
         }
         catch { } };
-    /* Watchdog: if the call never completes (network hang, Puter stall),
-       force-release the UI after 90s so the user is never stuck. */
-    let _watchdog = setTimeout(() => {
-        devLog('Response watchdog tripped (90s) — forcing release', 'err');
-        abortRequested = true;
-        if (controller)
-            try {
-                controller.abort();
-            }
-            catch { }
-    }, 90000);
+    /* Watchdog: if a call never completes (network hang, provider stall),
+       force-release the UI after 90s so the user is never stuck. Each agent
+       turn rearms it so a multi-step run is not killed by the first timer. */
+    let _watchdog = null;
+    const armWatchdog = () => {
+        clearTimeout(_watchdog);
+        _watchdog = setTimeout(() => {
+            devLog('Response watchdog tripped (90s) — forcing release', 'err');
+            abortRequested = true;
+            if (controller)
+                try {
+                    controller.abort();
+                }
+                catch { }
+        }, 90000);
+    };
+    armWatchdog();
     let fullText = '';
     let streamed = false, streamDirty = false, lastFlush = 0;
-    try {
+    let trail = [];
+    /* One model turn. The first turn paints into the visible streaming row;
+       intermediate agent turns are gathered silently so tool traffic cannot
+       flicker the UI or confuse the single final render. */
+    async function modelTurn(msgs, display = true) {
+        streamDirty = false;
+        lastFlush = 0;
+        armWatchdog();
         /* Streamed path — text paints live as the model produces it. If the SDK
            returns a plain response object instead of an async iterable we fall
            back to the proven non-streamed parsing below. */
-        const res = await puter.ai.chat(messages, { model: selectedModel, signal: _signal, stream: true });
+        const res = await aiChat(msgs, { model: selectedModel, signal: _signal, stream: true });
         if (res && typeof res[Symbol.asyncIterator] === 'function') {
+            let text = '';
             let prose = null;
             const flush = (force) => {
                 if (!streamDirty || !prose)
@@ -3459,7 +3758,7 @@ async function callAI(userMsg, imgDataUrl, isRegen = false) {
                     return;
                 lastFlush = now;
                 streamDirty = false;
-                setStreamingProse(prose, fullText);
+                setStreamingProse(prose, text, wantsDoc);
                 if (!_userScrolled)
                     scrollBot(false);
             };
@@ -3469,44 +3768,71 @@ async function callAI(userMsg, imgDataUrl, isRegen = false) {
                 const t = part?.text;
                 if (typeof t !== 'string' || !t)
                     continue;
-                if (!streamed) {
+                if (display && !streamed) {
                     removeTyping();
                     prose = showStreaming();
                     streamed = true;
                 }
-                fullText += t;
+                text += t;
                 streamDirty = true;
-                flush(false);
+                if (display)
+                    flush(false);
             }
-            flush(true);
+            if (display)
+                flush(true);
+            return text;
         }
-        else {
-            if (typeof res === 'string')
-                fullText = res;
-            else if (res?.message?.content)
-                fullText = Array.isArray(res.message.content) ? res.message.content[0].text : res.message.content;
-            else if (res?.text)
-                fullText = res.text;
-            else if (res?.choices && res.choices[0])
-                fullText = res.choices[0].message?.content || res.choices[0].text || '';
-            else if (res?.output)
-                fullText = res.output;
-            else if (res?.content)
-                fullText = res.content;
-            else
-                fullText = String(res ?? '');
-        }
+        if (typeof res === 'string')
+            return res;
+        if (res?.message?.content)
+            return Array.isArray(res.message.content) ? res.message.content[0].text : res.message.content;
+        if (res?.text)
+            return res.text;
+        if (res?.choices && res.choices[0])
+            return res.choices[0].message?.content || res.choices[0].text || '';
+        if (res?.output)
+            return res.output;
+        if (res?.content)
+            return res.content;
+        return String(res ?? '');
+    }
+    try {
+        fullText = await modelTurn(messages, true);
         removeTyping();
         removeStreaming();
+        /* Agent mode: let the model finish multi-step tasks with allow-listed
+           tools. Intermediate turns stay in the local `messages` array, so only
+           the final answer is pushed to chatMsgs by renderFinal below. */
+        if (getSetting('agentmode', false) && fullText.trim() && !abortRequested) {
+            showTyping();
+            try {
+                const agent = await runAgentLoop({
+                    messages,
+                    firstText: fullText.trim(),
+                    callModel: (msgs) => modelTurn(msgs, false),
+                    signal: _signal,
+                });
+                fullText = agent.text;
+                trail = agent.trail || [];
+            }
+            catch (e) {
+                devLog('Agent loop failed: ' + ((e && e.message) || e), 'err');
+                /* Never leak a raw tool-call block into the visible reply. */
+                fullText = abortRequested ? '' : stripToolBlocks(fullText);
+            }
+            finally {
+                removeTyping();
+            }
+        }
         if (abortRequested) {
             if (fullText.trim())
-                renderFinal(fullText.trim(), currentTone, chatMsgs.length, !streamed);
+                appendAgentActivity(renderFinal(fullText.trim(), currentTone, chatMsgs.length, !streamed), trail);
             else
                 devLog('Generation stopped by user', 'ok');
             _modelRetryDepth = 0;
             return;
         }
-        renderFinal(fullText.trim(), currentTone, chatMsgs.length, !streamed);
+        appendAgentActivity(renderFinal(fullText.trim(), currentTone, chatMsgs.length, !streamed), trail);
         _modelRetryDepth = 0;
         return;
     }
@@ -3521,7 +3847,8 @@ async function callAI(userMsg, imgDataUrl, isRegen = false) {
             return;
         }
         if (isRateLimitError(err.message)) {
-            const switched = markModelLimited(selectedModel);
+            /* A 429 from a custom endpoint must not switch Puter's model. */
+            const switched = aiConfigured() ? false : markModelLimited(selectedModel);
             _modelRetryDepth++;
             if (!switched || _modelRetryDepth > 3) {
                 _modelRetryDepth = 0;
@@ -3556,15 +3883,23 @@ async function callAI(userMsg, imgDataUrl, isRegen = false) {
         if (!text) {
             devLog('AI returned empty', 'err');
             renderMsg('The AI returned an empty response. Try again.', 'ai', true);
-            return;
+            return null;
         }
         /* Downstream consumers (follow-ups, memory mining) should see the real
            document body, not the raw [DOCUMENT]/[CONTENT] wrappers. */
-        const parsed = parseDocBlock(text);
+        const marked = parseDocBlock(text);
+        /* Models frequently ignore the marker and just write the document. If the
+           user asked for a file, package that reply into one ourselves. */
+        const parsed = marked || makeDocFromReply(userMsg, text);
         const effText = parsed ? parsed.content : text;
+        /* Keep the wrapper in the stored message so chat switches, reloads and
+           branch views still show the download card rather than bare text. */
+        const finalText = (!marked && parsed)
+            ? '[DOCUMENT]\ntype: ' + parsed.type + '\ntitle: ' + parsed.title + '\n[CONTENT]\n' + parsed.content + '\n[END DOCUMENT]'
+            : text;
         const ts = new Date().toISOString();
-        chatMsgs.push({ role: 'ai', text, tone, ts, model: selectedModel });
-        renderMsg(text, 'ai', animate, null, tone, aiIdx, false, ts, selectedModel);
+        chatMsgs.push({ role: 'ai', text: finalText, tone, ts, model: selectedModel });
+        renderMsg(finalText, 'ai', animate, null, tone, aiIdx, false, ts, selectedModel);
         /* Read-aloud: finished natural replies only — never stopped runs,
            errors, or generated documents. */
         if (!abortRequested && !parsed) {
@@ -3580,6 +3915,7 @@ async function callAI(userMsg, imgDataUrl, isRegen = false) {
         saveChat().catch(e => devLog('saveChat failed: ' + (e && e.message || e), 'err'));
         /* Quietly mine this exchange for durable facts (throttled, mini model). */
         learnFromExchange(userMsg, effText, chatId).catch(() => { });
+        return ts;
     }
 }
 function updateRateLimitChip() {
@@ -3711,7 +4047,7 @@ $('quickActionsBtn').onclick = () => {
             if (head)
                 head.style.display = 'flex';
             try {
-                const res = await puter.ai.chat([
+                const res = await aiChat([
                     { role: 'system', content: `You are a prompt-suggestion engine. The user is in ${modeTitle.toUpperCase()} MODE of an AI assistant. Suggest 4 short, practical prompt ideas that fit this mode. Return ONLY a JSON array of objects with keys "title" and "p" (p = the prompt text to prefill). No markdown, no preamble.` },
                     { role: 'user', content: 'Give me 4 fresh prompt ideas for this mode.' }
                 ], { model: UTILITY_MODEL });
@@ -5572,7 +5908,7 @@ function renderAttachPreview() {
    ════════════════════════════════════════ */
 async function genTitle(msg) {
     try {
-        const res = await puter.ai.chat([
+        const res = await aiChat([
             { role: 'system', content: 'Generate a concise chat title (3-5 words). Return ONLY the title, no punctuation at end, no quotes.' },
             { role: 'user', content: msg }
         ], { model: UTILITY_MODEL });
@@ -5984,7 +6320,7 @@ async function continueMessage(index) {
             ...chatMsgs.slice(0, index + 1).map(x => ({ role: x.role === 'user' ? 'user' : 'assistant', content: x.text })),
             { role: 'user', content: 'Continue your previous response from exactly where it stopped. Do not repeat anything you already wrote and do not add any preamble — just carry straight on.' },
         ];
-        const res = await puter.ai.chat(messages, { model: selectedModel, signal: _signal, stream: true });
+        const res = await aiChat(messages, { model: selectedModel, signal: _signal, stream: true });
         let add = '';
         if (res && typeof res[Symbol.asyncIterator] === 'function') {
             for await (const part of res) {
@@ -6097,7 +6433,7 @@ function applyEditAndResend(index, text, img) {
    ════════════════════════════════════════ */
 async function extractConceptsAI(text) {
     try {
-        const res = await puter.ai.chat([
+        const res = await aiChat([
             { role: 'system', content: 'You are a concept extractor. Extract 5-7 key conceptual terms from the text. Return ONLY a JSON array of strings, e.g. ["Concept A","Concept B"].' },
             { role: 'user', content: text.substring(0, 1000) }
         ], { model: UTILITY_MODEL });
@@ -6956,7 +7292,7 @@ async function aiImageName(img) {
         return _imgNameCache[key];
     try {
         if (window.puter && typeof puter.ai?.chat === 'function') {
-            const res = await puter.ai.chat([
+            const res = await aiChat([
                 { role: 'system', content: 'You name image files. Reply with ONLY a short lowercase filename in kebab-case: 2 to 5 words, letters/numbers/hyphens only, no extension, no quotes, no punctuation, no explanation.' },
                 { role: 'user', content: 'Image description: ' + basis },
             ], { model: UTILITY_MODEL });
@@ -7266,7 +7602,7 @@ async function addImageFollowups(desc, msgTs = null, ownerChatId = null) {
     if (!getSetting('followups', true))
         return;
     try {
-        const res = await puter.ai.chat([
+        const res = await aiChat([
             { role: 'system', content: 'The user just generated the image described below. Suggest 3 short follow-up actions they might want next: variations, edits, style changes, or scenes to extend it. Return ONLY a JSON array of 3 strings. No markdown, no preamble.' },
             { role: 'user', content: (desc || '').substring(0, 400) }
         ], { model: UTILITY_MODEL });
@@ -7288,25 +7624,97 @@ async function addImageFollowups(desc, msgTs = null, ownerChatId = null) {
     }
 }
 /* ════════════════════════════════════════
-   DOCUMENT (PDF / Word) GENERATION
-   The AI wraps a requested document in a [DOCUMENT]…[CONTENT]…[END DOCUMENT]
-   block; this parses it and hands back an interactive card that can build a
-   real downloadable PDF (print dialog) or Word-compatible .doc.
+   DOCUMENT GENERATION — PDF / DOCX / ODT
+   The preferred model output is a [DOCUMENT]…[CONTENT]…[END DOCUMENT] block,
+   but models often ignore it and just write the document body. When the user
+   asked for a document we package that reply into a real file ourselves, and
+   accept a cut-off marker too, so a file is always produced.
    ════════════════════════════════════════ */
+function normalizeDocType(value) {
+    const v = String(value || '').toLowerCase();
+    if (/odt|odf|open.?office|libre/.test(v))
+        return 'odt';
+    if (/pdf/.test(v))
+        return 'pdf';
+    return 'word';
+}
+function cleanDocText(text) {
+    return String(text || '').trim()
+        .replace(/^```(?:markdown|md)?\s*$/im, '')
+        .replace(/^```\s*$/m, '')
+        .trim();
+}
+/* Accept the full marker, a stream that stopped after [CONTENT], or a header
+   with no body at all (which is not a document yet). */
 function parseDocBlock(text) {
-    const m = /\[DOCUMENT\]([\s\S]*?)\[CONTENT\]\s*([\s\S]*?)\[END\s*DOCUMENT\]/i.exec(text || '');
-    if (!m)
+    const src = String(text || '');
+    const full = /\[DOCUMENT\]\s*([\s\S]*?)\[CONTENT\]\s*([\s\S]*?)\[END\s*DOCUMENT\]/i.exec(src);
+    const partial = full ? null : /\[DOCUMENT\]\s*([\s\S]*?)\[CONTENT\]\s*([\s\S]*)$/i.exec(src);
+    if (!full && !partial)
         return null;
-    const head = m[1] || '';
-    const type = /type\s*[:=]\s*(pdf|word|docx|doc)/i.exec(head);
+    const head = (full || partial)[1] || '';
+    const content = cleanDocText((full || partial)[2]);
+    if (!content)
+        return null;
+    const type = /type\s*[:=]\s*([a-z0-9]+)/i.exec(head);
     const ttl = /title\s*[:=]\s*([^\n\r]+)/i.exec(head);
-    let content = (m[2] || '').trim();
-    content = content.replace(/^```(?:markdown|md)?\s*$/im, '').replace(/^```\s*$/m, '').trim();
     return {
-        type: type && type[1].toLowerCase() !== 'pdf' ? 'word' : 'pdf',
-        title: (ttl ? ttl[1].trim() : 'Document').slice(0, 90),
+        type: normalizeDocType(type ? type[1] : 'pdf'),
+        title: cleanDocTitle(ttl ? ttl[1] : '') || 'Document',
         content
     };
+}
+/* Does this user turn actually ask for a downloadable document? */
+function documentIntent(prompt) {
+    const p = String(prompt || '').toLowerCase();
+    if (!p.trim())
+        return null;
+    const fmt = /\b(?:as|in|to)\s+(?:an?\s+)?(pdf|docx?|odt|odf|word(?:\s+document)?|openoffice)\b/.exec(p)
+        || /\b(pdf|docx?|odt|odf|word\s+document|openoffice)\s+(?:file|document|version)\b/.exec(p);
+    const noun = /\b(report|essay|article|letter|memo|proposal|resume|cv|summary|outline|notes|document|doc|manual|guide|brochure|script|story|poem|assignment|thesis|write[- ]?up|specification|spec|contract|invoice|plan|list)\b/.exec(p);
+    const verb = /\b(write|create|generate|make|draft|prepare|produce|export|save|build|compose|give me|make me)\b/.test(p);
+    if (!fmt && !(verb && noun))
+        return null;
+    /* "create a word document…" has no "as/in/to" prefix but still names the
+       format — honour it instead of defaulting to PDF. */
+    const direct = /\b(pdf|docx?|odt|odf|word(?:\s+document)?|openoffice)\b/.exec(p);
+    return { type: normalizeDocType(fmt ? fmt[1] : direct ? direct[0] : 'pdf') };
+}
+function cleanDocTitle(value) {
+    return String(value || '')
+        .replace(/^[\s"'*_#]+|[\s"'*_#]+$/g, '')
+        .replace(/\[[^\]]*\]|\([^)]*\)/g, '')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .slice(0, 80);
+}
+function inferDocTitle(prompt, content) {
+    const heading = /^\s*#{1,3}\s+(.+?)\s*#*\s*$/m.exec(String(content || ''));
+    if (heading && cleanDocTitle(heading[1]).length > 2)
+        return cleanDocTitle(heading[1]);
+    const p = String(prompt || '').trim()
+        .replace(/^(?:please\s+)?(?:can|could|would)\s+you\s+/i, '')
+        .replace(/^(?:please\s+)?(?:write|create|generate|make|draft|prepare|produce|export|save|build|compose|give me|make me)\s+(?:me\s+)?(?:an?\s+|the\s+)?/i, '')
+        .replace(/\b(?:as|in|to)\s+(?:an?\s+)?(?:pdf|docx?|odt|odf|word(?:\s+document)?|openoffice)\b.*$/i, '')
+        .replace(/\b(?:pdf|docx?|odt|odf|word|openoffice)\s+(?:file|document)\b.*$/i, '')
+        .replace(/[.!?]+\s*$/, '')
+        .trim();
+    return cleanDocTitle(p) || 'Document';
+}
+/* Wrap a marker-less model reply into the same descriptor the card expects. */
+function makeDocFromReply(prompt, reply) {
+    const intent = documentIntent(prompt);
+    if (!intent)
+        return null;
+    let content = cleanDocText(reply);
+    if (content.length < 30)
+        return null;
+    /* Skip a conversational "Sure, here's your report:" lead-in when a real
+       heading follows — the heading reads better as the document's opening. */
+    const heading = content.search(/^#{1,3}\s+\S/m);
+    if (heading > 0 && heading < 240)
+        content = content.slice(heading).trim();
+    return { type: intent.type, title: inferDocTitle(prompt, content), content };
 }
 /* Fallback for a document stream that got cut off mid-marker: strip the
    wrapper lines so the user never sees raw [DOCUMENT]/[CONTENT]/[END
@@ -7331,21 +7739,23 @@ function cleanPartialDoc(text) {
 }
 const ICON_DL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>';
 function buildDocCard(d) {
-    const isPdf = d.type === 'pdf';
+    const type = normalizeDocType(d.type);
+    const isPdf = type === 'pdf';
     const words = d.content.trim().split(/\s+/).filter(Boolean).length;
-    const icon = isPdf
-        ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg>'
-        : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg>';
+    const label = type === 'pdf' ? 'PDF' : type === 'odt' ? 'ODT' : 'Word';
+    const icon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg>';
     return `<div class="doc-card">
-    <div class="doc-badge ${isPdf ? 'pdf' : 'word'}">${icon}</div>
+    <div class="doc-badge ${type}">${icon}</div>
     <div class="doc-meta">
       <div class="doc-title">${esc(d.title)}</div>
-      <div class="doc-sub">${isPdf ? 'PDF' : 'Word'} document · ${words} words · ${(d.content.length / 1024).toFixed(1)} KB</div>
+      <div class="doc-sub">${label} document · ${words} words · ${(d.content.length / 1024).toFixed(1)} KB</div>
     </div>
     <div class="doc-actions">
-      <button class="doc-btn pdf${d.type === 'pdf' ? ' primary' : ''}" data-k="pdf">${ICON_DL}Download PDF</button>
-      <button class="doc-btn word${d.type === 'word' ? ' primary' : ''}" data-k="word">${ICON_DL}Word (.docx)</button>
+      <button class="doc-btn pdf${isPdf ? ' primary' : ''}" data-k="pdf">${ICON_DL}PDF</button>
+      <button class="doc-btn word${type === 'word' ? ' primary' : ''}" data-k="word">${ICON_DL}Word (.docx)</button>
+      <button class="doc-btn odt${type === 'odt' ? ' primary' : ''}" data-k="odt">${ICON_DL}ODT (.odt)</button>
     </div>
+    <details class="doc-preview"><summary>Preview document content</summary><div class="doc-preview-body">${renderMarkdown(d.content)}</div></details>
   </div>`;
 }
 function wireDocCard(host, d) {
@@ -7353,17 +7763,22 @@ function wireDocCard(host, d) {
         b.onclick = () => {
             if (b.dataset.k === 'pdf')
                 downloadPdfDoc(d.title, d.content);
+            else if (b.dataset.k === 'odt')
+                downloadOdtDoc(d.title, d.content);
             else
                 downloadWordDoc(d.title, d.content);
         };
     });
+    const preview = host.querySelector('.doc-preview-body');
+    if (preview)
+        applyCode(preview);
 }
 function dlsanitize(name, ext) {
     const clean = (name || '').replace(/[\\/:*?"<>|#%{}\[\]`"'&!]+/g, '').trim().replace(/\s+/g, '_').slice(0, 80);
     return (clean || 'document') + ext;
 }
-/* Real DOCX / PDF generation lives in 17-doc-export.ts (ZIP/OOXML and a
-   self-contained PDF writer). The download buttons in this fragment call it. */
+/* Real DOCX / PDF / ODT generation lives in 17-doc-export.ts (ZIP/OOXML, ODF
+   and a self-contained PDF writer). The buttons in this fragment call it. */
 /* ════════════════════════════════════════
    PWA INSTALL
    The service worker (sw.js) makes the app installable; this surfaces a
@@ -7662,7 +8077,7 @@ Today's date: ${new Date().toLocaleDateString('en-US', { weekday: 'long', year: 
     if (currentMode === 'root')
         base += `\n\n[MODE: DEEP RESEARCH] Deep research mode. Go further than a normal answer: structure the analysis, surface assumptions and uncertainty, compare alternatives, and show the reasoning that leads to your conclusion. Be thorough, but never invent sources, data or certainty. Where the evidence is incomplete, say what is missing.`;
     /* Teach the assistant how to hand back a real PDF/Word file. */
-    base += `\n\n[CREATING FILES] If the user asks you to create, generate, save, or export a PDF, a Word document, a report, notes, an essay, or any file to be downloaded, output the WHOLE document wrapped in this exact marker and nothing else (no chat commentary before or after):
+    base += `\n\n[CREATING FILES] When the user asks for a PDF, Word document, ODT/OpenDocument file, report, notes, essay, letter or any downloadable document, write ONLY the finished document body in Markdown — no "sure, here it is" preamble and no offer to make a file. The app automatically packages your reply into a real .pdf, .docx and .odt file, so never say you cannot create the file. If you choose to emit the optional marker, use this exact form and put the entire document between [CONTENT] and [END DOCUMENT]:
 
 [DOCUMENT]
 type: pdf
@@ -7671,7 +8086,22 @@ title: The document title
 The full document, written in Markdown
 [END DOCUMENT]
 
-Use "type: word" for a Word document. The entire document must sit between [CONTENT] and [END DOCUMENT].`;
+Valid types are pdf, word, and odt.`;
+    /* Agent mode teaches a deliberately small, allow-listed tool protocol. */
+    if (getSetting('agentmode', false)) {
+        const toolLines = AGENT_TOOL_LIST.map(t => '• ' + t.name + ' — ' + t.description + ' Args: ' + t.args).join('\n');
+        base += `\n\n[AGENT MODE — TOOL USE ENABLED] You can finish multi-step tasks using the tools below. Use a tool when it genuinely helps: do arithmetic instead of estimating, search memory instead of guessing what the user told you, and attach a real file when a document is wanted. Tools that change state may ask the user for approval — accept a refusal gracefully.
+
+${toolLines}
+
+To call a tool, reply with ONLY a fenced block like this, with no prose before or after it:
+
+\`\`\`musa-tool
+{"name":"calculator","args":{"expr":"(12+8)*3"}}
+\`\`\`
+
+You may put several tool blocks in one reply. After the app shows you TOOL RESULTS, continue the task using them. When finished, reply with the final answer only — never include a tool block in your final answer, and never claim an action succeeded unless its tool result says so. At most ${AGENT_MAX_STEPS} tool rounds are allowed, so be decisive.`;
+    }
     if (currentTone !== 'default')
         base += `\n\n[TONE INSTRUCTION] ${TONES[currentTone].prompt}`;
     return base;
@@ -7819,7 +8249,7 @@ async function addFollowups(aiText, msgTs = null, ownerChatId = null) {
         return;
     let suggestions;
     try {
-        const res = await puter.ai.chat([
+        const res = await aiChat([
             { role: 'system', content: 'Based on this AI response, suggest 3 short follow-up questions the user might ask. Return ONLY a JSON array of 3 strings. No markdown, no preamble.' },
             { role: 'user', content: aiText.substring(0, 500) }
         ], { model: UTILITY_MODEL });
@@ -8368,7 +8798,7 @@ function parseFacts(raw) {
     }
 }
 async function extractFacts(text) {
-    const res = await puter.ai.chat([
+    const res = await aiChat([
         { role: 'system', content: LEARN_SYS_PROMPT },
         { role: 'user', content: String(text).slice(0, 4000) },
     ], { model: UTILITY_MODEL });
@@ -8683,7 +9113,7 @@ async function doSend() {
         setTimeout(() => $('chaosToggleBtn').classList.remove('chaos-wiggle'), 400);
         try {
             const reframing = CHAOS_PROMPTS[Math.floor(Math.random() * CHAOS_PROMPTS.length)];
-            const res = await puter.ai.chat([
+            const res = await aiChat([
                 { role: 'system', content: reframing },
                 { role: 'user', content: val }
             ], { model: UTILITY_MODEL });
@@ -9810,6 +10240,116 @@ function buildPdfBlob(title, content) {
     return new Blob([pdf], { type: 'application/pdf' });
 }
 /* ════════════════════════════════════════
+   ODT — an OpenDocument Text package (also a ZIP)
+   ════════════════════════════════════════ */
+const ODT_AUTO_STYLES = `<style:style style:name="Standard" style:family="paragraph"><style:text-properties fo:font-family="&apos;Liberation Serif&apos;" fo:font-size="11pt" fo:color="#26241F"/></style:style>
+<style:style style:name="Subtitle" style:family="paragraph" style:parent-style-name="Standard"><style:paragraph-properties fo:margin-bottom="0.22in"/><style:text-properties fo:font-size="9.5pt" fo:color="#8A7D68"/></style:style>
+<style:style style:name="Title" style:family="paragraph" style:parent-style-name="Standard"><style:paragraph-properties fo:margin-bottom="0.04in"/><style:text-properties fo:font-size="26pt" fo:font-weight="bold" fo:color="#3F3A30"/></style:style>
+<style:style style:name="Heading1" style:family="paragraph" style:parent-style-name="Standard"><style:paragraph-properties fo:margin-top="0.22in" fo:margin-bottom="0.08in"/><style:text-properties fo:font-size="17pt" fo:font-weight="bold" fo:color="#6B6252"/></style:style>
+<style:style style:name="Heading2" style:family="paragraph" style:parent-style-name="Standard"><style:paragraph-properties fo:margin-top="0.18in" fo:margin-bottom="0.07in"/><style:text-properties fo:font-size="14pt" fo:font-weight="bold" fo:color="#6B6252"/></style:style>
+<style:style style:name="Heading3" style:family="paragraph" style:parent-style-name="Standard"><style:paragraph-properties fo:margin-top="0.15in" fo:margin-bottom="0.06in"/><style:text-properties fo:font-size="12pt" fo:font-weight="bold" fo:color="#4A4438"/></style:style>
+<style:style style:name="Heading4" style:family="paragraph" style:parent-style-name="Standard"><style:paragraph-properties fo:margin-top="0.12in" fo:margin-bottom="0.05in"/><style:text-properties fo:font-size="11pt" fo:font-weight="bold" fo:color="#4A4438"/></style:style>
+<style:style style:name="Quote" style:family="paragraph" style:parent-style-name="Standard"><style:paragraph-properties fo:margin-left="0.25in" fo:border-left="2pt solid #B9AE99" fo:padding-left="0.12in"/><style:text-properties fo:font-style="italic" fo:color="#5E584C"/></style:style>
+<style:style style:name="CodeBlock" style:family="paragraph" style:parent-style-name="Standard"><style:paragraph-properties fo:background-color="#F4F2ED" fo:padding="0.08in" fo:border="0.5pt solid #DED8CA"/><style:text-properties style:font-name="Liberation Mono" fo:font-family="&apos;Liberation Mono&apos;" fo:font-size="9.5pt" fo:color="#3F3A30"/></style:style>
+<style:style style:name="Rule" style:family="paragraph" style:parent-style-name="Standard"><style:paragraph-properties fo:margin-top="0.1in" fo:margin-bottom="0.1in" fo:border-bottom="0.5pt solid #DED8CA"/></style:style>
+<style:style style:name="TableHead" style:family="table-cell"><style:table-cell-properties fo:background-color="#F2F0EB" fo:border="0.5pt solid #DED8CA" fo:padding="0.06in"/><style:text-properties fo:font-weight="bold"/></style:style>
+<style:style style:name="TableCell" style:family="table-cell"><style:table-cell-properties fo:border="0.5pt solid #EBE6DA" fo:padding="0.06in"/></style:style>
+<style:style style:name="Bold" style:family="text"><style:text-properties fo:font-weight="bold"/></style:style>
+<style:style style:name="Italic" style:family="text"><style:text-properties fo:font-style="italic"/></style:style>
+<style:style style:name="Code" style:family="text"><style:text-properties style:font-name="Liberation Mono" fo:font-family="&apos;Liberation Mono&apos;" fo:background-color="#F2F0EB" fo:color="#3F3A30"/></style:style>
+<style:style style:name="Link" style:family="text"><style:text-properties fo:color="#6B6252" style:text-underline-style="solid"/></style:style>
+<text:list-style style:name="BulletList"><text:list-level-style-bullet text:level="1" text:bullet-char="•"><style:list-level-properties text:space-before="0.25in" text:min-label-width="0.2in"/></text:list-level-style-bullet></text:list-style>
+<text:list-style style:name="NumberList"><text:list-level-style-number text:level="1" style:num-format="1"><style:list-level-properties text:space-before="0.25in" text:min-label-width="0.2in"/></text:list-level-style-number></text:list-style>`;
+function odtRuns(runs) {
+    return runs.map(r => {
+        const raw = String(r.text == null ? '' : r.text);
+        const lead = (raw.match(/^ +/) || [''])[0].length;
+        let text = lead ? `<text:s text:c="${lead}"/>` + docxEsc(raw.slice(lead)) : docxEsc(raw);
+        if (r.code)
+            text = `<text:span text:style-name="Code">${text}</text:span>`;
+        if (r.bold)
+            text = `<text:span text:style-name="Bold">${text}</text:span>`;
+        if (r.italic)
+            text = `<text:span text:style-name="Italic">${text}</text:span>`;
+        if (r.href)
+            text = `<text:a xlink:href="${docxEsc(r.href)}" text:style-name="Link">${text}</text:a>`;
+        return text;
+    }).join('');
+}
+function buildOdtBlob(title, content) {
+    const enc = new TextEncoder();
+    const blocks = parseDocBlocks(content);
+    let body = '';
+    body += `<text:h text:outline-level="1" text:style-name="Title">${docxEsc(title)}</text:h>`;
+    body += `<text:p text:style-name="Subtitle">Musa AI · ${DOC_DATE()}</text:p>`;
+    blocks.forEach((b, index) => {
+        if (b.kind === 'heading') {
+            const level = Math.min(4, Math.max(1, b.level));
+            body += `<text:h text:outline-level="${level}" text:style-name="Heading${level}">${odtRuns(b.runs)}</text:h>`;
+        }
+        else if (b.kind === 'para') {
+            body += `<text:p text:style-name="Standard">${odtRuns(b.runs)}</text:p>`;
+        }
+        else if (b.kind === 'quote') {
+            body += `<text:p text:style-name="Quote">${odtRuns(b.runs)}</text:p>`;
+        }
+        else if (b.kind === 'rule') {
+            body += '<text:p text:style-name="Rule"/>';
+        }
+        else if (b.kind === 'code') {
+            b.text.split('\n').forEach(line => {
+                body += `<text:p text:style-name="CodeBlock">${odtRuns([{ text: line, code: true }])}</text:p>`;
+            });
+        }
+        else if (b.kind === 'list') {
+            const style = b.ordered ? 'NumberList' : 'BulletList';
+            body += `<text:list text:style-name="${style}">`;
+            b.items.forEach(item => {
+                body += `<text:list-item><text:p text:style-name="Standard">${odtRuns(item)}</text:p></text:list-item>`;
+            });
+            body += '</text:list>';
+        }
+        else if (b.kind === 'table') {
+            const cols = Math.max(b.head.length, ...b.rows.map(r => r.length));
+            body += `<table:table table:name="Table${index + 1}">`;
+            for (let c = 0; c < cols; c++)
+                body += '<table:table-column table:number-columns-repeated="1"/>';
+            const cell = (runs, style) => `<table:table-cell table:style-name="${style}"><text:p text:style-name="Standard">${odtRuns(runs)}</text:p></table:table-cell>`;
+            body += `<table:table-row>${b.head.map(c => cell(c, 'TableHead')).join('')}</table:table-row>`;
+            b.rows.forEach(row => {
+                body += `<table:table-row>${row.map(c => cell(c, 'TableCell')).join('')}</table:table-row>`;
+            });
+            body += '</table:table>';
+        }
+    });
+    const contentXml = `<?xml version="1.0" encoding="UTF-8"?>
+<office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" xmlns:xlink="http://www.w3.org/1999/xlink" office:version="1.2">
+<office:automatic-styles>${ODT_AUTO_STYLES}</office:automatic-styles>
+<office:body><office:text>${body}</office:text></office:body>
+</office:document-content>`;
+    const stylesXml = `<?xml version="1.0" encoding="UTF-8"?>
+<office:document-styles xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" office:version="1.2">
+<office:automatic-styles><style:page-layout style:name="pm1"><style:page-layout-properties fo:page-width="21cm" fo:page-height="29.7cm" style:print-orientation="portrait" fo:margin-top="2cm" fo:margin-bottom="2cm" fo:margin-left="2cm" fo:margin-right="2cm"/></style:page-layout></office:automatic-styles>
+<office:master-styles><style:master-page style:name="Standard" style:page-layout-name="pm1"/></office:master-styles>
+</office:document-styles>`;
+    const manifest = `<?xml version="1.0" encoding="UTF-8"?>
+<manifest:manifest xmlns:manifest="urn:oasis:names:tc:opendocument:xmlns:manifest:1.0" manifest:version="1.2">
+<manifest:file-entry manifest:full-path="/" manifest:version="1.2" manifest:media-type="application/vnd.oasis.opendocument.text"/>
+<manifest:file-entry manifest:full-path="content.xml" manifest:media-type="text/xml"/>
+<manifest:file-entry manifest:full-path="styles.xml" manifest:media-type="text/xml"/>
+<manifest:file-entry manifest:full-path="meta.xml" manifest:media-type="text/xml"/>
+</manifest:manifest>`;
+    const meta = `<?xml version="1.0" encoding="UTF-8"?>
+<office:document-meta xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:meta="urn:oasis:names:tc:opendocument:xmlns:meta:1.0" xmlns:dc="http://purl.org/dc/elements/1.1/" office:version="1.2"><office:meta><dc:title>${docxEsc(title)}</dc:title><dc:creator>Musa AI</dc:creator><meta:creation-date>${new Date().toISOString()}</meta:creation-date></office:meta></office:document-meta>`;
+    return zipBlob([
+        { name: 'mimetype', data: enc.encode('application/vnd.oasis.opendocument.text') },
+        { name: 'META-INF/manifest.xml', data: enc.encode(manifest) },
+        { name: 'content.xml', data: enc.encode(contentXml) },
+        { name: 'styles.xml', data: enc.encode(stylesXml) },
+        { name: 'meta.xml', data: enc.encode(meta) },
+    ], 'application/vnd.oasis.opendocument.text');
+}
+/* ════════════════════════════════════════
    DOWNLOAD ENTRY POINTS
    ════════════════════════════════════════ */
 function saveDocFile(blob, filename) {
@@ -9842,5 +10382,321 @@ function downloadPdfDoc(title, content) {
     catch (e) {
         devLog('PDF export failed: ' + ((e && e.message) || e), 'err');
         toast('Could not build the PDF', 'err');
+    }
+}
+function downloadOdtDoc(title, content) {
+    try {
+        toast('Building ODT document…', '');
+        saveDocFile(buildOdtBlob(title, content), dlsanitize(title, '.odt'));
+        toast('ODT document downloaded', 'ok');
+    }
+    catch (e) {
+        devLog('ODT export failed: ' + ((e && e.message) || e), 'err');
+        toast('Could not build the ODT document', 'err');
+    }
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   AGENT TOOLS — bounded, approval-gated actions for Agent Mode
+
+   The model asks for a tool with a fenced `musa-tool` JSON block. Only tools
+   on the allow-list below can run; unknown names are refused. Read-only tools
+   run silently, while anything that changes state asks for confirmation when
+   the "Ask before actions" setting is on. Tool traffic stays in the local
+   `messages` array — chat history never sees intermediate turns.
+   ═══════════════════════════════════════════════════════════════ */
+const AGENT_MAX_STEPS = 4;
+const AGENT_TOOL_LIST = [
+    { name: 'calculator', label: 'Calculator', description: 'Evaluate an arithmetic expression using + - * / % ^ and parentheses.', args: '{"expr":"(12 + 8) * 3"}' },
+    { name: 'search_memory', label: 'Search memory', description: 'Search saved notes and learned facts for a phrase.', args: '{"query":"favourite colour"}' },
+    { name: 'remember', label: 'Save a note', description: 'Add a durable note to memory.', args: '{"fact":"The user prefers concise answers"}' },
+    { name: 'write_document', label: 'Create a document', description: 'Attach a real PDF/DOCX/ODT download card to the final reply.', args: '{"title":"Trip plan","type":"pdf","content":"# Trip plan\\n\\n..."}' },
+    { name: 'chat_context', label: 'Chat context', description: 'Read-only summary of the current chat, mode and date.', args: '{}' },
+    { name: 'list_chats', label: 'List chats', description: 'Read-only list of the most recent conversation titles.', args: '{}' },
+];
+/* Tiny arithmetic evaluator — no eval, no identifiers, no function calls. */
+function agentCalc(input) {
+    const s = String(input == null ? '' : input).replace(/\s+/g, '');
+    if (!s || !/^[0-9+\-*/().%^]+$/.test(s))
+        throw new Error('Only numbers and + - * / % ^ ( ) are allowed');
+    let i = 0;
+    const peek = () => s[i];
+    const atom = () => {
+        if (peek() === '(') {
+            i++;
+            const v = expr();
+            if (peek() !== ')')
+                throw new Error('Missing closing parenthesis');
+            i++;
+            return v;
+        }
+        if (peek() === '-') {
+            i++;
+            return -atom();
+        }
+        if (peek() === '+') {
+            i++;
+            return atom();
+        }
+        const m = /^(?:\d+\.?\d*|\.\d+)/.exec(s.slice(i));
+        if (!m)
+            throw new Error('Invalid expression');
+        i += m[0].length;
+        return parseFloat(m[0]);
+    };
+    const power = () => {
+        const v = atom();
+        if (peek() === '^') {
+            i++;
+            return Math.pow(v, power());
+        }
+        return v;
+    };
+    const term = () => {
+        let v = power();
+        while (peek() === '*' || peek() === '/' || peek() === '%') {
+            const op = s[i++], r = power();
+            if ((op === '/' || op === '%') && r === 0)
+                throw new Error('Division by zero');
+            v = op === '*' ? v * r : op === '/' ? v / r : v % r;
+        }
+        return v;
+    };
+    const expr = () => {
+        let v = term();
+        while (peek() === '+' || peek() === '-') {
+            const op = s[i++], r = term();
+            v = op === '+' ? v + r : v - r;
+        }
+        return v;
+    };
+    const value = expr();
+    if (i !== s.length)
+        throw new Error('Unexpected character in expression');
+    if (!isFinite(value))
+        throw new Error('Result is not a finite number');
+    return Math.round(value * 1e10) / 1e10;
+}
+/* Models wrap JSON in prose or fences surprisingly often. */
+function parseToolCalls(text) {
+    const calls = [];
+    const re = /```(?:musa-tool|tool)\s*([\s\S]*?)```/gi;
+    let m;
+    while ((m = re.exec(String(text || '')))) {
+        let obj;
+        try {
+            obj = JSON.parse(m[1].trim());
+        }
+        catch {
+            continue;
+        }
+        for (const item of (Array.isArray(obj) ? obj : [obj])) {
+            if (!item || typeof item !== 'object' || !item.name)
+                continue;
+            calls.push({
+                name: String(item.name).trim().toLowerCase(),
+                args: (item.args && typeof item.args === 'object') ? item.args : {},
+            });
+        }
+    }
+    return calls;
+}
+function stripToolBlocks(text) {
+    return String(text || '')
+        .replace(/```(?:musa-tool|tool)\s*[\s\S]*?```/gi, '')
+        .replace(/\n{3,}/g, '\n\n')
+        .trim();
+}
+function agentToolLabel(name, args) {
+    const spec = AGENT_TOOL_LIST.find(t => t.name === name);
+    const label = spec ? spec.label : name;
+    const detail = name === 'calculator' ? String(args.expr || '')
+        : name === 'search_memory' ? String(args.query || '')
+            : name === 'remember' ? String(args.fact || '').slice(0, 90)
+                : name === 'write_document' ? String(args.title || 'document')
+                    : '';
+    return label + (detail ? ' — ' + detail : '');
+}
+/* Resolve from the buttons AND from Escape / overlay dismissal so a modal can
+   never leave a tool call hanging. */
+function confirmAgentTool(name, args) {
+    return new Promise((resolve) => {
+        let settled = false;
+        const finish = (allowed) => {
+            if (settled)
+                return;
+            settled = true;
+            const ov = $('modalOverlay');
+            if (ov && ov._onClose)
+                ov._onClose = null;
+            closeModal();
+            resolve(!!allowed);
+        };
+        const safeArgs = esc(agentToolLabel(name, args || {}));
+        openModal('Agent wants to act', '<div class="agent-approve"><div class="agent-approve-icon">✦</div>' +
+            '<div class="agent-approve-title">' + safeArgs + '</div>' +
+            '<div class="agent-approve-note">Musa AI is asking permission to run this tool. ' +
+            'Deny it and the agent will carry on without this step.</div>' +
+            '<div class="agent-approve-actions">' +
+            '<button class="field-save agent-deny">Don’t allow</button>' +
+            '<button class="field-save agent-allow">Allow once</button>' +
+            '</div></div>', () => finish(false));
+        const body = $('modalBody');
+        if (!body) {
+            finish(false);
+            return;
+        }
+        const allow = body.querySelector('.agent-allow');
+        const deny = body.querySelector('.agent-deny');
+        if (allow)
+            allow.onclick = () => finish(true);
+        if (deny)
+            deny.onclick = () => finish(false);
+    });
+}
+async function executeAgentTool(call, ctx) {
+    const name = call.name;
+    const spec = AGENT_TOOL_LIST.find(t => t.name === name);
+    if (!spec)
+        return { ok: false, error: 'Unknown tool: ' + name };
+    const readOnly = (name === 'calculator' || name === 'search_memory' || name === 'chat_context' || name === 'list_chats');
+    if (!readOnly && getSetting('agentapproval', true)) {
+        const allowed = await confirmAgentTool(name, call.args);
+        if (!allowed)
+            return { ok: false, error: 'The user declined this action. Continue without it.' };
+    }
+    try {
+        if (name === 'calculator')
+            return { ok: true, result: agentCalc(call.args.expr) };
+        if (name === 'search_memory') {
+            const q = String(call.args.query || '').toLowerCase().trim();
+            if (!q)
+                return { ok: false, error: 'A search query is required.' };
+            const manual = String(getMemory() || '').split('\n')
+                .map(l => l.replace(/^[\s•*-]+/, '').trim())
+                .filter(l => l.toLowerCase().includes(q))
+                .slice(0, 5);
+            const learned = (getAutoMem().items || [])
+                .map(m => String(m.text || ''))
+                .filter(t => t.toLowerCase().includes(q))
+                .slice(0, 5);
+            const matches = [...new Set([...manual, ...learned])].slice(0, 8);
+            return { ok: true, matches, note: matches.length ? 'Matches found' : 'Nothing saved matches that phrase.' };
+        }
+        if (name === 'remember') {
+            const fact = String(call.args.fact || '').trim().slice(0, 300);
+            if (fact.length < 4)
+                return { ok: false, error: 'The note is too short.' };
+            saveToMemory(fact);
+            return { ok: true, note: 'Saved to memory.' };
+        }
+        if (name === 'write_document') {
+            const content = cleanDocText(call.args.content);
+            if (content.length < 20)
+                return { ok: false, error: 'The document body is empty or too short.' };
+            const d = {
+                type: /odt|odf|open.?office/i.test(String(call.args.type || '')) ? 'odt'
+                    : /pdf/i.test(String(call.args.type || '')) ? 'pdf' : 'word',
+                title: cleanDocTitle(call.args.title) || 'Document',
+                content,
+            };
+            if (!ctx.pendingDocs)
+                ctx.pendingDocs = [];
+            if (ctx.pendingDocs.length < 3)
+                ctx.pendingDocs.push(d);
+            return { ok: true, note: 'Document prepared. It will be attached to the final reply.' };
+        }
+        if (name === 'chat_context') {
+            return {
+                ok: true,
+                date: new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }),
+                model: modelLabel(selectedModel),
+                mode: currentMode,
+                tone: currentTone,
+                messages: chatMsgs.length,
+                title: (chatId && (store().chats.find(c => c.id === chatId) || {}).title) || 'Untitled chat',
+            };
+        }
+        if (name === 'list_chats') {
+            const chats = (store().chats || []).slice(-8).map(c => ({
+                title: c.title || 'Untitled chat',
+                updatedAt: c.updatedAt || null,
+            }));
+            return { ok: true, chats };
+        }
+        return { ok: false, error: 'Tool not implemented.' };
+    }
+    catch (e) {
+        return { ok: false, error: ((e && e.message) || String(e)).slice(0, 300) };
+    }
+}
+/* The bounded loop. `callModel` is supplied by callAI so the SAME abort
+   signal, busy state and streaming UI stay in charge of every turn. */
+async function runAgentLoop(ctx) {
+    const { messages, firstText, callModel, signal } = ctx;
+    let text = String(firstText || '');
+    const trail = [];
+    const pendingDocs = [];
+    ctx.pendingDocs = pendingDocs;
+    for (let step = 0; step < AGENT_MAX_STEPS; step++) {
+        if (signal && signal.aborted)
+            break;
+        const calls = parseToolCalls(text);
+        if (!calls.length)
+            break;
+        /* Keep the tool exchange out of chatMsgs — branching and pin indices rely
+           on the final answer being the single message renderFinal pushes. */
+        messages.push({ role: 'assistant', content: text });
+        const results = [];
+        for (const call of calls) {
+            if (signal && signal.aborted)
+                break;
+            devLog('Agent tool: ' + call.name, 'ok');
+            const result = await executeAgentTool(call, ctx);
+            trail.push(agentToolLabel(call.name, call.args) + (result.ok ? '' : ' — declined/failed'));
+            results.push({ tool: call.name, ...result });
+        }
+        messages.push({
+            role: 'user',
+            content: 'TOOL RESULTS:\n' + JSON.stringify(results) +
+                '\n\nContinue the task using these results. When you are done, reply with the final answer only — no tool block, no mention of tools.',
+        });
+        /* A memory write should be visible to the model on the next turn. */
+        if (results.some(r => r.tool === 'remember' && r.ok))
+            messages[0].content = buildSysPrompt();
+        text = await callModel(messages);
+        if (!text)
+            break;
+    }
+    let finalText = stripToolBlocks(text);
+    if (!/\[DOCUMENT\]/i.test(finalText)) {
+        for (const d of pendingDocs) {
+            finalText += '\n\n[DOCUMENT]\ntype: ' + d.type + '\ntitle: ' + d.title + '\n[CONTENT]\n' + d.content + '\n[END DOCUMENT]';
+        }
+    }
+    return { text: finalText.trim(), trail };
+}
+/* Attach a small, collapsible activity log to the finished reply. */
+function appendAgentActivity(ts, trail) {
+    try {
+        if (!trail || !trail.length || !ts)
+            return;
+        const rows = [...document.querySelectorAll('#chat .msg.ai')];
+        const row = rows.find(r => r.dataset.ts === ts);
+        const body = row && row.querySelector('.msg-body');
+        if (!body || body.querySelector('.agent-trail'))
+            return;
+        const host = document.createElement('div');
+        host.className = 'agent-trail';
+        const items = trail.map(t => '<li>' + esc(t) + '</li>').join('');
+        host.innerHTML = '<details><summary>✦ ' + trail.length + ' agent step' + (trail.length === 1 ? '' : 's') + '</summary><ul>' + items + '</ul></details>';
+        const actions = body.querySelector('.msg-actions');
+        if (actions)
+            body.insertBefore(host, actions);
+        else
+            body.appendChild(host);
+    }
+    catch (e) {
+        devLog('Agent activity render failed: ' + ((e && e.message) || e), 'warn');
     }
 }

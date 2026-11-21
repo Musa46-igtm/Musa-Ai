@@ -211,14 +211,19 @@ if (!jsdom) {
 
   test('document spinner survives every streaming chunk', () => {
     const src = read('src/js/06-theme-model-selector.js');
-    const m = /function setStreamingProse\(prose, text\) \{[\s\S]*?\n\}/.exec(src);
+    const m = /function setStreamingProse\(prose, text[^)]*\) \{[\s\S]*?\n\}/.exec(src);
     assert.ok(m, 'streaming prose helper missing');
+    const spacer = /const DOC_PREPARING_HTML =[\s\S]*?;\n/.exec(src);
+    assert.ok(spacer, 'document placeholder markup missing');
+    win.eval(spacer[0].replace('const DOC_PREPARING_HTML', 'window.DOC_PREPARING_HTML'));
     win.eval(m[0]);
 
     const prose = win.document.createElement('div');
     win.setStreamingProse(prose, '[DOCUMENT]\ntype: pdf\n[CONTENT]\nHello');
     const spinner = prose.querySelector('.doc-prep-spin');
     assert.ok(spinner, 'preparing spinner was not shown');
+    assert.equal(spinner.tagName.toLowerCase(), 'svg', 'spinner must be an SVG ring');
+    assert.ok(spinner.querySelector('.doc-prep-arc'), 'SVG spinner is missing its arc');
     for (let i = 0; i < 12; i++) {
       win.setStreamingProse(prose, '[DOCUMENT]\ntype: pdf\n[CONTENT]\nHello ' + i);
     }

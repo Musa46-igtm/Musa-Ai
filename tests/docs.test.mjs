@@ -18,6 +18,26 @@ function loadFragment(rel, extra = {}) {
   return ctx;
 }
 
+/* Pull pure helpers out of a DOM-heavy fragment without booting the app. */
+function loadHelpers(rel, names) {
+  const src = read(rel);
+  let code = '';
+  for (const name of names) {
+    const start = src.indexOf('function ' + name + '(');
+    assert.ok(start >= 0, name + ' is missing from ' + rel);
+    let i = src.indexOf('{', start), depth = 0;
+    for (; i < src.length; i++) {
+      if (src[i] === '{') depth++;
+      else if (src[i] === '}' && --depth === 0) { i++; break; }
+    }
+    code += src.slice(start, i) + '\n';
+  }
+  const ctx = { console };
+  vm.createContext(ctx);
+  vm.runInContext(code, ctx);
+  return ctx;
+}
+
 const SAMPLE = [
   '# Quarterly Report',
   '',
@@ -123,4 +143,52 @@ test('follow-up JSON accepts fences, prose and nested brackets', () => {
   assert.deepEqual(ctx.parseFollowupJson(cases[2]), ['What is [X]?', 'why?']);
   assert.equal(ctx.parseFollowupJson(cases[3]), null);
   assert.equal(ctx.parseFollowupJson(cases[4]), null);
+});
+
+test('ODT is a real OpenDocument package with mimetype first', async () => {
+  const ctx = loadFragment('src/js/17-doc-export.js');
+  const blob = await ctx.buildOdtBlob('Quarterly Report', SAMPLE);
+  assert.equal(blob.type, 'application/vnd.oasis.opendocument.text');
+  const buf = Buffer.from(await blob.arrayBuffer());
+  assert.equal(buf.subarray(0, 4).toString('hex'), '504b0304');
+  /* ODF requires the uncompressed mimetype entry to be the very first file. */
+  assert.equal(buf.subarray(30, 38).toString(), 'mimetype');
+  const mime = 'application/vnd.oasis.opendocument.text';
+  assert.equal(buf.subarray(38, 38 + Buffer.byteLength(mime)).toString(), mime);
+  for (const part of ['META-INF/manifest.xml', 'content.xml', 'styles.xml', 'meta.xml']) {
+    assert.ok(buf.includes(Buffer.from(part)), 'missing ODT part: ' + part);
+  }
+  const xml = buf.toString('utf8');
+  assert.match(xml, /office:document-content/);
+  assert.match(xml, /text:style-name="Heading2"/);
+  assert.match(xml, /table:table-row/);
+  assert.match(xml, /text:list text:style-name="BulletList"/);
+  assert.match(xml, /manifest:media-type="application\/vnd\.oasis\.opendocument\.text"/);
+});
+
+test('a marker-less document reply is still turned into a real file descriptor', () => {
+  const ctx = loadHelpers('src/js/12-images-docs-artifacts.js', [
+    'normalizeDocType', 'cleanDocText', 'parseDocBlock', 'documentIntent',
+    'cleanDocTitle', 'inferDocTitle', 'makeDocFromReply',
+  ]);
+
+  assert.equal(ctx.documentIntent('Write a report about the water cycle as a PDF').type, 'pdf');
+  assert.equal(ctx.documentIntent('Create a word document summarising the meeting').type, 'word');
+  assert.equal(ctx.documentIntent('export this to an ODT file').type, 'odt');
+  assert.equal(ctx.documentIntent('what is a PDF?'), null);
+  assert.equal(ctx.documentIntent('summarise this PDF for me'), null);
+  assert.equal(ctx.documentIntent('write a short reply to John'), null);
+
+  const body = "Sure! Here's your report:\n\n# Water Cycle Report\n\n## Overview\n\nWater moves between the sea, sky and land in a continuous loop driven by sunlight.\n";
+  const doc = ctx.makeDocFromReply('Write a report about the water cycle as a PDF', body);
+  assert.equal(doc.type, 'pdf');
+  assert.equal(doc.title, 'Water Cycle Report');
+  assert.ok(doc.content.startsWith('# Water Cycle Report'), 'conversational lead-in was not removed');
+  assert.ok(!doc.content.includes('Sure!'));
+
+  /* A model that emitted only the opening half of the marker still yields a file. */
+  const partial = ctx.parseDocBlock('[DOCUMENT]\ntype: odt\ntitle: Notes\n[CONTENT]\n# Notes\n\nSome useful notes here.');
+  assert.deepEqual({ ...partial }, { type: 'odt', title: 'Notes', content: '# Notes\n\nSome useful notes here.' });
+  assert.equal(ctx.parseDocBlock('[DOCUMENT]\ntype: pdf\ntitle: Empty\n'), null);
+  assert.equal(ctx.parseDocBlock('just a normal chat reply'), null);
 });

@@ -391,7 +391,7 @@ function parseFacts(raw) {
     }
 }
 async function extractFacts(text) {
-    const res = await puter.ai.chat([
+    const res = await aiChat([
         { role: 'system', content: LEARN_SYS_PROMPT },
         { role: 'user', content: String(text).slice(0, 4000) },
     ], { model: UTILITY_MODEL });

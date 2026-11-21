@@ -171,6 +171,17 @@ try {
 } catch { _models = MODEL_FALLBACK.slice(); }
 
 async function loadModelCatalog(force = false) {
+  /* A custom endpoint has its own model list — the Puter catalogue and quota
+     have nothing to do with it. Surface the configured id in the picker so
+     message labels and the header stay meaningful. */
+  if (aiConfigured()) {
+    const cfg = getAIConfig();
+    const id = cfg.model || 'custom-model';
+    _models = normalizeModels([{ id, name: id, provider: 'custom' }]);
+    if (selectedModel !== id) applyModelUI(id);
+    renderModelPicker('');
+    return;
+  }
   let cachedTs = 0;
   try { cachedTs = (JSON.parse(localStorage.getItem('musa_models_v1') || 'null') || {}).ts || 0; } catch {}
   const stale = force || !cachedTs || (Date.now() - cachedTs > 24 * 3600 * 1000);
@@ -338,16 +349,23 @@ function markModelLimited(id) {
   return !!next;
 }
 
+/* An SVG ring rotates as a single composited layer, so it cannot flicker the
+   way a repainted CSS border can on mobile. The node is injected once and then
+   left alone for the rest of the stream. */
+const DOC_PREPARING_HTML = '<div class="doc-preparing">' +
+  '<svg class="doc-prep-spin" viewBox="0 0 24 24" aria-hidden="true">' +
+  '<circle class="doc-prep-track" cx="12" cy="12" r="9"></circle>' +
+  '<circle class="doc-prep-arc" cx="12" cy="12" r="9"></circle>' +
+  '</svg><span>Preparing document…</span></div>';
+
 /* Stream the live reply into its prose node. A document's wrapper markers
    would flash as raw text, so show a placeholder instead — but only inject it
    once. Rewriting innerHTML on every chunk would recreate the spinner element
    and restart its rotation before it could complete a cycle. */
-function setStreamingProse(prose, text) {
+function setStreamingProse(prose, text, docMode = false) {
   if (!prose) return;
-  if (/\[DOCUMENT\]/i.test(text)) {
-    if (!prose.querySelector('.doc-preparing')) {
-      prose.innerHTML = '<div class="doc-preparing"><span class="doc-prep-spin"></span><span>Preparing document…</span></div>';
-    }
+  if (docMode ||/\[DOCUMENT\]/i.test(text)) {
+    if (!prose.querySelector('.doc-preparing')) prose.innerHTML = DOC_PREPARING_HTML;
   } else {
     prose.innerHTML = renderMarkdown(text);
   }
@@ -361,6 +379,9 @@ async function callAI(userMsg, imgDataUrl, isRegen = false) {
      instead so two generations can't overlap. */
   if (window.__aiRunning) { devLog('callAI ignored — already generating', 'warn'); setBusy(false); return; }
   window.__aiRunning = true;
+  /* A document request gets a downloadable file even when the model ignores
+     the [DOCUMENT] marker and just writes the document body. */
+  const wantsDoc = !!documentIntent(userMsg);
   const sysPrompt = buildSysPrompt();
     /* In branch view, chatMsgs only holds that branch's own messages. Prepend the
        shared main-thread history that led to the fork point so the AI doesn't lose
@@ -423,60 +444,103 @@ async function callAI(userMsg, imgDataUrl, isRegen = false) {
   const _signal = controller ? controller.signal : undefined;
   _stopSignal = () => { abortRequested = true; if (controller) try { controller.abort(); } catch {} };
 
-  /* Watchdog: if the call never completes (network hang, Puter stall),
-     force-release the UI after 90s so the user is never stuck. */
-  let _watchdog = setTimeout(() => {
-    devLog('Response watchdog tripped (90s) — forcing release', 'err');
-    abortRequested = true;
-    if (controller) try { controller.abort(); } catch {}
-  }, 90000);
+  /* Watchdog: if a call never completes (network hang, provider stall),
+     force-release the UI after 90s so the user is never stuck. Each agent
+     turn rearms it so a multi-step run is not killed by the first timer. */
+  let _watchdog = null;
+  const armWatchdog = () => {
+    clearTimeout(_watchdog);
+    _watchdog = setTimeout(() => {
+      devLog('Response watchdog tripped (90s) — forcing release', 'err');
+      abortRequested = true;
+      if (controller) try { controller.abort(); } catch {}
+    }, 90000);
+  };
+  armWatchdog();
 
   let fullText = '';
   let streamed = false, streamDirty = false, lastFlush = 0;
-  try {
+  let trail = [];
+
+  /* One model turn. The first turn paints into the visible streaming row;
+     intermediate agent turns are gathered silently so tool traffic cannot
+     flicker the UI or confuse the single final render. */
+  async function modelTurn(msgs, display = true) {
+    streamDirty = false;
+    lastFlush = 0;
+    armWatchdog();
     /* Streamed path — text paints live as the model produces it. If the SDK
        returns a plain response object instead of an async iterable we fall
        back to the proven non-streamed parsing below. */
-    const res = await puter.ai.chat(messages, { model: selectedModel, signal: _signal, stream: true });
+    const res = await aiChat(msgs, { model: selectedModel, signal: _signal, stream: true });
 
     if (res && typeof res[Symbol.asyncIterator] === 'function') {
+      let text = '';
       let prose = null;
       const flush = (force) => {
         if (!streamDirty || !prose) return;
         const now = Date.now();
         if (!force && now - lastFlush < 60) return;
         lastFlush = now; streamDirty = false;
-        setStreamingProse(prose, fullText);
+        setStreamingProse(prose, text, wantsDoc);
         if (!_userScrolled) scrollBot(false);
       };
       for await (const part of res) {
         if (abortRequested) break;
         const t = part?.text;
         if (typeof t !== 'string' || !t) continue;
-        if (!streamed) { removeTyping(); prose = showStreaming(); streamed = true; }
-        fullText += t; streamDirty = true;
-        flush(false);
+        if (display && !streamed) { removeTyping(); prose = showStreaming(); streamed = true; }
+        text += t; streamDirty = true;
+        if (display) flush(false);
       }
-      flush(true);
-    } else {
-      if (typeof res === 'string') fullText = res;
-      else if (res?.message?.content) fullText = Array.isArray(res.message.content) ? res.message.content[0].text : res.message.content;
-      else if (res?.text) fullText = res.text;
-      else if (res?.choices && res.choices[0]) fullText = res.choices[0].message?.content || res.choices[0].text || '';
-      else if (res?.output) fullText = res.output;
-      else if (res?.content) fullText = res.content;
-      else fullText = String(res ?? '');
+      if (display) flush(true);
+      return text;
     }
+    if (typeof res === 'string') return res;
+    if (res?.message?.content) return Array.isArray(res.message.content) ? res.message.content[0].text : res.message.content;
+    if (res?.text) return res.text;
+    if (res?.choices && res.choices[0]) return res.choices[0].message?.content || res.choices[0].text || '';
+    if (res?.output) return res.output;
+    if (res?.content) return res.content;
+    return String(res ?? '');
+  }
+
+  try {
+    fullText = await modelTurn(messages, true);
 
     removeTyping();
     removeStreaming();
+
+    /* Agent mode: let the model finish multi-step tasks with allow-listed
+       tools. Intermediate turns stay in the local `messages` array, so only
+       the final answer is pushed to chatMsgs by renderFinal below. */
+    if (getSetting('agentmode', false) && fullText.trim() && !abortRequested) {
+      showTyping();
+      try {
+        const agent = await runAgentLoop({
+          messages,
+          firstText: fullText.trim(),
+          callModel: (msgs) => modelTurn(msgs, false),
+          signal: _signal,
+        });
+        fullText = agent.text;
+        trail = agent.trail || [];
+      } catch (e) {
+        devLog('Agent loop failed: ' + ((e && e.message) || e), 'err');
+        /* Never leak a raw tool-call block into the visible reply. */
+        fullText = abortRequested ? '' : stripToolBlocks(fullText);
+      } finally {
+        removeTyping();
+      }
+    }
+
     if (abortRequested) {
-      if (fullText.trim()) renderFinal(fullText.trim(), currentTone, chatMsgs.length, !streamed);
+      if (fullText.trim()) appendAgentActivity(renderFinal(fullText.trim(), currentTone, chatMsgs.length, !streamed), trail);
       else devLog('Generation stopped by user', 'ok');
       _modelRetryDepth = 0;
       return;
     }
-    renderFinal(fullText.trim(), currentTone, chatMsgs.length, !streamed);
+    appendAgentActivity(renderFinal(fullText.trim(), currentTone, chatMsgs.length, !streamed), trail);
     _modelRetryDepth = 0;
     return;
 
@@ -489,7 +553,8 @@ async function callAI(userMsg, imgDataUrl, isRegen = false) {
       return;
     }
     if (isRateLimitError(err.message)) {
-      const switched = markModelLimited(selectedModel);
+      /* A 429 from a custom endpoint must not switch Puter's model. */
+      const switched = aiConfigured() ? false : markModelLimited(selectedModel);
       _modelRetryDepth++;
       if (!switched || _modelRetryDepth > 3) {
         _modelRetryDepth = 0;
@@ -523,15 +588,23 @@ async function callAI(userMsg, imgDataUrl, isRegen = false) {
     if (!text) {
       devLog('AI returned empty', 'err');
       renderMsg('The AI returned an empty response. Try again.', 'ai', true);
-      return;
+      return null;
     }
     /* Downstream consumers (follow-ups, memory mining) should see the real
        document body, not the raw [DOCUMENT]/[CONTENT] wrappers. */
-    const parsed = parseDocBlock(text);
+    const marked = parseDocBlock(text);
+    /* Models frequently ignore the marker and just write the document. If the
+       user asked for a file, package that reply into one ourselves. */
+    const parsed = marked || makeDocFromReply(userMsg, text);
     const effText = parsed ? parsed.content : text;
+    /* Keep the wrapper in the stored message so chat switches, reloads and
+       branch views still show the download card rather than bare text. */
+    const finalText = (!marked && parsed)
+      ? '[DOCUMENT]\ntype: ' + parsed.type + '\ntitle: ' + parsed.title + '\n[CONTENT]\n' + parsed.content + '\n[END DOCUMENT]'
+      : text;
     const ts = new Date().toISOString();
-    chatMsgs.push({ role: 'ai', text, tone, ts, model: selectedModel });
-    renderMsg(text, 'ai', animate, null, tone, aiIdx, false, ts, selectedModel);
+    chatMsgs.push({ role: 'ai', text: finalText, tone, ts, model: selectedModel });
+    renderMsg(finalText, 'ai', animate, null, tone, aiIdx, false, ts, selectedModel);
     /* Read-aloud: finished natural replies only — never stopped runs,
        errors, or generated documents. */
     if (!abortRequested && !parsed) {
@@ -543,6 +616,7 @@ async function callAI(userMsg, imgDataUrl, isRegen = false) {
     saveChat().catch(e => devLog('saveChat failed: ' + (e && e.message || e), 'err'));
     /* Quietly mine this exchange for durable facts (throttled, mini model). */
     learnFromExchange(userMsg, effText, chatId).catch(() => {});
+    return ts;
   }
 }
 

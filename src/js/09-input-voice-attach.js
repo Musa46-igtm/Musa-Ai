@@ -381,7 +381,7 @@ function renderAttachPreview() {
    ════════════════════════════════════════ */
 async function genTitle(msg) {
     try {
-        const res = await puter.ai.chat([
+        const res = await aiChat([
             { role: 'system', content: 'Generate a concise chat title (3-5 words). Return ONLY the title, no punctuation at end, no quotes.' },
             { role: 'user', content: msg }
         ], { model: UTILITY_MODEL });
