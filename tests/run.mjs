@@ -247,6 +247,71 @@ test('follow-up dropdown is a solid, roomy popover', () => {
     'the menu should use the available horizontal space');
 });
 
+test('warnings survive outside dev mode and missing getLimits is guarded', () => {
+  const utils = read('../src/ts/02-utils-devlog.ts');
+  const usage = read('../src/ts/01-usage-model-catalog.ts');
+
+  const devLog = utils.slice(utils.indexOf('function devLog('), utils.indexOf('function getDevLog'));
+  assert.match(devLog, /isDev = currentMode === 'dev' \|\| currentMode === 'root'/);
+  assert.match(devLog, /important = type === 'warn' \|\| type === 'err' \|\| type === 'error'/);
+  assert.match(devLog, /if \(!isDev && !important\) return;/,
+    'warn/error entries must be recorded even in everyday mode');
+
+  assert.match(usage, /_limitsApiMissing/);
+  assert.match(usage, /typeof puter\.ai\.getLimits !== 'function'/,
+    'a Puter build without getLimits must be detected once, not thrown on each tick');
+  assert.match(usage, /getLimits unavailable in this Puter build/,
+    'the friendly one-time warning must be the thing recorded');
+});
+
+test('dev log is retractable with a locally persisted toggle', () => {
+  const html = read('../index.html');
+  const css = read('../src/css/05-chat-extras.css');
+  const theme = read('../src/ts/06-theme-model-selector.ts');
+
+  assert.match(html, /id="devToggleBtn"/);
+  assert.match(html, /id="devToggleBtn"[\s\S]{0,200}aria-expanded="true"/);
+
+  const panel = css.slice(css.indexOf('.dev-panel {'), css.indexOf('.dev-hdr {'));
+  assert.match(panel, /max-height:\s*40vh/,
+    'expanded log must be raised from the old 180px cap');
+  assert.match(panel, /\.dev-panel\.collapsed \.dev-log \{\s*display:none;/);
+  assert.match(css, /\.dev-toggle \{/, 'the chevron toggle needs its own styled control');
+
+  assert.match(theme, /function applyDevCollapsed/);
+  assert.match(theme, /getSetting\('devcollapsed'/);
+  assert.match(theme, /setSetting\('devcollapsed'/,
+    'collapse state must persist across reloads');
+  const toggleInit = theme.slice(theme.indexOf('function initDevToggle'));
+  assert.match(toggleInit, /\$\('devToggleBtn'\)/);
+  assert.match(toggleInit, /btn\.onclick/);
+});
+
+test('streaming auto-scroll does not drag the view back down', () => {
+  const src = read('../src/ts/11-mindmap-speech-typing.ts');
+
+  assert.match(src, /function scrollBot\(smooth=true, force=false\)/);
+  assert.match(src, /if \(_userScrolled && !force\) return;/,
+    'per-token scrolls must respect that the user scrolled up');
+  assert.match(src, /addEventListener\('wheel'/, 'wheel intent must be read directly');
+  assert.match(src, /addEventListener\('touchmove'/, 'touch-drag intent must be read directly');
+  assert.match(src, /addEventListener\('keydown'/);
+  assert.match(src, /e\.key === 'PageUp' \|\| e\.key === 'Home' \|\| e\.key === 'ArrowUp'/);
+  assert.match(src, /if \(atBot\(\)\) _userScrolled = false;/,
+    'returning to the bottom by hand must re-arm auto-scroll');
+  assert.match(src, /scrollBot\(true, true\)/,
+    'the scroll-to-bottom button is the one place allowed to force');
+  assert.doesNotMatch(src, /_scrollLock/,
+    'the fragile programmatic-scroll lock heuristic must be gone');
+});
+
+test('message action buttons remain visible while a reply generates', () => {
+  const css = cssFiles.map(f => read('../src/css/' + f)).join('\n');
+  assert.doesNotMatch(css, /body\.ai-busy \.msg-actions \{[^}]*opacity:\s*0\s*!important/,
+    'the blanket busy-state hide rule must stay removed');
+  assert.doesNotMatch(css, /body\.ai-busy \.msg-actions \{[^}]*pointer-events:\s*none\s*!important/);
+});
+
 test('Vite config injects the ESM entry and strips the classic bundle', () => {
   const config = read('../vite.config.ts');
   assert.match(config, /src="\/src\/main\.ts"/, 'TS entry is not injected into the Vite build');

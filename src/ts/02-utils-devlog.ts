@@ -245,8 +245,15 @@ function toast(msg, type='', dur=3000, _source='toast', action=null) {
    ════════════════════════════════════════ */
 /* Notifications removed from Musa-Ai per 2026-07-16 whitelist. Dev log stays local-only. */
 function devLog(msg, type='', _source='devlog') {
-  if (currentMode !== 'dev' && currentMode !== 'root') return;
-  broadcastDevLog(msg, type); // mirror to same-browser tabs instantly
+  const isDev = currentMode === 'dev' || currentMode === 'root';
+  /* Warnings and errors are recorded in EVERY mode. They used to be dropped
+     entirely outside dev mode, so a failure that happened during a normal chat
+     (e.g. an unavailable Puter API) was gone by the time you opened Dev Log.
+     The panel still only appears in dev/root — nothing is shown to ordinary
+     users, it just isn't lost. */
+  const important = type === 'warn' || type === 'err' || type === 'error';
+  if (!isDev && !important) return;
+  if (isDev) broadcastDevLog(msg, type); // mirror to same-browser tabs instantly
   const entry = { msg, type, ts: Date.now() };
   const log = getDevLog();
   log.unshift(entry);

@@ -204,6 +204,9 @@ function isLegacyStore(remote) {
    USAGE TRACKING
    ════════════════════════════════════════ */
 const USAGE_DAILY_LIMIT = 100; /* soft visual limit — Puter free tier is ~100 GPT-4o calls/day */
+/* Some Puter SDK builds don't expose ai.getLimits() at all. Detect that once
+   instead of throwing "is not a function" on every usage refresh. */
+let _limitsApiMissing = false;
 function usageKey() {
     if (!user)
         return null;
@@ -419,11 +422,17 @@ async function renderUsageMeter(force = false) {
                is always rate-limited to LIMIT_NET_MIN_MS and never runs twice at
                once — see the note where LIMIT_NET_MIN_MS is declared. */
             /* Puter quotas say nothing about a custom endpoint's usage. */
-            const wantNet = !aiConfigured() && !_limitInFlight && (now - _limitCacheTs >= LIMIT_NET_MIN_MS);
+            const wantNet = !aiConfigured() && !_limitsApiMissing && !_limitInFlight && (now - _limitCacheTs >= LIMIT_NET_MIN_MS);
             if (wantNet) {
                 _limitInFlight = true;
                 try {
-                    _limitCache = await puter.ai.getLimits();
+                    if (typeof puter.ai.getLimits !== 'function') {
+                        _limitsApiMissing = true;
+                        devLog('getLimits unavailable in this Puter build — using local usage estimate', 'warn');
+                    }
+                    else {
+                        _limitCache = await puter.ai.getLimits();
+                    }
                 }
                 catch (e) {
                     /* Stamp the clock even on failure so a dead endpoint is retried at
@@ -1117,9 +1126,17 @@ function toast(msg, type = '', dur = 3000, _source = 'toast', action = null) {
    ════════════════════════════════════════ */
 /* Notifications removed from Musa-Ai per 2026-07-16 whitelist. Dev log stays local-only. */
 function devLog(msg, type = '', _source = 'devlog') {
-    if (currentMode !== 'dev' && currentMode !== 'root')
+    const isDev = currentMode === 'dev' || currentMode === 'root';
+    /* Warnings and errors are recorded in EVERY mode. They used to be dropped
+       entirely outside dev mode, so a failure that happened during a normal chat
+       (e.g. an unavailable Puter API) was gone by the time you opened Dev Log.
+       The panel still only appears in dev/root — nothing is shown to ordinary
+       users, it just isn't lost. */
+    const important = type === 'warn' || type === 'err' || type === 'error';
+    if (!isDev && !important)
         return;
-    broadcastDevLog(msg, type); // mirror to same-browser tabs instantly
+    if (isDev)
+        broadcastDevLog(msg, type); // mirror to same-browser tabs instantly
     const entry = { msg, type, ts: Date.now() };
     const log = getDevLog();
     log.unshift(entry);
@@ -3451,6 +3468,36 @@ new MutationObserver(() => {
 $('devSearchInput').addEventListener('input', () => renderDevLogFromStore());
 $('devExportBtn').onclick = exportDevLog;
 $('devClearBtn').onclick = clearDevLog;
+/* Dev Log retract — persisted locally so it stays however you left it.
+   Collapsing hides only the log body; the header (and any warning count)
+   stays put so a fresh warning is still obvious at a glance. */
+function applyDevCollapsed(collapsed) {
+    const panel = $('devPanel'), btn = $('devToggleBtn');
+    if (panel)
+        panel.classList.toggle('collapsed', !!collapsed);
+    if (btn) {
+        btn.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+        btn.setAttribute('aria-label', collapsed ? 'Expand log' : 'Collapse log');
+        btn.title = collapsed ? 'Expand log — show all entries' : 'Collapse / expand log (recent warnings stay visible)';
+    }
+    if (!collapsed) {
+        try {
+            renderDevLogFromStore();
+        }
+        catch { }
+    }
+}
+(function initDevToggle() {
+    const btn = $('devToggleBtn');
+    if (!btn)
+        return;
+    applyDevCollapsed(getSetting('devcollapsed', false));
+    btn.onclick = () => {
+        const collapsed = !getSetting('devcollapsed', false);
+        setSetting('devcollapsed', collapsed);
+        applyDevCollapsed(collapsed);
+    };
+})();
 /* ════════════════════════════════════════
    MODEL SELECTOR
    ════════════════════════════════════════ */
@@ -7282,34 +7329,49 @@ $('stopVoiceBtn').onclick = stopSpeech;
    SCROLL TO BOTTOM
    ════════════════════════════════════════ */
 function atBot() { const c = $('chat'); return c.scrollHeight - c.clientHeight <= c.scrollTop + 120; }
-/* Prevent programmatic scrolls from resetting _userScrolled */
-let _scrollLock = false;
-function scrollBot(smooth = true) {
-    _scrollLock = true;
-    $('chat').scrollTo({ top: $('chat').scrollHeight, behavior: smooth ? 'smooth' : 'instant' });
-    /* Release lock after animation frame pair so the scroll event fires first */
-    requestAnimationFrame(() => requestAnimationFrame(() => { _scrollLock = false; }));
-}
-/* Track whether user manually scrolled up during a response */
+/* Auto-scroll. The user may scroll up mid-answer to re-read something — while
+   they're up there, streaming tokens / code / the typing indicator must NOT
+   drag the view back down. Set force=true only for explicit navigation (the
+   scroll-to-bottom button), never for per-token updates. */
 let _userScrolled = false;
-let _lastScrollTop = 0;
+function scrollBot(smooth = true, force = false) {
+    if (_userScrolled && !force)
+        return;
+    $('chat').scrollTo({ top: $('chat').scrollHeight, behavior: smooth ? 'smooth' : 'instant' });
+}
+/* Direct user-intent signals are far more reliable than diffing scrollTop in
+   a scroll handler: smooth streaming scrolls and content growth constantly
+   fire scroll events, which made scroll-position-diffing heuristics flaky.
+   Wheel, touch and keys are genuine input — programmatic scrolling never
+   emits them. */
+function markUserScrolledUp() { if (busy)
+    _userScrolled = true; }
+$('chat').addEventListener('wheel', e => { if (e.deltaY < 0)
+    markUserScrolledUp(); }, { passive: true });
+let _touchStartY = 0;
+$('chat').addEventListener('touchstart', e => {
+    _touchStartY = (e.touches[0] && e.touches[0].clientY) || 0;
+}, { passive: true });
+$('chat').addEventListener('touchmove', e => {
+    const y = (e.touches[0] && e.touches[0].clientY) || 0;
+    /* Finger dragging DOWN reveals content above = scrolling up. */
+    if (y > _touchStartY + 6)
+        markUserScrolledUp();
+}, { passive: true });
+$('chat').addEventListener('keydown', e => {
+    if (e.key === 'PageUp' || e.key === 'Home' || e.key === 'ArrowUp' || (e.key === ' ' && e.shiftKey))
+        markUserScrolledUp();
+});
+/* Scroll events now only manage the button and re-arm auto-scroll when the
+   user actually returns to the bottom by themselves. */
 $('chat').addEventListener('scroll', () => {
-    if (_scrollLock)
-        return; /* ignore programmatic scrolls */
-    const c = $('chat');
-    /* Detect upward scroll (user intentionally scrolling up while AI is typing) */
-    if (c.scrollTop < _lastScrollTop - 8 && busy)
-        _userScrolled = true;
-    /* User scrolled back to bottom manually — re-enable auto-scroll */
     if (atBot())
         _userScrolled = false;
-    _lastScrollTop = c.scrollTop;
     const btn = $('scrollToBottomBtn');
-    if (!btn)
-        return;
-    btn.classList.toggle('on', !atBot());
+    if (btn)
+        btn.classList.toggle('on', !atBot());
 });
-$('scrollToBottomBtn').onclick = () => { _userScrolled = false; scrollBot(true); };
+$('scrollToBottomBtn').onclick = () => { _userScrolled = false; scrollBot(true, true); };
 /* ════════════════════════════════════════
    TYPING ANIMATION
    ════════════════════════════════════════ */

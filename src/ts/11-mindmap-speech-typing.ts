@@ -497,32 +497,45 @@ $('stopVoiceBtn').onclick = stopSpeech;
    ════════════════════════════════════════ */
 function atBot() { const c = $('chat'); return c.scrollHeight - c.clientHeight <= c.scrollTop + 120; }
 
-/* Prevent programmatic scrolls from resetting _userScrolled */
-let _scrollLock = false;
-function scrollBot(smooth=true) {
-  _scrollLock = true;
+/* Auto-scroll. The user may scroll up mid-answer to re-read something — while
+   they're up there, streaming tokens / code / the typing indicator must NOT
+   drag the view back down. Set force=true only for explicit navigation (the
+   scroll-to-bottom button), never for per-token updates. */
+let _userScrolled = false;
+function scrollBot(smooth=true, force=false) {
+  if (_userScrolled && !force) return;
   $('chat').scrollTo({ top: $('chat').scrollHeight, behavior: smooth ? 'smooth' : 'instant' });
-  /* Release lock after animation frame pair so the scroll event fires first */
-  requestAnimationFrame(() => requestAnimationFrame(() => { _scrollLock = false; }));
 }
 
-/* Track whether user manually scrolled up during a response */
-let _userScrolled = false;
-let _lastScrollTop = 0;
-$('chat').addEventListener('scroll', () => {
-  if (_scrollLock) return;  /* ignore programmatic scrolls */
-  const c = $('chat');
-  /* Detect upward scroll (user intentionally scrolling up while AI is typing) */
-  if (c.scrollTop < _lastScrollTop - 8 && busy) _userScrolled = true;
-  /* User scrolled back to bottom manually — re-enable auto-scroll */
-  if (atBot()) _userScrolled = false;
-  _lastScrollTop = c.scrollTop;
-  const btn = $('scrollToBottomBtn');
-  if (!btn) return;
-  btn.classList.toggle('on', !atBot());
+/* Direct user-intent signals are far more reliable than diffing scrollTop in
+   a scroll handler: smooth streaming scrolls and content growth constantly
+   fire scroll events, which made scroll-position-diffing heuristics flaky.
+   Wheel, touch and keys are genuine input — programmatic scrolling never
+   emits them. */
+function markUserScrolledUp() { if (busy) _userScrolled = true; }
+$('chat').addEventListener('wheel', e => { if (e.deltaY < 0) markUserScrolledUp(); }, { passive: true });
+let _touchStartY = 0;
+$('chat').addEventListener('touchstart', e => {
+  _touchStartY = (e.touches[0] && e.touches[0].clientY) || 0;
+}, { passive: true });
+$('chat').addEventListener('touchmove', e => {
+  const y = (e.touches[0] && e.touches[0].clientY) || 0;
+  /* Finger dragging DOWN reveals content above = scrolling up. */
+  if (y > _touchStartY + 6) markUserScrolledUp();
+}, { passive: true });
+$('chat').addEventListener('keydown', e => {
+  if (e.key === 'PageUp' || e.key === 'Home' || e.key === 'ArrowUp' || (e.key === ' ' && e.shiftKey)) markUserScrolledUp();
 });
 
-$('scrollToBottomBtn').onclick = () => { _userScrolled = false; scrollBot(true); };
+/* Scroll events now only manage the button and re-arm auto-scroll when the
+   user actually returns to the bottom by themselves. */
+$('chat').addEventListener('scroll', () => {
+  if (atBot()) _userScrolled = false;
+  const btn = $('scrollToBottomBtn');
+  if (btn) btn.classList.toggle('on', !atBot());
+});
+
+$('scrollToBottomBtn').onclick = () => { _userScrolled = false; scrollBot(true, true); };
 
 /* ════════════════════════════════════════
    TYPING ANIMATION

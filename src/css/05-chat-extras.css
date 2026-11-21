@@ -30,10 +30,25 @@
 .dev-panel {
   display:none; background:var(--glass-bg); border-top:1px solid var(--glass-border);
   padding:0; font-size:12px; font-family:var(--mono);
-  color:var(--cyan); flex-shrink:0; max-height:180px; overflow:hidden;
+  color:var(--cyan); flex-shrink:0; max-height:40vh; overflow:hidden;
   line-height:1.6; backdrop-filter: var(--glass-blur);
 }
 .dev-panel.on { display:flex; flex-direction:column; animation: msgIn var(--dur-fast) var(--ease-smooth) both; }
+/* Retractable: collapse down to just the header, expand back to the log.
+   Expanded height was raised from 180px so a long warning isn't buried. */
+.dev-panel.collapsed { max-height:none; }
+.dev-panel.collapsed .dev-log { display:none; }
+.dev-panel.collapsed .dev-hdr { border-bottom:none; }
+.dev-toggle {
+  display:flex; align-items:center; justify-content:center;
+  width:24px; height:24px; padding:0; flex-shrink:0;
+  background:var(--bg-hover); border:1px solid var(--glass-border);
+  border-radius:var(--r-xs); color:var(--text-2); cursor:pointer;
+  transition:background var(--dur-fast), color var(--dur-fast), transform var(--dur-fast);
+}
+.dev-toggle:hover { background:var(--accent-soft); color:var(--accent); }
+.dev-toggle svg { width:13px; height:13px; }
+.dev-panel.collapsed .dev-toggle svg { transform:rotate(180deg); }
 .dev-hdr { display:flex; align-items:center; justify-content:space-between; padding:8px 12px; border-bottom:1px solid var(--glass-border); gap:8px; flex-shrink:0; }
 .dev-title { font-weight:700; color:var(--text-1); font-family:inherit; }
 .dev-actions { display:flex; gap:6px; align-items:center; }

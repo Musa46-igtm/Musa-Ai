@@ -130,6 +130,36 @@ new MutationObserver(() => {
 $('devSearchInput').addEventListener('input', () => renderDevLogFromStore());
 $('devExportBtn').onclick = exportDevLog;
 $('devClearBtn').onclick = clearDevLog;
+/* Dev Log retract — persisted locally so it stays however you left it.
+   Collapsing hides only the log body; the header (and any warning count)
+   stays put so a fresh warning is still obvious at a glance. */
+function applyDevCollapsed(collapsed) {
+    const panel = $('devPanel'), btn = $('devToggleBtn');
+    if (panel)
+        panel.classList.toggle('collapsed', !!collapsed);
+    if (btn) {
+        btn.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+        btn.setAttribute('aria-label', collapsed ? 'Expand log' : 'Collapse log');
+        btn.title = collapsed ? 'Expand log — show all entries' : 'Collapse / expand log (recent warnings stay visible)';
+    }
+    if (!collapsed) {
+        try {
+            renderDevLogFromStore();
+        }
+        catch { }
+    }
+}
+(function initDevToggle() {
+    const btn = $('devToggleBtn');
+    if (!btn)
+        return;
+    applyDevCollapsed(getSetting('devcollapsed', false));
+    btn.onclick = () => {
+        const collapsed = !getSetting('devcollapsed', false);
+        setSetting('devcollapsed', collapsed);
+        applyDevCollapsed(collapsed);
+    };
+})();
 /* ════════════════════════════════════════
    MODEL SELECTOR
    ════════════════════════════════════════ */

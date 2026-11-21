@@ -2,6 +2,9 @@
    USAGE TRACKING
    ════════════════════════════════════════ */
 const USAGE_DAILY_LIMIT = 100; /* soft visual limit — Puter free tier is ~100 GPT-4o calls/day */
+/* Some Puter SDK builds don't expose ai.getLimits() at all. Detect that once
+   instead of throwing "is not a function" on every usage refresh. */
+let _limitsApiMissing = false;
 function usageKey() {
     if (!user)
         return null;
@@ -217,11 +220,17 @@ async function renderUsageMeter(force = false) {
                is always rate-limited to LIMIT_NET_MIN_MS and never runs twice at
                once — see the note where LIMIT_NET_MIN_MS is declared. */
             /* Puter quotas say nothing about a custom endpoint's usage. */
-            const wantNet = !aiConfigured() && !_limitInFlight && (now - _limitCacheTs >= LIMIT_NET_MIN_MS);
+            const wantNet = !aiConfigured() && !_limitsApiMissing && !_limitInFlight && (now - _limitCacheTs >= LIMIT_NET_MIN_MS);
             if (wantNet) {
                 _limitInFlight = true;
                 try {
-                    _limitCache = await puter.ai.getLimits();
+                    if (typeof puter.ai.getLimits !== 'function') {
+                        _limitsApiMissing = true;
+                        devLog('getLimits unavailable in this Puter build — using local usage estimate', 'warn');
+                    }
+                    else {
+                        _limitCache = await puter.ai.getLimits();
+                    }
                 }
                 catch (e) {
                     /* Stamp the clock even on failure so a dead endpoint is retried at

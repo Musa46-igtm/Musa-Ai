@@ -37,8 +37,8 @@
   <link rel="stylesheet" href="./src/css/01-auth.css?v=9d09f131">
   <link rel="stylesheet" href="./src/css/02-layout-sidebar.css?v=1d98b1de">
   <link rel="stylesheet" href="./src/css/03-header.css?v=5b5e0b75">
-  <link rel="stylesheet" href="./src/css/04-chat-input.css?v=46737dc0">
-  <link rel="stylesheet" href="./src/css/05-chat-extras.css?v=ddf7bb73">
+  <link rel="stylesheet" href="./src/css/04-chat-input.css?v=ac7c3ade">
+  <link rel="stylesheet" href="./src/css/05-chat-extras.css?v=dad23635">
   <link rel="stylesheet" href="./src/css/06-interactions.css?v=d660e20b">
   <link rel="stylesheet" href="./src/css/07-images.css?v=6d3a389f">
   <link rel="stylesheet" href="./src/css/08-panels.css?v=5fd6a46f">
@@ -382,6 +382,9 @@
     <div class="dev-hdr">
       <span class="dev-title">Dev Log</span>
       <div class="dev-actions">
+        <button id="devToggleBtn" class="dev-toggle" title="Collapse / expand log (recent warnings stay visible)" aria-label="Collapse log" aria-expanded="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="18 15 12 9 6 15"/></svg>
+        </button>
         <input type="text" id="devSearchInput" placeholder="Search…" />
         <button id="devExportBtn" title="Export .txt">Export</button>
         <button id="devClearBtn" title="Clear log">Clear</button>
@@ -746,7 +749,7 @@
 </div>
 
 <!-- build:js -->
-  <script src="./src/js/app.bundle.js?v=59a162f0"></script>
+  <script src="./src/js/app.bundle.js?v=195e64f2"></script>
 <!-- /build:js -->
 
 <script>

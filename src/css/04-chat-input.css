@@ -94,8 +94,10 @@
   transform: translateY(4px);
 }
 .msg:hover .msg-actions { opacity:1; transform: translateY(0); transition: opacity var(--dur-fast) ease, transform var(--dur-fast) var(--ease-spring); }
-/* Hide actions while AI is generating */
-body.ai-busy .msg-actions { opacity:0 !important; pointer-events:none !important; transform: translateY(4px); }
+/* NOTE: action buttons are intentionally NOT hidden during generation. The old
+   blanket busy-state CSS rule made every prior message's Copy / Mind map /
+   Speak buttons vanish while a reply streamed in. Individual actions
+   self-guard where needed (e.g. Retry checks `busy`). */
 .msg-act {
   background:transparent; border:none; color:var(--text-2); cursor:pointer;
   padding:5px 9px; border-radius:6px; font-size:12px; font-weight:500;
