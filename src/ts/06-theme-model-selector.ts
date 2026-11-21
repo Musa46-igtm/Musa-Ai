@@ -14,9 +14,22 @@ function effectiveTheme(choice) {
   }
   return choice;
 }
+/* Theme flips must be instant. A long conversation has hundreds of elements
+   with colour/background transitions; animating them all at once — on top of
+   a full-page View Transition snapshot — is what makes switching feel laggy.
+   The .theme-switching class suppresses those transitions for one paint. */
+function applyThemeAttribute(theme) {
+  const body = document.body;
+  if (body.getAttribute('data-theme') === theme) return;
+  body.classList.add('theme-switching');
+  body.setAttribute('data-theme', theme);
+  const done = () => body.classList.remove('theme-switching');
+  requestAnimationFrame(() => requestAnimationFrame(done));
+  setTimeout(done, 200); // background tabs suspend rAF
+}
 async function setThemeChoice(choice, silent = false) {
   if (!['dark', 'light', 'system'].includes(choice)) choice = 'dark';
-  withViewTransition(() => document.body.setAttribute('data-theme', effectiveTheme(choice)));
+  applyThemeAttribute(effectiveTheme(choice));
   const payload = { v: choice, ts: Date.now() };
   setSetting('theme', payload); // update localStorage via per-user key
   await cloudPush(userKey('theme'), payload); // AWAIT the cloud write
@@ -32,7 +45,7 @@ async function toggleTheme() {
 /* Follow the OS while the choice is System. */
 try {
   window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
-    if (storedThemeChoice() === 'system') document.body.setAttribute('data-theme', effectiveTheme('system'));
+    if (storedThemeChoice() === 'system') applyThemeAttribute(effectiveTheme('system'));
   });
 } catch {}
 $('themeBtn').onclick = toggleTheme;
@@ -83,8 +96,13 @@ function setFocusMode(on, silent = false, persist = true) {
   });
 })();
 
-/* Keep rendered Mermaid diagrams in sync with the active theme. */
-new MutationObserver(() => refreshMermaid()).observe(document.body, { attributes: true, attributeFilter: ['data-theme'] });
+/* Keep rendered Mermaid diagrams in sync with the active theme. Debounce so
+   flipping the switch a few times doesn't stack several full re-renders. */
+let _mermaidThemeTimer = null;
+new MutationObserver(() => {
+  if (_mermaidThemeTimer) clearTimeout(_mermaidThemeTimer);
+  _mermaidThemeTimer = setTimeout(() => refreshMermaid(), 150);
+}).observe(document.body, { attributes: true, attributeFilter: ['data-theme'] });
 
 $('devSearchInput').addEventListener('input', () => renderDevLogFromStore());
 $('devExportBtn').onclick = exportDevLog;

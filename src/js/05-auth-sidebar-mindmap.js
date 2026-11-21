@@ -62,7 +62,7 @@ async function authOK(id) {
     /* boot() ran before we knew the user, so it could only read anon settings.
        Re-apply the signed-in account's own local preferences immediately. */
     try {
-        document.body.setAttribute('data-theme', effectiveTheme(storedThemeChoice()));
+        applyThemeAttribute(effectiveTheme(storedThemeChoice()));
         document.body.classList.toggle('compact', getSetting('density', 'comfortable') === 'compact');
         document.body.classList.toggle('reduce-motion', !!getSetting('reducemotion', false));
         applyAccent(getSetting('accent', 'sand'));

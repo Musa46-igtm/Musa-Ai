@@ -1020,9 +1020,8 @@ function dialogClose(el) {
     }
     el.setAttribute('aria-hidden', 'true');
 }
-/* Motion helpers. The CSS layer handles the animation; these only decide
-   whether it is appropriate to run and keep the View Transitions API behind
-   a graceful fallback for browsers (or users) that don't want it. */
+/* Motion helper — the CSS layer handles the animation; this only decides
+   whether it is appropriate to run. */
 function prefersReducedMotion() {
     try {
         if (document.body.classList.contains('reduce-motion'))
@@ -1031,19 +1030,6 @@ function prefersReducedMotion() {
     }
     catch {
         return false;
-    }
-}
-function withViewTransition(apply) {
-    if (prefersReducedMotion() || typeof document.startViewTransition !== 'function') {
-        apply();
-        return null;
-    }
-    try {
-        return document.startViewTransition(apply);
-    }
-    catch {
-        apply();
-        return null;
     }
 }
 /* Keep Tab inside whichever dialog is on top of the stack. Runs in capture
@@ -2455,7 +2441,7 @@ async function pullSettingsUsage() {
                     setSetting('theme', winner);
                 const eff = effectiveTheme(choice);
                 if (eff !== current)
-                    document.body.setAttribute('data-theme', eff);
+                    applyThemeAttribute(eff);
             }
             else if (base === 'model') {
                 if (remote && modelEntry(remote) && remote !== selectedModel && !isModelLimited(remote)) {
@@ -2846,7 +2832,7 @@ async function authOK(id) {
     /* boot() ran before we knew the user, so it could only read anon settings.
        Re-apply the signed-in account's own local preferences immediately. */
     try {
-        document.body.setAttribute('data-theme', effectiveTheme(storedThemeChoice()));
+        applyThemeAttribute(effectiveTheme(storedThemeChoice()));
         document.body.classList.toggle('compact', getSetting('density', 'comfortable') === 'compact');
         document.body.classList.toggle('reduce-motion', !!getSetting('reducemotion', false));
         applyAccent(getSetting('accent', 'sand'));
@@ -3351,10 +3337,24 @@ function effectiveTheme(choice) {
     }
     return choice;
 }
+/* Theme flips must be instant. A long conversation has hundreds of elements
+   with colour/background transitions; animating them all at once — on top of
+   a full-page View Transition snapshot — is what makes switching feel laggy.
+   The .theme-switching class suppresses those transitions for one paint. */
+function applyThemeAttribute(theme) {
+    const body = document.body;
+    if (body.getAttribute('data-theme') === theme)
+        return;
+    body.classList.add('theme-switching');
+    body.setAttribute('data-theme', theme);
+    const done = () => body.classList.remove('theme-switching');
+    requestAnimationFrame(() => requestAnimationFrame(done));
+    setTimeout(done, 200); // background tabs suspend rAF
+}
 async function setThemeChoice(choice, silent = false) {
     if (!['dark', 'light', 'system'].includes(choice))
         choice = 'dark';
-    withViewTransition(() => document.body.setAttribute('data-theme', effectiveTheme(choice)));
+    applyThemeAttribute(effectiveTheme(choice));
     const payload = { v: choice, ts: Date.now() };
     setSetting('theme', payload); // update localStorage via per-user key
     await cloudPush(userKey('theme'), payload); // AWAIT the cloud write
@@ -3375,7 +3375,7 @@ async function toggleTheme() {
 try {
     window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
         if (storedThemeChoice() === 'system')
-            document.body.setAttribute('data-theme', effectiveTheme('system'));
+            applyThemeAttribute(effectiveTheme('system'));
     });
 }
 catch { }
@@ -3438,8 +3438,14 @@ function setFocusMode(on, silent = false, persist = true) {
             el.addEventListener('click', close);
     });
 })();
-/* Keep rendered Mermaid diagrams in sync with the active theme. */
-new MutationObserver(() => refreshMermaid()).observe(document.body, { attributes: true, attributeFilter: ['data-theme'] });
+/* Keep rendered Mermaid diagrams in sync with the active theme. Debounce so
+   flipping the switch a few times doesn't stack several full re-renders. */
+let _mermaidThemeTimer = null;
+new MutationObserver(() => {
+    if (_mermaidThemeTimer)
+        clearTimeout(_mermaidThemeTimer);
+    _mermaidThemeTimer = setTimeout(() => refreshMermaid(), 150);
+}).observe(document.body, { attributes: true, attributeFilter: ['data-theme'] });
 $('devSearchInput').addEventListener('input', () => renderDevLogFromStore());
 $('devExportBtn').onclick = exportDevLog;
 $('devClearBtn').onclick = clearDevLog;

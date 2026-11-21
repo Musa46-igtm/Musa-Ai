@@ -170,6 +170,23 @@ test('light mode remaps dark-only highlighter and status colors', () => {
     'focus cue removed by the flat-light shadow reset needs a replacement');
 });
 
+test('theme switching is instant and does not snapshot the whole page', () => {
+  const theme = read('../src/ts/06-theme-model-selector.ts');
+  const utils = read('../src/ts/02-utils-devlog.ts');
+  const motion = read('../src/css/11-typography-motion.css');
+
+  assert.match(theme, /function applyThemeAttribute/);
+  assert.match(theme, /applyThemeAttribute\(effectiveTheme\(choice\)\)/);
+  assert.doesNotMatch(theme, /startViewTransition/,
+    'the full-page view-transition snapshot makes theme flips feel laggy');
+  assert.doesNotMatch(utils, /function withViewTransition/,
+    'the view-transition helper is now dead code');
+  assert.match(motion, /body\.theme-switching[\s\S]*transition:\s*none\s*!important/,
+    'the transient class must suppress the mass colour transitions');
+  assert.match(theme, /_mermaidThemeTimer/,
+    'diagram re-renders after a theme flip must be debounced');
+});
+
 test('Vite config injects the ESM entry and strips the classic bundle', () => {
   const config = read('../vite.config.ts');
   assert.match(config, /src="\/src\/main\.ts"/, 'TS entry is not injected into the Vite build');

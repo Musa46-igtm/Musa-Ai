@@ -42,10 +42,19 @@
 .sb-item-icon svg { stroke-width:2.3; }
 
 /* ══════════ GLOBAL MOTION SYSTEM — smooth transitions site-wide ══════════ */
-/* 1. Theme cross-fade: recolor the chrome smoothly instead of snapping. */
+/* 1. Chrome colour transitions for ordinary state changes. Theme switches
+      opt out via .theme-switching below so they apply instantly. */
 body { transition:background-color .45s var(--ease), color .45s var(--ease); }
 #sidebar { transition:transform 0.4s var(--ease), background-color .45s var(--ease), border-color .45s var(--ease); }
 #main { transition:background-color .45s var(--ease); }
+
+/* A theme flip touches every coloured element on the page. Animating all of
+   them together (plus a full-page View Transition snapshot) is what made the
+   switch feel laggy, so suppress transitions for the paint that applies it. */
+body.theme-switching,
+body.theme-switching *,
+body.theme-switching *::before,
+body.theme-switching *::after { transition: none !important; }
 
 /* 2. Tactile press feedback on buttons (transform added to existing transitions). */
 .hdr-btn { transition:background var(--dur), color var(--dur), box-shadow var(--dur), transform .16s var(--ease); }

@@ -595,7 +595,7 @@ async function pullSettingsUsage() {
                     setSetting('theme', winner);
                 const eff = effectiveTheme(choice);
                 if (eff !== current)
-                    document.body.setAttribute('data-theme', eff);
+                    applyThemeAttribute(eff);
             }
             else if (base === 'model') {
                 if (remote && modelEntry(remote) && remote !== selectedModel && !isModelLimited(remote)) {

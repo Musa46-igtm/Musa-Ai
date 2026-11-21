@@ -504,7 +504,7 @@ async function pullSettingsUsage() {
         const choice = (winner && ['dark', 'light', 'system'].includes(winner.v)) ? winner.v : 'dark';
         if (winner && winner.v) setSetting('theme', winner);
         const eff = effectiveTheme(choice);
-        if (eff !== current) document.body.setAttribute('data-theme', eff);
+        if (eff !== current) applyThemeAttribute(eff);
       } else if (base === 'model') {
         if (remote && modelEntry(remote) && remote !== selectedModel && !isModelLimited(remote)) {
           applyModelUI(remote);
