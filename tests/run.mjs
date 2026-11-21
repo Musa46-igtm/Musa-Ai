@@ -153,6 +153,23 @@ test('temporary mode uses only quiet indicators on home and in the sidebar', () 
     'the header toggle must not light up in temp mode');
 });
 
+test('light mode remaps dark-only highlighter and status colors', () => {
+  const base = read('../src/css/00-base.css');
+  const features = read('../src/css/16-features.css');
+  const light = base.slice(base.indexOf('body[data-theme="light"]'));
+
+  assert.match(light, /--amber:\s*oklch\(0\.[0-5]/,
+    'light-mode status colors must be dark enough to read as text');
+  assert.match(light, /--amber-soft:/,
+    'derived status tints must be re-declared, not inherited from :root');
+  assert.match(features, /body\[data-theme="light"\] \.msg-prose pre code\.hljs/,
+    'the dark hljs background must be overridden in light mode');
+  assert.match(features, /body\[data-theme="light"\] \.hljs-string/);
+  assert.match(features, /body\[data-theme="light"\] \.hljs-keyword/);
+  assert.match(features, /body\[data-theme="light"\] \.input-box:focus-within/,
+    'focus cue removed by the flat-light shadow reset needs a replacement');
+});
+
 test('Vite config injects the ESM entry and strips the classic bundle', () => {
   const config = read('../vite.config.ts');
   assert.match(config, /src="\/src\/main\.ts"/, 'TS entry is not injected into the Vite build');

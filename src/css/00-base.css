@@ -161,6 +161,23 @@ body[data-theme="light"] {
   --glass-shadow-strong: 0 8px 48px oklch(0 0 0 / 0.15),
                           0 2px 8px oklch(0 0 0 / 0.08);
   --pop-bg: oklch(1 0 0 / 0.94);
+
+  /* Status tokens in :root are tuned for a dark canvas. Re-derive them here,
+     otherwise the same pale green/red/amber/cyan is used as foreground text on
+     an equally pale tint and the labels wash out (and PDF buttons lose their
+     white-text contrast). */
+  --green: oklch(0.48 0.13 150);
+  --green-soft: oklch(0.48 0.13 150 / 0.12);
+  --green-glow: oklch(0.48 0.13 150 / 0.3);
+  --red: oklch(0.50 0.19 25);
+  --red-soft: oklch(0.50 0.19 25 / 0.12);
+  --red-glow: oklch(0.50 0.19 25 / 0.3);
+  --amber: oklch(0.52 0.13 75);
+  --amber-soft: oklch(0.52 0.13 75 / 0.12);
+  --amber-glow: oklch(0.52 0.13 75 / 0.3);
+  --cyan: oklch(0.48 0.11 210);
+  --cyan-soft: oklch(0.48 0.11 210 / 0.12);
+  --cyan-glow: oklch(0.48 0.11 210 / 0.3);
 }
 
 /* Accent variants — data-accent attribute on body */

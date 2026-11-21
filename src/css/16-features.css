@@ -180,3 +180,63 @@ body[data-theme="light"] .doc-btn:hover {
   color:var(--accent); background:var(--accent-soft); border-color:var(--accent-line);
 }
 body[data-theme="light"] .doc-badge.pdf { background:var(--accent-soft); color:var(--accent); }
+
+/* Only the GitHub Dark highlighter theme is vendored. Left alone it paints
+   code.hljs with a #0d1117 background while the app's own code rule follows
+   --text-0 (black in light mode) — black on dark. Remap the whole token set
+   for light mode so code, diagrams and copied/exported snippets stay legible. */
+body[data-theme="light"] .msg-prose pre code.hljs {
+  background: var(--bg-2);
+  color: var(--text-1);
+}
+body[data-theme="light"] .hljs-doctag,
+body[data-theme="light"] .hljs-keyword,
+body[data-theme="light"] .hljs-meta .hljs-keyword,
+body[data-theme="light"] .hljs-template-tag,
+body[data-theme="light"] .hljs-template-variable,
+body[data-theme="light"] .hljs-type,
+body[data-theme="light"] .hljs-variable.language_ { color: #d73a49; }
+body[data-theme="light"] .hljs-title,
+body[data-theme="light"] .hljs-title.class_,
+body[data-theme="light"] .hljs-title.class_.inherited__,
+body[data-theme="light"] .hljs-title.function_ { color: #6f42c1; }
+body[data-theme="light"] .hljs-attr,
+body[data-theme="light"] .hljs-attribute,
+body[data-theme="light"] .hljs-literal,
+body[data-theme="light"] .hljs-meta,
+body[data-theme="light"] .hljs-number,
+body[data-theme="light"] .hljs-operator,
+body[data-theme="light"] .hljs-selector-attr,
+body[data-theme="light"] .hljs-selector-class,
+body[data-theme="light"] .hljs-selector-id,
+body[data-theme="light"] .hljs-variable { color: #005cc5; }
+body[data-theme="light"] .hljs-meta .hljs-string,
+body[data-theme="light"] .hljs-regexp,
+body[data-theme="light"] .hljs-string { color: #032f62; }
+body[data-theme="light"] .hljs-built_in,
+body[data-theme="light"] .hljs-symbol { color: #e36209; }
+body[data-theme="light"] .hljs-code,
+body[data-theme="light"] .hljs-comment,
+body[data-theme="light"] .hljs-formula,
+body[data-theme="light"] .hljs-subst,
+body[data-theme="light"] .hljs-emphasis,
+body[data-theme="light"] .hljs-strong { color: #57606a; }
+body[data-theme="light"] .hljs-name,
+body[data-theme="light"] .hljs-quote,
+body[data-theme="light"] .hljs-selector-pseudo,
+body[data-theme="light"] .hljs-selector-tag { color: #22863a; }
+body[data-theme="light"] .hljs-section { color: #0550ae; font-weight: 700; }
+body[data-theme="light"] .hljs-bullet { color: #0550ae; }
+body[data-theme="light"] .hljs-addition {
+  color: #1a7f37; background-color: #dafbe1;
+}
+body[data-theme="light"] .hljs-deletion {
+  color: #cf222e; background-color: #ffebe9;
+}
+
+/* The flat-light shadow reset also removed focus glows on text fields. Keep
+   a visible, shadow-free cue on the field containers that used them. */
+body[data-theme="light"] .input-box:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
