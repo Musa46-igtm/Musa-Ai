@@ -7748,6 +7748,25 @@ function patchStoredImageMessage(genChatId, ts, msg) {
     }
     catch { /* non-fatal */ }
 }
+/* Puter retires and renames image model IDs fairly often — the old
+   `nano-banana` alias now throws "Model not found" on every call. Keep an
+   ordered list of currently supported IDs so a single stale ID can never
+   break generation again. Quality vocabularies differ per provider (OpenAI
+   uses low/medium/high, Gemini uses 1K/2K/4K), so each candidate maps the
+   app's low/medium/high onto its own tiers. */
+const IMAGE_MODELS = [
+    { model: 'gpt-image-2.6-flare', quality: { low: 'low', medium: 'medium', high: 'high' } },
+    { model: 'gemini-3.1-flash-image', quality: { low: '512', medium: '1K', high: '2K' } },
+    { model: 'gemini-3-pro-image', quality: { low: '1K', medium: '2K', high: '4K' } },
+];
+function imageQualityFor(candidate, quality) {
+    return (candidate.quality && candidate.quality[quality]) || candidate.quality.low || 'low';
+}
+function imageErrorIsRetryable(e) {
+    const msg = String((e && e.message) || e || '').toLowerCase();
+    /* These fail identically on every model — retrying just wastes credits. */
+    return !/moderation|content.filter|prompt_required|insufficient|balance|access_denied|permission/.test(msg);
+}
 async function generateImage(prompt, opts = {}) {
     if (window.__aiRunning) {
         devLog('generateImage ignored — already generating', 'warn');
@@ -7767,12 +7786,28 @@ async function generateImage(prompt, opts = {}) {
     $('chat').appendChild(pending);
     scrollBot(true);
     try {
-        const req = { model: 'nano-banana', quality };
-        // nano-banana = Gemini 2.0 Flash Experimental (image generation)
-        // @ts-ignore legacy classic-script port
-        if (opts.inputImage)
-            req.input_image = opts.inputImage;
-        const imgEl = await puter.ai.txt2img(prompt, req);
+        /* Try each supported model in turn. A retired/unavailable ID (or a
+           transient upstream failure) advances to the next candidate; genuine
+           prompt/balance errors are rethrown so the user sees the real cause. */
+        let imgEl = null, lastErr = null;
+        for (const candidate of IMAGE_MODELS) {
+            const req = { model: candidate.model, quality: imageQualityFor(candidate, quality) };
+            // @ts-ignore legacy classic-script port
+            if (opts.inputImage)
+                req.input_image = opts.inputImage;
+            try {
+                imgEl = await puter.ai.txt2img(prompt, req);
+                break;
+            }
+            catch (e) {
+                lastErr = e;
+                if (!imageErrorIsRetryable(e))
+                    throw e;
+                devLog('Image model ' + candidate.model + ' unavailable — trying fallback', 'warn');
+            }
+        }
+        if (!imgEl)
+            throw lastErr || new Error('no image model available');
         const dataUrl = imgEl?.src;
         if (!dataUrl)
             throw new Error('no image was returned');

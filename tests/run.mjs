@@ -187,6 +187,39 @@ test('theme switching is instant and does not snapshot the whole page', () => {
     'diagram re-renders after a theme flip must be debounced');
 });
 
+test('image generation uses supported Puter models with a stale-ID fallback', () => {
+  const src = read('../src/ts/12-images-docs-artifacts.ts');
+
+  /* The retired alias must not be used as a model ID in any shipped copy.
+     (Comments may still mention it as history — only assignments matter.) */
+  for (const f of [
+    '../src/ts/12-images-docs-artifacts.ts',
+    '../src/js/12-images-docs-artifacts.js',
+    '../src/js/app.bundle.js',
+    '../src/app-generated.ts',
+  ]) {
+    assert.doesNotMatch(read(f), /model:\s*['"]nano-banana['"]/,
+      `${f} still requests the retired model ID`);
+  }
+
+  assert.match(src, /const IMAGE_MODELS = \[/);
+  const list = src.slice(src.indexOf('const IMAGE_MODELS'), src.indexOf('function imageQualityFor'));
+  assert.ok((list.match(/model:/g) || []).length >= 2,
+    'image generation needs more than one candidate so a retired ID cannot break it');
+  assert.match(list, /gpt-image-2\.6-flare/);
+  assert.match(list, /gemini-/);
+  assert.doesNotMatch(list, /nano-banana|gemini-2\.0-flash/);
+
+  assert.match(src, /imageQualityFor\(candidate, quality\)/,
+    'per-provider quality tiers must be mapped, not passed through blindly');
+  assert.match(src, /for \(const candidate of IMAGE_MODELS\)/);
+  assert.match(src, /puter\.ai\.txt2img\(prompt, req\)/);
+  assert.match(src, /if \(opts\.inputImage\) req\.input_image = opts\.inputImage/,
+    'image-to-image input must survive the fallback rewrite');
+  assert.match(src, /if \(!imageErrorIsRetryable\(e\)\) throw e/,
+    'prompt/balance errors must surface instead of being swallowed by fallback');
+});
+
 test('Vite config injects the ESM entry and strips the classic bundle', () => {
   const config = read('../vite.config.ts');
   assert.match(config, /src="\/src\/main\.ts"/, 'TS entry is not injected into the Vite build');
