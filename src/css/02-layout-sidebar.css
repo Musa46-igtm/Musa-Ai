@@ -177,6 +177,72 @@
 .mode-dot.dev  { background:var(--cyan); box-shadow:0 0 8px var(--cyan-glow); }
 .mode-dot.root { background:var(--red); box-shadow:0 0 8px var(--red-glow); }
 
+.sb-divider { height: 1px; background: var(--glass-border); margin: 10px 0; flex-shrink: 0; }
+
+/* Top nav — Copilot header + Home / Discover / Library */
+.sb-menu {
+  width: 40px; height: 40px; border-radius: 10px; border: none;
+  background: var(--glass-bg); color: var(--text-1); cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  transition: background var(--dur-fast), color var(--dur-fast);
+}
+.sb-menu svg { width: 18px; height: 18px; flex-shrink: 0; }
+.sb-menu:hover { background: var(--bg-hover-strong); color: var(--text-0); }
+.sb-brand-wrap { display: flex; align-items: center; gap: 10px; flex: 1; }
+.sb-brand { font-size: 17px; font-weight: 800; letter-spacing: -0.02em; color: var(--text-0); }
+
+.sb-nav { display: flex; flex-direction: column; gap: 4px; padding: 6px 12px; flex-shrink: 0; }
+.sb-nav-item {
+  display: flex; align-items: center; gap: 10px; padding: 9px 12px;
+  border-radius: var(--r-sm); color: var(--text-1); font-size: 14px; font-weight: 600;
+  text-decoration: none; transition: background var(--dur-fast), color var(--dur-fast), transform var(--dur-instant);
+  cursor: pointer; border: 1px solid transparent;
+}
+.sb-nav-item svg { width: 16px; height: 16px; flex-shrink: 0; }
+.sb-nav-item:hover { background: var(--bg-hover-strong); color: var(--text-0); transform: translateX(2px); }
+.sb-nav-item.sb-nav-on {
+  background: var(--accent); color: var(--accent-on);
+  border-color: var(--accent); box-shadow: 0 2px 8px var(--accent-glow);
+}
+.sb-nav-item.sb-nav-on svg { color: var(--accent-on); }
+
+/* Profile row at bottom — avatar + name + more + New (reference ui-5) */
+.sb-profile-row {
+  display: flex; align-items: center; gap: 10px; padding: 10px 12px;
+  border-radius: var(--r-sm); cursor: pointer; transition: background var(--dur-fast), transform var(--dur-instant);
+}
+.sb-profile-row:hover { background: var(--bg-hover-strong); transform: translateX(2px); }
+.sb-profile-row:active { transform: scale(0.98); }
+.sb-avatar {
+  width: 30px; height: 30px; border-radius: 50%; flex-shrink: 0;
+  background: linear-gradient(135deg, var(--accent), var(--accent-strong));
+  color: var(--accent-on); font-size: 12px; font-weight: 700;
+  display: flex; align-items: center; justify-content: center;
+  box-shadow: 0 2px 8px var(--accent-glow), 0 0 0 1px var(--accent-soft);
+}
+.sb-uname { flex: 1; font-size: 14px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-0); }
+.sb-more {
+  width: 32px; height: 32px; border-radius: 8px; border: none; background: transparent;
+  color: var(--text-2); cursor: pointer; display: flex; align-items: center; justify-content: center;
+  flex-shrink: 0; transition: background var(--dur-fast), color var(--dur-fast);
+}
+.sb-more svg { width: 14px; height: 14px; flex-shrink: 0; }
+.sb-more:hover { background: var(--bg-hover-strong); color: var(--text-0); }
+.sb-new-profile {
+  display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px;
+  border-radius: 10px; border: none; background: var(--glass-bg); color: var(--text-0);
+  font-weight: 700; font-size: 14px; cursor: pointer;
+  box-shadow: 0 0 0 1px var(--glass-border) inset;
+  transition: background var(--dur-fast), color var(--dur-fast), transform var(--dur-instant);
+}
+.sb-new-profile svg { width: 16px; height: 16px; flex-shrink: 0; }
+.sb-new-profile:hover { background: var(--bg-hover-strong); transform: translateY(-1px); }
+.sb-new-profile:active { transform: scale(0.97); }
+
+@media (min-width: 768px) {
+  .sb-menu { display: none; }
+}
+
 /* Tools dropdown — glassy */
 .sb-tools { position:relative; flex-shrink:0; padding:0 8px 8px; }
 .sb-tools-btn {

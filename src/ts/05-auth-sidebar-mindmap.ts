@@ -111,6 +111,7 @@ async function authOK(id) {
      authOK() instead — without this the home send button stayed disabled and
      clicking it did nothing. */
   initWelcomeComposer();
+  wireScreenNav();
   checkCapsules();
   renderUsageMeter();
   

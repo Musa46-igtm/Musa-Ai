@@ -369,8 +369,11 @@ function rebuildChatFromMsgs(msgs, brId) {
    ════════════════════════════════════════ */
 function setGreeting() {
   const name = displayName();
+  const greet = $('wGreet');
+  const nameSpan = $('wName');
   if (name) {
-    $('wGreet').textContent = 'Hi ' + esc(name) + ', what’s new?';
+    greet.innerHTML = 'Hi <span id="wName">' + esc(name) + '</span>, what’s new?';
+    if (nameSpan) nameSpan.classList.add('greet-name');
     return;
   }
   const h = new Date().getHours();
@@ -378,7 +381,8 @@ function setGreeting() {
   if (h >= 5 && h < 12) g = 'Good morning';
   else if (h >= 12 && h < 17) g = 'Good afternoon';
   else if (h >= 17 && h < 21) g = 'Good evening';
-  $('wGreet').textContent = g + '. How can I help?';
+  greet.innerHTML = g + '. How can I help?';
+  if (nameSpan) nameSpan.classList.remove('greet-name');
 }
 
 /* Signed-in user’s first name, or nothing when not signed in. Mirrors the
@@ -417,6 +421,35 @@ function showWelcome() {
 
   /* Initialize new welcome screen elements */
   initWelcomeComposer();
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   SCREEN NAVIGATION — Home / Discover / Library (reference ui-2, ui-4, ui-5)
+   ═══════════════════════════════════════════════════════════════════ */
+const SCREENS = ['welcome', 'discoverScreen', 'libraryScreen'];
+function showScreen(id) {
+  SCREENS.forEach(s => {
+    const el = $(s);
+    if (el) el.classList.add('gone');
+  });
+  const target = $(id);
+  if (target) target.classList.remove('gone');
+  document.body.classList.toggle('on-welcome', id === 'welcome');
+}
+function wireScreenNav() {
+  const nav = (id, btn) => { if (btn) btn.onclick = e => { e.preventDefault(); showScreen(id); closeSb(); }; };
+  nav('welcome', $('navHome'));
+  nav('discoverScreen', $('navDiscover'));
+  nav('libraryScreen', $('navLibrary'));
+  const discBack = $('discBack');
+  if (discBack) discBack.onclick = e => { e.preventDefault(); showScreen('welcome'); closeSb(); };
+  const libBack = $('libBack');
+  if (libBack) libBack.onclick = e => { e.preventDefault(); showScreen('welcome'); closeSb(); };
+  const libGen = $('libGenImage');
+  if (libGen) libGen.onclick = () => {
+    const input = $('welcomeInput');
+    if (input) { input.value = 'Create a serene landscape with mountains and a lake'; input.oninput?.(); showScreen('welcome'); closeSb(); }
+  };
 }
 
 /* ══════════════════════════════════════════════════
