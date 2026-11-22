@@ -364,13 +364,25 @@ async function runAgentLoop(ctx) {
         const calls = parseToolCalls(text);
         if (!calls.length)
             break;
+        /* The command layer may already have attached /search results. A second
+           web_search in the FIRST turn would waste a round trip and can fail,
+           which looks like the assistant gave up. Skip that one redundant call;
+           later turns can still search for a genuinely new sub-question. */
+        const preflighted = step === 0 && hasWebResults(messages);
         /* Keep the tool exchange out of chatMsgs — branching and pin indices rely
            on the final answer being the single message renderFinal pushes. */
         messages.push({ role: 'assistant', content: text });
         const results = [];
+        let skippedPreflightSearch = false;
         for (const call of calls) {
             if (signal && signal.aborted)
                 break;
+            if (preflighted && !skippedPreflightSearch && call.name === 'web_search') {
+                skippedPreflightSearch = true;
+                results.push({ tool: call.name, ok: true, skipped: true,
+                    note: 'A web search was already attached to this turn. Use those results instead of a second lookup.' });
+                continue;
+            }
             devLog('Agent tool: ' + call.name, 'ok');
             const result = await executeAgentTool(call, ctx);
             const reason = result.ok ? '' : ' — ' + String(result.error || 'failed').replace(/\s+/g, ' ').slice(0, 120);

@@ -363,12 +363,20 @@ test('web access is wired through prompts, loops, commands and settings', () => 
   assert.match(agent, /function findToolBlocks/, 'plain json fences and bare JSON calls must be accepted');
   assert.match(web, /openai\/gpt-6-luna/, 'Puter search must use the built-in web_search model');
   assert.match(web, /function webReplyText/, 'Puter prose answers must be retained as sources');
+  assert.match(web, /function shouldAutoWebSearch/, 'ordinary questions must be detected for silent lookup');
+  assert.match(web, /async function autoWebPrompt/, 'auto lookup must reuse the web search pipeline');
+  assert.match(web, /function webResultsPromptBlock/, 'auto and manual search must share one prompt block');
+  assert.match(agent, /preflighted && !skippedPreflightSearch && call\.name === 'web_search'/,
+    'the agent loop must not repeat a search already attached to the prompt');
+  assert.match(prompt, /silent \/search lookup/, 'the model must use results already attached to the turn');
   assert.match(theme, /if \(activeToolList\(\)\.length && fullText\.trim\(\)/,
     'the bounded loop must run for web-only access too');
 
   assert.match(commands, /cmd:'\/search'/);
   assert.match(commands, /cmd:'\/open'/);
   assert.match(commands, /resolveWebCommand\(val, aiPrompt\)/);
+  assert.match(commands, /autoWebPrompt\(commandPrompt, val\)/,
+    'normal messages must go through the same search path without a slash command');
 
   assert.match(html, /id="swWebAccess"/);
   assert.match(settings, /ringSw\('swWebAccess'/);

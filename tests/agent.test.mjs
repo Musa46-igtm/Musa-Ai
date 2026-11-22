@@ -504,6 +504,60 @@ test('Puter built-in web search uses gpt-6-luna and harvests its citations', asy
   assert.equal(r2.results.length, 0);
 });
 
+test('ordinary web-shaped questions silently trigger the same search path', () => {
+  const ctx = loadAgent({ getSetting: (k, d) => k === 'webaccess' ? true : d });
+  assert.equal(ctx.shouldAutoWebSearch('search for the User-Pays Model'), true);
+  assert.equal(ctx.shouldAutoWebSearch('Chelsea vs Leeds final score'), true);
+  assert.equal(ctx.shouldAutoWebSearch('do you know about the User-Pays Model?'), true);
+  assert.equal(ctx.shouldAutoWebSearch('what is the latest Bun release?'), true);
+  assert.equal(ctx.shouldAutoWebSearch('/search bunny'), false, 'explicit commands already searched');
+  assert.equal(ctx.shouldAutoWebSearch('write a poem about rain'), false);
+  assert.equal(ctx.shouldAutoWebSearch('what is your name?'), false);
+  assert.equal(ctx.shouldAutoWebSearch('what is 2 + 2?'), false);
+  assert.equal(ctx.shouldAutoWebSearch('base [WEB RESULTS — test] already'), false);
+  assert.equal(ctx.autoSearchQuery('hey Musa, please search the web for the User-Pays Model'), 'the User-Pays Model');
+
+  const off = loadAgent({ getSetting: (k, d) => k === 'webaccess' ? false : d });
+  assert.equal(off.shouldAutoWebSearch('latest score'), false);
+});
+
+test('auto web search attaches results quietly and retries a shorter query', async () => {
+  const queries = [];
+  const toasts = [];
+  const ctx = loadAgent({ toast: m => toasts.push(m) });
+  ctx.webSearch = async q => {
+    queries.push(q);
+    if (queries.length === 1) return { ok: false, error: 'source timeout' };
+    return { ok: true, source: 'Puter web search',
+      results: [{ title: 'R', url: 'https://r.example/x', snippet: 's' }] };
+  };
+  const out = await ctx.autoWebPrompt('base', 'what is the latest score for Chelsea vs Leeds?');
+  assert.deepEqual(queries, [
+    'the latest score for Chelsea vs Leeds',
+    'latest score for Chelsea vs Leeds',
+  ]);
+  assert.match(out, /^base\n\n\[WEB RESULTS — Puter web search\]/);
+  assert.match(out, /r\.example\/x/);
+  assert.deepEqual(toasts, [], 'automatic search must stay silent');
+});
+
+test('agent loop does not repeat a web search already attached to the prompt', async () => {
+  let searches = 0;
+  const ctx = loadAgent();
+  ctx.webSearch = async () => { searches++; return { ok: true, results: [] }; };
+  const messages = [
+    { role: 'system', content: 'sys' },
+    { role: 'user', content: 'base\n\n[WEB RESULTS — test]\nAlready here.' },
+  ];
+  const r = await ctx.runAgentLoop({
+    messages,
+    firstText: '{"name":"web_search","args":{"query":"again"}}',
+    callModel: async () => 'Done.',
+  });
+  assert.equal(searches, 0, 'a second lookup would look like the assistant gave up');
+  assert.equal(r.text, 'Done.');
+});
+
 test('Wikipedia opensearch is the last-resort free source', async () => {
   const ctx = loadAgent({
     fetch: async (url) => ({
