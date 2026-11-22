@@ -117,6 +117,7 @@ test('AI connection config stays local and is never cloud-pushed', () => {
     apiKey: 'sk-secret',
     model: 'big-model',
     utilityModel: 'fast-model',
+    corsProxy: 'direct',
   };
   ctx.setAIConfig(cfg);
   assert.equal(ctx.__store.get('musa_aiConnection_testuser'), JSON.stringify(cfg));
@@ -127,7 +128,7 @@ test('AI connection config stays local and is never cloud-pushed', () => {
   /* Malformed storage falls back to safe defaults, never a partial key leak. */
   ctx.__store.set('musa_aiConnection_testuser', '{not json');
   assert.deepEqual({ ...ctx.getAIConfig() }, {
-    enabled: false, provider: 'custom', baseUrl: '', apiKey: '', model: '', utilityModel: '',
+    enabled: false, provider: 'custom', baseUrl: '', apiKey: '', model: '', utilityModel: '', corsProxy: 'direct',
   });
   assert.equal(ctx.aiConfigured(), false);
 });
@@ -139,6 +140,7 @@ test('NVIDIA NIM preset and legacy URL inference stay local-only', () => {
   assert.equal(nim.baseUrl, 'https://integrate.api.nvidia.com/v1');
   assert.equal(nim.model, 'nvidia/nemotron-3.5-bolt-e4b');
   assert.equal(nim.keyPlaceholder, 'nvapi-…');
+  assert.equal(nim.corsProxy, 'corsfix', 'NIM needs a relay because NVIDIA sends no CORS headers');
   assert.deepEqual([...ctx.aiProviderModels('nvidia')].map(m => String(m.id)), [
     'nvidia/nemotron-3.5-bolt-e4b',
     'nvidia/nemotron-3.5-lightning-30b-a3b',
@@ -157,6 +159,7 @@ test('NVIDIA NIM preset and legacy URL inference stay local-only', () => {
     utilityModel: nim.model,
   });
   assert.equal(cfg.provider, 'nvidia');
+  assert.equal(cfg.corsProxy, 'corsfix');
   assert.equal(ctx.__cloudCalls(), 0, 'a NIM key must never be cloud-pushed');
 
   /* A connection saved before the provider field existed is still recognised. */
@@ -167,9 +170,11 @@ test('NVIDIA NIM preset and legacy URL inference stay local-only', () => {
     model: nim.model,
   }));
   assert.equal(ctx.getAIConfig().provider, 'nvidia');
+  assert.equal(ctx.getAIConfig().corsProxy, 'corsfix', 'legacy NIM connections get the relay automatically');
 
   /* "Custom" must stay custom even while the old gateway URL is still visible. */
   assert.equal(ctx.setAIConfig({ provider: 'custom', baseUrl: nim.baseUrl }).provider, 'custom');
+  assert.equal(ctx.getAIConfig().corsProxy, 'direct');
 });
 
 test('a NIM model picked from the header actually goes to the API', async () => {
@@ -196,10 +201,48 @@ test('a NIM model picked from the header actually goes to the API', async () => 
   const res = await ctx.aiChat([{ role: 'user', content: 'hi' }], {
     model: 'nvidia/nemotron-3.5-lightning-30b-a3b',
   });
-  assert.equal(captured.url, 'https://integrate.api.nvidia.com/v1/chat/completions');
+  assert.equal(captured.url,
+    'https://proxy.corsfix.com/?sdk=1&url=' +
+    encodeURIComponent('https://integrate.api.nvidia.com/v1/chat/completions'),
+    'NIM calls must go through the Corsfix SDK endpoint');
   assert.equal(captured.opts.headers.Authorization, 'Bearer nvapi-1');
   assert.equal(JSON.parse(captured.opts.body).model, 'nvidia/nemotron-3.5-lightning-30b-a3b');
   assert.equal(res.text, 'nim reply');
+});
+
+test('direct NVIDIA calls explain the CORS relay instead of Failed to fetch', async () => {
+  const ctx = loadDispatch();
+  ctx.setAIConfig({
+    enabled: true,
+    provider: 'nvidia',
+    baseUrl: 'https://integrate.api.nvidia.com/v1',
+    apiKey: 'nvapi-1',
+    model: 'nvidia/nemotron-3.5-lightning-30b-a3b',
+    corsProxy: 'direct',
+  });
+  ctx.fetch = async () => { throw new TypeError('Failed to fetch'); };
+  await assert.rejects(() => ctx.aiChat([{ role: 'user', content: 'hi' }], {}),
+    /NVIDIA blocks browser requests \(CORS\).*Corsfix/);
+});
+
+test('Corsfix relay failures keep the real reason in the error', async () => {
+  const ctx = loadDispatch();
+  ctx.setAIConfig({
+    enabled: true,
+    provider: 'nvidia',
+    baseUrl: 'https://integrate.api.nvidia.com/v1',
+    apiKey: 'nvapi-1',
+    model: 'nvidia/nemotron-3.5-lightning-30b-a3b',
+  });
+  ctx.fetch = async () => ({
+    ok: false,
+    status: 429,
+    statusText: 'Too Many Requests',
+    headers: { get: n => (n === 'x-corsfix-status' ? 'rate_limited' : null) },
+    clone: () => ({ json: async () => ({ message: 'Rate limit reached' }) }),
+  });
+  await assert.rejects(() => ctx.aiChat([{ role: 'user', content: 'hi' }], {}),
+    /CORS relay HTTP 429: Rate limit reached/);
 });
 
 test('OpenAI replies normalise into every shape the app parses', () => {

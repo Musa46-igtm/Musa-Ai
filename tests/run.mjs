@@ -399,6 +399,12 @@ test('NVIDIA NIM is a first-class connection preset', () => {
   assert.match(dispatch, /nvidia: \{/, 'NVIDIA must be a named provider preset');
   assert.match(dispatch, /function inferAIProvider/, 'old NVIDIA connections must still be recognised');
   assert.match(dispatch, /function aiProviderModels/, 'preset model lists must be shared with the picker');
+  assert.match(dispatch, /CORSFIX_PROXY = 'https:\/\/proxy\.corsfix\.com\/\?sdk=1&url='/,
+    'NIM must use the Corsfix SDK endpoint without an extra script tag');
+  assert.match(dispatch, /function relayFetch/, 'browser calls must be able to use the relay');
+  assert.match(dispatch, /x-corsfix-status/, 'relay errors must be surfaced instead of swallowed');
+  assert.match(dispatch, /proxy === 'corsfix' \? CORSFIX_PROXY \+ encodeURIComponent\(url\) : url/,
+    'Direct must stay available for trusted endpoints');
   assert.match(catalog, /nvidia:'NVIDIA NIM'/, 'the picker must label NIM models clearly');
   assert.match(catalog, /nvidia:'#76b900'/, 'NIM models need their own dot colour');
 
@@ -407,6 +413,14 @@ test('NVIDIA NIM is a first-class connection preset', () => {
   assert.match(html, /data-provider="openai"/);
   assert.match(html, /data-provider="custom"/);
   assert.match(dispatch, /nvapi-…/, 'the key placeholder must match NVIDIA keys');
+
+  assert.match(html, /id="aiCors"/, 'Connections needs a visible browser relay control');
+  assert.match(html, /data-proxy="corsfix"/);
+  assert.match(html, /data-proxy="direct"/);
+  assert.match(html, /id="aiCorsHint"/, 'the relay must explain that it carries the key');
+  assert.match(settings, /ringSeg\('aiCors'/, 'saved relay state must render in the UI');
+  assert.match(settings, /corsBox\.addEventListener\('click'/, 'the relay control must be wired');
+  assert.match(settings, /corsProxy: relay \? relay\.dataset\.proxy/, 'Save must keep the chosen relay');
 
   assert.match(settings, /function applyAIProviderPreset/, 'preset clicks must fill defaults');
   assert.match(settings, /function applyAIProviderPreset[\s\S]{0,300}\$\('aiApiKey'\)/,

@@ -100,6 +100,7 @@ function syncProfileUI() {
 function syncConnectionUI() {
   const cfg = getAIConfig();
   ringSeg('aiProvider', 'seg-btn', data => data.dataset.provider, cfg.provider);
+  ringSeg('aiCors', 'seg-btn', data => data.dataset.proxy, cfg.corsProxy || 'direct');
   ringSw('swCustomAI', !!cfg.enabled);
   for (const [id, val] of [['aiBaseUrl', cfg.baseUrl], ['aiApiKey', cfg.apiKey], ['aiModel', cfg.model], ['aiUtilityModel', cfg.utilityModel]]) {
     const el = $(id);
@@ -129,9 +130,13 @@ function syncConnectionUI() {
       : 'The model id sent to your endpoint';
   const fastHint = $('aiFastHint');
   if (fastHint) fastHint.textContent = 'Optional — used for titles, follow-ups and memory';
+  const corsHint = $('aiCorsHint');
+  if (corsHint) corsHint.textContent = cfg.corsProxy === 'corsfix'
+    ? 'Required for NVIDIA — carries your key through Corsfix'
+    : 'Direct only — needs an endpoint that allows browser calls';
   const note = $('aiNote');
   if (note) note.innerHTML = cfg.provider === 'nvidia'
-    ? 'NVIDIA NIM uses the same OpenAI-compatible <code>/chat/completions</code> API. Get a free key at <code>build.nvidia.com</code>. Image generation, speech and cloud sync still use Puter.'
+    ? 'NVIDIA NIM uses the same OpenAI-compatible <code>/chat/completions</code> API. Get a key at <code>build.nvidia.com</code>. NVIDIA sends no CORS headers, so <b>Corsfix is on by default</b> — it forwards your key to NVIDIA. Choose Direct only for a proxy you control. Image generation, speech and cloud sync still use Puter.'
     : 'Point the base URL at an OpenAI-compatible <code>/chat/completions</code> service. Image generation, speech and cloud sync still use Puter, so stay signed in if you need those.';
 }
 
@@ -150,6 +155,8 @@ function applyAIProviderPreset(provider) {
     if (cfg.provider !== provider || !cfg.model || !listed) next.model = preset.model;
     if (cfg.provider !== provider || !cfg.utilityModel) next.utilityModel = preset.utilityModel;
   }
+  /* A preset owns its relay default: NIM needs Corsfix, OpenAI does not. */
+  if (cfg.provider !== provider || !cfg.corsProxy) next.corsProxy = preset.corsProxy || 'direct';
   const saved = setAIConfig(next);
   syncConnectionUI();
   loadModelCatalog(true).catch(() => {});
@@ -159,6 +166,7 @@ function applyAIProviderPreset(provider) {
 /* Read the Connections page into the local-only config store. */
 function saveConnectionFromUI() {
   const active = $('aiProvider') && $('aiProvider').querySelector('.seg-btn.on');
+  const relay = $('aiCors') && $('aiCors').querySelector('.seg-btn.on');
   const cfg = setAIConfig({
     enabled: !!($('swCustomAI') && $('swCustomAI').classList.contains('on')),
     provider: active ? active.dataset.provider : getAIConfig().provider,
@@ -166,6 +174,7 @@ function saveConnectionFromUI() {
     apiKey: (($('aiApiKey') || {}).value || '').trim(),
     model: (($('aiModel') || {}).value || '').trim(),
     utilityModel: (($('aiUtilityModel') || {}).value || '').trim(),
+    corsProxy: relay ? relay.dataset.proxy : getAIConfig().corsProxy,
   });
   syncConnectionUI();
   /* Refresh the header label without awaiting a network catalogue. */
@@ -318,6 +327,15 @@ function initProfileModal() {
       : cfg.provider === 'openai'
         ? 'OpenAI defaults loaded — add your key'
         : 'Custom provider selected');
+  });
+  const corsBox = $('aiCors');
+  if (corsBox) corsBox.addEventListener('click', e => {
+    const b = e.target.closest('.seg-btn'); if (!b) return;
+    ringSeg('aiCors', 'seg-btn', d => d.dataset.proxy, b.dataset.proxy);
+    const cfg = saveConnectionFromUI();
+    toast(cfg.corsProxy === 'corsfix'
+      ? 'Corsfix relay on — needed for NVIDIA, forwards your key'
+      : 'Direct connection on — only works with CORS-enabled endpoints');
   });
   const swApi = $('swCustomAI');
   if (swApi) swApi.onclick = () => {

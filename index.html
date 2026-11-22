@@ -722,6 +722,13 @@
                 <button class="sw" id="swCustomAI" role="switch" aria-label="Use a custom API"></button>
               </div>
               <div class="pref-row">
+                <div class="pref-row-h"><span class="pref-label">Browser relay</span><span class="pref-hint" id="aiCorsHint">Corsfix reaches gateways without CORS</span></div>
+                <div class="seg" id="aiCors">
+                  <button class="seg-btn" type="button" data-proxy="corsfix">Corsfix</button>
+                  <button class="seg-btn" type="button" data-proxy="direct">Direct</button>
+                </div>
+              </div>
+              <div class="pref-row">
                 <div class="pref-row-h"><span class="pref-label">Base URL</span><span class="pref-hint" id="aiBaseUrlHint">Include /v1 if your provider needs it</span></div>
                 <input class="field-input" id="aiBaseUrl" type="url" spellcheck="false" placeholder="https://api.openai.com/v1">
               </div>
@@ -765,7 +772,7 @@
 </div>
 
 <!-- build:js -->
-  <script src="./src/js/app.bundle.js?v=a03606c0"></script>
+  <script src="./src/js/app.bundle.js?v=bd805f5c"></script>
 <!-- /build:js -->
 
 <script>

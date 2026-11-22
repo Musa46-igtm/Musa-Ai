@@ -16,10 +16,14 @@
    speak this exact /chat/completions + Bearer + SSE dialect; "custom" keeps the
    original bring-your-own-URL behaviour.
    ═══════════════════════════════════════════════════════════════ */
+/* The same endpoint the official Corsfix SDK uses (proxy.corsfix.com/?sdk=1&url=).
+   Inlined so the static app stays a single classic bundle — no extra script. */
+const CORSFIX_PROXY = 'https://proxy.corsfix.com/?sdk=1&url=';
 const AI_PROVIDERS = {
     openai: {
         label: 'OpenAI',
         baseUrl: 'https://api.openai.com/v1',
+        corsProxy: 'direct',
         model: 'gpt-4o-mini',
         utilityModel: 'gpt-4o-mini',
         keyPlaceholder: 'sk-…',
@@ -33,6 +37,10 @@ const AI_PROVIDERS = {
     nvidia: {
         label: 'NVIDIA NIM',
         baseUrl: 'https://integrate.api.nvidia.com/v1',
+        /* NVIDIA sends no Access-Control-Allow-Origin header. Corsfix is opt-out
+           so selecting the preset just works, with the key handling explained in
+           the Connections note. */
+        corsProxy: 'corsfix',
         model: 'nvidia/nemotron-3.5-bolt-e4b',
         utilityModel: 'nvidia/nemotron-3.5-bolt-e4b',
         keyPlaceholder: 'nvapi-…',
@@ -48,6 +56,7 @@ const AI_PROVIDERS = {
     custom: {
         label: 'Custom',
         baseUrl: '',
+        corsProxy: 'direct',
         model: '',
         utilityModel: '',
         keyPlaceholder: 'API key',
@@ -67,7 +76,7 @@ function aiProviderModels(provider) {
     return Array.isArray(preset.models) ? preset.models : [];
 }
 function defaultAIConfig() {
-    return { enabled: false, provider: 'custom', baseUrl: '', apiKey: '', model: '', utilityModel: '' };
+    return { enabled: false, provider: 'custom', baseUrl: '', apiKey: '', model: '', utilityModel: '', corsProxy: 'direct' };
 }
 /* Deliberately NOT getSetting/setSetting: setSetting calls cloudPush. */
 function getAIConfig() {
@@ -84,6 +93,12 @@ function getAIConfig() {
         const provider = inferred !== 'custom'
             ? inferred
             : (AI_PROVIDERS[cfg.provider] ? cfg.provider : 'custom');
+        const savedProxy = String(cfg.corsProxy || '').trim();
+        /* Older NIM connections predate the relay field — turn the relay on for
+           them so upgrading does not reintroduce the CORS "Failed to fetch" bug. */
+        const corsProxy = savedProxy === 'corsfix' || savedProxy === 'direct'
+            ? savedProxy
+            : (provider === 'nvidia' ? 'corsfix' : 'direct');
         return {
             enabled: !!cfg.enabled,
             provider,
@@ -91,6 +106,7 @@ function getAIConfig() {
             apiKey: String(cfg.apiKey || '').trim(),
             model: String(cfg.model || '').trim(),
             utilityModel: String(cfg.utilityModel || '').trim(),
+            corsProxy,
         };
     }
     catch {
@@ -98,6 +114,7 @@ function getAIConfig() {
     }
 }
 function setAIConfig(cfg) {
+    const suppliedProxy = !!(cfg && Object.prototype.hasOwnProperty.call(cfg, 'corsProxy'));
     const next = { ...defaultAIConfig(), ...(cfg || {}) };
     next.baseUrl = String(next.baseUrl || '').trim();
     /* An explicit preset always wins — "Custom" must stay custom even while the
@@ -106,6 +123,11 @@ function setAIConfig(cfg) {
     next.provider = AI_PROVIDERS[next.provider]
         ? next.provider
         : (inferAIProvider(next.baseUrl) || 'custom');
+    next.corsProxy = !suppliedProxy
+        ? ((AI_PROVIDERS[next.provider] || AI_PROVIDERS.custom).corsProxy || 'direct')
+        : (next.corsProxy === 'corsfix' || next.corsProxy === 'direct'
+            ? next.corsProxy
+            : ((AI_PROVIDERS[next.provider] || AI_PROVIDERS.custom).corsProxy || 'direct'));
     try {
         localStorage.setItem(userKey('aiConnection'), JSON.stringify(next));
     }
@@ -121,6 +143,52 @@ function aiConfigured() {
 function safeProviderError(err) {
     const raw = (err && (err.message || err.type || err.code)) || 'error';
     return String(raw).replace(/[^\w .:-]/g, '').slice(0, 120);
+}
+/* NVIDIA's hosted gateway deliberately sends no CORS headers, so a browser
+   fetch always dies before it reaches the API. The Corsfix SDK endpoint is the
+   same public relay the user already uses; inlining its tiny URL rewrite keeps
+   Musa a single classic bundle. The relay DOES see the key — the Connections
+   note says so, and the UI exposes a Direct toggle for trusted proxies. */
+function isNvidiaEndpoint(url) {
+    return /integrate\.api\.nvidia\.com/i.test(String(url || ''));
+}
+function relayedUrl(url, proxy) {
+    return proxy === 'corsfix' ? CORSFIX_PROXY + encodeURIComponent(url) : url;
+}
+async function relayFetch(url, init, proxy) {
+    let res;
+    try {
+        res = await fetch(relayedUrl(url, proxy), init);
+    }
+    catch (e) {
+        if (e && e.name === 'AbortError')
+            throw e;
+        const msg = String((e && e.message) || e || '').slice(0, 120);
+        if (proxy !== 'corsfix' && isNvidiaEndpoint(url)) {
+            throw new Error('Connection failed: NVIDIA blocks browser requests (CORS). Open Connections -> Browser relay -> Corsfix.');
+        }
+        if (proxy === 'corsfix')
+            throw new Error('Connection failed: Corsfix relay - ' + msg);
+        throw new Error('Connection failed: ' + msg);
+    }
+    /* The SDK relay reports its own failures in a header. Surface the real
+       reason (free-tier limit, bad key, NIM 403) instead of a generic HTTP error. */
+    if (proxy === 'corsfix' && res && res.headers && typeof res.headers.get === 'function') {
+        const status = res.headers.get('x-corsfix-status');
+        if (status && status !== 'success' && status !== 'preflight') {
+            let body = null;
+            try {
+                if (typeof res.clone === 'function')
+                    body = await res.clone().json();
+                else if (typeof res.json === 'function')
+                    body = await res.json();
+            }
+            catch { }
+            const detail = safeProviderError({ message: (body && (body.message || body.corsfix_error)) || status });
+            throw new Error('CORS relay HTTP ' + (res.status || 0) + ': ' + detail);
+        }
+    }
+    return res;
 }
 /* Keep the user's key out of dev logs and error strings. A model picked from
    the header dropdown is an explicit choice and wins over the saved default;
@@ -262,34 +330,28 @@ async function aiChat(messages, opts = {}) {
         return puter.ai.chat(messages, opts);
     }
     const base = cfg.baseUrl.replace(/\/+$/, '');
+    const endpoint = base + '/chat/completions';
     const stream = !!opts.stream;
-    let res;
-    try {
-        res = await fetch(base + '/chat/completions', {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                'Accept': stream ? 'text/event-stream' : 'application/json',
-                'Authorization': 'Bearer ' + cfg.apiKey,
-            },
-            body: JSON.stringify({
-                model: customApiModel(opts.model, cfg),
-                messages: messages,
-                stream: stream,
-            }),
-            signal: opts.signal,
-        });
-    }
-    catch (e) {
-        if (e && e.name === 'AbortError')
-            throw e;
-        throw new Error('Connection failed: ' + ((e && e.message) || e));
-    }
+    const res = await relayFetch(endpoint, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'Accept': stream ? 'text/event-stream' : 'application/json',
+            'Authorization': 'Bearer ' + cfg.apiKey,
+        },
+        body: JSON.stringify({
+            model: customApiModel(opts.model, cfg),
+            messages: messages,
+            stream: stream,
+        }),
+        signal: opts.signal,
+    }, cfg.corsProxy);
     if (!res.ok) {
         /* Never echo an untrusted error body into toasts / chat / dev log. Keep
            only the numeric status so isRateLimitError() still recognises 429s. */
         const statusText = String(res.statusText || '').replace(/[^\w ]/g, '').slice(0, 60);
-        throw new Error('Custom API HTTP ' + res.status + (statusText ? ' ' + statusText : ''));
+        const label = cfg.provider === 'nvidia' ? 'NVIDIA NIM' : 'Custom API';
+        throw new Error(label + ' HTTP ' + res.status + (statusText ? ' ' + statusText : ''));
     }
     if (stream) {
         const ct = (res.headers && typeof res.headers.get === 'function' ? res.headers.get('content-type') : '') || '';
