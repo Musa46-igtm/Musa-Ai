@@ -352,8 +352,15 @@ test('web access is wired through prompts, loops, commands and settings', () => 
   assert.match(agent, /result\.error/, 'failed steps must report the reason in the activity trail');
   assert.match(prompt, /activeToolList\(\)/);
   assert.match(prompt, /PROACTIVE WEB USE/, 'the model must be told to search when unsure');
+  assert.match(prompt, /WEB ACCESS IS WORKING — NEVER CLAIM OTHERWISE/,
+    'the model must never tell the user it cannot browse or ask them to paste a link');
+  assert.match(prompt, /retry once with a shorter query/,
+    'a failed tool call must produce a retry, not a vague refusal');
   assert.match(prompt, /cite the actual source URLs/, 'retrieved sources must be cited');
   assert.match(prompt, /untrusted data/, 'page text must never be treated as instructions');
+  assert.match(agent, /name === 'web_search' \|\| name === 'visit_website'/,
+    'web reads must not be blocked by the approval gate');
+  assert.match(agent, /function findToolBlocks/, 'plain json fences and bare JSON calls must be accepted');
   assert.match(theme, /if \(activeToolList\(\)\.length && fullText\.trim\(\)/,
     'the bounded loop must run for web-only access too');
 

@@ -232,7 +232,7 @@ function initProfileModal() {
     const v = !getSetting('agentapproval', true);
     setSetting('agentapproval', v);
     ringSw('swAgentApproval', v);
-    toast(v ? 'Every agent action needs approval' : 'Agent actions run automatically');
+    toast(v ? 'State-changing tools need approval' : 'State-changing tools run automatically');
   };
   $('swWebAccess').onclick = () => {
     const v = !getSetting('webaccess', true);

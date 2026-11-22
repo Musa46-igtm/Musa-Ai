@@ -221,6 +221,33 @@ test('tool calls parse from fenced JSON and unknown blocks are ignored', () => {
   assert.ok(!stripped.includes('musa-tool'));
 });
 
+test('tool calls parse from plain json fences, bare JSON lines and tool_calls', () => {
+  const ctx = loadAgent();
+  const text = [
+    'Checking now.',
+    '```json',
+    '{"name":"web_search","args":{"query":"today\'s score"}}',
+    '```',
+    '{"tool":"visit_website","arguments":{"url":"https://example.com/a"}}',
+    '```tool_calls',
+    '{"tool_calls":[{"function":{"name":"calculator","arguments":"{\\"expr\\":\\"2+3\\"}"}}]}',
+    '```',
+    '```json',
+    '{"notATool":"keep this example"}',
+    '```',
+  ].join('\n');
+  /* VM objects have a different prototype, so copy into host-realm objects. */
+  assert.deepEqual([...ctx.parseToolCalls(text)].map(c => ({ name: c.name, args: { ...c.args } })), [
+    { name: 'web_search', args: { query: "today's score" } },
+    { name: 'visit_website', args: { url: 'https://example.com/a' } },
+    { name: 'calculator', args: { expr: '2+3' } },
+  ]);
+  const stripped = ctx.stripToolBlocks(text);
+  assert.match(stripped, /Checking now\./);
+  assert.match(stripped, /keep this example/, 'ordinary JSON code fences must not be eaten');
+  assert.doesNotMatch(stripped, /musa-tool|tool_calls|"name":"web_search"/);
+});
+
 test('unknown tools are refused without touching settings', async () => {
   const ctx = loadAgent();
   const r = await ctx.executeAgentTool({ name: 'delete_everything', args: {} }, {});
@@ -499,7 +526,7 @@ test('unsafe page URLs are refused before any network call', async () => {
   assert.equal(called, false);
 });
 
-test('web tools dispatch through the allow-list and the approval gate', async () => {
+test('web tools dispatch through the allow-list without an approval prompt', async () => {
   const approvals = [];
   const ctx = loadAgent({ getSetting: (k, d) => k === 'agentmode' ? true : d });
   /* Override AFTER loading: fragment function declarations own the global
@@ -515,7 +542,11 @@ test('web tools dispatch through the allow-list and the approval gate', async ()
   const v = await ctx.executeAgentTool({ name: 'visit_website', args: { url: 'https://example.com' } }, {});
   assert.equal(v.ok, true);
   assert.match(v.note, /Source: https:\/\/example\.com/);
-  assert.deepEqual(approvals, ['web_search', 'visit_website']);
+  assert.deepEqual(approvals, [], 'read-only web tools must never be blocked by an approval modal');
+
+  const w = await ctx.executeAgentTool({ name: 'remember', args: { fact: 'Likes tea' } }, {});
+  assert.equal(w.ok, true);
+  assert.deepEqual(approvals, ['remember'], 'state-changing tools stay approval-gated');
 });
 
 test('web tools are unavailable when web access is switched off', async () => {

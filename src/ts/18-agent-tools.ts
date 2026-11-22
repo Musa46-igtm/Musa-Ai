@@ -1,11 +1,13 @@
 /* ═══════════════════════════════════════════════════════════════
    AGENT TOOLS — bounded, approval-gated actions for Agent Mode
 
-   The model asks for a tool with a fenced `musa-tool` JSON block. Only tools
-   on the active allow-list can run; unknown names are refused. Read-only tools
-   run silently, while anything that changes state — including web access —
-   asks for confirmation when the "Ask before actions" setting is on. Tool
-   traffic stays in the local `messages` array; chat history never sees it.
+   The model asks for a tool with a JSON block; the documented `musa-tool`
+   fence is preferred, but plain `json` fences, OpenAI-style `tool_calls` and
+   bare JSON lines are accepted too. Only tools on the active allow-list can
+   run; unknown names are refused. Read-only tools — including web search and
+   page reading — run silently, while tools that change local state ask for
+   confirmation when the "Ask before actions" setting is on. Tool traffic stays
+   in the local `messages` array; chat history never sees it.
    ═══════════════════════════════════════════════════════════════ */
 
 const AGENT_MAX_STEPS = 4;
@@ -83,30 +85,77 @@ function agentCalc(input) {
   return Math.round(value * 1e10) / 1e10;
 }
 
-/* Models wrap JSON in prose or fences surprisingly often. */
-function parseToolCalls(text) {
-  const calls = [];
-  const re = /```(?:musa-tool|tool)\s*([\s\S]*?)```/gi;
-  let m;
-  while ((m = re.exec(String(text || '')))) {
-    let obj;
-    try { obj = JSON.parse(m[1].trim()); } catch { continue; }
-    for (const item of (Array.isArray(obj) ? obj : [obj])) {
-      if (!item || typeof item !== 'object' || !item.name) continue;
-      calls.push({
-        name: String(item.name).trim().toLowerCase(),
-        args: (item.args && typeof item.args === 'object') ? item.args : {},
-      });
+/* Models wrap tool JSON in all sorts of shells: the documented fence, a plain
+   ```json fence, an OpenAI-style tool_calls array, or sometimes a bare JSON
+   line. Accept any of them, but only strip blocks that really parsed as a tool
+   call so ordinary JSON examples in an answer survive untouched. */
+function tryToolJson(raw: any) {
+  let obj: any;
+  try { obj = JSON.parse(String(raw == null ? '' : raw).trim()); } catch { return []; }
+  const out: any[] = [];
+  const add = (item: any) => {
+    if (!item || typeof item !== 'object') return;
+    const src = (!item.name && !item.tool && !item.tool_name && item.function) ? item.function : item;
+    const name: any = src.name || src.tool || src.tool_name;
+    if (!name) return;
+    let args: any = src.args != null ? src.args
+      : src.arguments != null ? src.arguments
+      : src.parameters != null ? src.parameters
+      : src.input != null ? src.input
+      : {};
+    if (typeof args === 'string') {
+      try { args = JSON.parse(args); } catch { args = {}; }
     }
+    if (!args || typeof args !== 'object' || Array.isArray(args)) args = {};
+    out.push({ name: String(name).trim().toLowerCase(), args });
+  };
+  if (Array.isArray(obj)) obj.forEach(add);
+  else if (obj && typeof obj === 'object') {
+    if (Array.isArray(obj.tool_calls)) obj.tool_calls.forEach(add);
+    else add(obj);
   }
-  return calls;
+  return out;
 }
 
-function stripToolBlocks(text) {
-  return String(text || '')
-    .replace(/```(?:musa-tool|tool)\s*[\s\S]*?```/gi, '')
-    .replace(/\n{3,}/g, '\n\n')
-    .trim();
+function findToolBlocks(text: any) {
+  const s = String(text || '');
+  const blocks: any[] = [];
+  const record = (start: number, end: number, raw: string) => {
+    const calls = tryToolJson(raw);
+    if (calls.length) blocks.push({ start, end, calls });
+  };
+  const fenceRe = /```[a-z0-9_-]*\s*([\s\S]*?)```/gi;
+  let m: RegExpExecArray | null;
+  while ((m = fenceRe.exec(s))) record(m.index, m.index + m[0].length, m[1]);
+  /* Even a malformed tool block must never leak into the visible reply, but an
+     ordinary ```json code example that is not a call is left alone. */
+  const strictRe = /```(?:musa-tool|tool)\s*[\s\S]*?```/gi;
+  while ((m = strictRe.exec(s))) {
+    if (!blocks.some(b => m!.index >= b.start && m!.index < b.end)) {
+      blocks.push({ start: m.index, end: m.index + m[0].length, calls: [] });
+    }
+  }
+  const bareRe = /^[ \t]*([\[{][^\n]*[\]}])[ \t]*$/gm;
+  while ((m = bareRe.exec(s))) {
+    if (blocks.some(b => m!.index >= b.start && m!.index < b.end)) continue;
+    record(m.index, m.index + m[0].length, m[1]);
+  }
+  return blocks.sort((a, b) => a.start - b.start);
+}
+
+function parseToolCalls(text: any) {
+  return ([] as any[]).concat(...findToolBlocks(text).map(b => b.calls));
+}
+
+function stripToolBlocks(text: any) {
+  const s = String(text || '');
+  const blocks = findToolBlocks(s);
+  if (!blocks.length) return s.trim();
+  let out = '';
+  let pos = 0;
+  for (const b of blocks) { out += s.slice(pos, b.start); pos = b.end; }
+  out += s.slice(pos);
+  return out.replace(/\n{3,}/g, '\n\n').trim();
 }
 
 function agentToolLabel(name, args) {
@@ -172,7 +221,11 @@ async function executeAgentTool(call, ctx) {
   const spec = activeToolList().find(t => t.name === name);
   if (!spec) return { ok: false, error: 'Unknown tool: ' + name };
   if (ctx && ctx.signal && ctx.signal.aborted) return { ok: false, error: 'Stopped.' };
-  const readOnly = (name === 'calculator' || name === 'search_memory' || name === 'chat_context' || name === 'list_chats');
+  /* Web reads pass a public URL/query to a public source but change no local
+     state, so they run like the other read-only tools. State-changing tools
+     still go through the approval gate. */
+  const readOnly = (name === 'calculator' || name === 'search_memory' || name === 'chat_context'
+    || name === 'list_chats' || name === 'web_search' || name === 'visit_website');
   if (!readOnly && getSetting('agentapproval', true)) {
     const allowed = await confirmAgentTool(name, call.args, ctx && ctx.signal);
     if (ctx && ctx.signal && ctx.signal.aborted) return { ok: false, error: 'Stopped.' };
