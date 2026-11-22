@@ -74,13 +74,18 @@ function chatStoreBytes() {
 }
 
 function refreshStorageUsage() {
+  const row = $('cloudRetryRow');
+  if (row) row.style.display = cloudSuspended() ? '' : 'none';
   const el = $('storageUsage');
   if (!el) return;
+  const paused = cloudSuspended()
+    ? ' Puter cloud sync is paused (low balance) — chats are stored only on this device until you retry.'
+    : '';
   const b = chatStoreBytes();
-  if (!b) { el.textContent = 'No local chat cache yet.'; return; }
+  if (!b) { el.textContent = 'No local chat cache yet.' + paused; return; }
   const size = b < 1024 ? '<1 KB' : b < 1048576 ? Math.round(b / 1024) + ' KB' : (b / 1048576).toFixed(1) + ' MB';
   el.textContent = 'Local chat cache: ' + size
-    + '. Browsers usually allow about 5 MB; if it fills up, download a backup and delete old chats.';
+    + '. Browsers usually allow about 5 MB; if it fills up, download a backup and delete old chats.' + paused;
 }
 
 /* ── Full backup / restore (chats + folders) ─────────────────────────────── */
@@ -152,31 +157,89 @@ function applyBackup(data) {
    that chat is gone everywhere. This prevents the classic union-merge
    "resurrection" bug where a deleted chat reappears after sync.
    ════════════════════════════════════════ */
+/* ── Low-balance circuit breaker ───────────────────────────────────────
+   Puter shows its own modal for a low account balance. Its 10s KV poll used
+   to reopen that modal forever after credits ran out. One low-balance
+   response now parks ALL cloud traffic locally, stops the poll, and remembers
+   the state on this device until the user explicitly retries (after topping
+   up, or after switching to a custom provider like NVIDIA NIM). */
+let _cloudBlocked = false;
+let _cloudBlockedFor = '';
+let _cloudNoticeAt = 0;
+function cloudBlockedKey() { return 'musa_cloud_lowbalance_' + (user || 'anon'); }
+function cloudSuspended() {
+  const key = cloudBlockedKey();
+  if (key !== _cloudBlockedFor) {
+    _cloudBlockedFor = key;
+    try { _cloudBlocked = !!localStorage.getItem(key); } catch { _cloudBlocked = false; }
+  }
+  return _cloudBlocked;
+}
+function isLowBalanceError(e: any): boolean {
+  const raw = (e && (e.message || e.error || e.code || e.type || e.name)) || e;
+  const s = String(raw || '').toLowerCase();
+  return /low.?balance|insufficient.?fund|not enough funding|please upgrade|out of credits|credits?.{0,24}(?:run|ran|used) out|billing/.test(s);
+}
+function markCloudLowBalance(e: any): boolean {
+  if (!isLowBalanceError(e)) return false;
+  const key = cloudBlockedKey();
+  _cloudBlockedFor = key;
+  _cloudBlocked = true;
+  try { localStorage.setItem(key, String(Date.now())); } catch {}
+  stopLiveSync();
+  if (Date.now() - _cloudNoticeAt > 60000) {
+    _cloudNoticeAt = Date.now();
+    devLog('Puter cloud paused — low balance', 'warn');
+    try {
+      toast('Puter cloud paused — low balance. Chats are safe on this device; add funds or use a custom provider.',
+        'err', 7000, 'toast', { label: 'Retry', handler: resumeCloudAfterLowBalance });
+    } catch {}
+  }
+  return true;
+}
+function resumeCloudAfterLowBalance() {
+  const key = cloudBlockedKey();
+  _cloudBlockedFor = key;
+  _cloudBlocked = false;
+  _cloudNoticeAt = 0;
+  try { localStorage.removeItem(key); } catch {}
+  devLog('Puter cloud sync resumed', 'ok');
+  startLiveSync();
+  /* One real probe decides immediately whether funds are back. If they are
+     not, markCloudLowBalance() parks the sync again without a poll loop. */
+  cloudRev().catch(() => {});
+}
+
 /* Resolves true only on a confirmed write. Callers that gate retries (chat
    body signatures, rev bumps) depend on knowing whether the write landed. */
 function cloudPush(key, value) {
   try {
+    if (cloudSuspended()) return Promise.resolve(false);
     if (!window.puter || typeof puter.kv?.set !== 'function') return Promise.resolve(false);
     return Promise.resolve(puter.kv.set(key, value)).then(() => true).catch(e => {
+      markCloudLowBalance(e);
       devLog('cloudPush failed: ' + (e && e.message || e), 'warn');
       return false;
     });
   } catch (e) {
+    markCloudLowBalance(e);
     devLog('cloudPush sync error: ' + (e && e.message || e), 'warn');
     return Promise.resolve(false);
   }
 }
 async function cloudPull(key) {
   try {
+    if (cloudSuspended()) return null;
     if (!window.puter || typeof puter.kv?.get !== 'function') return null;
     return await Promise.resolve(puter.kv.get(key));
-  } catch { return null; }
+  } catch (e) { markCloudLowBalance(e); return null; }
 }
 async function cloudDel(key) {
   try {
+    if (cloudSuspended()) return null;
     if (!window.puter || typeof puter.kv?.del !== 'function') return null;
     return await Promise.resolve(puter.kv.del(key));
-  } catch { return null; }
+  } catch (e) { markCloudLowBalance(e); return null; }
 }
 
 /* ── Sharded chat storage ──────────────────────────────────────────────
@@ -189,7 +252,7 @@ let _chatPushSigs = new Map();
 let _cloudSeedTried = false;
 function chatCloudKey(id) { return 'musa_chat_' + (user || 'anon') + '_' + id; }
 function cloudPushIndex(d) {
-  if (!user || !window.puter || typeof puter.kv?.set !== 'function') return Promise.resolve(false);
+  if (cloudSuspended() || !user || !window.puter || typeof puter.kv?.set !== 'function') return Promise.resolve(false);
   const idx = buildIndex(d);
   let size = utf8Len(JSON.stringify(idx));
   if (size > 380 * 1024) {
@@ -202,7 +265,7 @@ function cloudPushIndex(d) {
   cloudPush('musa2_' + user, idx);
 }
 function queueChatPush(c, force = false) {
-  if (!c || !c.id || !user) return Promise.resolve(false);
+  if (cloudSuspended() || !c || !c.id || !user) return Promise.resolve(false);
   if (!window.puter || typeof puter.kv?.set !== 'function') return Promise.resolve(false);
   const sig = sigOf(c);
   if (!force && _chatPushSigs.get(c.id) === sig) return Promise.resolve(true);
@@ -219,6 +282,7 @@ function seedPushSigs(d) {
 }
 /* Initial upload of many chats — batched so Puter isn't flooded. */
 async function pushChatsBatched(chats) {
+  if (cloudSuspended()) return;
   const list = (chats || []).filter(c => c && c.id);
   for (let i = 0; i < list.length; i += 4) {
     await Promise.all(list.slice(i, i + 4).map(c => cloudPush(chatCloudKey(c.id), fitChatForCloud(c))));
@@ -237,10 +301,11 @@ async function pushChatsBatched(chats) {
 let _localRev = 0;
 async function cloudRev() {
   try {
+    if (cloudSuspended()) return null;
     if (!window.puter || typeof puter.kv?.get !== 'function') return null;
     const v = await Promise.resolve(puter.kv.get('musa_rev_' + user));
     return (v && (typeof v === 'object' ? v.rev : v)) || 0;
-  } catch { return null; }
+  } catch (e) { markCloudLowBalance(e); return null; }
 }
 function bumpCloudVersion() {
   // Use a monotonic timestamp so two devices never produce a colliding version.
@@ -319,7 +384,7 @@ function cloudSyncUser(isLive = false) {
 }
 async function _cloudSyncUserBody(isLive = false) {
   try {
-    if (!user || !window.puter || typeof puter.kv?.get !== 'function') return;
+    if (cloudSuspended() || !user || !window.puter || typeof puter.kv?.get !== 'function') return;
     const local = store();
     const remote = await cloudPull('musa2_' + user);
 
@@ -461,7 +526,7 @@ async function _pollCloudBody() {
    cloud and re-render where they changed. Cheap: a few small KV gets per tick. */
 let _lastUsageSig = '';
 async function pullSettingsUsage() {
-  if (!user || !window.puter || typeof puter.kv?.get !== 'function') return;
+  if (cloudSuspended() || !user || !window.puter || typeof puter.kv?.get !== 'function') return;
   try {
     // Usage (per-day key)
     const k = usageKey();
@@ -599,6 +664,10 @@ let _liveSyncTimer = null;
 let _bc = null;
 function startLiveSync() {
   stopLiveSync();
+  if (cloudSuspended()) {
+    devLog('Live sync skipped — Puter cloud paused (low balance)', 'warn');
+    return;
+  }
   // Cross-device: cheap 10s version poll (only pulls the full store when the
   // cloud version changed). BroadcastChannel still makes same-browser tabs instant.
   _liveSyncTimer = setInterval(pollCloud, LIVE_SYNC_MS);
@@ -670,7 +739,7 @@ function migrateLegacySettings() {
 /* Pull these settings down from the cloud on login so another device's
    edits surface here. */
 async function syncSettingsFromCloud() {
-  if (!user) return;
+  if (!user || cloudSuspended()) return;
   for (const base of ['notes', 'sysprompt', 'capsules', 'gallery', 'reactions']) {
     try {
       const remote = await cloudPull(userKey(base));

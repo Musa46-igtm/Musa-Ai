@@ -306,6 +306,14 @@ function initProfileModal() {
         forgetAllAutoMemories();
         renderLearnedMemList();
     };
+    /* Data controls — manual recovery after a low-balance pause. */
+    const cloudRetryBtn = $('cloudRetryBtn');
+    if (cloudRetryBtn)
+        cloudRetryBtn.onclick = () => {
+            resumeCloudAfterLowBalance();
+            refreshStorageUsage();
+            toast('Cloud sync retry started', 'ok');
+        };
     /* Data controls — delete all chats (tombstoned so every device drops them) */
     $('dcDeleteAll').onclick = () => {
         const d = store();

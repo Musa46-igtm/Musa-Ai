@@ -220,7 +220,7 @@ async function renderUsageMeter(force = false) {
                is always rate-limited to LIMIT_NET_MIN_MS and never runs twice at
                once — see the note where LIMIT_NET_MIN_MS is declared. */
             /* Puter quotas say nothing about a custom endpoint's usage. */
-            const wantNet = !aiConfigured() && !_limitsApiMissing && !_limitInFlight && (now - _limitCacheTs >= LIMIT_NET_MIN_MS);
+            const wantNet = !aiConfigured() && !cloudSuspended() && !_limitsApiMissing && !_limitInFlight && (now - _limitCacheTs >= LIMIT_NET_MIN_MS);
             if (wantNet) {
                 _limitInFlight = true;
                 try {

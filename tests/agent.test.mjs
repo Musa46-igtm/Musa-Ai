@@ -37,6 +37,44 @@ function loadDispatch(extra = {}) {
   return ctx;
 }
 
+function loadCloud(extra = {}) {
+  const store = new Map();
+  const toasts = [];
+  const logs = [];
+  let gets = 0, sets = 0, dels = 0, intervals = 0;
+  const kv = {
+    get: async () => { gets++; if (extra.getError) throw extra.getError; return extra.getValue === undefined ? null : extra.getValue; },
+    set: async () => { sets++; },
+    del: async () => { dels++; },
+  };
+  const ctx = {
+    console, Date, JSON, Map, Set, Promise, String, Number, Array, Object, RegExp,
+    localStorage: {
+      getItem: k => (store.has(k) ? store.get(k) : null),
+      setItem: (k, v) => store.set(k, String(v)),
+      removeItem: k => store.delete(k),
+    },
+    user: 'u',
+    devLog: (m, t) => logs.push([m, t]),
+    toast: (...args) => toasts.push(args),
+    setInterval: () => ++intervals,
+    clearInterval: () => {},
+    setTimeout: () => 0,
+    requestAnimationFrame: () => 0,
+    $: () => null,
+  };
+  ctx.window = ctx;
+  ctx.puter = { kv };
+  ctx.__store = store;
+  ctx.__toasts = toasts;
+  ctx.__logs = logs;
+  ctx.__kv = kv;
+  ctx.__counts = () => ({ gets, sets, dels, intervals });
+  vm.createContext(ctx);
+  vm.runInContext(read('src/js/04-storage-sync-settings.js'), ctx, { filename: 'src/js/04-storage-sync-settings.js' });
+  return ctx;
+}
+
 function loadAgent(extra = {}) {
   const ctx = {
     console,
@@ -250,6 +288,51 @@ test('aiChat uses Puter by default and fetch only when custom is enabled', async
   /* Error status is preserved so the existing rate-limit detection still works. */
   ctx.fetch = async () => ({ ok: false, status: 429, text: async () => 'quota exceeded' });
   await assert.rejects(() => ctx.aiChat([], {}), /429/);
+});
+
+/* ── Low-balance cloud circuit breaker ─────────────────────────── */
+
+test('a Puter low-balance response parks all cloud traffic', async () => {
+  const low = new Error('Low Balance — Your account does not have enough funding to complete this request. puter-kvstore::get');
+  const ctx = loadCloud({ getError: low });
+  assert.equal(await ctx.cloudRev(), null);
+  assert.equal(ctx.cloudSuspended(), true);
+  assert.equal(ctx.__counts().gets, 1, 'only the first probe should reach Puter');
+  assert.ok(ctx.__store.has('musa_cloud_lowbalance_u'), 'the pause must survive a reload');
+  assert.equal(ctx.__toasts.length, 1, 'one explanatory notice, not a popup per tick');
+  assert.match(ctx.__toasts[0][0], /cloud paused.*low balance/i);
+  assert.equal(ctx.__toasts[0][4].label, 'Retry');
+
+  await ctx.cloudPull('x');
+  await ctx.cloudRev();
+  await ctx.cloudPush('x', 1);
+  await ctx.cloudDel('x');
+  assert.deepEqual(ctx.__counts(), { gets: 1, sets: 0, dels: 0, intervals: 0 });
+
+  ctx.startLiveSync();
+  assert.equal(ctx.__counts().intervals, 0, 'the 10s poll must stay off while paused');
+});
+
+test('ordinary cloud errors do not disable sync', async () => {
+  const ctx = loadCloud({ getError: new Error('network timeout') });
+  assert.equal(await ctx.cloudPull('x'), null);
+  assert.equal(ctx.cloudSuspended(), false);
+  assert.equal(ctx.__toasts.length, 0);
+  assert.equal(ctx.__counts().gets, 1);
+});
+
+test('a saved low-balance pause survives reload and can be retried', async () => {
+  const ctx = loadCloud({ getValue: 0 });
+  ctx.__store.set('musa_cloud_lowbalance_u', String(Date.now()));
+  assert.equal(ctx.cloudSuspended(), true);
+  assert.equal(await ctx.cloudPull('x'), null);
+  assert.equal(ctx.__counts().gets, 0, 'no KV call at all after a reload');
+
+  ctx.resumeCloudAfterLowBalance();
+  assert.equal(ctx.cloudSuspended(), false);
+  assert.equal(ctx.__store.has('musa_cloud_lowbalance_u'), false);
+  assert.ok(ctx.__counts().gets >= 1, 'retry probes the cloud immediately');
+  assert.ok(ctx.__counts().intervals >= 1, 'retry restarts the live poll');
 });
 
 /* ── Agent tools ───────────────────────────────────────────────── */

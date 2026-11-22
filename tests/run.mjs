@@ -420,3 +420,32 @@ test('NVIDIA NIM is a first-class connection preset', () => {
   assert.match(theme, /if \(aiConfigured\(\)\) \{[\s\S]{0,600}?setAIConfig\(\{ \.\.\.cfg, model: picked \}\)/,
     'picking a NIM model in the header must update the local connection');
 });
+
+test('low-balance errors stop Puter KV polling instead of popping forever', () => {
+  const sync = read('../src/ts/04-storage-sync-settings.ts');
+  const usage = read('../src/ts/01-usage-model-catalog.ts');
+  const settings = read('../src/ts/03-temp-chat-onboarding.ts');
+  const html = read('../index.html');
+
+  assert.match(sync, /function isLowBalanceError/, 'low-balance errors must be recognised explicitly');
+  assert.match(sync, /low\.\?balance|insufficient\.\?fund|not enough funding/);
+  assert.match(sync, /function markCloudLowBalance/);
+  assert.match(sync, /function cloudSuspended/);
+  assert.match(sync, /cloudSuspended\(\)[\s\S]{0,200}?puter\.kv\.get/,
+    'all KV reads must be gated by the pause');
+  assert.match(sync, /cloudSuspended\(\)[\s\S]{0,200}?puter\.kv\.set/,
+    'all KV writes must be gated by the pause');
+  assert.match(sync, /if \(cloudSuspended\(\)\) \{\s*\n\s*devLog\('Live sync skipped/,
+    'the 10s poll must not start while paused');
+  assert.match(sync, /musa_cloud_lowbalance_/, 'the pause must be remembered locally');
+  assert.match(usage, /!aiConfigured\(\) && !cloudSuspended\(\)/,
+    'the usage meter must not make Puter network calls while paused either');
+  assert.match(sync, /label: 'Retry', handler: resumeCloudAfterLowBalance/,
+    'the user needs a one-tap recovery after topping up');
+
+  assert.match(html, /id="cloudRetryRow"/);
+  assert.match(html, /id="cloudRetryBtn"/);
+  assert.match(settings, /cloudRetryBtn\.onclick[\s\S]{0,200}?resumeCloudAfterLowBalance/);
+  assert.match(sync, /cloudSuspended\(\) \? '' : 'none'/,
+    'Settings must reveal the recovery row only while paused');
+});

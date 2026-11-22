@@ -670,6 +670,10 @@
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--text-2)" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
               </div>
               <input type="file" id="importFile" accept="application/json,.json" hidden>
+              <div class="pref-row pref-click" id="cloudRetryRow" style="display:none">
+                <div class="pref-row-h"><span class="pref-label">Puter cloud is paused</span><span class="pref-hint">Low balance — chats are local only</span></div>
+                <button class="field-save" id="cloudRetryBtn" type="button">Retry sync</button>
+              </div>
               <div class="prof-note" id="storageUsage"></div>
             </div>
             <div class="prof-sec">
@@ -761,7 +765,7 @@
 </div>
 
 <!-- build:js -->
-  <script src="./src/js/app.bundle.js?v=b2a0054f"></script>
+  <script src="./src/js/app.bundle.js?v=a03606c0"></script>
 <!-- /build:js -->
 
 <script>
