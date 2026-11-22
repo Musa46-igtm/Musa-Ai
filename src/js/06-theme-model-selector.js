@@ -266,11 +266,19 @@ async function loadModelCatalog(force = false) {
        message labels and the header stay meaningful. */
     if (aiConfigured()) {
         const cfg = getAIConfig();
-        const id = cfg.model || 'custom-model';
-        _models = normalizeModels([{ id, name: id, provider: 'custom' }]);
-        if (selectedModel !== id)
-            applyModelUI(id);
-        renderModelPicker('');
+        /* Show the provider's curated chat models (OpenAI or NVIDIA NIM) plus any
+           manually entered id, so the header picker works exactly like it does on
+           Puter instead of showing a single static placeholder. */
+        const listed = aiProviderModels(cfg.provider).map(m => ({ ...m, provider: cfg.provider }));
+        const extra = cfg.model && !listed.some(m => m.id === cfg.model)
+            ? [{ id: cfg.model, name: cfg.model, provider: cfg.provider, context: 0 }]
+            : [];
+        _models = normalizeModels([...extra, ...listed]);
+        const id = cfg.model || (listed[0] && listed[0].id) || 'custom-model';
+        const preferred = _models.some(m => m.id === selectedModel) ? selectedModel : id;
+        if (selectedModel !== preferred)
+            applyModelUI(preferred);
+        renderModelPicker(($('modelSearchInput') && $('modelSearchInput').value) || '');
         return;
     }
     let cachedTs = 0;
@@ -473,6 +481,13 @@ $('modelList').addEventListener('click', e => {
         return;
     }
     applyModelUI(picked);
+    if (aiConfigured()) {
+        /* For a custom gateway the chosen model belongs to the local connection,
+           not the cloud-synced Puter preference. */
+        const cfg = getAIConfig();
+        if (cfg.model !== picked)
+            setAIConfig({ ...cfg, model: picked });
+    }
     setSetting('model', selectedModel); // cross-device sync
     closeModelDrop();
     devLog('Model switched to ' + modelLabel(picked));

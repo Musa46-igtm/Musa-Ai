@@ -300,7 +300,7 @@ const MODEL_BLURBS = {
   'deepseek-chat':'Fast · low cost',
 };
 const PROVIDER_LABEL = {
-  openai:'OpenAI', claude:'Anthropic', anthropic:'Anthropic', gemini:'Google', google:'Google',
+  openai:'OpenAI', nvidia:'NVIDIA NIM', claude:'Anthropic', anthropic:'Anthropic', gemini:'Google', google:'Google',
   deepseek:'DeepSeek', xai:'xAI', meta:'Meta', mistral:'Mistral', openrouter:'OpenRouter',
   infron:'Infron', reka:'Reka', alibaba:'Alibaba', qwen:'Qwen', perplexity:'Perplexity',
 };
@@ -311,7 +311,7 @@ const PROVIDER_LABEL = {
    slot a previous provider already claimed — so no two providers in the picker
    can end up sharing a colour. */
 const PROVIDER_DOT = {
-  gpt:'#19c37d', openai:'#19c37d', musa:'var(--accent)',
+  gpt:'#19c37d', openai:'#19c37d', nvidia:'#76b900', musa:'var(--accent)',
   claude:'#d97757', anthropic:'#d97757',
   gemini:'#4285f4', google:'#4285f4', deepseek:'#4d6bfe',
   meta:'#0866ff', llama:'#0866ff', mistral:'#ff7000', xai:'#c9c9c9',

@@ -386,3 +386,37 @@ test('web access is wired through prompts, loops, commands and settings', () => 
   assert.match(settings, /\$\('swWebAccess'\)\.onclick/);
   assert.match(sync, /'webaccess'/, 'the switch must survive cloud sync');
 });
+
+test('NVIDIA NIM is a first-class connection preset', () => {
+  const dispatch = read('../src/ts/01a-ai-dispatch.ts');
+  const catalog = read('../src/ts/01-usage-model-catalog.ts');
+  const settings = read('../src/ts/03-temp-chat-onboarding.ts');
+  const theme = read('../src/ts/06-theme-model-selector.ts');
+  const html = read('../index.html');
+
+  assert.match(dispatch, /integrate\.api\.nvidia\.com\/v1/, 'NIM gateway must be the default base URL');
+  assert.match(dispatch, /nvidia\/nemotron-3\.5-bolt-e4b/, 'a real NIM chat model must be the default');
+  assert.match(dispatch, /nvidia: \{/, 'NVIDIA must be a named provider preset');
+  assert.match(dispatch, /function inferAIProvider/, 'old NVIDIA connections must still be recognised');
+  assert.match(dispatch, /function aiProviderModels/, 'preset model lists must be shared with the picker');
+  assert.match(catalog, /nvidia:'NVIDIA NIM'/, 'the picker must label NIM models clearly');
+  assert.match(catalog, /nvidia:'#76b900'/, 'NIM models need their own dot colour');
+
+  assert.match(html, /id="aiProvider"/, 'Connections needs a provider segmented control');
+  assert.match(html, /data-provider="nvidia"/);
+  assert.match(html, /data-provider="openai"/);
+  assert.match(html, /data-provider="custom"/);
+  assert.match(dispatch, /nvapi-…/, 'the key placeholder must match NVIDIA keys');
+
+  assert.match(settings, /function applyAIProviderPreset/, 'preset clicks must fill defaults');
+  assert.match(settings, /function applyAIProviderPreset[\s\S]{0,300}\$\('aiApiKey'\)/,
+    'choosing a preset must not discard an unsaved API key');
+  assert.match(settings, /function syncConnectionUI/, 'preset and saved state must share one renderer');
+  assert.match(settings, /providerBox\.addEventListener\('click'/, 'the segmented control must be wired');
+  assert.match(settings, /provider: active \? active\.dataset\.provider/, 'Save must keep the chosen provider');
+  assert.doesNotMatch(settings, /setSetting\([^)]*apiKey/i, 'an API key must never be cloud-synced');
+
+  assert.match(theme, /aiProviderModels\(cfg\.provider\)/, 'custom connections must show their real model list');
+  assert.match(theme, /if \(aiConfigured\(\)\) \{[\s\S]{0,600}?setAIConfig\(\{ \.\.\.cfg, model: picked \}\)/,
+    'picking a NIM model in the header must update the local connection');
+});

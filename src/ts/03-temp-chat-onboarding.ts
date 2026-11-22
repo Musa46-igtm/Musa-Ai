@@ -91,23 +91,83 @@ function syncProfileUI() {
   ringSw('swAgentMode', !!getSetting('agentmode', false));
   ringSw('swAgentApproval', !!getSetting('agentapproval', true));
   ringSw('swWebAccess', !!getSetting('webaccess', true));
+  syncConnectionUI();
+}
+
+/* One place owns the Connections page: ring, field values, placeholders and
+   hints. Keeping it here stops the preset buttons and Saved settings from
+   drifting apart. */
+function syncConnectionUI() {
   const cfg = getAIConfig();
+  ringSeg('aiProvider', 'seg-btn', data => data.dataset.provider, cfg.provider);
   ringSw('swCustomAI', !!cfg.enabled);
   for (const [id, val] of [['aiBaseUrl', cfg.baseUrl], ['aiApiKey', cfg.apiKey], ['aiModel', cfg.model], ['aiUtilityModel', cfg.utilityModel]]) {
     const el = $(id);
     if (el && document.activeElement !== el) el.value = val;
   }
+  const key = $('aiApiKey');
+  if (key && document.activeElement !== key) {
+    key.placeholder = (AI_PROVIDERS[cfg.provider] || AI_PROVIDERS.custom).keyPlaceholder || 'API key';
+  }
+  const providerHint = $('aiProviderHint');
+  if (providerHint) providerHint.textContent = cfg.provider === 'nvidia'
+    ? 'NVIDIA NIM defaults — edit any field after choosing'
+    : cfg.provider === 'openai'
+      ? 'OpenAI defaults — edit any field after choosing'
+      : 'Bring your own OpenAI-compatible URL and model ids';
+  const urlHint = $('aiBaseUrlHint');
+  if (urlHint) urlHint.textContent = cfg.provider === 'nvidia'
+    ? 'NVIDIA integration gateway · /v1 included'
+    : cfg.provider === 'openai'
+      ? 'Official OpenAI API · /v1 included'
+      : 'Include /v1 if your provider needs it';
+  const modelHint = $('aiModelHint');
+  if (modelHint) modelHint.textContent = cfg.provider === 'nvidia'
+    ? 'Example: nvidia/nemotron-3.5-bolt-e4b'
+    : cfg.provider === 'openai'
+      ? 'Example: gpt-4o-mini'
+      : 'The model id sent to your endpoint';
+  const fastHint = $('aiFastHint');
+  if (fastHint) fastHint.textContent = 'Optional — used for titles, follow-ups and memory';
+  const note = $('aiNote');
+  if (note) note.innerHTML = cfg.provider === 'nvidia'
+    ? 'NVIDIA NIM uses the same OpenAI-compatible <code>/chat/completions</code> API. Get a free key at <code>build.nvidia.com</code>. Image generation, speech and cloud sync still use Puter.'
+    : 'Point the base URL at an OpenAI-compatible <code>/chat/completions</code> service. Image generation, speech and cloud sync still use Puter, so stay signed in if you need those.';
+}
+
+/* Clicking a preset fills defaults but never overwrites the user's key. */
+function applyAIProviderPreset(provider) {
+  const preset = AI_PROVIDERS[provider];
+  if (!preset) return null;
+  const cfg = getAIConfig();
+  const next: any = { ...cfg, provider };
+  /* Preserve what the user has typed but not saved yet — especially the key. */
+  const keyEl = $('aiApiKey');
+  if (keyEl) next.apiKey = keyEl.value.trim();
+  if (provider !== 'custom') {
+    next.baseUrl = preset.baseUrl;
+    const listed = aiProviderModels(provider).some(m => m.id === cfg.model);
+    if (cfg.provider !== provider || !cfg.model || !listed) next.model = preset.model;
+    if (cfg.provider !== provider || !cfg.utilityModel) next.utilityModel = preset.utilityModel;
+  }
+  const saved = setAIConfig(next);
+  syncConnectionUI();
+  loadModelCatalog(true).catch(() => {});
+  return saved;
 }
 
 /* Read the Connections page into the local-only config store. */
 function saveConnectionFromUI() {
+  const active = $('aiProvider') && $('aiProvider').querySelector('.seg-btn.on');
   const cfg = setAIConfig({
     enabled: !!($('swCustomAI') && $('swCustomAI').classList.contains('on')),
+    provider: active ? active.dataset.provider : getAIConfig().provider,
     baseUrl: (($('aiBaseUrl') || {}).value || '').trim(),
     apiKey: (($('aiApiKey') || {}).value || '').trim(),
     model: (($('aiModel') || {}).value || '').trim(),
     utilityModel: (($('aiUtilityModel') || {}).value || '').trim(),
   });
+  syncConnectionUI();
   /* Refresh the header label without awaiting a network catalogue. */
   loadModelCatalog(true).catch(() => {});
   return cfg;
@@ -241,6 +301,17 @@ function initProfileModal() {
     toast(v ? 'Web access on — Musa can search and read pages' : 'Web access off');
   };
   /* Connections — local-only credentials, never pushed to the cloud. */
+  const providerBox = $('aiProvider');
+  if (providerBox) providerBox.addEventListener('click', e => {
+    const b = e.target.closest('.seg-btn'); if (!b) return;
+    const cfg = applyAIProviderPreset(b.dataset.provider);
+    if (!cfg) return;
+    toast(cfg.provider === 'nvidia'
+      ? 'NVIDIA NIM defaults loaded — add your NGC key'
+      : cfg.provider === 'openai'
+        ? 'OpenAI defaults loaded — add your key'
+        : 'Custom provider selected');
+  });
   const swApi = $('swCustomAI');
   if (swApi) swApi.onclick = () => {
     const v = !getAIConfig().enabled;

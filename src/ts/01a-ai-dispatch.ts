@@ -11,10 +11,65 @@
    `{ text }` for streaming, or a normalised object for one-shot calls.
    Credentials are written to localStorage only — never to the Puter KV that
    syncs settings between devices.
+
+   Provider presets only fill in sensible defaults. OpenAI and NVIDIA NIM both
+   speak this exact /chat/completions + Bearer + SSE dialect; "custom" keeps the
+   original bring-your-own-URL behaviour.
    ═══════════════════════════════════════════════════════════════ */
 
+const AI_PROVIDERS: any = {
+  openai: {
+    label: 'OpenAI',
+    baseUrl: 'https://api.openai.com/v1',
+    model: 'gpt-4o-mini',
+    utilityModel: 'gpt-4o-mini',
+    keyPlaceholder: 'sk-…',
+    models: [
+      { id: 'gpt-4o-mini', name: 'GPT-4o mini', context: 128000 },
+      { id: 'gpt-4o', name: 'GPT-4o', context: 128000 },
+      { id: 'gpt-4.1-mini', name: 'GPT-4.1 mini', context: 1047576 },
+      { id: 'gpt-4.1', name: 'GPT-4.1', context: 1047576 },
+    ],
+  },
+  nvidia: {
+    label: 'NVIDIA NIM',
+    baseUrl: 'https://integrate.api.nvidia.com/v1',
+    model: 'nvidia/nemotron-3.5-bolt-e4b',
+    utilityModel: 'nvidia/nemotron-3.5-bolt-e4b',
+    keyPlaceholder: 'nvapi-…',
+    models: [
+      { id: 'nvidia/nemotron-3.5-bolt-e4b',         name: 'Nemotron 3.5 Bolt E4B',   context: 65536 },
+      { id: 'nvidia/nemotron-3.5-lightning-30b-a3b',name: 'Nemotron 3.5 Lightning',  context: 1048576 },
+      { id: 'nvidia/nemotron-3-ultra-550b-a55b',    name: 'Nemotron 3 Ultra',        context: 1048576 },
+      { id: 'mistralai/mistral-large-4-1t-a52b',    name: 'Mistral Large 4',         context: 262144 },
+      { id: 'z-ai/glm-5.3-flash',                   name: 'GLM 5.3 Flash',           context: 1048576 },
+      { id: 'moonshotai/kimi-k3.1-pro',             name: 'Kimi K3.1 Pro',           context: 1048576 },
+    ],
+  },
+  custom: {
+    label: 'Custom',
+    baseUrl: '',
+    model: '',
+    utilityModel: '',
+    keyPlaceholder: 'API key',
+    models: [],
+  },
+};
+
+function inferAIProvider(baseUrl: any): string {
+  const url = String(baseUrl || '').toLowerCase();
+  if (url.includes('integrate.api.nvidia.com')) return 'nvidia';
+  if (url.includes('api.openai.com')) return 'openai';
+  return 'custom';
+}
+
+function aiProviderModels(provider: any): any[] {
+  const preset = AI_PROVIDERS[provider] || AI_PROVIDERS.custom;
+  return Array.isArray(preset.models) ? preset.models : [];
+}
+
 function defaultAIConfig() {
-  return { enabled: false, baseUrl: '', apiKey: '', model: '', utilityModel: '' };
+  return { enabled: false, provider: 'custom', baseUrl: '', apiKey: '', model: '', utilityModel: '' };
 }
 
 /* Deliberately NOT getSetting/setSetting: setSetting calls cloudPush. */
@@ -24,9 +79,17 @@ function getAIConfig() {
     const raw = localStorage.getItem(userKey('aiConnection'));
     const cfg = raw ? JSON.parse(raw) : null;
     if (!cfg || typeof cfg !== 'object') return fallback;
+    const baseUrl = String(cfg.baseUrl || '').trim();
+    /* Older saved connections have no provider field — recognise the two
+       official gateways from their URLs so existing users keep working. */
+    const inferred = inferAIProvider(baseUrl);
+    const provider = inferred !== 'custom'
+      ? inferred
+      : (AI_PROVIDERS[cfg.provider] ? cfg.provider : 'custom');
     return {
       enabled: !!cfg.enabled,
-      baseUrl: String(cfg.baseUrl || '').trim(),
+      provider,
+      baseUrl,
       apiKey: String(cfg.apiKey || '').trim(),
       model: String(cfg.model || '').trim(),
       utilityModel: String(cfg.utilityModel || '').trim(),
@@ -35,7 +98,14 @@ function getAIConfig() {
 }
 
 function setAIConfig(cfg) {
-  const next = { ...defaultAIConfig(), ...(cfg || {}) };
+  const next: any = { ...defaultAIConfig(), ...(cfg || {}) };
+  next.baseUrl = String(next.baseUrl || '').trim();
+  /* An explicit preset always wins — "Custom" must stay custom even while the
+     field still holds a gateway URL the user is about to edit. Only configs
+     with no usable provider fall back to URL inference. */
+  next.provider = AI_PROVIDERS[next.provider]
+    ? next.provider
+    : (inferAIProvider(next.baseUrl) || 'custom');
   try { localStorage.setItem(userKey('aiConnection'), JSON.stringify(next)); } catch {}
   return next;
 }
@@ -51,12 +121,17 @@ function safeProviderError(err) {
   return String(raw).replace(/[^\w .:-]/g, '').slice(0, 120);
 }
 
-/* Keep the user's key out of dev logs and error strings. */
+/* Keep the user's key out of dev logs and error strings. A model picked from
+   the header dropdown is an explicit choice and wins over the saved default;
+   everything else (titles, follow-ups, memory) still honours the fast model. */
 function customApiModel(requested, cfg) {
   if (requested === UTILITY_MODEL && cfg.utilityModel) return cfg.utilityModel;
   /* The catalog inserts a placeholder model id; never send it literally. */
-  if (requested === 'custom-model') requested = '';
-  return cfg.model || requested || 'gpt-4o-mini';
+  if (!requested || requested === 'custom-model') {
+    return cfg.model || (AI_PROVIDERS[cfg.provider] || AI_PROVIDERS.custom).model || 'gpt-4o-mini';
+  }
+  const known = aiProviderModels(cfg.provider).some(m => m.id === requested);
+  return known ? requested : (cfg.model || requested);
 }
 
 function normalizeOpenAiReply(json) {

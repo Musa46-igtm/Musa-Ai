@@ -74,6 +74,7 @@ test('AI connection config stays local and is never cloud-pushed', () => {
   const ctx = loadDispatch();
   const cfg = {
     enabled: true,
+    provider: 'custom',
     baseUrl: 'https://api.example.com/v1',
     apiKey: 'sk-secret',
     model: 'big-model',
@@ -88,9 +89,79 @@ test('AI connection config stays local and is never cloud-pushed', () => {
   /* Malformed storage falls back to safe defaults, never a partial key leak. */
   ctx.__store.set('musa_aiConnection_testuser', '{not json');
   assert.deepEqual({ ...ctx.getAIConfig() }, {
-    enabled: false, baseUrl: '', apiKey: '', model: '', utilityModel: '',
+    enabled: false, provider: 'custom', baseUrl: '', apiKey: '', model: '', utilityModel: '',
   });
   assert.equal(ctx.aiConfigured(), false);
+});
+
+test('NVIDIA NIM preset and legacy URL inference stay local-only', () => {
+  const ctx = loadDispatch();
+  /* Top-level `const` lives in the VM's global lexical scope, not on ctx. */
+  const nim = vm.runInContext('AI_PROVIDERS.nvidia', ctx);
+  assert.equal(nim.baseUrl, 'https://integrate.api.nvidia.com/v1');
+  assert.equal(nim.model, 'nvidia/nemotron-3.5-bolt-e4b');
+  assert.equal(nim.keyPlaceholder, 'nvapi-…');
+  assert.deepEqual([...ctx.aiProviderModels('nvidia')].map(m => String(m.id)), [
+    'nvidia/nemotron-3.5-bolt-e4b',
+    'nvidia/nemotron-3.5-lightning-30b-a3b',
+    'nvidia/nemotron-3-ultra-550b-a55b',
+    'mistralai/mistral-large-4-1t-a52b',
+    'z-ai/glm-5.3-flash',
+    'moonshotai/kimi-k3.1-pro',
+  ]);
+
+  const cfg = ctx.setAIConfig({
+    enabled: true,
+    provider: 'nvidia',
+    baseUrl: nim.baseUrl,
+    apiKey: 'nvapi-secret',
+    model: nim.model,
+    utilityModel: nim.model,
+  });
+  assert.equal(cfg.provider, 'nvidia');
+  assert.equal(ctx.__cloudCalls(), 0, 'a NIM key must never be cloud-pushed');
+
+  /* A connection saved before the provider field existed is still recognised. */
+  ctx.__store.set('musa_aiConnection_testuser', JSON.stringify({
+    enabled: true,
+    baseUrl: nim.baseUrl,
+    apiKey: 'nvapi-old',
+    model: nim.model,
+  }));
+  assert.equal(ctx.getAIConfig().provider, 'nvidia');
+
+  /* "Custom" must stay custom even while the old gateway URL is still visible. */
+  assert.equal(ctx.setAIConfig({ provider: 'custom', baseUrl: nim.baseUrl }).provider, 'custom');
+});
+
+test('a NIM model picked from the header actually goes to the API', async () => {
+  const ctx = loadDispatch();
+  ctx.setAIConfig({
+    enabled: true,
+    provider: 'nvidia',
+    baseUrl: 'https://integrate.api.nvidia.com/v1',
+    apiKey: 'nvapi-1',
+    model: 'nvidia/nemotron-3.5-bolt-e4b',
+    utilityModel: 'nvidia/nemotron-3.5-lightning-30b-a3b',
+  });
+  const cfg = ctx.getAIConfig();
+  assert.equal(ctx.customApiModel('nvidia/nemotron-3-ultra-550b-a55b', cfg), 'nvidia/nemotron-3-ultra-550b-a55b');
+  assert.equal(ctx.customApiModel('gpt-5.4-nano', cfg), 'nvidia/nemotron-3.5-lightning-30b-a3b');
+  assert.equal(ctx.customApiModel('', cfg), 'nvidia/nemotron-3.5-bolt-e4b');
+  assert.equal(ctx.customApiModel('unlisted-id', cfg), 'nvidia/nemotron-3.5-bolt-e4b');
+
+  let captured = null;
+  ctx.fetch = async (url, opts) => {
+    captured = { url, opts };
+    return { ok: true, json: async () => ({ choices: [{ message: { content: 'nim reply' } }] }) };
+  };
+  const res = await ctx.aiChat([{ role: 'user', content: 'hi' }], {
+    model: 'nvidia/nemotron-3.5-lightning-30b-a3b',
+  });
+  assert.equal(captured.url, 'https://integrate.api.nvidia.com/v1/chat/completions');
+  assert.equal(captured.opts.headers.Authorization, 'Bearer nvapi-1');
+  assert.equal(JSON.parse(captured.opts.body).model, 'nvidia/nemotron-3.5-lightning-30b-a3b');
+  assert.equal(res.text, 'nim reply');
 });
 
 test('OpenAI replies normalise into every shape the app parses', () => {

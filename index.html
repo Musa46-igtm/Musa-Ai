@@ -702,15 +702,23 @@
           </div>
 
           <div class="prof-page" id="pg-connection">
-            <div class="prof-page-head"><div class="prof-page-title">Connections</div><div class="prof-page-sub">Optional OpenAI-compatible API. Puter stays the default.</div></div>
+            <div class="prof-page-head"><div class="prof-page-title">Connections</div><div class="prof-page-sub">Puter stays the default. Add OpenAI or NVIDIA NIM with your own key.</div></div>
             <div class="prof-sec">
               <div class="prof-sec-title">Chat provider</div>
               <div class="pref-row">
-                <div class="pref-row-h"><span class="pref-label">Use a custom API</span><span class="pref-hint">OpenAI, OpenRouter, Groq, a local server…</span></div>
+                <div class="pref-row-h"><span class="pref-label">Provider preset</span><span class="pref-hint" id="aiProviderHint">Fills in the URL and model ids for you</span></div>
+                <div class="seg" id="aiProvider">
+                  <button class="seg-btn" type="button" data-provider="openai">OpenAI</button>
+                  <button class="seg-btn" type="button" data-provider="nvidia">NVIDIA NIM</button>
+                  <button class="seg-btn" type="button" data-provider="custom">Custom</button>
+                </div>
+              </div>
+              <div class="pref-row">
+                <div class="pref-row-h"><span class="pref-label">Use this connection</span><span class="pref-hint">Off means Puter handles chat as usual</span></div>
                 <button class="sw" id="swCustomAI" role="switch" aria-label="Use a custom API"></button>
               </div>
               <div class="pref-row">
-                <div class="pref-row-h"><span class="pref-label">Base URL</span><span class="pref-hint">Include /v1 if your provider needs it</span></div>
+                <div class="pref-row-h"><span class="pref-label">Base URL</span><span class="pref-hint" id="aiBaseUrlHint">Include /v1 if your provider needs it</span></div>
                 <input class="field-input" id="aiBaseUrl" type="url" spellcheck="false" placeholder="https://api.openai.com/v1">
               </div>
               <div class="pref-row">
@@ -718,18 +726,18 @@
                 <input class="field-input" id="aiApiKey" type="password" autocomplete="off" spellcheck="false" placeholder="sk-…">
               </div>
               <div class="pref-row">
-                <div class="pref-row-h"><span class="pref-label">Chat model</span><span class="pref-hint">The model id sent to your endpoint</span></div>
+                <div class="pref-row-h"><span class="pref-label">Chat model</span><span class="pref-hint" id="aiModelHint">The model id sent to your endpoint</span></div>
                 <input class="field-input" id="aiModel" type="text" spellcheck="false" placeholder="gpt-4o-mini">
               </div>
               <div class="pref-row">
-                <div class="pref-row-h"><span class="pref-label">Fast model</span><span class="pref-hint">Optional — used for titles, follow-ups and memory</span></div>
+                <div class="pref-row-h"><span class="pref-label">Fast model</span><span class="pref-hint" id="aiFastHint">Optional — used for titles, follow-ups and memory</span></div>
                 <input class="field-input" id="aiUtilityModel" type="text" spellcheck="false" placeholder="Same as chat model">
               </div>
               <div class="pref-row">
                 <button class="field-save" id="aiSave">Save connection</button>
                 <button class="field-save" id="aiTest" style="margin-left:8px;background:transparent;color:var(--text-1)">Test</button>
               </div>
-              <div class="prof-note">Point the base URL at an OpenAI-compatible <code>/chat/completions</code> service. Image generation, speech and cloud sync still use Puter, so stay signed in if you need those.</div>
+              <div class="prof-note" id="aiNote">Point the base URL at an OpenAI-compatible <code>/chat/completions</code> service. Image generation, speech and cloud sync still use Puter, so stay signed in if you need those.</div>
             </div>
           </div>
 
@@ -753,7 +761,7 @@
 </div>
 
 <!-- build:js -->
-  <script src="./src/js/app.bundle.js?v=5617a4a4"></script>
+  <script src="./src/js/app.bundle.js?v=b2a0054f"></script>
 <!-- /build:js -->
 
 <script>

@@ -522,7 +522,7 @@ const MODEL_BLURBS = {
     'deepseek-chat': 'Fast · low cost',
 };
 const PROVIDER_LABEL = {
-    openai: 'OpenAI', claude: 'Anthropic', anthropic: 'Anthropic', gemini: 'Google', google: 'Google',
+    openai: 'OpenAI', nvidia: 'NVIDIA NIM', claude: 'Anthropic', anthropic: 'Anthropic', gemini: 'Google', google: 'Google',
     deepseek: 'DeepSeek', xai: 'xAI', meta: 'Meta', mistral: 'Mistral', openrouter: 'OpenRouter',
     infron: 'Infron', reka: 'Reka', alibaba: 'Alibaba', qwen: 'Qwen', perplexity: 'Perplexity',
 };
@@ -532,7 +532,7 @@ const PROVIDER_LABEL = {
    slot a previous provider already claimed — so no two providers in the picker
    can end up sharing a colour. */
 const PROVIDER_DOT = {
-    gpt: '#19c37d', openai: '#19c37d', musa: 'var(--accent)',
+    gpt: '#19c37d', openai: '#19c37d', nvidia: '#76b900', musa: 'var(--accent)',
     claude: '#d97757', anthropic: '#d97757',
     gemini: '#4285f4', google: '#4285f4', deepseek: '#4d6bfe',
     meta: '#0866ff', llama: '#0866ff', mistral: '#ff7000', xai: '#c9c9c9',
@@ -613,9 +613,63 @@ const CHAOS_PROMPTS = [
    `{ text }` for streaming, or a normalised object for one-shot calls.
    Credentials are written to localStorage only — never to the Puter KV that
    syncs settings between devices.
+
+   Provider presets only fill in sensible defaults. OpenAI and NVIDIA NIM both
+   speak this exact /chat/completions + Bearer + SSE dialect; "custom" keeps the
+   original bring-your-own-URL behaviour.
    ═══════════════════════════════════════════════════════════════ */
+const AI_PROVIDERS = {
+    openai: {
+        label: 'OpenAI',
+        baseUrl: 'https://api.openai.com/v1',
+        model: 'gpt-4o-mini',
+        utilityModel: 'gpt-4o-mini',
+        keyPlaceholder: 'sk-…',
+        models: [
+            { id: 'gpt-4o-mini', name: 'GPT-4o mini', context: 128000 },
+            { id: 'gpt-4o', name: 'GPT-4o', context: 128000 },
+            { id: 'gpt-4.1-mini', name: 'GPT-4.1 mini', context: 1047576 },
+            { id: 'gpt-4.1', name: 'GPT-4.1', context: 1047576 },
+        ],
+    },
+    nvidia: {
+        label: 'NVIDIA NIM',
+        baseUrl: 'https://integrate.api.nvidia.com/v1',
+        model: 'nvidia/nemotron-3.5-bolt-e4b',
+        utilityModel: 'nvidia/nemotron-3.5-bolt-e4b',
+        keyPlaceholder: 'nvapi-…',
+        models: [
+            { id: 'nvidia/nemotron-3.5-bolt-e4b', name: 'Nemotron 3.5 Bolt E4B', context: 65536 },
+            { id: 'nvidia/nemotron-3.5-lightning-30b-a3b', name: 'Nemotron 3.5 Lightning', context: 1048576 },
+            { id: 'nvidia/nemotron-3-ultra-550b-a55b', name: 'Nemotron 3 Ultra', context: 1048576 },
+            { id: 'mistralai/mistral-large-4-1t-a52b', name: 'Mistral Large 4', context: 262144 },
+            { id: 'z-ai/glm-5.3-flash', name: 'GLM 5.3 Flash', context: 1048576 },
+            { id: 'moonshotai/kimi-k3.1-pro', name: 'Kimi K3.1 Pro', context: 1048576 },
+        ],
+    },
+    custom: {
+        label: 'Custom',
+        baseUrl: '',
+        model: '',
+        utilityModel: '',
+        keyPlaceholder: 'API key',
+        models: [],
+    },
+};
+function inferAIProvider(baseUrl) {
+    const url = String(baseUrl || '').toLowerCase();
+    if (url.includes('integrate.api.nvidia.com'))
+        return 'nvidia';
+    if (url.includes('api.openai.com'))
+        return 'openai';
+    return 'custom';
+}
+function aiProviderModels(provider) {
+    const preset = AI_PROVIDERS[provider] || AI_PROVIDERS.custom;
+    return Array.isArray(preset.models) ? preset.models : [];
+}
 function defaultAIConfig() {
-    return { enabled: false, baseUrl: '', apiKey: '', model: '', utilityModel: '' };
+    return { enabled: false, provider: 'custom', baseUrl: '', apiKey: '', model: '', utilityModel: '' };
 }
 /* Deliberately NOT getSetting/setSetting: setSetting calls cloudPush. */
 function getAIConfig() {
@@ -625,9 +679,17 @@ function getAIConfig() {
         const cfg = raw ? JSON.parse(raw) : null;
         if (!cfg || typeof cfg !== 'object')
             return fallback;
+        const baseUrl = String(cfg.baseUrl || '').trim();
+        /* Older saved connections have no provider field — recognise the two
+           official gateways from their URLs so existing users keep working. */
+        const inferred = inferAIProvider(baseUrl);
+        const provider = inferred !== 'custom'
+            ? inferred
+            : (AI_PROVIDERS[cfg.provider] ? cfg.provider : 'custom');
         return {
             enabled: !!cfg.enabled,
-            baseUrl: String(cfg.baseUrl || '').trim(),
+            provider,
+            baseUrl,
             apiKey: String(cfg.apiKey || '').trim(),
             model: String(cfg.model || '').trim(),
             utilityModel: String(cfg.utilityModel || '').trim(),
@@ -639,6 +701,13 @@ function getAIConfig() {
 }
 function setAIConfig(cfg) {
     const next = { ...defaultAIConfig(), ...(cfg || {}) };
+    next.baseUrl = String(next.baseUrl || '').trim();
+    /* An explicit preset always wins — "Custom" must stay custom even while the
+       field still holds a gateway URL the user is about to edit. Only configs
+       with no usable provider fall back to URL inference. */
+    next.provider = AI_PROVIDERS[next.provider]
+        ? next.provider
+        : (inferAIProvider(next.baseUrl) || 'custom');
     try {
         localStorage.setItem(userKey('aiConnection'), JSON.stringify(next));
     }
@@ -655,14 +724,18 @@ function safeProviderError(err) {
     const raw = (err && (err.message || err.type || err.code)) || 'error';
     return String(raw).replace(/[^\w .:-]/g, '').slice(0, 120);
 }
-/* Keep the user's key out of dev logs and error strings. */
+/* Keep the user's key out of dev logs and error strings. A model picked from
+   the header dropdown is an explicit choice and wins over the saved default;
+   everything else (titles, follow-ups, memory) still honours the fast model. */
 function customApiModel(requested, cfg) {
     if (requested === UTILITY_MODEL && cfg.utilityModel)
         return cfg.utilityModel;
     /* The catalog inserts a placeholder model id; never send it literally. */
-    if (requested === 'custom-model')
-        requested = '';
-    return cfg.model || requested || 'gpt-4o-mini';
+    if (!requested || requested === 'custom-model') {
+        return cfg.model || (AI_PROVIDERS[cfg.provider] || AI_PROVIDERS.custom).model || 'gpt-4o-mini';
+    }
+    const known = aiProviderModels(cfg.provider).some(m => m.id === requested);
+    return known ? requested : (cfg.model || requested);
 }
 function normalizeOpenAiReply(json) {
     const choice = json && Array.isArray(json.choices) ? json.choices[0] : null;
@@ -1407,23 +1480,90 @@ function syncProfileUI() {
     ringSw('swAgentMode', !!getSetting('agentmode', false));
     ringSw('swAgentApproval', !!getSetting('agentapproval', true));
     ringSw('swWebAccess', !!getSetting('webaccess', true));
+    syncConnectionUI();
+}
+/* One place owns the Connections page: ring, field values, placeholders and
+   hints. Keeping it here stops the preset buttons and Saved settings from
+   drifting apart. */
+function syncConnectionUI() {
     const cfg = getAIConfig();
+    ringSeg('aiProvider', 'seg-btn', data => data.dataset.provider, cfg.provider);
     ringSw('swCustomAI', !!cfg.enabled);
     for (const [id, val] of [['aiBaseUrl', cfg.baseUrl], ['aiApiKey', cfg.apiKey], ['aiModel', cfg.model], ['aiUtilityModel', cfg.utilityModel]]) {
         const el = $(id);
         if (el && document.activeElement !== el)
             el.value = val;
     }
+    const key = $('aiApiKey');
+    if (key && document.activeElement !== key) {
+        key.placeholder = (AI_PROVIDERS[cfg.provider] || AI_PROVIDERS.custom).keyPlaceholder || 'API key';
+    }
+    const providerHint = $('aiProviderHint');
+    if (providerHint)
+        providerHint.textContent = cfg.provider === 'nvidia'
+            ? 'NVIDIA NIM defaults — edit any field after choosing'
+            : cfg.provider === 'openai'
+                ? 'OpenAI defaults — edit any field after choosing'
+                : 'Bring your own OpenAI-compatible URL and model ids';
+    const urlHint = $('aiBaseUrlHint');
+    if (urlHint)
+        urlHint.textContent = cfg.provider === 'nvidia'
+            ? 'NVIDIA integration gateway · /v1 included'
+            : cfg.provider === 'openai'
+                ? 'Official OpenAI API · /v1 included'
+                : 'Include /v1 if your provider needs it';
+    const modelHint = $('aiModelHint');
+    if (modelHint)
+        modelHint.textContent = cfg.provider === 'nvidia'
+            ? 'Example: nvidia/nemotron-3.5-bolt-e4b'
+            : cfg.provider === 'openai'
+                ? 'Example: gpt-4o-mini'
+                : 'The model id sent to your endpoint';
+    const fastHint = $('aiFastHint');
+    if (fastHint)
+        fastHint.textContent = 'Optional — used for titles, follow-ups and memory';
+    const note = $('aiNote');
+    if (note)
+        note.innerHTML = cfg.provider === 'nvidia'
+            ? 'NVIDIA NIM uses the same OpenAI-compatible <code>/chat/completions</code> API. Get a free key at <code>build.nvidia.com</code>. Image generation, speech and cloud sync still use Puter.'
+            : 'Point the base URL at an OpenAI-compatible <code>/chat/completions</code> service. Image generation, speech and cloud sync still use Puter, so stay signed in if you need those.';
+}
+/* Clicking a preset fills defaults but never overwrites the user's key. */
+function applyAIProviderPreset(provider) {
+    const preset = AI_PROVIDERS[provider];
+    if (!preset)
+        return null;
+    const cfg = getAIConfig();
+    const next = { ...cfg, provider };
+    /* Preserve what the user has typed but not saved yet — especially the key. */
+    const keyEl = $('aiApiKey');
+    if (keyEl)
+        next.apiKey = keyEl.value.trim();
+    if (provider !== 'custom') {
+        next.baseUrl = preset.baseUrl;
+        const listed = aiProviderModels(provider).some(m => m.id === cfg.model);
+        if (cfg.provider !== provider || !cfg.model || !listed)
+            next.model = preset.model;
+        if (cfg.provider !== provider || !cfg.utilityModel)
+            next.utilityModel = preset.utilityModel;
+    }
+    const saved = setAIConfig(next);
+    syncConnectionUI();
+    loadModelCatalog(true).catch(() => { });
+    return saved;
 }
 /* Read the Connections page into the local-only config store. */
 function saveConnectionFromUI() {
+    const active = $('aiProvider') && $('aiProvider').querySelector('.seg-btn.on');
     const cfg = setAIConfig({
         enabled: !!($('swCustomAI') && $('swCustomAI').classList.contains('on')),
+        provider: active ? active.dataset.provider : getAIConfig().provider,
         baseUrl: (($('aiBaseUrl') || {}).value || '').trim(),
         apiKey: (($('aiApiKey') || {}).value || '').trim(),
         model: (($('aiModel') || {}).value || '').trim(),
         utilityModel: (($('aiUtilityModel') || {}).value || '').trim(),
     });
+    syncConnectionUI();
     /* Refresh the header label without awaiting a network catalogue. */
     loadModelCatalog(true).catch(() => { });
     return cfg;
@@ -1589,6 +1729,21 @@ function initProfileModal() {
         toast(v ? 'Web access on — Musa can search and read pages' : 'Web access off');
     };
     /* Connections — local-only credentials, never pushed to the cloud. */
+    const providerBox = $('aiProvider');
+    if (providerBox)
+        providerBox.addEventListener('click', e => {
+            const b = e.target.closest('.seg-btn');
+            if (!b)
+                return;
+            const cfg = applyAIProviderPreset(b.dataset.provider);
+            if (!cfg)
+                return;
+            toast(cfg.provider === 'nvidia'
+                ? 'NVIDIA NIM defaults loaded — add your NGC key'
+                : cfg.provider === 'openai'
+                    ? 'OpenAI defaults loaded — add your key'
+                    : 'Custom provider selected');
+        });
     const swApi = $('swCustomAI');
     if (swApi)
         swApi.onclick = () => {
@@ -3620,11 +3775,19 @@ async function loadModelCatalog(force = false) {
        message labels and the header stay meaningful. */
     if (aiConfigured()) {
         const cfg = getAIConfig();
-        const id = cfg.model || 'custom-model';
-        _models = normalizeModels([{ id, name: id, provider: 'custom' }]);
-        if (selectedModel !== id)
-            applyModelUI(id);
-        renderModelPicker('');
+        /* Show the provider's curated chat models (OpenAI or NVIDIA NIM) plus any
+           manually entered id, so the header picker works exactly like it does on
+           Puter instead of showing a single static placeholder. */
+        const listed = aiProviderModels(cfg.provider).map(m => ({ ...m, provider: cfg.provider }));
+        const extra = cfg.model && !listed.some(m => m.id === cfg.model)
+            ? [{ id: cfg.model, name: cfg.model, provider: cfg.provider, context: 0 }]
+            : [];
+        _models = normalizeModels([...extra, ...listed]);
+        const id = cfg.model || (listed[0] && listed[0].id) || 'custom-model';
+        const preferred = _models.some(m => m.id === selectedModel) ? selectedModel : id;
+        if (selectedModel !== preferred)
+            applyModelUI(preferred);
+        renderModelPicker(($('modelSearchInput') && $('modelSearchInput').value) || '');
         return;
     }
     let cachedTs = 0;
@@ -3827,6 +3990,13 @@ $('modelList').addEventListener('click', e => {
         return;
     }
     applyModelUI(picked);
+    if (aiConfigured()) {
+        /* For a custom gateway the chosen model belongs to the local connection,
+           not the cloud-synced Puter preference. */
+        const cfg = getAIConfig();
+        if (cfg.model !== picked)
+            setAIConfig({ ...cfg, model: picked });
+    }
     setSetting('model', selectedModel); // cross-device sync
     closeModelDrop();
     devLog('Model switched to ' + modelLabel(picked));
