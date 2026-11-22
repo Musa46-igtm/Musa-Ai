@@ -4,7 +4,7 @@
    and font is same-origin (./vendor). Text, markdown, code and maths work
    offline from a fresh install; Mermaid and PDF.js are cached the first time
    they are used. */
-const CACHE = 'musa-ai-86a3d89a5c';
+const CACHE = 'musa-ai-4c645ac750';
 const SHELL = [
   './',
   './index.html',
