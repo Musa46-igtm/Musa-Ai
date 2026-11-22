@@ -5080,6 +5080,155 @@ function wireScreenNav() {
                 closeSb();
             }
         };
+    /* Discover screen — discPlus button starts a fresh chat */
+    const discPlus = $('discPlus');
+    if (discPlus) {
+        discPlus.onclick = () => {
+            const input = $('welcomeInput');
+            if (input) {
+                input.value = '';
+                input.oninput?.();
+                showScreen('welcome');
+                closeSb();
+            }
+        };
+    }
+    /* Discover cards — each starts a chat with a specific prompt */
+    const discCards = document.querySelectorAll('.disc-card');
+    const discPrompts = [
+        'Give me a quick 10-minute leg mobility routine to start my day, with clear instructions for each move.',
+        'Create a structured pro vs. con list for a major life decision I need to make. Ask me clarifying questions first if needed.',
+        'Give me 5 creative writing prompts for short stories, each in a different genre with a compelling opening line.',
+        'I\'ll paste a code snippet — please review it for bugs, performance issues, and suggest improvements with explanations.'
+    ];
+    discCards.forEach((card, i) => {
+        card.style.cursor = 'pointer';
+        card.onclick = () => {
+            const input = $('welcomeInput');
+            if (input) {
+                input.value = discPrompts[i];
+                input.oninput?.();
+                showScreen('welcome');
+                closeSb();
+            }
+        };
+    });
+    /* Library tabs — switch between Images, Pages, Research, Podcasts */
+    const libTabs = document.querySelectorAll('.lib-tab');
+    const libGrid = $('libGrid');
+    const libCta = document.querySelector('.lib-cta');
+    function renderLibraryTab(tabId) {
+        if (!libGrid || !libCta)
+            return;
+        // Update active tab
+        libTabs.forEach(t => t.classList.toggle('on', t.id === tabId));
+        // Content for each tab
+        const tabContent = {
+            'libTabImages': {
+                cells: [
+                    { svg: '<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/>', label: 'Create and customize images in any style', action: 'gen' },
+                    { svg: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/>', label: 'Recent generated images', action: 'recent' },
+                    { svg: '<path d="M9 12l2 2 4-4"/><circle cx="5" cy="19" r="1"/>', label: 'Favorites & collections', action: 'fav' },
+                    { svg: '<rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/>', label: 'Image settings & styles', action: 'settings' }
+                ],
+                showCta: true,
+                ctaText: 'Create and customize images in any style'
+            },
+            'libTabPages': {
+                cells: [
+                    { svg: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/>', label: 'Create a new page', action: 'new' },
+                    { svg: '<path d="M9 12l2 2 4-4"/><circle cx="5" cy="19" r="1"/>', label: 'Your saved pages', action: 'saved' },
+                    { svg: '<rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/>', label: 'Page templates', action: 'templates' }
+                ],
+                showCta: false
+            },
+            'libTabResearch': {
+                cells: [
+                    { svg: '<circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>', label: 'Start a deep research task', action: 'new' },
+                    { svg: '<path d="M9 12l2 2 4-4"/><circle cx="5" cy="19" r="1"/>', label: 'Completed research reports', action: 'completed' },
+                    { svg: '<polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>', label: 'Research sources & citations', action: 'sources' }
+                ],
+                showCta: false
+            },
+            'libTabPodcasts': {
+                cells: [
+                    { svg: '<rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/>', label: 'Generate a podcast episode', action: 'new' },
+                    { svg: '<path d="M9 12l2 2 4-4"/><circle cx="5" cy="19" r="1"/>', label: 'Your podcast library', action: 'library' },
+                    { svg: '<circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>', label: 'Podcast settings & voice', action: 'settings' }
+                ],
+                showCta: false
+            }
+        };
+        const content = tabContent[tabId] || tabContent['libTabImages'];
+        libGrid.innerHTML = '';
+        content.cells.forEach((cell, idx) => {
+            const el = document.createElement('div');
+            el.className = 'lib-cell' + (cell.action === 'gen' ? ' lib-placeholder' : '');
+            el.style.animation = 'msgIn 0.3s var(--ease) both';
+            el.style.animationDelay = (idx * 60) + 'ms';
+            el.innerHTML = `<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${cell.svg}</svg><div class="lib-cell-label">${cell.label}</div>`;
+            el.onclick = () => handleLibraryCellClick(tabId, cell.action);
+            libGrid.appendChild(el);
+        });
+        libCta.style.display = content.showCta ? 'flex' : 'none';
+        if (content.showCta) {
+            const ctaText = libCta.querySelector('p');
+            if (ctaText)
+                ctaText.textContent = content.ctaText;
+        }
+    }
+    libTabs.forEach(tab => {
+        tab.onclick = () => renderLibraryTab(tab.id);
+    });
+    /* Library plus button — also starts a new chat */
+    const libPlus = $('libPlus');
+    if (libPlus) {
+        libPlus.onclick = () => {
+            const input = $('welcomeInput');
+            if (input) {
+                input.value = '';
+                input.oninput?.();
+                showScreen('welcome');
+                closeSb();
+            }
+        };
+    }
+    /* Handle library cell clicks */
+    function handleLibraryCellClick(tabId, action) {
+        const input = $('welcomeInput');
+        if (!input)
+            return;
+        const prompts = {
+            'libTabImages': {
+                'gen': 'Create a serene landscape with mountains and a lake at sunset, photorealistic style.',
+                'recent': 'Show me my recently generated images.',
+                'fav': 'Show my favorite generated images.',
+                'settings': 'Open image generation settings.'
+            },
+            'libTabPages': {
+                'new': 'Create a new page for me.',
+                'saved': 'Show my saved pages.',
+                'templates': 'Show page templates.'
+            },
+            'libTabResearch': {
+                'new': 'Start a deep research task on a topic I specify.',
+                'completed': 'Show my completed research reports.',
+                'sources': 'Show research sources and citations.'
+            },
+            'libTabPodcasts': {
+                'new': 'Generate a podcast episode on a topic I specify.',
+                'library': 'Show my podcast library.',
+                'settings': 'Open podcast settings.'
+            }
+        };
+        const prompt = prompts[tabId]?.[action] || 'Help me with this task.';
+        input.value = prompt;
+        input.oninput?.();
+        showScreen('welcome');
+        closeSb();
+    }
+    /* Initialize library with Images tab */
+    renderLibraryTab('libTabImages');
 }
 /* ══════════════════════════════════════════════════
    WELCOME SCREEN COMPOSER — ChatGPT-style centered input
