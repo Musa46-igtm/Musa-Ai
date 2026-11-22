@@ -368,12 +368,26 @@ function rebuildChatFromMsgs(msgs, brId) {
    GREETING & CHIPS
    ════════════════════════════════════════ */
 function setGreeting() {
+  const name = displayName();
+  if (name) {
+    $('wGreet').textContent = 'Hi ' + esc(name) + ', what’s new?';
+    return;
+  }
   const h = new Date().getHours();
   let g = 'Good night';
   if (h >= 5 && h < 12) g = 'Good morning';
   else if (h >= 12 && h < 17) g = 'Good afternoon';
   else if (h >= 17 && h < 21) g = 'Good evening';
   $('wGreet').textContent = g + '. How can I help?';
+}
+
+/* Signed-in user’s first name, or nothing when not signed in. Mirrors the
+   sidebar label so the greeting and sidebar agree. */
+function displayName() {
+  if (!user) return '';
+  const id = user.username || user.email || '';
+  if (!id) return '';
+  return id.split('@')[0].split('.')[0];
 }
 
 /* Small home-screen marker for temporary mode. Kept in one place so every

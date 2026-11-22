@@ -471,6 +471,31 @@ button:focus-visible,
 
 #welcome.gone { display: none; }
 
+/* Ambient decorative circles behind the welcome screen — soft, theme-aware,
+   never legible as content. Matches the calm, app-like home feel. */
+#welcome::before,
+#welcome::after {
+  content: '';
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(64px);
+  opacity: 0.5;
+  z-index: 0;
+  pointer-events: none;
+}
+#welcome::before {
+  top: -12%; left: -10%;
+  width: 62vmax; height: 62vmax;
+  background: oklch(from var(--accent) l c h / 0.16);
+}
+#welcome::after {
+  bottom: -14%; right: -12%;
+  width: 56vmax; height: 56vmax;
+  background: oklch(from var(--accent) l c h / 0.11);
+}
+body[data-theme="dark"] #welcome::before { background: oklch(from var(--accent) l c h / 0.10); }
+body[data-theme="dark"] #welcome::after  { background: oklch(from var(--accent) l c h / 0.06); }
+
 body.on-welcome .input-zone {
   visibility: hidden;
   pointer-events: none;
@@ -478,6 +503,8 @@ body.on-welcome .input-zone {
 
 .welcome-center {
   pointer-events: auto;
+  position: relative;
+  z-index: 1;
   width: 100%;
   max-width: 720px;
   text-align: center;
@@ -532,57 +559,51 @@ body.on-welcome .input-zone {
   text-wrap: pretty;
 }
 
-/* Quiet temporary-chat marker on the home screen. A small pill, not the old
-   full-width banner — the sidebar stays the detailed place to check. */
+/* Temporary-chat splash on the home screen — centered, card-like, quiet. */
 .welcome-temp-note {
-  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-  margin: -12px auto 20px; padding: 5px 11px;
-  font-size: 11px; font-weight: 600; letter-spacing: .02em;
-  color: var(--text-2);
+  display: inline-flex; align-items: center; gap: 10px;
+  margin: 0 auto 22px; padding: 10px 16px;
+  font-size: 13px; font-weight: 600; letter-spacing: .01em;
+  color: var(--text-1);
   background: var(--glass-bg);
   border: 1px solid var(--glass-border);
   border-radius: 99px;
-  backdrop-filter: var(--glass-blur);
-  -webkit-backdrop-filter: var(--glass-blur);
+  box-shadow: 0 0 0 1px var(--glass-border) inset;
+  transition: background var(--dur-fast), border-color var(--dur-fast);
 }
-/* Author display rules otherwise beat the UA [hidden] rule. */
 .welcome-temp-note[hidden] { display: none; }
-.welcome-temp-note svg { color: var(--amber); flex-shrink: 0; }
+.welcome-temp-note svg { color: var(--amber); flex-shrink: 0; width: 14px; height: 14px; }
+.welcome-temp-text { display: flex; flex-direction: column; line-height: 1.4; }
+.welcome-temp-text strong { display: block; color: var(--text-0); font-size: 15px; }
+.welcome-temp-text span { font-size: 11.5px; color: var(--text-2); font-weight: 400; }
 
 /* Composer — The main input area */
 .welcome-composer {
   background: var(--glass-bg);
   border: 1px solid var(--glass-border);
-  border-radius: 16px;
-  padding: 4px;
-  backdrop-filter: var(--glass-blur);
-  -webkit-backdrop-filter: var(--glass-blur);
-  box-shadow: 
-    0 0 0 1px var(--glass-border) inset,
-    var(--glass-shadow);
+  border-radius: 20px;
+  padding: 6px;
+  box-shadow: 0 0 0 1px var(--glass-border) inset, var(--glass-shadow);
   transition: border-color var(--btn-transition);
 }
 
 .welcome-composer:focus-within {
   border-color: var(--accent);
-  box-shadow: 
-    0 0 0 1px var(--accent) inset,
-    0 0 0 3px var(--accent-soft),
-    var(--glass-shadow);
+  box-shadow: 0 0 0 1px var(--accent) inset, 0 0 0 3px var(--accent-soft), var(--glass-shadow);
 }
 
 .composer-inner {
   display: flex;
-  align-items: flex-end;
-  gap: 12px;
-  padding: 8px 12px;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
 }
 
 .composer-btn {
-  width: 44px;
-  height: 44px;
+  width: 40px;
+  height: 40px;
   padding: 0;
-  border-radius: 12px;
+  border-radius: 10px;
   background: transparent;
   border: none;
   color: var(--text-2);
@@ -592,6 +613,24 @@ body.on-welcome .input-zone {
   justify-content: center;
   transition: background var(--btn-transition-fast), color var(--btn-transition-fast), transform var(--dur-instant);
   flex-shrink: 0;
+}
+.composer-btn:hover { background: var(--bg-hover-strong); color: var(--text-0); }
+.composer-btn:active { transform: scale(0.95); }
+
+.composer-input {
+  flex: 1;
+  min-height: 42px;
+  max-height: 140px;
+  background: transparent !important;
+  border: none !important;
+  color: var(--text-0) !important;
+  font-family: var(--font);
+  font-size: 15px;
+  line-height: 1.5;
+  padding: 6px 4px;
+  resize: none;
+  outline: none;
+  overflow-y: auto;
 }
 
 .composer-btn svg {
@@ -611,15 +650,15 @@ body.on-welcome .input-zone {
 
 .composer-input {
   flex: 1;
-  min-height: 44px;
-  max-height: 200px;
+  min-height: 42px;
+  max-height: 140px;
   background: transparent !important;
   border: none !important;
   color: var(--text-0) !important;
   font-family: var(--font);
-  font-size: 16px;
+  font-size: 15px;
   line-height: 1.5;
-  padding: 8px 4px;
+  padding: 6px 4px;
   resize: none;
   outline: none;
   overflow-y: auto;

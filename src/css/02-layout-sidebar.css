@@ -94,6 +94,13 @@
 .sb-item.pinned .sb-item-icon { color:var(--accent); }
 .sb-item-icon { flex-shrink:0; color:var(--text-2); transition:color var(--dur-fast); }
 .sb-item-icon svg { width:13px; height:13px; }
+.sb-item-av {
+  width:26px; height:26px; border-radius:50%; flex-shrink:0;
+  background: linear-gradient(135deg, var(--accent), var(--accent-strong));
+  color:var(--accent-on); font-size:12px; font-weight:700;
+  display:flex; align-items:center; justify-content:center;
+  box-shadow: 0 2px 8px var(--accent-glow), 0 0 0 1px var(--accent-soft);
+}
 .sb-titles { flex:1; min-width:0; }
 .sb-title {
   font-size:14px; font-weight:600; letter-spacing:-0.01em; color:var(--text-0);

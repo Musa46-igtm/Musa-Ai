@@ -35,7 +35,7 @@
 <!-- build:css -->
   <link rel="stylesheet" href="./src/css/00-base.css?v=edf3cf64">
   <link rel="stylesheet" href="./src/css/01-auth.css?v=0e0fff98">
-  <link rel="stylesheet" href="./src/css/02-layout-sidebar.css?v=6f193e14">
+  <link rel="stylesheet" href="./src/css/02-layout-sidebar.css?v=601e0782">
   <link rel="stylesheet" href="./src/css/03-header.css?v=ed909ff7">
   <link rel="stylesheet" href="./src/css/04-chat-input.css?v=33ea6fe9">
   <link rel="stylesheet" href="./src/css/05-chat-extras.css?v=5e9e9ac0">
@@ -45,7 +45,7 @@
   <link rel="stylesheet" href="./src/css/09-mobile-toasts.css?v=060f5adb">
   <link rel="stylesheet" href="./src/css/10-docs-settings.css?v=b52614d6">
   <link rel="stylesheet" href="./src/css/11-typography-motion.css?v=30ecc510">
-  <link rel="stylesheet" href="./src/css/12-onboarding.css?v=4909f989">
+  <link rel="stylesheet" href="./src/css/12-onboarding.css?v=52f386f4">
   <link rel="stylesheet" href="./src/css/13-extras.css?v=c04a9588">
   <link rel="stylesheet" href="./src/css/14-mobile-overrides.css?v=d29d0f7b">
   <link rel="stylesheet" href="./src/css/15-motion.css?v=bda1bffe">
@@ -338,8 +338,11 @@
       <p class="welcome-sub" id="wSub">Ask anything, upload images, generate code, create images — your private AI workspace.</p>
 
       <div class="welcome-temp-note" id="welcomeTempNote" role="status" hidden>
-        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 22h14"/><path d="M5 2h14"/><path d="M17 22v-4.1a2 2 0 0 0-.6-1.4L12 12l-4.4 4.4a2 2 0 0 0-.6 1.4V22"/><path d="M7 2v4.1a2 2 0 0 0 .6 1.4L12 12l4.4-4.4A2 2 0 0 0 17 6.1V2"/></svg>
-        <span>Temporary chat</span>
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 22h14"/><path d="M5 2h14"/><path d="M17 22v-4.1a2 2 0 0 0-.6-1.4L12 12l-4.4 4.4a2 2 0 0 0-.6 1.4V22"/><path d="M7 2v4.1a2 2 0 0 0 .6 1.4L12 12l4.4-4.4A2 2 0 0 0 17 6.1V2"/></svg>
+        <div class="welcome-temp-text">
+          <strong>Temporary chat</strong>
+          <span>This chat will not be saved to history, reflected in memory, or used to train AI models.</span>
+        </div>
       </div>
 
       <div class="welcome-composer">
@@ -772,7 +775,7 @@
 </div>
 
 <!-- build:js -->
-  <script src="./src/js/app.bundle.js?v=ee47a77a"></script>
+  <script src="./src/js/app.bundle.js?v=cc5466da"></script>
 <!-- /build:js -->
 
 <script>
