@@ -289,7 +289,8 @@ async function executeAgentTool(call, ctx) {
       if (!query) return { ok: false, error: 'A search query is required.' };
       const r = await webSearch(query, ctx && ctx.signal);
       if (!r.ok) return { ok: false, error: r.error };
-      return { ok: true, results: r.results, source: r.source, note: formatWebResults(r.results) };
+      const note = (r.answer ? r.answer + '\n\n' : '') + formatWebResults(r.results || []);
+      return { ok: true, results: r.results, source: r.source, note };
     }
     if (name === 'visit_website') {
       const url = String(call.args.url || '').trim().slice(0, 2000);

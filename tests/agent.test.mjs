@@ -481,6 +481,29 @@ test('Puter web search results are accepted without hitting a fallback', async (
   assert.equal(fetched, false);
 });
 
+test('Puter built-in web search uses gpt-6-luna and harvests its citations', async () => {
+  let opts;
+  const ctx = loadAgent({
+    puter: { ai: { chat: async (_prompt, o) => {
+      opts = o;
+      return { message: { content: 'Leeds won 4-1. Sources: https://www.espn.com/score and [BBC](https://www.bbc.com/sport).' } };
+    } } },
+    fetch: async () => { throw new Error('fallback should not run'); },
+  });
+  const r = await ctx.webSearch('chelsea leeds score');
+  assert.equal(r.ok, true);
+  assert.equal(r.source, 'Puter web search');
+  assert.equal(opts.model, 'openai/gpt-6-luna');
+  assert.equal(opts.tools[0].type, 'web_search');
+  assert.deepEqual([...r.results].map(x => x.url), ['https://www.bbc.com/sport', 'https://www.espn.com/score']);
+
+  const plain = loadAgent({ puter: { ai: { chat: async () => ({ message: { content: 'No links in this answer.' } }) } } });
+  const r2 = await plain.webSearch('anything');
+  assert.equal(r2.ok, true);
+  assert.equal(r2.answer, 'No links in this answer.');
+  assert.equal(r2.results.length, 0);
+});
+
 test('Wikipedia opensearch is the last-resort free source', async () => {
   const ctx = loadAgent({
     fetch: async (url) => ({

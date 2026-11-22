@@ -361,6 +361,8 @@ test('web access is wired through prompts, loops, commands and settings', () => 
   assert.match(agent, /name === 'web_search' \|\| name === 'visit_website'/,
     'web reads must not be blocked by the approval gate');
   assert.match(agent, /function findToolBlocks/, 'plain json fences and bare JSON calls must be accepted');
+  assert.match(web, /openai\/gpt-6-luna/, 'Puter search must use the built-in web_search model');
+  assert.match(web, /function webReplyText/, 'Puter prose answers must be retained as sources');
   assert.match(theme, /if \(activeToolList\(\)\.length && fullText\.trim\(\)/,
     'the bounded loop must run for web-only access too');
 
