@@ -121,6 +121,11 @@ async function authOK(id) {
         syncWelcomeTempNote();
     }
     setGreeting();
+    /* The welcome markup is already visible on first paint. showWelcome() wires
+       its composer when starting a new chat, but a fresh sign-in goes through
+       authOK() instead — without this the home send button stayed disabled and
+       clicking it did nothing. */
+    initWelcomeComposer();
     checkCapsules();
     renderUsageMeter();
     /* First-run onboarding tour for new accounts (once per user). */

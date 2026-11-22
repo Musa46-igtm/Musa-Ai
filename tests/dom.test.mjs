@@ -234,4 +234,42 @@ if (!jsdom) {
     win.setStreamingProse(prose, 'plain **text**');
     assert.match(prose.innerHTML, /<strong>text<\/strong>/);
   });
+
+  test('welcome send button enables on typing and calls doSend', () => {
+    const src = read('src/js/07-tone-branches-history.js');
+    const fn = /function initWelcomeComposer\(\) \{[\s\S]*?\n\}/.exec(src);
+    assert.ok(fn, 'welcome composer initializer missing');
+
+    const home = new jsdom.JSDOM(
+      '<!doctype html><body><textarea id="welcomeInput"></textarea>'
+      + '<button id="welcomeSendBtn" disabled></button></body>',
+      { runScripts: 'outside-only', url: 'https://musa.test/' }
+    );
+    const doc = home.window.document;
+    let sends = 0;
+    const scope = {
+      document: doc,
+      $: id => doc.getElementById(id),
+      attachments: [],
+      busy: false,
+      autoResize: () => {},
+      renderWelcomeSuggestions: () => {},
+      startWelcomeVoiceInput: () => {},
+      doSend: () => { sends++; },
+      setTimeout: () => 0,
+    };
+    const init = new Function(...Object.keys(scope), fn[0] + '\nreturn initWelcomeComposer;')(
+      ...Object.values(scope)
+    );
+    init();
+
+    const input = doc.getElementById('welcomeInput');
+    const btn = doc.getElementById('welcomeSendBtn');
+    assert.equal(btn.disabled, true, 'button must start disabled');
+    input.value = 'hello';
+    input.dispatchEvent(new home.window.Event('input'));
+    assert.equal(btn.disabled, false, 'typing must enable the home send button');
+    btn.click();
+    assert.equal(sends, 1, 'clicking the home send button must call doSend');
+  });
 }

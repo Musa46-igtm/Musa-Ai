@@ -328,6 +328,7 @@ test('Vite config injects the ESM entry and strips the classic bundle', () => {
 test('web access is wired through prompts, loops, commands and settings', () => {
   const web = read('../src/ts/18a-web-tools.ts');
   const agent = read('../src/ts/18-agent-tools.ts');
+  const auth = read('../src/ts/05-auth-sidebar-mindmap.ts');
   const prompt = read('../src/ts/13-prompts-followups-send.ts');
   const theme = read('../src/ts/06-theme-model-selector.ts');
   const commands = read('../src/ts/15-commands-send-capsule.ts');
@@ -377,6 +378,8 @@ test('web access is wired through prompts, loops, commands and settings', () => 
   assert.match(commands, /resolveWebCommand\(val, aiPrompt\)/);
   assert.match(commands, /autoWebPrompt\(commandPrompt, val\)/,
     'normal messages must go through the same search path without a slash command');
+  assert.match(auth, /setGreeting\(\);[\s\S]{0,400}?initWelcomeComposer\(\);/,
+    'the welcome composer must be wired on first sign-in, not only after New chat');
 
   assert.match(html, /id="swWebAccess"/);
   assert.match(settings, /ringSw\('swWebAccess'/);
