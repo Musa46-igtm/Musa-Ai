@@ -5018,14 +5018,46 @@ function syncWelcomeTempNote() {
 /* ════════════════════════════════════════
    SCREEN TRANSITIONS
    ════════════════════════════════════════ */
+const SCREENS = ['welcome', 'discoverScreen', 'libraryScreen'];
+let activeLibraryTab = 'images';
+function syncPrimaryNav(id) {
+    const navIds = {
+        welcome: 'navHome',
+        discoverScreen: 'navDiscover',
+        libraryScreen: 'navLibrary',
+    };
+    Object.entries(navIds).forEach(([screen, navId]) => {
+        const item = $(navId);
+        if (!item)
+            return;
+        const on = screen === id;
+        item.classList.toggle('sb-nav-on', on);
+        if (on)
+            item.setAttribute('aria-current', 'page');
+        else
+            item.removeAttribute('aria-current');
+    });
+    document.querySelectorAll('.app-bottom-tab').forEach(item => {
+        const on = item.dataset.screen === id;
+        item.classList.toggle('on', on);
+        if (on)
+            item.setAttribute('aria-current', 'page');
+        else
+            item.removeAttribute('aria-current');
+    });
+}
 function showWelcome() {
     const w = $('welcome'), c = $('chatWrap');
+    SCREENS.forEach(s => { if (s !== 'welcome' && $(s))
+        $(s).classList.add('gone'); });
     if (w)
         w.classList.remove('out', 'gone');
     if (c)
         c.classList.remove('in');
     setTimeout(() => { if ($('chatWrap'))
         $('chatWrap').classList.add('gone'); }, 470);
+    document.body.classList.remove('on-surface');
+    syncPrimaryNav('welcome');
     resetBranches();
     const pb = $('pinnedBar');
     if (pb) {
@@ -5044,8 +5076,24 @@ function showWelcome() {
 /* ═══════════════════════════════════════════════════════════════════
    SCREEN NAVIGATION — Home / Discover / Library (reference ui-2, ui-4, ui-5)
    ═══════════════════════════════════════════════════════════════════ */
-const SCREENS = ['welcome', 'discoverScreen', 'libraryScreen'];
 function showScreen(id) {
+    if (id === 'welcome') {
+        if (busy) {
+            toast('Wait for the current response to finish.', 'err');
+            return;
+        }
+        if (chatId) {
+            _modeLocked = false;
+            chatId = null;
+            chatMsgs = [];
+            if ($('chat'))
+                $('chat').innerHTML = '';
+        }
+        showWelcome();
+        return;
+    }
+    if (!SCREENS.includes(id))
+        return;
     SCREENS.forEach(s => {
         const el = $(s);
         if (el)
@@ -5054,7 +5102,191 @@ function showScreen(id) {
     const target = $(id);
     if (target)
         target.classList.remove('gone');
-    document.body.classList.toggle('on-welcome', id === 'welcome');
+    document.body.classList.remove('on-welcome');
+    document.body.classList.add('on-surface');
+    syncPrimaryNav(id);
+    if (id === 'libraryScreen')
+        renderLibrary();
+}
+const LIBRARY_ACTIONS = {
+    images: {
+        title: 'Create and customize images in any style',
+        copy: 'Your generated images will be saved here.',
+        label: 'Generate image',
+        prompt: 'Generate an image of a serene landscape with mountains and a lake at sunrise.',
+    },
+    pages: {
+        title: 'Make something worth keeping',
+        copy: 'Ask Musa AI to write a guide, plan, or document.',
+        label: 'Create a page',
+        prompt: 'Write a clear, useful one-page guide about a topic I choose. Ask me what topic first.',
+    },
+    research: {
+        title: 'Turn a question into a research brief',
+        copy: 'Compare evidence, explain uncertainty, and organize what you learn.',
+        label: 'Start research',
+        prompt: 'Help me create a thorough research brief. Ask me which topic I want to explore first, then compare evidence and clearly flag uncertainty.',
+    },
+    podcasts: {
+        title: 'Bring an idea to life as a podcast',
+        copy: 'Draft a conversation-style script you can record and share.',
+        label: 'Create a podcast script',
+        prompt: 'Help me write an engaging podcast script. Ask me for the topic, audience, and preferred length first.',
+    },
+};
+function makeLibraryEmpty(title, copy) {
+    const empty = document.createElement('div');
+    empty.className = 'lib-empty';
+    const icon = document.createElement('span');
+    icon.className = 'lib-empty-icon';
+    icon.setAttribute('aria-hidden', 'true');
+    icon.innerHTML = activeLibraryTab === 'research'
+        ? '<svg viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg>'
+        : activeLibraryTab === 'podcasts'
+            ? '<svg viewBox="0 0 24 24"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>'
+            : '<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>';
+    const heading = document.createElement('strong');
+    heading.textContent = title;
+    const description = document.createElement('span');
+    description.textContent = copy;
+    empty.append(icon, heading, description);
+    return empty;
+}
+function libraryChats(tab) {
+    const chats = store().chats.filter(c => c && typeof c.id === 'string' && Array.isArray(c.msgs));
+    const isPodcast = c => {
+        const title = String(c.title || '');
+        const opening = c.msgs.slice(0, 3).map(m => String(m && m.text || '')).join(' ');
+        return /\bpodcast\b/i.test(title + ' ' + opening);
+    };
+    if (tab === 'research')
+        return chats.filter(c => c.mode === 'root');
+    if (tab === 'podcasts')
+        return chats.filter(isPodcast);
+    return chats.filter(c => c.mode !== 'root' && !isPodcast(c));
+}
+function openLibraryChat(id) {
+    if (busy) {
+        toast('Please wait for the current response to finish.', 'err');
+        return;
+    }
+    const search = $('sbSearchInput');
+    if (search)
+        search.value = '';
+    activeFolder = null;
+    renderHistory();
+    const list = $('histList');
+    const rows = list ? list.querySelectorAll('.sb-item') : null;
+    const row = rows ? Array.from(rows).find(item => item.dataset.id === id) : null;
+    if (row)
+        row.click();
+    else
+        toast('This conversation is no longer available.', 'err');
+}
+function renderLibrary(tab = activeLibraryTab) {
+    const key = Object.prototype.hasOwnProperty.call(LIBRARY_ACTIONS, tab) ? tab : 'images';
+    activeLibraryTab = key;
+    const grid = $('libGrid');
+    const title = $('libCtaTitle');
+    const copy = $('libCtaCopy');
+    const action = $('libActionLabel');
+    const cta = LIBRARY_ACTIONS[key];
+    if (!grid || !title || !copy || !action)
+        return;
+    document.querySelectorAll('[data-library-tab]').forEach(button => {
+        const on = button.dataset.libraryTab === key;
+        button.classList.toggle('on', on);
+        button.setAttribute('aria-selected', on ? 'true' : 'false');
+    });
+    grid.setAttribute('aria-labelledby', 'libTab' + key[0].toUpperCase() + key.slice(1));
+    title.textContent = cta.title;
+    copy.textContent = cta.copy;
+    action.textContent = cta.label;
+    grid.replaceChildren();
+    if (key === 'images') {
+        const images = getGallery();
+        const saved = Array.isArray(images)
+            ? images.filter(item => item && typeof item.url === 'string' && /^(https?:|data:image\/)/i.test(item.url))
+            : [];
+        if (!saved.length) {
+            for (let i = 0; i < 4; i++) {
+                const tile = document.createElement('div');
+                tile.className = 'lib-skeleton';
+                tile.setAttribute('aria-hidden', 'true');
+                grid.appendChild(tile);
+            }
+            return;
+        }
+        saved.forEach(image => {
+            const label = String(image.label || image.prompt || 'Generated image');
+            const card = document.createElement('button');
+            card.type = 'button';
+            card.className = 'lib-image';
+            card.title = label;
+            const preview = document.createElement('img');
+            preview.src = image.url;
+            preview.alt = label;
+            preview.loading = 'lazy';
+            preview.decoding = 'async';
+            const caption = document.createElement('span');
+            caption.textContent = label;
+            const unavailable = document.createElement('span');
+            unavailable.className = 'lib-image-fallback';
+            unavailable.textContent = 'Image unavailable';
+            card.append(preview, caption, unavailable);
+            preview.addEventListener('error', () => card.classList.add('failed'), { once: true });
+            card.onclick = () => openImageViewer(preview.currentSrc || preview.src, label, image.url, image);
+            grid.appendChild(card);
+        });
+        return;
+    }
+    if (key === 'podcasts') {
+        const saved = libraryChats(key);
+        if (!saved.length) {
+            grid.appendChild(makeLibraryEmpty('Your podcast scripts will live here', 'Start a chat to draft a script, then find it here by its podcast title.'));
+            return;
+        }
+    }
+    const chats = libraryChats(key).sort((a, b) => new Date(b.ts).getTime() - new Date(a.ts).getTime());
+    if (!chats.length) {
+        const emptyText = key === 'research'
+            ? ['No research chats yet', 'Start a Deep Research conversation and it will appear here.']
+            : ['Your pages and conversations will appear here', 'Create a guide, plan, or document and find the conversation here.'];
+        grid.appendChild(makeLibraryEmpty(emptyText[0], emptyText[1]));
+        return;
+    }
+    chats.forEach(chat => {
+        const card = document.createElement('button');
+        card.type = 'button';
+        card.className = 'lib-chat';
+        const heading = document.createElement('strong');
+        heading.textContent = String(chat.title || 'Untitled conversation');
+        const excerpt = document.createElement('span');
+        const firstUserMessage = chat.msgs.find(message => message && message.role === 'user' && message.text);
+        excerpt.textContent = firstUserMessage ? String(firstUserMessage.text).slice(0, 140) : 'Open this saved conversation';
+        const meta = document.createElement('span');
+        meta.className = 'lib-chat-meta';
+        meta.textContent = relativeTime(chat.ts);
+        card.append(heading, excerpt, meta);
+        card.onclick = () => openLibraryChat(chat.id);
+        grid.appendChild(card);
+    });
+}
+function startLibraryPrompt() {
+    if (busy) {
+        toast('Wait for the current response to finish.', 'err');
+        return;
+    }
+    const prompt = LIBRARY_ACTIONS[activeLibraryTab].prompt;
+    if (activeLibraryTab === 'research' && currentMode !== 'root')
+        setMode('root');
+    showScreen('welcome');
+    const input = $('welcomeInput');
+    if (!input)
+        return;
+    input.value = prompt;
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    input.focus();
 }
 function wireScreenNav() {
     const nav = (id, btn) => { if (btn)
@@ -5062,23 +5294,51 @@ function wireScreenNav() {
     nav('welcome', $('navHome'));
     nav('discoverScreen', $('navDiscover'));
     nav('libraryScreen', $('navLibrary'));
-    const discBack = $('discBack');
-    if (discBack)
-        discBack.onclick = e => { e.preventDefault(); showScreen('welcome'); closeSb(); };
-    const libBack = $('libBack');
-    if (libBack)
-        libBack.onclick = e => { e.preventDefault(); showScreen('welcome'); closeSb(); };
-    const libGen = $('libGenImage');
-    if (libGen)
-        libGen.onclick = () => {
+    document.querySelectorAll('.app-bottom-tab').forEach(button => {
+        button.onclick = () => showScreen(button.dataset.screen);
+    });
+    const newChat = $('bottomNewChat');
+    if (newChat)
+        newChat.onclick = () => $('newChatBtn').click();
+    ['discMenuBtn', 'libMenuBtn'].forEach(id => {
+        const button = $(id);
+        if (button)
+            button.onclick = openSb;
+    });
+    const discoverCards = document.querySelectorAll('.disc-card[data-prompt]');
+    discoverCards.forEach(card => {
+        const choose = () => {
+            if (busy) {
+                toast('Wait for the current response to finish.', 'err');
+                return;
+            }
             const input = $('welcomeInput');
-            if (input) {
-                input.value = 'Create a serene landscape with mountains and a lake';
-                input.oninput?.();
-                showScreen('welcome');
-                closeSb();
+            if (!input)
+                return;
+            showScreen('welcome');
+            input.value = card.dataset.prompt || '';
+            input.dispatchEvent(new Event('input', { bubbles: true }));
+            input.focus();
+        };
+        card.onclick = choose;
+        card.onkeydown = e => {
+            if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                choose();
             }
         };
+    });
+    document.querySelectorAll('[data-library-tab]').forEach(button => {
+        button.onclick = () => renderLibrary(button.dataset.libraryTab);
+    });
+    const libPlus = $('libPlus');
+    if (libPlus)
+        libPlus.onclick = startLibraryPrompt;
+    const libAction = $('libGenImage');
+    if (libAction)
+        libAction.onclick = startLibraryPrompt;
+    syncPrimaryNav('welcome');
+    renderLibrary('images');
 }
 /* ══════════════════════════════════════════════════
    WELCOME SCREEN COMPOSER — ChatGPT-style centered input
@@ -5320,7 +5580,11 @@ function beginChatSwitch() { const b = $('chat'); if (b)
     b.classList.add('switching'); }
 function showChat(anim = true) {
     const w = $('welcome'), c = $('chatWrap');
+    SCREENS.forEach(s => { if ($(s))
+        $(s).classList.add('gone'); });
     document.body.classList.remove('on-welcome');
+    document.body.classList.remove('on-surface');
+    syncPrimaryNav('welcome');
     if (w) {
         if (anim && !w.classList.contains('gone')) {
             w.classList.add('out');

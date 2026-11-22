@@ -11,6 +11,7 @@
 # Run npm run build:classic first so the bundle matches src/ts, then run this —
 # never hand-edit the generated blocks.
 set -euo pipefail
+export LC_ALL=C
 cd "$(dirname "$0")/.."
 
 TMP="${TMPDIR:-/tmp}"

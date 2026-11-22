@@ -19,6 +19,8 @@ A complete AI assistant that runs from a static page using **[Puter.js](https://
 
 Sign in with Google and your chats, memory, settings and usage sync live across all your devices. Everything is stored in your own Puter account.
 
+On phones, the Copilot-inspired interface keeps Home, Discover and Library one tap away. Discover cards start real conversations, temporary chats stay private, and Library surfaces generated images and saved chat collections.
+
 ## Features
 
 | | | | |
