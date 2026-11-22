@@ -442,7 +442,8 @@ function applySbRail(on) {
   if (btn) btn.title = on ? 'Expand sidebar' : 'Collapse sidebar';
 }
 try { applySbRail(localStorage.getItem(SB_RAIL_KEY) === '1'); } catch (e) {}
-$('sbRailBtn').onclick = () => {
+const sbRailBtn = $('sbRailBtn');
+if (sbRailBtn) sbRailBtn.onclick = () => {
   const on = !document.body.classList.contains('sb-rail');
   applySbRail(on);
   try { localStorage.setItem(SB_RAIL_KEY, on ? '1' : '0'); } catch (e) {}

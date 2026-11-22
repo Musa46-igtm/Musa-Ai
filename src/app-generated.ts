@@ -3661,14 +3661,16 @@ try {
     applySbRail(localStorage.getItem(SB_RAIL_KEY) === '1');
 }
 catch (e) { }
-$('sbRailBtn').onclick = () => {
-    const on = !document.body.classList.contains('sb-rail');
-    applySbRail(on);
-    try {
-        localStorage.setItem(SB_RAIL_KEY, on ? '1' : '0');
-    }
-    catch (e) { }
-};
+const sbRailBtn = $('sbRailBtn');
+if (sbRailBtn)
+    sbRailBtn.onclick = () => {
+        const on = !document.body.classList.contains('sb-rail');
+        applySbRail(on);
+        try {
+            localStorage.setItem(SB_RAIL_KEY, on ? '1' : '0');
+        }
+        catch (e) { }
+    };
 /* In the rail the tool buttons show icons only — give each a native tooltip. */
 document.querySelectorAll('#toolsSection .pm-item').forEach(it => {
     if (!it.title)
