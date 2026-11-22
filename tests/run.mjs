@@ -187,6 +187,71 @@ test('theme switching is instant and does not snapshot the whole page', () => {
     'diagram re-renders after a theme flip must be debounced');
 });
 
+test('light is the theme on first entry, and System still follows the device', () => {
+  const html = read('../index.html');
+  const theme = read('../src/ts/06-theme-model-selector.ts');
+  const sync = read('../src/ts/04-storage-sync-settings.ts');
+  const bootStart = html.indexOf('Apply saved theme instantly');
+  const boot = html.slice(bootStart, html.indexOf('</script>', bootStart));
+
+  assert.match(html, /<body data-theme="light"/,
+    'the static document must paint light before any script runs');
+  assert.doesNotMatch(html, /<body data-theme="dark"/);
+  assert.match(boot, /var t='light'/, 'no saved choice must start from light');
+  assert.equal((boot.match(/musa_theme'\)\|\|'light'/g) || []).length, 2,
+    'both legacy-key fallbacks must use light');
+  assert.match(boot, /t==='system'/, 'System must remain a selectable choice');
+  assert.match(boot, /\?t:'light'\)/, 'an unknown stored value must fall back to light');
+
+  assert.match(theme, /getSetting\('theme', \{ v: 'light', ts: 0 \}\)/);
+  assert.match(theme, /includes\(v\) \? v : 'light'/);
+  assert.match(theme, /catch \{ return 'light'; \}/);
+  assert.match(sync, /data-theme'\) \|\| 'light'/);
+});
+
+test('dark-theme controls read as borderless like light, with states intact', () => {
+  const features = read('../src/css/16-features.css');
+  const darkStart = features.indexOf('body[data-theme="dark"] :is(');
+  assert.ok(darkStart >= 0, 'dark borderless-control rule missing');
+  const dark = features.slice(darkStart);
+
+  assert.match(features, /body\[data-theme="dark"\] \{\s*--glass-border:\s*oklch\(1 0 0 \/ 0\.06\)/,
+    'dark glass borders must be as quiet as light ones');
+  for (const sel of [
+    '.hdr-btn', '.seg-btn', '.mode-chip', '.model-btn', '.pref-model-btn',
+    '.suggestion-chip', '.sb-folder-chip', '.reaction-pill', '.ob-chip',
+    '.share-btn.ghost',
+  ]) {
+    assert.ok(dark.includes(sel), `${sel} must lose its idle border in dark mode`);
+  }
+  assert.match(dark, /border-color:\s*transparent/);
+  assert.match(dark, /:not\(\.on\):not\(\.active\):not\(\.mine\):not\(\.norm\):not\(\.dev\):not\(\.root\)/,
+    'selected and semantic states must keep their accent borders');
+});
+
+test('motion stays smooth without page-wide blur or permanent compositing', () => {
+  const motion = read('../src/css/15-motion.css');
+  const features = read('../src/css/16-features.css');
+  const base = read('../src/css/00-base.css');
+  const typography = read('../src/css/11-typography-motion.css');
+  const allCss = cssFiles.map(f => read('../src/css/' + f)).join('\n');
+
+  assert.doesNotMatch(allCss, /will-change\s*:/,
+    'permanent will-change pins layers in memory and hurts scrolling');
+  assert.doesNotMatch(allCss, /transition:[^;}]*backdrop-filter/,
+    'a backdrop filter must never be tweened');
+  assert.doesNotMatch(allCss, /transition:[^;}]*box-shadow/,
+    'shadows repaint large areas, so they snap instead of tweening');
+  assert.match(features, /\*,[\s\S]*?\*::before,[\s\S]*?\*::after\s*\{\s*backdrop-filter: none !important/,
+    'the final stylesheet must neutralise every backdrop blur');
+  assert.doesNotMatch(motion, /::view-transition/,
+    'full-page View Transition snapshots were removed');
+  assert.match(motion, /#chat[\s\S]*?transition: opacity 0\.18s/);
+  assert.match(base, /--dur:\s*180ms/);
+  assert.match(base, /--dur-fast:\s*140ms/);
+  assert.match(typography, /body \{ transition:background-color \.18s/);
+});
+
 test('image generation uses supported Puter models with a stale-ID fallback', () => {
   const src = read('../src/ts/12-images-docs-artifacts.ts');
 

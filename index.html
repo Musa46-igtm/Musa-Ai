@@ -33,32 +33,32 @@
      source fragment, in load order, each with a content-hash ?v= so browsers
      never keep a stale copy. Add files to src/, run the build, commit. -->
 <!-- build:css -->
-  <link rel="stylesheet" href="./src/css/00-base.css?v=9204f4ab">
-  <link rel="stylesheet" href="./src/css/01-auth.css?v=9d09f131">
-  <link rel="stylesheet" href="./src/css/02-layout-sidebar.css?v=1d98b1de">
-  <link rel="stylesheet" href="./src/css/03-header.css?v=5b5e0b75">
-  <link rel="stylesheet" href="./src/css/04-chat-input.css?v=ac7c3ade">
-  <link rel="stylesheet" href="./src/css/05-chat-extras.css?v=dad23635">
-  <link rel="stylesheet" href="./src/css/06-interactions.css?v=d660e20b">
-  <link rel="stylesheet" href="./src/css/07-images.css?v=6d3a389f">
-  <link rel="stylesheet" href="./src/css/08-panels.css?v=5fd6a46f">
-  <link rel="stylesheet" href="./src/css/09-mobile-toasts.css?v=cb147d15">
-  <link rel="stylesheet" href="./src/css/10-docs-settings.css?v=1cf14a25">
-  <link rel="stylesheet" href="./src/css/11-typography-motion.css?v=8d0f5d4a">
-  <link rel="stylesheet" href="./src/css/12-onboarding.css?v=495382a7">
+  <link rel="stylesheet" href="./src/css/00-base.css?v=edf3cf64">
+  <link rel="stylesheet" href="./src/css/01-auth.css?v=0e0fff98">
+  <link rel="stylesheet" href="./src/css/02-layout-sidebar.css?v=6f193e14">
+  <link rel="stylesheet" href="./src/css/03-header.css?v=ed909ff7">
+  <link rel="stylesheet" href="./src/css/04-chat-input.css?v=33ea6fe9">
+  <link rel="stylesheet" href="./src/css/05-chat-extras.css?v=5e9e9ac0">
+  <link rel="stylesheet" href="./src/css/06-interactions.css?v=b5e3477d">
+  <link rel="stylesheet" href="./src/css/07-images.css?v=f44f66cd">
+  <link rel="stylesheet" href="./src/css/08-panels.css?v=d06d259f">
+  <link rel="stylesheet" href="./src/css/09-mobile-toasts.css?v=060f5adb">
+  <link rel="stylesheet" href="./src/css/10-docs-settings.css?v=b52614d6">
+  <link rel="stylesheet" href="./src/css/11-typography-motion.css?v=30ecc510">
+  <link rel="stylesheet" href="./src/css/12-onboarding.css?v=4909f989">
   <link rel="stylesheet" href="./src/css/13-extras.css?v=c04a9588">
   <link rel="stylesheet" href="./src/css/14-mobile-overrides.css?v=d29d0f7b">
-  <link rel="stylesheet" href="./src/css/15-motion.css?v=495d40f1">
-  <link rel="stylesheet" href="./src/css/16-features.css?v=f7621aad">
+  <link rel="stylesheet" href="./src/css/15-motion.css?v=bda1bffe">
+  <link rel="stylesheet" href="./src/css/16-features.css?v=3da3ff67">
 <!-- /build:css -->
 </head>
 <!-- on-welcome: hides the main chat composer while the welcome screen is up
      (the welcome overlay is pointer-events:none, so without this the hidden
      composer below it stays clickable). JS toggles it in showWelcome/showChat. -->
-<body data-theme="dark" class="on-welcome">
+<body data-theme="light" class="on-welcome">
 <script>/* Apply saved theme instantly — prevents flash of wrong theme */
 (function(){
-  var t='dark', found=false, newest=-1;
+  var t='light', found=false, newest=-1;
   try {
     for (var i=0;i<localStorage.length;i++) {
       var k=localStorage.key(i)||'';
@@ -67,15 +67,15 @@
       var ts=(v && typeof v.ts==='number')?v.ts:0;
       if (v && v.v && ts>=newest) { newest=ts; t=v.v; found=true; }
     }
-    if (!found) t=localStorage.getItem('musa_theme')||'dark';
+    if (!found) t=localStorage.getItem('musa_theme')||'light';
   } catch(e) {
-    try { t=localStorage.getItem('musa_theme')||'dark'; } catch(_){}
+    try { t=localStorage.getItem('musa_theme')||'light'; } catch(_){}
   }
   if (t==='system') {
     try { t=window.matchMedia('(prefers-color-scheme: light)').matches?'light':'dark'; }
-    catch(e){ t='dark'; }
+    catch(e){ t='light'; }
   }
-  document.body.setAttribute('data-theme',(t==='light'||t==='dark')?t:'dark');
+  document.body.setAttribute('data-theme',(t==='light'||t==='dark')?t:'light');
 })();
 </script>
 
@@ -772,7 +772,7 @@
 </div>
 
 <!-- build:js -->
-  <script src="./src/js/app.bundle.js?v=bd805f5c"></script>
+  <script src="./src/js/app.bundle.js?v=ee47a77a"></script>
 <!-- /build:js -->
 
 <script>

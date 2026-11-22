@@ -674,8 +674,8 @@ async function pullSettingsUsage() {
                     else
                         winner = local;
                 }
-                const current = document.body.getAttribute('data-theme') || 'dark';
-                const choice = (winner && ['dark', 'light', 'system'].includes(winner.v)) ? winner.v : 'dark';
+                const current = document.body.getAttribute('data-theme') || 'light';
+                const choice = (winner && ['dark', 'light', 'system'].includes(winner.v)) ? winner.v : 'light';
                 if (winner && winner.v)
                     setSetting('theme', winner);
                 const eff = effectiveTheme(choice);

@@ -10,7 +10,7 @@ header {
   backdrop-filter:var(--glass-blur);
   box-shadow:var(--glass-shadow);
   flex-shrink:0; position:relative; z-index:20;
-  transition:background var(--dur-normal), border-color var(--dur-normal), box-shadow var(--dur-normal), backdrop-filter var(--dur-normal);
+  transition:background var(--dur-normal), border-color var(--dur-normal);
 }
 body[data-theme="light"] header {
   box-shadow:0 4px 24px oklch(0 0 0 / 0.08), 0 1px 3px oklch(0 0 0 / 0.05);
@@ -65,7 +65,7 @@ body[data-theme="light"] header {
   display:flex; align-items:center; gap:7px; background:var(--glass-bg);
   border:1px solid var(--glass-border); border-radius:var(--r-lg); padding:6px 14px 6px 10px;
   color:var(--text-0); font-size:14px; font-weight:500; cursor:pointer;
-  transition:background var(--dur-fast), border-color var(--dur-fast), box-shadow var(--dur-fast);
+  transition:background var(--dur-fast), border-color var(--dur-fast);
   backdrop-filter:var(--glass-blur);
 }
 .model-btn:hover { background:var(--glass-bg-strong); border-color:var(--glass-border-strong); }

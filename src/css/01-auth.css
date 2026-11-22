@@ -78,7 +78,7 @@
   border-radius:var(--r-md); padding:0 18px;
   display:flex; align-items:center; justify-content:center; gap:10px;
   font-size:15px; font-weight:600; cursor:pointer;
-  transition:opacity var(--dur-fast), transform var(--dur-fast) var(--ease-spring), box-shadow var(--dur-fast);
+  transition:opacity var(--dur-fast), transform var(--dur-fast) var(--ease-spring);
   box-shadow:0 8px 26px -12px var(--accent-glow), 0 0 0 1px var(--accent-soft);
 }
 .auth-google:hover { opacity:.92; transform:translateY(-1px); box-shadow:0 12px 32px -12px var(--accent-glow), 0 0 0 1px var(--accent-soft); }

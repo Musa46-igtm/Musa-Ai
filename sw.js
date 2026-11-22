@@ -4,7 +4,7 @@
    and font is same-origin (./vendor). Text, markdown, code and maths work
    offline from a fresh install; Mermaid and PDF.js are cached the first time
    they are used. */
-const CACHE = 'musa-ai-408f68ff6f';
+const CACHE = 'musa-ai-35570f0ec5';
 const SHELL = [
   './',
   './index.html',
@@ -15,24 +15,24 @@ const SHELL = [
   './apple-touch-icon.png',
   /* Source fragments, regenerated in load order by tools/build.sh. */
   /* build:src */
-  './src/css/00-base.css?v=9204f4ab',
-  './src/css/01-auth.css?v=9d09f131',
-  './src/css/02-layout-sidebar.css?v=1d98b1de',
-  './src/css/03-header.css?v=5b5e0b75',
-  './src/css/04-chat-input.css?v=ac7c3ade',
-  './src/css/05-chat-extras.css?v=dad23635',
-  './src/css/06-interactions.css?v=d660e20b',
-  './src/css/07-images.css?v=6d3a389f',
-  './src/css/08-panels.css?v=5fd6a46f',
-  './src/css/09-mobile-toasts.css?v=cb147d15',
-  './src/css/10-docs-settings.css?v=1cf14a25',
-  './src/css/11-typography-motion.css?v=8d0f5d4a',
-  './src/css/12-onboarding.css?v=495382a7',
+  './src/css/00-base.css?v=edf3cf64',
+  './src/css/01-auth.css?v=0e0fff98',
+  './src/css/02-layout-sidebar.css?v=6f193e14',
+  './src/css/03-header.css?v=ed909ff7',
+  './src/css/04-chat-input.css?v=33ea6fe9',
+  './src/css/05-chat-extras.css?v=5e9e9ac0',
+  './src/css/06-interactions.css?v=b5e3477d',
+  './src/css/07-images.css?v=f44f66cd',
+  './src/css/08-panels.css?v=d06d259f',
+  './src/css/09-mobile-toasts.css?v=060f5adb',
+  './src/css/10-docs-settings.css?v=b52614d6',
+  './src/css/11-typography-motion.css?v=30ecc510',
+  './src/css/12-onboarding.css?v=4909f989',
   './src/css/13-extras.css?v=c04a9588',
   './src/css/14-mobile-overrides.css?v=d29d0f7b',
-  './src/css/15-motion.css?v=495d40f1',
-  './src/css/16-features.css?v=f7621aad',
-  './src/js/app.bundle.js?v=bd805f5c',
+  './src/css/15-motion.css?v=bda1bffe',
+  './src/css/16-features.css?v=3da3ff67',
+  './src/js/app.bundle.js?v=ee47a77a',
   /* /build:src */
   /* Vendored rendering libraries — pinned in-repo, so precaching them is
      safe and keeps the text/code/maths experience complete offline. */

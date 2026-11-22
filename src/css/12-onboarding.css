@@ -56,7 +56,7 @@
 .ob-foot { display:flex; align-items:center; justify-content:space-between; gap:10px; }
 .ob-btn {
   border-radius:var(--r-md); padding:11px 22px; font-size:14px; font-weight:600;
-  cursor:pointer; transition:opacity var(--dur-fast), transform var(--dur-instant), background var(--dur-fast), box-shadow var(--dur-fast);
+  cursor:pointer; transition:opacity var(--dur-fast), transform var(--dur-instant), background var(--dur-fast);
   border:1px solid transparent;
 }
 .ob-btn:active { transform:scale(.96); }
@@ -118,14 +118,11 @@ button,
   background: var(--btn-glass-bg);
   color: var(--text-1);
   cursor: pointer;
-  transition: 
+  transition:
     background var(--btn-transition),
     border-color var(--btn-transition),
     color var(--btn-transition),
-    transform var(--btn-transition-fast),
-    box-shadow var(--btn-transition);
-  backdrop-filter: var(--glass-blur);
-  -webkit-backdrop-filter: var(--glass-blur);
+    transform var(--btn-transition-fast);
   white-space: nowrap;
   user-select: none;
   isolation: isolate;
@@ -262,7 +259,7 @@ button:focus-visible,
   color: var(--text-0) !important;
   padding: 10px 14px;
   border-radius: var(--btn-radius-sm);
-  transition: border-color var(--btn-transition), box-shadow var(--btn-transition), background var(--btn-transition);
+  transition: border-color var(--btn-transition), background var(--btn-transition);
 }
 
 .field-input:focus,
@@ -563,7 +560,7 @@ body.on-welcome .input-zone {
   box-shadow: 
     0 0 0 1px var(--glass-border) inset,
     var(--glass-shadow);
-  transition: border-color var(--btn-transition), box-shadow var(--btn-transition);
+  transition: border-color var(--btn-transition);
 }
 
 .welcome-composer:focus-within {
@@ -656,7 +653,7 @@ body.on-welcome .input-zone {
   border: none;
   box-shadow: 0 2px 8px var(--accent-glow);
   cursor: pointer;
-  transition: transform var(--btn-transition-fast), box-shadow var(--btn-transition-fast);
+  transition: transform var(--btn-transition-fast);
 }
 
 .composer-send:hover { transform: translateY(-1px); box-shadow: 0 4px 16px var(--accent-glow); }

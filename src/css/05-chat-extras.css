@@ -96,7 +96,7 @@
   user-select: none;
   white-space: nowrap;
   transition: background var(--dur-fast), border-color var(--dur-fast),
-              color var(--dur-fast), box-shadow var(--dur-fast), transform var(--dur-instant);
+              color var(--dur-fast), transform var(--dur-instant);
   backdrop-filter: var(--glass-blur);
 }
 .fups-trigger:hover {
@@ -231,7 +231,7 @@
   color:var(--text-1); display:none; align-items:center; justify-content:center;
   cursor:pointer; z-index:50;
   box-shadow:var(--glass-shadow-strong);
-  transition:opacity var(--dur-fast), transform var(--dur-fast) var(--ease-spring), background var(--dur-fast), box-shadow var(--dur-fast);
+  transition:opacity var(--dur-fast), transform var(--dur-fast) var(--ease-spring), background var(--dur-fast);
   animation:popIn var(--dur-normal) var(--ease-spring) both;
   backdrop-filter: var(--glass-blur);
 }

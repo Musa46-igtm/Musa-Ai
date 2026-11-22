@@ -16,7 +16,7 @@
   padding:4px 11px; border-radius:99px; border:1px solid var(--border-md);
   background:var(--bg-2); color:var(--text-2); font-size:12px; font-weight:500;
   cursor:pointer; white-space:nowrap; flex-shrink:0;
-  transition:background var(--dur-fast), color var(--dur-fast), border-color var(--dur-fast), box-shadow var(--dur-fast);
+  transition:background var(--dur-fast), color var(--dur-fast), border-color var(--dur-fast);
 }
 .branch-pill:hover { background:var(--bg-3); color:var(--text-0); }
 .branch-pill.active {
@@ -215,7 +215,7 @@ body.ai-busy .reaction-tray { opacity:0 !important; pointer-events:none !importa
   padding: 10px 12px; background: var(--glass-bg);
   border-radius: var(--r-sm); margin-bottom: 6px;
   border: 1px solid var(--glass-border);
-  transition: border-color var(--dur-fast), box-shadow var(--dur-fast);
+  transition: border-color var(--dur-fast);
   backdrop-filter: var(--glass-blur);
 }
 .tc-pending-item:hover { border-color: var(--glass-border-strong); box-shadow: var(--glass-shadow); }
@@ -296,7 +296,7 @@ body.ai-busy .reaction-tray { opacity:0 !important; pointer-events:none !importa
   display:flex; align-items:center; justify-content:space-between; gap:12px;
   width:100%; text-align:left; cursor:pointer;
   background:var(--bg-3); border:1px solid var(--border); border-radius:var(--r-md);
-  padding:12px 14px; transition:background var(--dur-fast), border-color var(--dur-fast), transform var(--dur-fast), box-shadow var(--dur-fast);
+  padding:12px 14px; transition:background var(--dur-fast), border-color var(--dur-fast), transform var(--dur-fast);
 }
 .qa-suggest:hover { background:var(--bg-4); border-color:var(--border-md); transform:translateY(-1px); box-shadow: var(--glass-shadow); }
 .qa-suggest:active { transform:translateY(0) scale(0.99); }

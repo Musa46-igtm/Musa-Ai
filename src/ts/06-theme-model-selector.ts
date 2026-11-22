@@ -3,21 +3,21 @@
    ════════════════════════════════════════ */
 /* Theme choice is 'dark' | 'light' | 'system' (follows the device). */
 function storedThemeChoice() {
-  const s = getSetting('theme', { v: 'dark', ts: 0 });
-  const v = (s && s.v) || 'dark';
-  return ['dark', 'light', 'system'].includes(v) ? v : 'dark';
+  const s = getSetting('theme', { v: 'light', ts: 0 });
+  const v = (s && s.v) || 'light';
+  return ['dark', 'light', 'system'].includes(v) ? v : 'light';
 }
 function effectiveTheme(choice) {
   if (choice === 'system') {
     try { return window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'; }
-    catch { return 'dark'; }
+    catch { return 'light'; }
   }
   return choice;
 }
 /* Theme flips must be instant. A long conversation has hundreds of elements
-   with colour/background transitions; animating them all at once — on top of
-   a full-page View Transition snapshot — is what makes switching feel laggy.
-   The .theme-switching class suppresses those transitions for one paint. */
+   with colour/background transitions; animating them all at once is what
+   makes switching feel laggy. The .theme-switching class suppresses those
+   transitions for one paint. */
 function applyThemeAttribute(theme) {
   const body = document.body;
   if (body.getAttribute('data-theme') === theme) return;
@@ -28,7 +28,7 @@ function applyThemeAttribute(theme) {
   setTimeout(done, 200); // background tabs suspend rAF
 }
 async function setThemeChoice(choice, silent = false) {
-  if (!['dark', 'light', 'system'].includes(choice)) choice = 'dark';
+  if (!['dark', 'light', 'system'].includes(choice)) choice = 'light';
   applyThemeAttribute(effectiveTheme(choice));
   const payload = { v: choice, ts: Date.now() };
   setSetting('theme', payload); // update localStorage via per-user key
@@ -39,7 +39,7 @@ async function setThemeChoice(choice, silent = false) {
 }
 async function toggleTheme() {
   const cur = storedThemeChoice();
-  const eff = document.body.getAttribute('data-theme') || 'dark';
+  const eff = document.body.getAttribute('data-theme') || 'light';
   await setThemeChoice(cur === 'system' ? (eff === 'dark' ? 'light' : 'dark') : (cur === 'dark' ? 'light' : 'dark'));
 }
 /* Follow the OS while the choice is System. */

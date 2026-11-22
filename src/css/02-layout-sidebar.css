@@ -10,7 +10,6 @@
   border-right:1px solid var(--glass-border);
   display:flex; flex-direction:column; z-index:200;
   transform:translateX(-100%); transition:transform var(--dur-slow) var(--ease-smooth);
-  will-change:transform;
   backdrop-filter: var(--glass-blur);
 }
 #sidebar.open { transform:translateX(0); }
@@ -49,7 +48,7 @@
   color:var(--accent-on); border:none;
   border-radius:var(--r-md); padding:11px 14px; display:flex; align-items:center;
   gap:8px; font-size:14px; font-weight:600; cursor:pointer;
-  transition:opacity var(--dur-fast), transform var(--dur-fast) var(--ease-spring), box-shadow var(--dur-fast);
+  transition:opacity var(--dur-fast), transform var(--dur-fast) var(--ease-spring);
   box-shadow: 0 2px 8px var(--accent-glow), 0 0 0 1px var(--accent-soft);
 }
 .sb-new:hover { opacity:.9; transform:translateY(-1px); box-shadow: 0 4px 16px var(--accent-glow), 0 0 0 1px var(--accent-soft); }
@@ -64,7 +63,7 @@
   width:100%; background:var(--glass-bg); border:1px solid var(--glass-border);
   border-radius:var(--r-sm); padding:8px 12px 8px 32px;
   color:var(--text-0); font-size:13px; outline:none;
-  transition:border-color var(--dur-fast), box-shadow var(--dur-fast), background var(--dur-fast);
+  transition:border-color var(--dur-fast), background var(--dur-fast);
   backdrop-filter: var(--glass-blur);
 }
 .sb-search input:focus { border-color:var(--accent); box-shadow:0 0 0 3px var(--accent-soft); background:var(--glass-bg-strong); }

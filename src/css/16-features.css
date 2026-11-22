@@ -85,7 +85,7 @@ body[data-theme="light"]:not([data-accent]) {
   background: var(--sw);
   border: 1px solid rgba(127, 127, 127, 0.35);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28);
-  transition: transform 0.16s var(--ease), box-shadow 0.2s var(--ease);
+  transition: transform 0.16s var(--ease);
 }
 .accent-dot:hover { transform: scale(1.12); }
 .accent-dot.on {
@@ -100,10 +100,7 @@ body[data-theme="light"]:not([data-accent]) {
 /* ── Focus mode: slide the desktop rail away and give the chat room ── */
 @media (min-width: 768px) {
   #sidebar {
-    transition: transform 0.42s var(--ease),
-                margin-left 0.45s var(--ease),
-                background-color 0.34s var(--ease),
-                border-color 0.34s var(--ease);
+    transition: transform 0.22s var(--ease), margin-left 0.22s var(--ease);
   }
   body.focus-mode #sidebar {
     margin-left: calc(-1 * var(--sidebar-w));
@@ -239,4 +236,34 @@ body[data-theme="light"] .hljs-deletion {
 body[data-theme="light"] .input-box:focus-within {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
+}
+
+/* ── Dark chrome reads like light: quiet, borderless controls ──────────
+   Light mode looks borderless because its glass border is only a 6–10%
+   tint; dark mode used a 13% white tint and drew an outline on everything.
+   Keep the 1px box so nothing shifts, drop the colour on idle controls,
+   and let the fill, focus ring and selected state carry the meaning. */
+body[data-theme="dark"] {
+  --glass-border: oklch(1 0 0 / 0.06);
+  --glass-border-strong: oklch(1 0 0 / 0.12);
+}
+body[data-theme="dark"] :is(
+  .hdr-btn, .seg-btn, .mode-chip, .model-btn, .pref-model-btn,
+  .qa-suggest, .suggestion-chip, .sb-folder-chip, .reaction-pill, .ob-chip,
+  .share-btn.ghost, .edit-msg-cancel, .field-input, .field-select,
+  .field-area
+):not(.on):not(.active):not(.mine):not(.norm):not(.dev):not(.root) {
+  border-color: transparent;
+}
+
+/* ── Smooth, not sluggish ──────────────────────────────────────────────
+   backdrop-filter snapshots the whole page behind every element on each
+   paint, so a hover or scroll re-renders the entire backdrop. The tinted
+   fills already carry the glass look — drop the filter and keep motion to
+   opacity, transform and colour so low-end devices stay responsive. */
+*,
+*::before,
+*::after {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
 }

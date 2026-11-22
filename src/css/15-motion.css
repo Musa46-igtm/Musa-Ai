@@ -12,16 +12,10 @@
   --motion-in: cubic-bezier(0.4, 0, 0.2, 1);
 }
 
-/* ── 1. Theme crossfade ─────────────────────────────────────────
-   setThemeChoice() opts in with document.startViewTransition() when the
-   browser supports it; otherwise the existing colour transitions cover it. */
-::view-transition-old(root),
-::view-transition-new(root) {
-  animation-duration: 0.34s;
-  animation-timing-function: var(--ease);
-}
-::view-transition-old(root) { animation-name: vtFadeOut; }
-::view-transition-new(root) { animation-name: vtFadeIn; }
+/* ── 1. Instant theme flips ──────────────────────────────────────────
+   applyThemeAttribute() applies the new theme in a single paint. The fade
+   keyframes stay for overlays only; there is no full-page View Transition
+   snapshot to repaint the whole app on every theme change. */
 @keyframes vtFadeOut { to { opacity: 0; } }
 @keyframes vtFadeIn { from { opacity: 0; } }
 
@@ -37,28 +31,28 @@
 .toast,
 .input-box,
 .welcome-composer {
-  transition: background-color 0.34s var(--ease), border-color 0.34s var(--ease),
-              color 0.34s var(--ease), box-shadow 0.34s var(--ease);
+  transition: background-color var(--dur-normal) var(--ease),
+              border-color var(--dur-normal) var(--ease),
+              color var(--dur-normal) var(--ease);
 }
 
 header {
-  transition: background-color 0.34s var(--ease), border-color 0.34s var(--ease),
-              box-shadow 0.34s var(--ease), backdrop-filter 0.34s var(--ease);
+  transition: background-color var(--dur-normal) var(--ease),
+              border-color var(--dur-normal) var(--ease);
 }
 
 /* ── 3. Dialogs: backdrop fade + spring-up panel, and a real exit ── */
-#modalOverlay { animation: vtFadeIn 0.22s var(--ease) both; }
+#modalOverlay { animation: vtFadeIn 0.16s var(--ease) both; }
 #modalOverlay #modalBox {
-  animation: dialogIn 0.34s var(--motion-spring) both;
-  will-change: transform, opacity;
+  animation: dialogIn 0.2s var(--motion-out) both;
 }
 @keyframes dialogIn {
   from { opacity: 0; transform: translateY(16px) scale(0.96); }
   to { opacity: 1; transform: none; }
 }
-#modalOverlay.closing { animation: vtFadeOut 0.16s var(--motion-in) both; pointer-events: none; }
+#modalOverlay.closing { animation: vtFadeOut 0.12s var(--motion-in) both; pointer-events: none; }
 #modalOverlay.closing #modalBox {
-  animation: dialogOut 0.16s var(--motion-in) both !important;
+  animation: dialogOut 0.12s var(--motion-in) both !important;
 }
 @keyframes dialogOut {
   to { opacity: 0; transform: translateY(8px) scale(0.985); }
@@ -66,24 +60,24 @@ header {
 
 /* The full-page settings view and tour already animate in; give their
    backdrops the same soft fade as the modal. */
-#profileModal.on { animation: vtFadeIn 0.28s var(--ease) both; }
-#onboardOverlay.on { animation: vtFadeIn 0.24s var(--ease) both; }
+#profileModal.on { animation: vtFadeIn 0.18s var(--ease) both; }
+#onboardOverlay.on { animation: vtFadeIn 0.18s var(--ease) both; }
 
 /* ── 4. Menus pop from the edge they are anchored to ──────────── */
 .hdr-menu.on,
 .model-drop.on,
 .sb-tools-menu.on {
-  animation: menuDrop 0.22s var(--motion-spring) both;
+  animation: menuDrop 0.16s var(--motion-out) both;
   transform-origin: top right;
 }
 .model-drop.on { transform-origin: top center; }
 .tone-drop.on,
 #slashMenu.on {
-  animation: menuRise 0.24s var(--motion-spring) both;
+  animation: menuRise 0.16s var(--motion-out) both;
   transform-origin: bottom left;
 }
 .tone-drop.on { transform-origin: bottom right; }
-#ctxMenu.on { animation: menuPop 0.18s var(--motion-spring) both; transform-origin: top left; }
+#ctxMenu.on { animation: menuPop 0.14s var(--motion-out) both; transform-origin: top left; }
 @keyframes menuDrop {
   from { opacity: 0; transform: translateY(-8px) scale(0.97); }
   to { opacity: 1; transform: none; }
@@ -99,17 +93,13 @@ header {
 
 /* ── 5. Sidebar drawer ────────────────────────────────────────── */
 @media (max-width: 767px) {
-  #sidebar {
-    transition: transform 0.42s var(--motion-out),
-                background-color 0.34s var(--ease),
-                border-color 0.34s var(--ease);
-  }
+  #sidebar { transition: transform 0.22s var(--motion-out); }
   #sidebar.open { box-shadow: 26px 0 70px -24px rgba(0, 0, 0, 0.65); }
-  #sbOverlay.on { animation: vtFadeIn 0.22s var(--ease) both; }
+  #sbOverlay.on { animation: vtFadeIn 0.16s var(--ease) both; }
 }
 
 /* ── 6. Settings page swaps ───────────────────────────────────── */
-.prof-page.on { animation: pageSwitch 0.3s var(--motion-out) both; }
+.prof-page.on { animation: pageSwitch 0.2s var(--motion-out) both; }
 @keyframes pageSwitch {
   from { opacity: 0; transform: translateY(8px); }
   to { opacity: 1; transform: none; }
@@ -123,15 +113,14 @@ header {
 
 /* ── 7. Chat switch + artifact panel ──────────────────────────── */
 #chat {
-  transition: opacity 0.28s var(--ease), transform 0.28s var(--ease);
+  transition: opacity 0.18s var(--ease), transform 0.18s var(--ease);
 }
 #chat.switching {
   opacity: 0;
-  transform: translateY(6px) scale(0.998);
+  transform: translateY(4px);
 }
 #artifactPanel {
-  transition: transform 0.38s var(--motion-spring), box-shadow 0.34s var(--ease);
-  will-change: transform;
+  transition: transform 0.22s var(--motion-out);
 }
 
 /* ── 8. Hover lifts and press feedback ────────────────────────── */
@@ -149,8 +138,7 @@ header {
   transition: background-color var(--dur-fast) var(--ease),
               color var(--dur-fast) var(--ease),
               border-color var(--dur-fast) var(--ease),
-              transform var(--dur-fast) var(--ease),
-              box-shadow var(--dur-fast) var(--ease);
+              transform var(--dur-fast) var(--ease);
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -166,7 +154,6 @@ header {
   .gallery-item:hover,
   .doc-card:hover {
     transform: translateY(-2px);
-    box-shadow: 0 12px 30px -18px rgba(0, 0, 0, 0.55);
   }
 }
 
@@ -185,10 +172,10 @@ header {
 
 /* ── 9. Image viewer + smooth touch scrolling ─────────────────── */
 .img-viewer {
-  transition: opacity 0.24s var(--ease), backdrop-filter 0.24s var(--ease);
+  transition: opacity 0.18s var(--ease);
 }
 .img-viewer-stage img {
-  transition: opacity 0.45s var(--ease), transform 0.5s var(--motion-spring);
+  transition: opacity 0.2s var(--ease), transform 0.24s var(--motion-out);
 }
 #chat,
 .sb-list,
@@ -214,8 +201,6 @@ body.reduce-motion *::after {
   scroll-behavior: auto !important;
 }
 @media (prefers-reduced-motion: reduce) {
-  ::view-transition-old(root),
-  ::view-transition-new(root) { animation: none !important; }
   #chat,
   #chat.switching { transform: none !important; }
 }
