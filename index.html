@@ -45,7 +45,7 @@
   <link rel="stylesheet" href="./src/css/09-mobile-toasts.css?v=060f5adb">
   <link rel="stylesheet" href="./src/css/10-docs-settings.css?v=b52614d6">
   <link rel="stylesheet" href="./src/css/11-typography-motion.css?v=30ecc510">
-  <link rel="stylesheet" href="./src/css/12-onboarding.css?v=5545a3e9">
+  <link rel="stylesheet" href="./src/css/12-onboarding.css?v=a4b33956">
   <link rel="stylesheet" href="./src/css/13-extras.css?v=c04a9588">
   <link rel="stylesheet" href="./src/css/14-mobile-overrides.css?v=d29d0f7b">
   <link rel="stylesheet" href="./src/css/15-motion.css?v=bda1bffe">
@@ -147,9 +147,6 @@
 
 <aside id="sidebar">
   <div class="sb-top">
-    <button id="menuBtnCopy" class="sb-menu" title="Menu">
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
-    </button>
     <div class="sb-brand-wrap">
       <div class="sb-logo">
         <svg viewBox="0 0 44 44"><path d="M22 2L38.17 11.5L38.17 30.5L22 40L5.83 30.5L5.83 11.5Z"/><path d="M14 29L14 17L22 25.5L30 17L30 29" stroke="var(--bg-0)" stroke-width="3" fill="none"/></svg>
@@ -382,7 +379,7 @@
           <button class="composer-btn composer-attach" id="welcomeAttachBtn" title="Attach image or document" aria-label="Attach file">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
           </button>
-          <textarea class="composer-input" id="welcomeInput" rows="1" placeholder="Message Copilot" aria-label="Message Musa AI" spellcheck="false"></textarea>
+          <textarea class="composer-input" id="welcomeInput" rows="1" placeholder="Message Musa AI" aria-label="Message Musa AI" spellcheck="false"></textarea>
           <div class="composer-actions">
             <button class="composer-btn composer-mic" id="welcomeMicBtn" title="Voice input" aria-label="Voice input">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
@@ -412,36 +409,7 @@
       </button>
     </header>
     <div class="screen-body">
-      <div class="disc-cards">
-        <article class="disc-card">
-          <div class="disc-img" style="background:linear-gradient(135deg,#ff7e5f,#feb47b);"></div>
-          <div class="disc-body">
-            <h3>Loosen up with a leg workout</h3>
-            <p>A quick mobility routine to start your day.</p>
-          </div>
-        </article>
-        <article class="disc-card">
-          <div class="disc-img" style="background:linear-gradient(135deg,#6dd5fa,#2980b9);"></div>
-          <div class="disc-body">
-            <h3>Need a pro vs. con list?</h3>
-            <p>Weigh any decision with a structured comparison.</p>
-          </div>
-        </article>
-        <article class="disc-card">
-          <div class="disc-img" style="background:linear-gradient(135deg,#a8edea,#fed6e3);"></div>
-          <div class="disc-body">
-            <h3>Creative writing prompts</h3>
-            <p>Story starters for your next project.</p>
-          </div>
-        </article>
-        <article class="disc-card">
-          <div class="disc-img" style="background:linear-gradient(135deg,#fa709a,#fee140);"></div>
-          <div class="disc-body">
-            <h3>Debug this code</h3>
-            <p>Find and fix issues in your snippet.</p>
-          </div>
-        </article>
-      </div>
+      <div class="disc-cards" id="discCards"></div>
     </div>
   </div>
 
@@ -457,26 +425,17 @@
       </button>
     </header>
     <div class="screen-body">
-      <div class="lib-tabs">
-        <button class="lib-tab on" id="libTabImages">Images</button>
-        <button class="lib-tab" id="libTabPages">Pages</button>
-        <button class="lib-tab" id="libTabResearch">Research</button>
-        <button class="lib-tab" id="libTabPodcasts">Podcasts</button>
+      <div class="lib-tabs" role="tablist" aria-label="Library sections">
+        <button class="lib-tab on" id="libTabImages" data-tab="images" role="tab" aria-selected="true">Images</button>
+        <button class="lib-tab" id="libTabPages" data-tab="pages" role="tab" aria-selected="false">Pages</button>
+        <button class="lib-tab" id="libTabResearch" data-tab="research" role="tab" aria-selected="false">Research</button>
       </div>
-      <div class="lib-grid" id="libGrid">
-        <div class="lib-cell lib-placeholder">
-          <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>
-          <div class="lib-cell-label">Create and customize images in any style</div>
-        </div>
-        <div class="lib-cell lib-placeholder"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg></div>
-        <div class="lib-cell lib-placeholder"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 12l2 2 4-4"/><circle cx="5" cy="19" r="1"/></svg></div>
-        <div class="lib-cell lib-placeholder"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg></div>
-      </div>
-      <div class="lib-cta">
-        <p>Create and customize images in any style</p>
-        <button class="lib-gen" id="libGenImage" title="Generate image">
+      <div class="lib-grid" id="libGrid" role="tabpanel"></div>
+      <div class="lib-cta" id="libCta">
+        <p id="libCtaText">Create and customize images in any style</p>
+        <button class="lib-gen" id="libCtaBtn" title="Generate image">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>
-          Generate image
+          <span id="libCtaLabel">Generate image</span>
         </button>
       </div>
     </div>
@@ -889,7 +848,7 @@
 </div>
 
 <!-- build:js -->
-  <script src="./src/js/app.bundle.js?v=53295f6b"></script>
+  <script src="./src/js/app.bundle.js?v=ee411209"></script>
 <!-- /build:js -->
 
 <script>

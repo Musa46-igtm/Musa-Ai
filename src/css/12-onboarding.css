@@ -895,3 +895,70 @@ body.on-welcome .input-zone {
   .lib-grid { grid-template-columns: 1fr; }
   .disc-img { height: 120px; }
 }
+
+/* ══════ DISCOVER / LIBRARY — real content ══════ */
+/* Discover cards are buttons now, so reset the native control chrome. */
+button.disc-card {
+  display: block; width: 100%; padding: 0; font: inherit; text-align: left;
+  color: inherit; appearance: none;
+}
+.disc-img { display: block; overflow: hidden; }
+.disc-img svg { display: block; width: 100%; height: 100%; }
+.disc-body { display: block; }
+.disc-title { display: block; font-size: 16px; font-weight: 700; color: var(--text-0); margin: 0 0 4px; letter-spacing: -0.01em; }
+.disc-desc { display: block; font-size: 13px; color: var(--text-2); line-height: 1.45; }
+
+/* Real generated images, straight from the gallery. */
+.lib-media { grid-template-columns: repeat(2, 1fr); }
+.lib-thumb {
+  position: relative; aspect-ratio: 1 / 1; padding: 0; overflow: hidden;
+  border-radius: var(--r-md); border: 1px solid var(--glass-border);
+  background: var(--bg-1); cursor: pointer; appearance: none;
+  transition: border-color var(--dur-fast), transform var(--dur-instant);
+}
+.lib-thumb img { display: block; width: 100%; height: 100%; object-fit: cover; transition: transform var(--dur-fast) var(--ease); }
+.lib-thumb:hover { border-color: var(--accent); }
+.lib-thumb:hover img { transform: scale(1.04); }
+.lib-thumb:active { transform: scale(0.99); }
+
+/* Real pages and research conversations. */
+.lib-list { grid-template-columns: 1fr; gap: 10px; }
+.lib-row {
+  display: flex; align-items: center; gap: 12px; width: 100%; text-align: left;
+  padding: 12px 14px; border-radius: var(--r-md); border: 1px solid var(--glass-border);
+  background: var(--bg-1); color: var(--text-0); font: inherit; cursor: pointer;
+  appearance: none; transition: border-color var(--dur-fast), background var(--dur-fast), transform var(--dur-instant);
+}
+.lib-row:hover { border-color: var(--accent); background: var(--bg-2); }
+.lib-row:active { transform: scale(0.995); }
+.lib-row-ico {
+  width: 34px; height: 34px; border-radius: 9px; flex-shrink: 0;
+  display: flex; align-items: center; justify-content: center;
+  background: var(--accent-soft); color: var(--accent);
+}
+.lib-row-ico svg { width: 17px; height: 17px; }
+.lib-row-main { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.lib-row-title { font-size: 14px; font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lib-row-sub { font-size: 12px; color: var(--text-2); }
+
+/* Empty states + starter chips. */
+.lib-empty {
+  grid-column: 1 / -1; display: flex; flex-direction: column; align-items: center;
+  text-align: center; gap: 8px; padding: 34px 18px;
+  border: 1px dashed var(--glass-border-strong); border-radius: var(--r-lg);
+  background: var(--glass-bg); color: var(--text-2);
+}
+.lib-empty > svg { width: 30px; height: 30px; color: var(--accent); opacity: 0.8; }
+.lib-empty-title { font-size: 15px; font-weight: 700; color: var(--text-0); }
+.lib-empty-sub { font-size: 13px; max-width: 34ch; line-height: 1.5; }
+.lib-starters { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 6px; }
+.lib-starter {
+  padding: 7px 12px; border-radius: 99px; border: 1px solid var(--glass-border);
+  background: var(--bg-1); color: var(--text-1); font-size: 12.5px; font-weight: 600;
+  cursor: pointer; transition: border-color var(--dur-fast), color var(--dur-fast), background var(--dur-fast);
+}
+.lib-starter:hover { border-color: var(--accent); color: var(--text-0); background: var(--bg-2); }
+
+@media (max-width: 560px) {
+  .lib-media { grid-template-columns: repeat(2, 1fr); }
+}

@@ -11,6 +11,11 @@
 # Run npm run build:classic first so the bundle matches src/ts, then run this —
 # never hand-edit the generated blocks.
 set -euo pipefail
+# Byte-order sorting for globs and `sort`. Without this the SW cache hash (and
+# the CSS <link> order) depends on the caller's locale — e.g. en_US.UTF-8 puts
+# `01a-ai-dispatch.js` before `01-usage-model-catalog.js`, while the JS side
+# (build-app.mjs) sorts by code unit. Pin it so every machine builds the same.
+export LC_ALL=C
 cd "$(dirname "$0")/.."
 
 TMP="${TMPDIR:-/tmp}"

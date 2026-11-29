@@ -436,171 +436,255 @@ function showScreen(id) {
   if (target) target.classList.remove('gone');
   document.body.classList.toggle('on-welcome', id === 'welcome');
 }
+/* ══════════════════════════════════════════════════
+   DISCOVER + LIBRARY — real content
+   Discover is a curated set of idea cards, each with its own artwork and a
+   prompt that actually starts the task. Library reads the user's own data:
+   generated images from the gallery, documents found in chat history, and
+   deep-research conversations.
+   ══════════════════════════════════════════════════ */
+
+/* Small vector posters — bundled inline so Discover has real art with no
+   network request and no extra build wiring. */
+function discArt(kind, id) {
+  const wrap = (a, b, inner) => `<svg viewBox="0 0 400 180" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false"><defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs><rect width="400" height="180" fill="url(#${id})"/>${inner}</svg>`;
+  switch (kind) {
+    case 'leg':
+      return wrap('#ff7e5f', '#feb47b',
+        '<circle cx="330" cy="26" r="82" fill="#fff" opacity=".16"/>' +
+        '<path d="M34 142C104 70 150 152 212 100S302 58 372 112" fill="none" stroke="#fff" stroke-width="12" stroke-linecap="round" opacity=".92"/>' +
+        '<circle cx="66" cy="54" r="14" fill="#fff" opacity=".85"/>');
+    case 'compare':
+      return '<svg viewBox="0 0 400 180" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">' +
+        '<rect width="400" height="180" fill="#eef2ff"/>' +
+        '<circle cx="200" cy="90" r="58" fill="#2563eb"/>' +
+        '<path d="M200 32a58 58 0 0 0 0 116z" fill="#111827"/>' +
+        '<circle cx="200" cy="90" r="72" fill="none" stroke="#c7d2fe" stroke-width="2"/></svg>';
+    case 'write':
+      return wrap('#0ea5a4', '#22d3ee',
+        '<rect x="96" y="36" width="206" height="108" rx="10" fill="#fff" opacity=".95"/>' +
+        '<g stroke="#0f766e" stroke-width="6" stroke-linecap="round" opacity=".8"><line x1="122" y1="66" x2="276" y2="66"/><line x1="122" y1="90" x2="248" y2="90"/><line x1="122" y1="114" x2="198" y2="114"/></g>' +
+        '<path d="M286 98l30-30 14 14-30 30-18 4z" fill="#fbbf24"/>');
+    case 'code':
+      return '<svg viewBox="0 0 400 180" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">' +
+        '<rect width="400" height="180" fill="#0f172a"/>' +
+        '<g fill="none" stroke="#38bdf8" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"><path d="M150 55l-34 35 34 35"/><path d="M250 55l34 35-34 35"/><path d="M222 45l-44 90"/></g>' +
+        '<circle cx="332" cy="36" r="52" fill="#38bdf8" opacity=".12"/></svg>';
+    case 'research':
+      return wrap('#4f46e5', '#818cf8',
+        '<g fill="none" stroke="#fff" stroke-width="5" opacity=".9"><circle cx="200" cy="90" r="56"/><ellipse cx="200" cy="90" rx="24" ry="56"/><line x1="144" y1="90" x2="256" y2="90"/></g>' +
+        '<circle cx="326" cy="36" r="58" fill="#fff" opacity=".12"/>');
+    default:
+      return wrap('#a855f7', '#ec4899',
+        '<rect x="120" y="40" width="160" height="100" rx="12" fill="#fff" opacity=".18"/>' +
+        '<circle cx="166" cy="74" r="12" fill="#fff" opacity=".9"/>' +
+        '<path d="M132 126l40-38 30 26 22-18 46 30" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" opacity=".9"/>' +
+        '<path d="M300 38l6 16 16 6-16 6-6 16-6-16-16-6 16-6z" fill="#fff" opacity=".85"/>');
+  }
+}
+
+const DISCOVER_CARDS = [
+  { art: 'leg', title: 'Loosen up with a leg workout', desc: 'A quick mobility routine to start your day.', prompt: 'Give me a quick 10-minute leg mobility routine to start my day, with clear instructions for each move.' },
+  { art: 'compare', title: 'Need a pro vs. con list?', desc: 'Weigh any decision with a structured comparison.', prompt: 'Create a structured pro vs. con list for a major life decision I need to make. Ask me clarifying questions first if needed.' },
+  { art: 'write', title: 'Creative writing prompts', desc: 'Story starters for your next project.', prompt: 'Give me 5 creative writing prompts for short stories, each in a different genre with a compelling opening line.' },
+  { art: 'code', title: 'Debug this code', desc: 'Find and fix issues in your snippet.', prompt: "I'll paste a code snippet — please review it for bugs, performance issues, and suggest improvements with explanations." },
+  { art: 'research', title: 'Build a research brief', desc: 'Map a complex topic with sources and trade-offs.', prompt: 'Build a research brief on the state of solid-state batteries: key approaches, leading players, remaining technical barriers, and what to watch over the next three years.' },
+  { art: 'image', title: 'Create an image', desc: 'Describe a scene and generate it in any style.', prompt: 'Create a serene landscape with mountains and a lake at sunset, photorealistic style.' },
+];
+
+function renderDiscoverCards() {
+  const host = $('discCards');
+  if (!host) return;
+  host.innerHTML = DISCOVER_CARDS.map((c, i) =>
+    `<button type="button" class="disc-card" data-i="${i}">` +
+      `<span class="disc-img" aria-hidden="true">${discArt(c.art, 'dg' + i)}</span>` +
+      `<span class="disc-body"><span class="disc-title">${esc(c.title)}</span><span class="disc-desc">${esc(c.desc)}</span></span>` +
+    `</button>`).join('');
+  host.querySelectorAll('.disc-card').forEach((el, i) => {
+    el.onclick = () => startPrompt(DISCOVER_CARDS[i].prompt);
+  });
+}
+
+/* Hand a prompt to the home composer and switch to it. */
+function startPrompt(prompt) {
+  const input = $('welcomeInput');
+  if (input) { input.value = prompt; input.oninput?.(); }
+  showScreen('welcome');
+  closeSb();
+}
+
+/* Switch to Deep Research and prime the composer. */
+function startResearch(prompt) {
+  try { setMode('root'); } catch (e) {}
+  startPrompt(prompt);
+}
+
+/* Every document the model has produced, found in saved chat history. */
+function collectDocs() {
+  const out = [];
+  const d = store();
+  (d.chats || []).forEach(c => {
+    (c.msgs || []).forEach((m, i) => {
+      if (!m || m.role !== 'ai' || !m.text) return;
+      const doc = parseDocBlock(m.text);
+      if (doc) out.push({ chatId: c.id, idx: i, title: doc.title, type: doc.type, ts: m.ts || c.ts });
+    });
+  });
+  out.sort((a, b) => new Date(b.ts || 0).getTime() - new Date(a.ts || 0).getTime());
+  return out;
+}
+
+/* Conversations that were held in Deep Research mode. */
+function collectResearch() {
+  const d = store();
+  return (d.chats || [])
+    .filter(c => c && c.mode === 'root')
+    .sort((a, b) => new Date(b.ts || 0).getTime() - new Date(a.ts || 0).getTime());
+}
+
+const LIB_ICON = {
+  image: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>',
+  doc: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>',
+  research: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>',
+};
+
+const RESEARCH_STARTERS = [
+  { title: 'Solid-state batteries', prompt: 'Build a research brief on the state of solid-state batteries: key approaches, leading players, remaining technical barriers, and what to watch over the next three years.' },
+  { title: 'EV charging standards', prompt: 'Research and compare the major EV charging standards — CCS, NACS, CHAdeMO and MCS — covering adoption, charging speeds, and which regions back each.' },
+  { title: 'AI chip supply chain', prompt: 'Map the AI chip supply chain end to end — design, fabrication, packaging and memory — and explain the bottlenecks and who controls each stage.' },
+];
+
+let libTab = 'images';
+
+function libEmpty(icon, title, sub, starters = null) {
+  const chips = starters
+    ? `<div class="lib-starters">${starters.map((s, i) => `<button type="button" class="lib-starter" data-i="${i}">${esc(s.title)}</button>`).join('')}</div>`
+    : '';
+  return `<div class="lib-empty">${icon}<div class="lib-empty-title">${esc(title)}</div><div class="lib-empty-sub">${esc(sub)}</div>${chips}</div>`;
+}
+
+function renderLibImages(grid) {
+  const list = getGallery();
+  grid.className = 'lib-grid lib-media';
+  grid.innerHTML = '';
+  if (!list.length) {
+    grid.innerHTML = libEmpty(LIB_ICON.image, 'No images yet', 'Turn on Image Mode and describe something to create — your images will collect here.');
+    return;
+  }
+  list.slice(0, 24).forEach(g => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'lib-thumb';
+    b.title = g.prompt || 'Generated image';
+    b.innerHTML = `<img src="${esc(g.url)}" alt="${esc(g.prompt || 'Generated image')}" loading="lazy" decoding="async">`;
+    b.onclick = () => openImageViewer(g.url, g.prompt || 'Generated image', g.url, { url: g.url, prompt: g.prompt });
+    grid.appendChild(b);
+  });
+}
+
+function renderLibPages(grid) {
+  const docs = collectDocs();
+  grid.className = 'lib-grid lib-list';
+  grid.innerHTML = '';
+  if (!docs.length) {
+    grid.innerHTML = libEmpty(LIB_ICON.doc, 'No pages yet', 'Ask Musa to write a report, letter or guide — every document you create shows up here.');
+    return;
+  }
+  docs.slice(0, 40).forEach(doc => {
+    const row = document.createElement('button');
+    row.type = 'button';
+    row.className = 'lib-row';
+    row.innerHTML = `<span class="lib-row-ico">${LIB_ICON.doc}</span><span class="lib-row-main"><span class="lib-row-title">${esc(doc.title)}</span><span class="lib-row-sub">${esc(String(doc.type || 'pdf').toUpperCase())} · ${esc(relativeTime(doc.ts || Date.now()))}</span></span>`;
+    row.onclick = () => { showScreen('welcome'); openChatAtMessage(doc.chatId, doc.idx); };
+    grid.appendChild(row);
+  });
+}
+
+function renderLibResearch(grid) {
+  const chats = collectResearch();
+  grid.className = 'lib-grid lib-list';
+  grid.innerHTML = '';
+  if (chats.length) {
+    chats.slice(0, 20).forEach(c => {
+      const row = document.createElement('button');
+      row.type = 'button';
+      row.className = 'lib-row';
+      row.innerHTML = `<span class="lib-row-ico">${LIB_ICON.research}</span><span class="lib-row-main"><span class="lib-row-title">${esc(c.title || 'Research')}</span><span class="lib-row-sub">Deep research · ${esc(relativeTime(c.ts || Date.now()))}</span></span>`;
+      row.onclick = () => { showScreen('welcome'); openChatAtMessage(c.id, Math.max(0, (c.msgs || []).length - 1)); };
+      grid.appendChild(row);
+    });
+    return;
+  }
+  grid.innerHTML = libEmpty(LIB_ICON.research, 'No research yet', 'Start a deep research task and the finished brief will appear here.', RESEARCH_STARTERS);
+  grid.querySelectorAll('.lib-starter').forEach(b => {
+    b.onclick = () => { const s = RESEARCH_STARTERS[+b.dataset.i]; if (s) startResearch(s.prompt); };
+  });
+}
+
+function updateLibCta(tab) {
+  const cta = $('libCta'), text = $('libCtaText'), label = $('libCtaLabel'), btn = $('libCtaBtn');
+  if (!cta || !text || !label || !btn) return;
+  cta.style.display = 'flex';
+  if (tab === 'pages') {
+    text.textContent = 'Turn an idea into a polished document';
+    label.textContent = 'Create a page';
+    btn.onclick = () => startPrompt('Write a detailed report as a PDF about a topic I will describe.');
+  } else if (tab === 'research') {
+    text.textContent = 'Go deeper with a structured research brief';
+    label.textContent = 'Start research';
+    btn.onclick = () => startResearch('Build a research brief on a topic I will describe: ');
+  } else {
+    text.textContent = 'Create and customize images in any style';
+    label.textContent = 'Generate image';
+    btn.onclick = () => startPrompt('Create a serene landscape with mountains and a lake at sunset, photorealistic style.');
+  }
+}
+
+function renderLibraryTab(tab) {
+  libTab = tab || 'images';
+  document.querySelectorAll('.lib-tab').forEach(t => {
+    const on = t.dataset.tab === libTab;
+    t.classList.toggle('on', on);
+    t.setAttribute('aria-selected', on ? 'true' : 'false');
+  });
+  const grid = $('libGrid');
+  if (!grid) return;
+  if (libTab === 'pages') renderLibPages(grid);
+  else if (libTab === 'research') renderLibResearch(grid);
+  else renderLibImages(grid);
+  updateLibCta(libTab);
+}
+
 function wireScreenNav() {
   const nav = (id, btn) => { if (btn) btn.onclick = e => { e.preventDefault(); showScreen(id); closeSb(); }; };
   nav('welcome', $('navHome'));
-  nav('discoverScreen', $('navDiscover'));
-  nav('libraryScreen', $('navLibrary'));
+  const navDiscover = $('navDiscover');
+  if (navDiscover) navDiscover.onclick = e => { e.preventDefault(); renderDiscoverCards(); showScreen('discoverScreen'); closeSb(); };
+  const navLibrary = $('navLibrary');
+  if (navLibrary) navLibrary.onclick = e => { e.preventDefault(); renderLibraryTab(libTab); showScreen('libraryScreen'); closeSb(); };
   const discBack = $('discBack');
   if (discBack) discBack.onclick = e => { e.preventDefault(); showScreen('welcome'); closeSb(); };
   const libBack = $('libBack');
   if (libBack) libBack.onclick = e => { e.preventDefault(); showScreen('welcome'); closeSb(); };
-  const libGen = $('libGenImage');
-  if (libGen) libGen.onclick = () => {
-    const input = $('welcomeInput');
-    if (input) { input.value = 'Create a serene landscape with mountains and a lake'; input.oninput?.(); showScreen('welcome'); closeSb(); }
-  };
 
   /* Discover screen — discPlus button starts a fresh chat */
   const discPlus = $('discPlus');
-  if (discPlus) {
-    discPlus.onclick = () => {
-      const input = $('welcomeInput');
-      if (input) { input.value = ''; input.oninput?.(); showScreen('welcome'); closeSb(); }
-    };
-  }
+  if (discPlus) discPlus.onclick = () => startPrompt('');
 
-  /* Discover cards — each starts a chat with a specific prompt */
-  const discCards = document.querySelectorAll('.disc-card');
-  const discPrompts = [
-    'Give me a quick 10-minute leg mobility routine to start my day, with clear instructions for each move.',
-    'Create a structured pro vs. con list for a major life decision I need to make. Ask me clarifying questions first if needed.',
-    'Give me 5 creative writing prompts for short stories, each in a different genre with a compelling opening line.',
-    'I\'ll paste a code snippet — please review it for bugs, performance issues, and suggest improvements with explanations.'
-  ];
-  discCards.forEach((card, i) => {
-    card.style.cursor = 'pointer';
-    card.onclick = () => {
-      const input = $('welcomeInput');
-      if (input) {
-        input.value = discPrompts[i];
-        input.oninput?.();
-        showScreen('welcome');
-        closeSb();
-      }
-    };
-  });
+  /* Discover cards — rendered from the curated set */
+  renderDiscoverCards();
 
-  /* Library tabs — switch between Images, Pages, Research, Podcasts */
-  const libTabs = document.querySelectorAll('.lib-tab');
-  const libGrid = $('libGrid');
-  const libCta = document.querySelector('.lib-cta');
-
-  function renderLibraryTab(tabId) {
-    if (!libGrid || !libCta) return;
-
-    // Update active tab
-    libTabs.forEach(t => t.classList.toggle('on', t.id === tabId));
-
-    // Content for each tab
-    const tabContent = {
-      'libTabImages': {
-        cells: [
-          { svg: '<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/>', label: 'Create and customize images in any style', action: 'gen' },
-          { svg: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/>', label: 'Recent generated images', action: 'recent' },
-          { svg: '<path d="M9 12l2 2 4-4"/><circle cx="5" cy="19" r="1"/>', label: 'Favorites & collections', action: 'fav' },
-          { svg: '<rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/>', label: 'Image settings & styles', action: 'settings' }
-        ],
-        showCta: true,
-        ctaText: 'Create and customize images in any style'
-      },
-      'libTabPages': {
-        cells: [
-          { svg: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/>', label: 'Create a new page', action: 'new' },
-          { svg: '<path d="M9 12l2 2 4-4"/><circle cx="5" cy="19" r="1"/>', label: 'Your saved pages', action: 'saved' },
-          { svg: '<rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/>', label: 'Page templates', action: 'templates' }
-        ],
-        showCta: false
-      },
-      'libTabResearch': {
-        cells: [
-          { svg: '<circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>', label: 'Start a deep research task', action: 'new' },
-          { svg: '<path d="M9 12l2 2 4-4"/><circle cx="5" cy="19" r="1"/>', label: 'Completed research reports', action: 'completed' },
-          { svg: '<polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>', label: 'Research sources & citations', action: 'sources' }
-        ],
-        showCta: false
-      },
-      'libTabPodcasts': {
-        cells: [
-          { svg: '<rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/>', label: 'Generate a podcast episode', action: 'new' },
-          { svg: '<path d="M9 12l2 2 4-4"/><circle cx="5" cy="19" r="1"/>', label: 'Your podcast library', action: 'library' },
-          { svg: '<circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>', label: 'Podcast settings & voice', action: 'settings' }
-        ],
-        showCta: false
-      }
-    };
-
-    const content = tabContent[tabId] || tabContent['libTabImages'];
-
-    libGrid.innerHTML = '';
-    content.cells.forEach((cell, idx) => {
-      const el = document.createElement('div');
-      el.className = 'lib-cell' + (cell.action === 'gen' ? ' lib-placeholder' : '');
-      el.style.animation = 'msgIn 0.3s var(--ease) both';
-      el.style.animationDelay = (idx * 60) + 'ms';
-      el.innerHTML = `<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${cell.svg}</svg><div class="lib-cell-label">${cell.label}</div>`;
-      el.onclick = () => handleLibraryCellClick(tabId, cell.action);
-      libGrid.appendChild(el);
-    });
-
-    libCta.style.display = content.showCta ? 'flex' : 'none';
-    if (content.showCta) {
-      const ctaText = libCta.querySelector('p');
-      if (ctaText) ctaText.textContent = content.ctaText;
-    }
-  }
-
-  libTabs.forEach(tab => {
-    tab.onclick = () => renderLibraryTab(tab.id);
+  /* Library tabs */
+  document.querySelectorAll('.lib-tab').forEach(tab => {
+    tab.onclick = () => renderLibraryTab(tab.dataset.tab);
   });
 
   /* Library plus button — also starts a new chat */
   const libPlus = $('libPlus');
-  if (libPlus) {
-    libPlus.onclick = () => {
-      const input = $('welcomeInput');
-      if (input) { input.value = ''; input.oninput?.(); showScreen('welcome'); closeSb(); }
-    };
-  }
+  if (libPlus) libPlus.onclick = () => startPrompt('');
 
-  /* Handle library cell clicks */
-  function handleLibraryCellClick(tabId, action) {
-    const input = $('welcomeInput');
-    if (!input) return;
-
-    const prompts = {
-      'libTabImages': {
-        'gen': 'Create a serene landscape with mountains and a lake at sunset, photorealistic style.',
-        'recent': 'Show me my recently generated images.',
-        'fav': 'Show my favorite generated images.',
-        'settings': 'Open image generation settings.'
-      },
-      'libTabPages': {
-        'new': 'Create a new page for me.',
-        'saved': 'Show my saved pages.',
-        'templates': 'Show page templates.'
-      },
-      'libTabResearch': {
-        'new': 'Start a deep research task on a topic I specify.',
-        'completed': 'Show my completed research reports.',
-        'sources': 'Show research sources and citations.'
-      },
-      'libTabPodcasts': {
-        'new': 'Generate a podcast episode on a topic I specify.',
-        'library': 'Show my podcast library.',
-        'settings': 'Open podcast settings.'
-      }
-    };
-
-    const prompt = prompts[tabId]?.[action] || 'Help me with this task.';
-    input.value = prompt;
-    input.oninput?.();
-    showScreen('welcome');
-    closeSb();
-  }
-
-  /* Initialize library with Images tab */
-  renderLibraryTab('libTabImages');
+  /* Paint the default tab */
+  renderLibraryTab('images');
 }
 
 /* ══════════════════════════════════════════════════
