@@ -106,8 +106,8 @@ body[data-theme="light"]:not([data-accent]) {
     margin-left: calc(-1 * var(--sidebar-w));
     border-right-color: transparent;
   }
-  body.focus-mode #chat .msg-inner {
-    max-width: 840px;
+  body.focus-mode #main {
+    --chat-column-width: 840px;
   }
 }
 
