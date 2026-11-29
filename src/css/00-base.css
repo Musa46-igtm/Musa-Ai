@@ -1,6 +1,14 @@
 :root {
   color-scheme: dark;
 
+  --workspace-canvas: #11121b;
+  --workspace-surface: #1a1c28;
+  --workspace-line: #36384a;
+  --workspace-brand: #bcafff;
+  --workspace-brand-on: #211642;
+  --workspace-glow: #28213e;
+  --workspace-tint: #28243b;
+
   /* ═══════════════════════════════════════════
      MODERN COLOR SYSTEM — OKLCH for perceptual uniformity
      All accent colors defined in OKLCH so they adapt to any theme
@@ -135,6 +143,13 @@
 
 body[data-theme="light"] {
   color-scheme: light;
+  --workspace-canvas: #f8f8fc;
+  --workspace-surface: #fff;
+  --workspace-line: #dddcea;
+  --workspace-brand: #5540b1;
+  --workspace-brand-on: #fff;
+  --workspace-glow: #ebe6ff;
+  --workspace-tint: #f0ecfc;
 
   /* ═══════════════════════════════════════════
      LIGHT THEME — OKLCH based

@@ -566,10 +566,10 @@ const _limitedModels = new Map(); // model id -> restore epoch ms
 function isModelLimited(id) { return _limitedModels.has(id); }
 const CHIP_DATA = {
     norm: [
-        { icon: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/></svg>', title: 'Creative Story', sub: 'Write a sci-fi short story about Mars', p: 'Write a compelling 3-paragraph sci-fi story about the first colony on Mars discovering ancient bioluminescent life.' },
-        { icon: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3zm0 0v7"/></svg>', title: 'Recipe Idea', sub: 'Quick dinner with what I have', p: 'Give me 3 creative dinner recipes using only chicken, spinach, and pasta.' },
-        { icon: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>', title: 'Motivation', sub: 'Boost my productivity today', p: 'I feel a bit stuck today. Give me a high-energy, playful motivational pep talk and 3 tiny steps to get started.' },
-        { icon: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M9 1v3M15 1v3M9 20v3M15 20v3M20 9h3M20 15h3M1 9h3M1 15h3"/></svg>', title: 'Learn Something', sub: 'Explain Quantum Physics simply', p: 'Explain Quantum Entanglement using a metaphor about two magical spinning coins.' }
+        { icon: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/></svg>', title: 'Write', sub: 'Develop an idea or edit a draft', p: 'Help me shape a rough idea into a clear first draft. Ask me about the audience, purpose, and tone before writing.' },
+        { icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m8 6-6 6 6 6m8-12 6 6-6 6m-3-15-2 18"/></svg>', title: 'Build', sub: 'Plan a feature or debug code', p: 'Help me plan a small software feature. Ask what I want it to do and what stack I use, then suggest a first implementation and how to verify it.' },
+        { icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h6a3 3 0 0 1 3 3v12a3 3 0 0 0-3-3H4zm16 0h-4a3 3 0 0 0-3 3v12a3 3 0 0 1 3-3h4z"/></svg>', title: 'Learn', sub: 'Break down a difficult topic', p: 'Teach me a topic step by step. Start by asking what topic I want to learn and what I already know, then use an example and give me one practice question.' },
+        { icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="9" r="1.5"/><path d="m21 16-5-5-7 9"/></svg>', title: 'Create an image', sub: 'Start with a visual concept', p: 'Create an image of a modern reading room at dusk, with warm lamps, rain on the windows, and a deep blue and amber palette.' }
     ],
     dev: [
         { icon: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>', title: 'Security Audit', sub: 'Analyze attack vectors', p: 'Perform a thorough security audit of this web architecture: React, Node.js, PostgreSQL. What attack vectors are most critical?' },
@@ -580,8 +580,8 @@ const CHIP_DATA = {
     root: [
         { icon: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>', title: 'Deep Dive', sub: 'Weigh both sides of an issue', p: 'Give me a structured analysis of the strongest arguments for and against remote work for early-career engineers, including the evidence and the main uncertainties.' },
         { icon: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>', title: 'Research Brief', sub: 'Map a complex topic', p: 'Build a research brief on the state of solid-state batteries: key approaches, leading players, remaining technical barriers, and what to watch over the next three years.' },
-        { icon: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>', title: 'Strategy Memo', sub: 'Fermi paradox, analysed', p: 'Write a strategy memo comparing the leading proposed solutions to the Fermi Paradox and assess which is most defensible given current evidence.' },
-        { icon: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14.5 17.5 3 6V3h3l11.5 11.5"/><path d="m13 19 9-9"/><path d="M14.5 6.5 18 3l3 3-3 3"/><path d="M3 14l1.5-1.5"/><path d="m14 21-1-1"/></svg>', title: 'Explain Deeply', sub: 'Mechanisms, not metaphors', p: 'Explain how large language models are trained and aligned, focusing on the actual mechanisms and the open questions rather than analogies.' }
+        { icon: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>', title: 'Strategy Memo', sub: 'Compare explanations of the Fermi paradox', p: 'Write a strategy memo comparing the leading proposed solutions to the Fermi Paradox and assess which is most defensible given current evidence.' },
+        { icon: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14.5 17.5 3 6V3h3l11.5 11.5"/><path d="m13 19 9-9"/><path d="M14.5 6.5 18 3l3 3-3 3"/><path d="M3 14l1.5-1.5"/><path d="m14 21-1-1"/></svg>', title: 'Explain Deeply', sub: 'How AI models learn', p: 'Explain how large language models are trained and aligned, focusing on the actual mechanisms and the open questions rather than analogies.' }
     ]
 };
 const TONES = {
@@ -1429,10 +1429,7 @@ function setMode(m) {
         devLog('Entered ' + m.toUpperCase() + ' mode', 'ok');
     /* Drop any pending attachments so the new mode starts from a clean slate. */
     attachments = [];
-    if ($('attachPreview')) {
-        $('attachPreview').classList.remove('has');
-        $('attachPreview').innerHTML = '';
-    }
+    renderAttachPreview();
     if (typeof updateSendBtn === 'function')
         updateSendBtn();
     const labels = { norm: 'Everyday mode', dev: 'Developer mode — code and systems', root: 'Deep Research mode — thorough analysis' };
@@ -3083,7 +3080,7 @@ function getSetting(base, fallback) {
         return fallback;
     }
 }
-function setSetting(base, value) {
+function setSetting(base, value, sync = true) {
     const k = userKey(base);
     try {
         localStorage.setItem(k, JSON.stringify(value));
@@ -3091,7 +3088,8 @@ function setSetting(base, value) {
     catch {
         warnQuota(true);
     }
-    cloudPush(k, value); // mirror to cloud even if local storage is full
+    if (sync)
+        cloudPush(k, value); // mirror to cloud even if local storage is full
 }
 /* Migrate the old global memory / system-prompt keys into the new per-user cloud store */
 function migrateLegacySettings() {
@@ -3275,6 +3273,7 @@ async function authOK(id) {
     startLiveSync();
     renderHistory();
     restoreMode();
+    initDevToggle();
     updateModeUI(currentMode);
     applyModelUI(getSetting('model', null));
     /* Restore the temporary-chat preference (the conversation itself never persists). */
@@ -3794,6 +3793,23 @@ try {
     });
 }
 catch { }
+function applyDevCollapsed(collapsed) {
+    $('devPanel').classList.toggle('collapsed', collapsed);
+    const btn = $('devToggleBtn');
+    btn.setAttribute('aria-expanded', String(!collapsed));
+    const label = collapsed ? 'Expand log' : 'Collapse log';
+    btn.setAttribute('aria-label', label);
+    btn.title = label;
+}
+function initDevToggle() {
+    const btn = $('devToggleBtn');
+    applyDevCollapsed(getSetting('devcollapsed', false));
+    btn.onclick = () => {
+        const collapsed = btn.getAttribute('aria-expanded') === 'true';
+        setSetting('devcollapsed', collapsed, false);
+        applyDevCollapsed(collapsed);
+    };
+}
 /* ═══════════════════════════════════════
 
    FOCUS MODE
@@ -4866,36 +4882,27 @@ function rebuildChatFromMsgs(msgs, brId) {
    GREETING & CHIPS
    ════════════════════════════════════════ */
 function setGreeting() {
-    const name = displayName();
-    const greet = $('wGreet');
-    const nameSpan = $('wName');
-    if (name) {
-        greet.innerHTML = 'Hi <span id="wName">' + esc(name) + '</span>, what’s new?';
-        if (nameSpan)
-            nameSpan.classList.add('greet-name');
-        return;
-    }
-    const h = new Date().getHours();
-    let g = 'Good night';
-    if (h >= 5 && h < 12)
-        g = 'Good morning';
-    else if (h >= 12 && h < 17)
-        g = 'Good afternoon';
-    else if (h >= 17 && h < 21)
-        g = 'Good evening';
-    greet.innerHTML = g + '. How can I help?';
-    if (nameSpan)
-        nameSpan.classList.remove('greet-name');
+    const name = (user || '').split('@')[0].split('.')[0];
+    $('wGreet').textContent = name ? 'What are you working on, ' + name + '?' : 'What are you working on?';
 }
-/* Signed-in user’s first name, or nothing when not signed in. Mirrors the
-   sidebar label so the greeting and sidebar agree. */
-function displayName() {
-    if (!user)
-        return '';
-    const id = user.username || user.email || '';
-    if (!id)
-        return '';
-    return id.split('@')[0].split('.')[0];
+function renderWelcomeRecent() {
+    const button = $('welcomeRecent');
+    if (!button)
+        return;
+    const recent = user && !tempChat && [...store().chats]
+        .filter(chat => chat.msgs?.length)
+        .sort((a, b) => (b.updatedAt || Date.parse(b.ts) || 0) - (a.updatedAt || Date.parse(a.ts) || 0))[0];
+    button.hidden = !recent;
+    $('welcomeRecentTitle').textContent = recent ? titleText(recent.title) : '';
+    button.onclick = recent ? () => {
+        const input = $('welcomeInput');
+        if (input.value.trim() || attachments.length) {
+            toast('Send or clear your draft before resuming a chat.');
+            input.focus();
+            return;
+        }
+        openSavedChat(recent.id);
+    } : null;
 }
 /* Small home-screen marker for temporary mode. Kept in one place so every
    route back to the welcome screen stays in sync with the sidebar label. */
@@ -4913,8 +4920,8 @@ function showWelcome() {
         w.classList.remove('out', 'gone');
     if (c)
         c.classList.remove('in');
-    setTimeout(() => { if ($('chatWrap'))
-        $('chatWrap').classList.add('gone'); }, 470);
+    if (c)
+        c.classList.add('gone');
     resetBranches();
     const pb = $('pinnedBar');
     if (pb) {
@@ -4924,10 +4931,7 @@ function showWelcome() {
     setGreeting();
     syncWelcomeTempNote();
     renderHistory();
-    /* Hide the main composer — otherwise it stays live and clickable behind
-       the welcome overlay (which is pointer-events:none). */
     document.body.classList.add('on-welcome');
-    /* Initialize new welcome screen elements */
     initWelcomeComposer();
 }
 /* ═══════════════════════════════════════════════════════════════════
@@ -4940,10 +4944,15 @@ function showScreen(id) {
         if (el)
             el.classList.add('gone');
     });
-    const target = $(id);
-    if (target)
-        target.classList.remove('gone');
-    document.body.classList.toggle('on-welcome', id === 'welcome');
+    if (id === 'welcome') {
+        if (busy)
+            showChat(false);
+        else
+            startNewChat();
+        return;
+    }
+    $(id)?.classList.remove('gone');
+    document.body.classList.remove('on-welcome');
 }
 /* ══════════════════════════════════════════════════
    DISCOVER + LIBRARY — real content
@@ -5200,17 +5209,16 @@ function initWelcomeComposer() {
     const sendBtn = $('welcomeSendBtn');
     const attachBtn = $('welcomeAttachBtn');
     const micBtn = $('welcomeMicBtn');
-    const suggestions = $('welcomeSuggestions');
     if (!input || !sendBtn)
         return;
     /* Auto-resize + enable/disable send button */
     input.oninput = () => {
         autoResize(input);
-        sendBtn.disabled = !(input.value.trim().length > 0 || attachments.length > 0);
+        updateSendBtn();
     };
     /* Enter to send (Shift+Enter for newline) */
     input.onkeydown = e => {
-        if (e.key === 'Enter' && !e.shiftKey) {
+        if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
             e.preventDefault();
             if (!busy && !sendBtn.disabled)
                 doSend();
@@ -5229,10 +5237,9 @@ function initWelcomeComposer() {
     if (micBtn) {
         micBtn.onclick = () => startWelcomeVoiceInput();
     }
-    /* Render suggestion chips */
     renderWelcomeSuggestions();
-    /* Focus the input */
-    setTimeout(() => input.focus(), 100);
+    renderAttachPreview();
+    input.oninput();
 }
 function renderWelcomeSuggestions() {
     const container = $('welcomeSuggestions');
@@ -5240,27 +5247,25 @@ function renderWelcomeSuggestions() {
         return;
     const chips = CHIP_DATA[currentMode] || CHIP_DATA.norm;
     container.innerHTML = '';
-    chips.forEach((chip, i) => {
-        const el = document.createElement('button');
-        el.className = 'suggestion-chip';
-        el.style.animation = 'msgIn 0.3s var(--ease) both';
-        el.style.animationDelay = (i * 60) + 'ms';
-        el.setAttribute('role', 'listitem');
-        el.innerHTML = `${chip.icon}<span>${esc(chip.title)}</span>`;
-        el.onclick = () => {
+    chips.forEach(chip => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'suggestion-chip';
+        button.innerHTML = `<span class="starter-icon" aria-hidden="true">${chip.icon}</span><span class="starter-copy"><strong>${esc(chip.title)}</strong><span>${esc(chip.sub)}</span></span>`;
+        button.onclick = () => {
             if (busy)
                 return;
             const input = $('welcomeInput');
-            if (input) {
-                input.value = chip.p;
-                autoResize(input);
-                const sendBtn = $('welcomeSendBtn');
-                if (sendBtn)
-                    sendBtn.disabled = false;
-                input.focus();
+            if (input.value.trim() && input.value !== chip.p) {
+                toast('Clear your draft to use a different starter.');
             }
+            else {
+                input.value = chip.p;
+                input.dispatchEvent(new Event('input', { bubbles: true }));
+            }
+            input.focus();
         };
-        container.appendChild(el);
+        container.appendChild(button);
     });
 }
 /* Voice input for welcome screen — mirrors main mic logic but targets welcomeInput */
@@ -5436,7 +5441,10 @@ function showChat(anim = true) {
     if (w) {
         if (anim && !w.classList.contains('gone')) {
             w.classList.add('out');
-            setTimeout(() => w.classList.add('gone'), 470);
+            setTimeout(() => {
+                if (w.classList.contains('out'))
+                    w.classList.add('gone');
+            }, 470);
         }
         else {
             w.classList.add('gone');
@@ -5444,13 +5452,16 @@ function showChat(anim = true) {
     }
     if (c)
         c.classList.remove('gone');
-    requestAnimationFrame(() => requestAnimationFrame(() => c.classList.add('in')));
+    updateSendBtn();
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+        if (!document.body.classList.contains('on-welcome'))
+            c?.classList.add('in');
+    }));
 }
 /* ════════════════════════════════════════
    NEW CHAT
    ════════════════════════════════════════ */
-$('newChatBtn').onclick = e => {
-    e.stopPropagation();
+function startNewChat() {
     if (busy) {
         toast('Wait for generation to finish.');
         return;
@@ -5460,6 +5471,10 @@ $('newChatBtn').onclick = e => {
     chatMsgs = [];
     $('chat').innerHTML = '';
     showWelcome();
+}
+$('newChatBtn').onclick = e => {
+    e.stopPropagation();
+    startNewChat();
     closeSb();
 };
 /* ════════════════════════════════════════
@@ -5919,6 +5934,7 @@ function refreshHistory() {
     renderHistory(box ? box.value.trim().toLowerCase() : '');
 }
 function renderHistory(filter = '') {
+    renderWelcomeRecent();
     const list = $('histList');
     if (!list)
         return;
@@ -6001,36 +6017,40 @@ function renderHistory(filter = '') {
         el.onclick = e => {
             if (e.target.closest('.sb-dots'))
                 return;
-            if (busy) {
-                toast('Please wait.');
-                return;
-            }
-            /* Opening a saved conversation ends temporary mode first. */
-            if (tempChat)
-                setTempChat(false);
-            chatId = c.id;
-            chatMsgs = [...c.msgs];
-            /* Restore THIS chat's own mode instead of inheriting the active one.
-               Untagged chats default to norm, so entering one drops you back to norm.
-               Locked so the background cloud sync can't snap it back to the
-               remembered default (fixes Dev chat flipping back to Norm). */
-            applyMode(chatMode, { resetChat: false, persist: false, remember: false, lock: true });
-            beginChatSwitch();
-            $('chat').innerHTML = '';
-            c.msgs.forEach((m, i) => renderMsg(m.text, m.role, false, m.img, m.tone, i, false, m.ts || null, m.model || null, m.image || null));
-            requestAnimationFrame(() => requestAnimationFrame(() => {
-                $('chat').scrollTop = $('chat').scrollHeight;
-                $('chat').classList.remove('switching');
-            }));
-            showChat(false);
-            document.querySelectorAll('.sb-item').forEach(x => x.classList.remove('active'));
-            el.classList.add('active');
-            /* Load branches for this chat */
-            loadBranchesFromStore();
-            closeSb();
+            openSavedChat(c.id);
         };
         list.appendChild(el);
     });
+}
+function openSavedChat(id) {
+    if (busy) {
+        toast('Please wait for the current response to finish.');
+        return;
+    }
+    const chat = store().chats.find(item => item.id === id);
+    if (!chat) {
+        refreshHistory();
+        return;
+    }
+    if (tempChat)
+        setTempChat(false);
+    chatId = chat.id;
+    chatMsgs = [...(chat.msgs || [])];
+    const chatMode = ['norm', 'dev', 'root'].includes(chat.mode) ? chat.mode : 'norm';
+    applyMode(chatMode, { resetChat: false, persist: false, remember: false, lock: true });
+    beginChatSwitch();
+    rebuildChatFromMsgs(chatMsgs, null);
+    const thread = $('chat');
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+        thread.scrollTop = thread.scrollHeight;
+        thread.classList.remove('switching');
+    }));
+    showChat(false);
+    document.querySelectorAll('.sb-item[data-id]').forEach(row => {
+        row.classList.toggle('active', row.dataset.id === id);
+    });
+    loadBranchesFromStore();
+    closeSb();
 }
 /* Re-render the CURRENTLY OPEN chat from the store if it changed remotely.
    This is what makes the same chat, open on two devices, show each other's
@@ -6698,17 +6718,19 @@ $('micBtn').onclick = () => {
    ATTACH PREVIEW  (restore — was clobbered by voice-input patch)
    ════════════════════════════════════════ */
 function renderAttachPreview() {
-    const p = $('attachPreview');
-    p.innerHTML = '';
-    if (!attachments.length) {
-        p.classList.remove('has');
-        return;
+    for (const id of ['attachPreview', 'welcomeAttachPreview']) {
+        const preview = $(id);
+        if (preview)
+            renderAttachmentList(preview);
     }
-    p.classList.add('has');
+}
+function renderAttachmentList(p) {
+    p.replaceChildren();
+    p.classList.toggle('has', attachments.length > 0);
     attachments.forEach((a, i) => {
         const d = document.createElement('div');
         d.className = 'a-thumb';
-        const rm = `<button class="a-thumb-rm" data-i="${i}" title="Remove"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg></button>`;
+        const rm = `<button class="a-thumb-rm" type="button" data-i="${i}" title="Remove" aria-label="Remove ${esc(a.name || 'attachment')}"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg></button>`;
         if (a.kind === 'doc') {
             const kb = Math.max(1, Math.round((a.text || '').length / 1024));
             d.classList.add('a-doc');
@@ -9204,7 +9226,7 @@ function updateSendBtn() {
     if (busy)
         return;
     /* Update send button for whichever screen is visible */
-    const isWelcome = !$('welcome').classList.contains('gone');
+    const isWelcome = document.body.classList.contains('on-welcome');
     if (isWelcome) {
         const btn = $('welcomeSendBtn');
         const input = $('welcomeInput');
@@ -9250,7 +9272,7 @@ window.addEventListener('beforeunload', e => {
     try {
         if (!getSetting('draftwarn', true) || busy)
             return;
-        has = (!!($('inp') && $('inp').value.trim()) || (typeof attachments !== 'undefined' && attachments.length > 0));
+        has = Boolean($('inp')?.value.trim() || $('welcomeInput')?.value.trim() || attachments.length);
     }
     catch {
         return;
@@ -9266,7 +9288,7 @@ setTimeout(() => updateSendBtn(), 50);
    ════════════════════════════════════════ */
 function autoResize(el) { el.style.height = 'auto'; el.style.height = Math.min(el.scrollHeight, 160) + 'px'; }
 /* NOTE: input listener is defined in the SLASH COMMANDS section — handles autoResize + updateSendBtn + slash detection */
-$('inp').onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && !$('slashMenu').classList.contains('on')) {
+$('inp').onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && !$('slashMenu').classList.contains('on')) {
     e.preventDefault();
     if (!busy)
         doSend();
@@ -9976,7 +9998,7 @@ async function doSend() {
         _rateRetryTimer = null;
     }
     /* Get input value from welcome screen or chat composer */
-    const isWelcome = !$('welcome').classList.contains('gone');
+    const isWelcome = document.body.classList.contains('on-welcome');
     const inputEl = isWelcome ? $('welcomeInput') : $('inp');
     const val = inputEl ? inputEl.value.trim() : '';
     if (!val && !attachments.length)

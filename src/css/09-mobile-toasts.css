@@ -172,41 +172,6 @@
     --chat-gutter: clamp(16px, 3vw, 40px);
   }
 
-  /* Ambient tinted light */
-  body::before {
-    content: ''; position: fixed; inset: 0; z-index: -1; pointer-events: none;
-    background:
-      radial-gradient(52vw 52vw at 8% -12%, var(--accent-soft), transparent 62%),
-      radial-gradient(46vw 46vw at 108% 112%, var(--accent-soft), transparent 60%),
-      radial-gradient(40vw 40vw at 92% 4%, oklch(from var(--accent) l c h / 0.05), transparent 65%);
-  }
-
-  #sidebar {
-    background: var(--glass-bg-strong);
-    backdrop-filter: var(--glass-blur);
-    -webkit-backdrop-filter: var(--glass-blur);
-    box-shadow: 1px 0 0 var(--glass-border), 12px 0 32px -28px rgba(0,0,0,0.35);
-    border-right: 1px solid var(--glass-border);
-  }
-  body[data-theme="light"] #sidebar {
-    background:var(--bg-1);
-    box-shadow:1px 0 0 var(--glass-border), 8px 0 24px -20px rgba(0,0,0,0.2);
-  }
-  header {
-    border-bottom-color: var(--glass-border);
-    box-shadow: var(--glass-shadow);
-  }
-  .input-box {
-    background: var(--glass-bg);
-    backdrop-filter: var(--glass-blur);
-    -webkit-backdrop-filter: var(--glass-blur);
-    border: 1px solid var(--glass-border);
-  }
-  .input-box:focus-within {
-    box-shadow: 0 0 0 3px var(--accent-soft), 0 16px 46px -16px var(--accent-glow);
-    border-color: var(--accent);
-  }
-
   .sb-item { border: 1px solid transparent; }
   .sb-item:hover { border-color: var(--glass-border); }
   .sb-item.active {

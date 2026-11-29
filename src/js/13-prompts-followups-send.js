@@ -272,7 +272,7 @@ function updateSendBtn() {
     if (busy)
         return;
     /* Update send button for whichever screen is visible */
-    const isWelcome = !$('welcome').classList.contains('gone');
+    const isWelcome = document.body.classList.contains('on-welcome');
     if (isWelcome) {
         const btn = $('welcomeSendBtn');
         const input = $('welcomeInput');
@@ -318,7 +318,7 @@ window.addEventListener('beforeunload', e => {
     try {
         if (!getSetting('draftwarn', true) || busy)
             return;
-        has = (!!($('inp') && $('inp').value.trim()) || (typeof attachments !== 'undefined' && attachments.length > 0));
+        has = Boolean($('inp')?.value.trim() || $('welcomeInput')?.value.trim() || attachments.length);
     }
     catch {
         return;
@@ -334,7 +334,7 @@ setTimeout(() => updateSendBtn(), 50);
    ════════════════════════════════════════ */
 function autoResize(el) { el.style.height = 'auto'; el.style.height = Math.min(el.scrollHeight, 160) + 'px'; }
 /* NOTE: input listener is defined in the SLASH COMMANDS section — handles autoResize + updateSendBtn + slash detection */
-$('inp').onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && !$('slashMenu').classList.contains('on')) {
+$('inp').onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && !$('slashMenu').classList.contains('on')) {
     e.preventDefault();
     if (!busy)
         doSend();

@@ -213,9 +213,9 @@ if (!jsdom) {
     const src = read('src/js/06-theme-model-selector.js');
     const m = /function setStreamingProse\(prose, text[^)]*\) \{[\s\S]*?\n\}/.exec(src);
     assert.ok(m, 'streaming prose helper missing');
-    const spacer = /const DOC_PREPARING_HTML =[\s\S]*?;\n/.exec(src);
+    const spacer = /(?:var|const) DOC_PREPARING_HTML =[\s\S]*?;\n/.exec(src);
     assert.ok(spacer, 'document placeholder markup missing');
-    win.eval(spacer[0].replace('const DOC_PREPARING_HTML', 'window.DOC_PREPARING_HTML'));
+    win.eval(spacer[0].replace(/^(?:var|const) DOC_PREPARING_HTML/, 'window.DOC_PREPARING_HTML'));
     win.eval(m[0]);
 
     const prose = win.document.createElement('div');
@@ -239,9 +239,12 @@ if (!jsdom) {
     const src = read('src/js/07-tone-branches-history.js');
     const fn = /function initWelcomeComposer\(\) \{[\s\S]*?\n\}/.exec(src);
     assert.ok(fn, 'welcome composer initializer missing');
+    const sendSource = read('src/js/13-prompts-followups-send.js');
+    const sendState = /function updateSendBtn\(\) \{[\s\S]*?\n\}/.exec(sendSource);
+    assert.ok(sendState, 'shared send state helper missing');
 
     const home = new jsdom.JSDOM(
-      '<!doctype html><body><textarea id="welcomeInput"></textarea>'
+      '<!doctype html><body class="on-welcome"><textarea id="welcomeInput"></textarea>'
       + '<button id="welcomeSendBtn" disabled></button></body>',
       { runScripts: 'outside-only', url: 'https://musa.test/' }
     );
@@ -256,9 +259,9 @@ if (!jsdom) {
       renderWelcomeSuggestions: () => {},
       startWelcomeVoiceInput: () => {},
       doSend: () => { sends++; },
-      setTimeout: () => 0,
+      renderAttachPreview: () => {},
     };
-    const init = new Function(...Object.keys(scope), fn[0] + '\nreturn initWelcomeComposer;')(
+    const init = new Function(...Object.keys(scope), sendState[0] + '\n' + fn[0] + '\nreturn initWelcomeComposer;')(
       ...Object.values(scope)
     );
     init();
@@ -269,7 +272,13 @@ if (!jsdom) {
     input.value = 'hello';
     input.dispatchEvent(new home.window.Event('input'));
     assert.equal(btn.disabled, false, 'typing must enable the home send button');
+    input.dispatchEvent(new home.window.KeyboardEvent('keydown', { key: 'Enter', isComposing: true }));
+    assert.equal(sends, 0, 'completing IME composition must not send the draft');
     btn.click();
     assert.equal(sends, 1, 'clicking the home send button must call doSend');
+    input.value = '';
+    scope.attachments.push({ name: 'notes.txt' });
+    input.dispatchEvent(new home.window.Event('input'));
+    assert.equal(btn.disabled, false, 'an attachment also enables sending');
   });
 }

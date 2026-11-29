@@ -714,11 +714,11 @@ function getSetting(base, fallback) {
   try { return JSON.parse(localStorage.getItem(userKey(base)) || JSON.stringify(fallback)); }
   catch { return fallback; }
 }
-function setSetting(base, value) {
+function setSetting(base, value, sync = true) {
   const k = userKey(base);
   try { localStorage.setItem(k, JSON.stringify(value)); }
   catch { warnQuota(true); }
-  cloudPush(k, value); // mirror to cloud even if local storage is full
+  if (sync) cloudPush(k, value); // mirror to cloud even if local storage is full
 }
 /* Migrate the old global memory / system-prompt keys into the new per-user cloud store */
 function migrateLegacySettings() {

@@ -33,28 +33,26 @@
      source fragment, in load order, each with a content-hash ?v= so browsers
      never keep a stale copy. Add files to src/, run the build, commit. -->
 <!-- build:css -->
-  <link rel="stylesheet" href="./src/css/00-base.css?v=edf3cf64">
-  <link rel="stylesheet" href="./src/css/01-auth.css?v=0e0fff98">
-  <link rel="stylesheet" href="./src/css/02-layout-sidebar.css?v=1a4e0d2a">
+  <link rel="stylesheet" href="./src/css/00-base.css?v=3c9dd17b">
+  <link rel="stylesheet" href="./src/css/01-auth.css?v=b49460d7">
+  <link rel="stylesheet" href="./src/css/02-layout-sidebar.css?v=afb4c1bb">
   <link rel="stylesheet" href="./src/css/03-header.css?v=ed909ff7">
-  <link rel="stylesheet" href="./src/css/04-chat-input.css?v=33ea6fe9">
+  <link rel="stylesheet" href="./src/css/04-chat-input.css?v=a0de588d">
   <link rel="stylesheet" href="./src/css/05-chat-extras.css?v=5e9e9ac0">
-  <link rel="stylesheet" href="./src/css/06-interactions.css?v=b5e3477d">
+  <link rel="stylesheet" href="./src/css/06-interactions.css?v=18cb6213">
   <link rel="stylesheet" href="./src/css/07-images.css?v=f44f66cd">
   <link rel="stylesheet" href="./src/css/08-panels.css?v=d06d259f">
-  <link rel="stylesheet" href="./src/css/09-mobile-toasts.css?v=bcc4c9f7">
+  <link rel="stylesheet" href="./src/css/09-mobile-toasts.css?v=1e606c81">
   <link rel="stylesheet" href="./src/css/10-docs-settings.css?v=b52614d6">
   <link rel="stylesheet" href="./src/css/11-typography-motion.css?v=30ecc510">
-  <link rel="stylesheet" href="./src/css/12-onboarding.css?v=e16f3872">
-  <link rel="stylesheet" href="./src/css/13-extras.css?v=c04a9588">
+  <link rel="stylesheet" href="./src/css/12-onboarding.css?v=ee6dc702">
+  <link rel="stylesheet" href="./src/css/13-extras.css?v=0ba7d0db">
   <link rel="stylesheet" href="./src/css/14-mobile-overrides.css?v=d29d0f7b">
   <link rel="stylesheet" href="./src/css/15-motion.css?v=bda1bffe">
-  <link rel="stylesheet" href="./src/css/16-features.css?v=2f6bd6a2">
+  <link rel="stylesheet" href="./src/css/16-features.css?v=9d6d9859">
 <!-- /build:css -->
 </head>
-<!-- on-welcome: hides the main chat composer while the welcome screen is up
-     (the welcome overlay is pointer-events:none, so without this the hidden
-     composer below it stays clickable). JS toggles it in showWelcome/showChat. -->
+<!-- on-welcome controls which composer is available. -->
 <body data-theme="light" class="on-welcome" style="overflow-anchor: none;">
 <script>/* Apply saved theme instantly — prevents flash of wrong theme */
 (function(){
@@ -90,12 +88,8 @@
       <span class="auth-wordmark">Musa&nbsp;AI</span>
     </div>
 
-    <h1 class="auth-h">Think faster.<br><span class="auth-h-accent">Create more.</span></h1>
-    <p class="auth-sub">One assistant for writing, research, images and code — with memory that follows you across every device.</p>
-
-    <div class="auth-points" aria-hidden="true">
-      <span>Chat &amp; vision</span><span>Image generation</span><span>Docs &amp; code</span><span>Cross-device memory</span>
-    </div>
+    <h1 class="auth-h">Your AI workspace</h1>
+    <p class="auth-sub">Write, research, and build with the models you choose. Sign in to sync your conversations across devices.</p>
 
     <button class="auth-google" id="googleBtn" type="button">
       <svg class="auth-google-ico" width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M17.64 9.2c0-.637-.057-1.251-.164-1.84H9v3.481h4.844c-.209 1.125-.843 2.078-1.796 2.717v2.258h2.908c1.702-1.567 2.684-3.875 2.684-6.615z" fill="#4285F4"/><path d="M9 18c2.43 0 4.467-.806 5.956-2.18l-2.908-2.259c-.806.54-1.837.86-3.048.86-2.344 0-4.328-1.584-5.036-3.711H.957v2.332A8.997 8.997 0 0 0 9 18z" fill="#34A853"/><path d="M3.964 10.71A5.41 5.41 0 0 1 3.682 9c0-.593.102-1.17.282-1.71V4.958H.957A8.996 8.996 0 0 0 0 9c0 1.452.348 2.827.957 4.042l3.007-2.332z" fill="#FBBC05"/><path d="M9 3.58c1.321 0 2.508.454 3.44 1.345l2.582-2.58C13.463.891 11.426 0 9 0A8.997 8.997 0 0 0 .957 4.958L3.964 7.29C4.672 5.163 6.656 3.58 9 3.58z" fill="#EA4335"/></svg>
@@ -105,7 +99,7 @@
     <div id="authErrMsg" class="auth-err" role="alert" style="display:none"></div>
 
     <div class="auth-secure">
-      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg><span>Private by design — your chats stay in your Puter account</span>
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg><span>Sign-in and chat sync are powered by Puter.</span>
     </div>
   </main>
   <footer class="auth-foot">Musa AI · Built on Puter<span class="auth-foot-dot">·</span><button type="button" class="auth-foot-link" id="authPrivacyBtn">Privacy</button></footer>
@@ -153,10 +147,10 @@
       </div>
       <span class="sb-brand">Musa AI</span>
     </div>
-    <button id="sbClose"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg></button>
+    <button id="sbClose" aria-label="Close sidebar"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg></button>
   </div>
 
-  <nav class="sb-nav">
+  <nav class="sb-nav" aria-label="Workspace">
     <a class="sb-nav-item sb-nav-on" href="#" id="navHome">
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
       <span>Home</span>
@@ -260,7 +254,7 @@
   <header>
     <!-- Icon morphs while the sidebar is dragged: hamburger -> directional
          arrow -> close X. Stacked and cross-faded via #menuBtn[data-state]. -->
-    <button id="menuBtn" data-state="menu" data-dir="right" aria-expanded="false">
+    <button id="menuBtn" data-state="menu" data-dir="right" aria-label="Toggle sidebar" aria-controls="sidebar" aria-expanded="false">
       <span class="mb-ico">
         <svg class="mb-i mb-menu" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
         <svg class="mb-i mb-arrow" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h14"/><polyline points="12 6 18 12 12 18"/></svg>
@@ -338,52 +332,46 @@
   </div>
 
   <div id="welcome">
-    <!-- Moving ambient bubbles — the reference home screen's signature -->
-    <div class="welcome-bg" aria-hidden="true">
-      <div class="welcome-bubble b1"></div>
-      <div class="welcome-bubble b2"></div>
-      <div class="welcome-bubble b3"></div>
-      <div class="welcome-bubble b4"></div>
-      <div class="welcome-bubble b5"></div>
-    </div>
-    <div class="welcome-center" role="main">
-      <div class="welcome-logo">
-        <svg class="welcome-mark" viewBox="0 0 44 44" aria-hidden="true">
-          <path d="M22 2L38.17 11.5L38.17 30.5L22 40L5.83 30.5L5.83 11.5Z" fill="var(--accent)"/>
-          <path d="M14 29L14 17L22 25.5L30 17L30 29" stroke="var(--bg-0)" stroke-width="3" fill="none"/>
-        </svg>
-        <span class="welcome-wordmark">Musa&nbsp;AI</span>
-      </div>
-
-      <h1 class="welcome-headline" id="wGreet">Hi <span id="wName">there</span>, what’s new?</h1>
-      <p class="welcome-sub" id="wSub">Ask anything, upload images, generate code, create images — your private AI workspace.</p>
+    <div class="welcome-center" role="main" aria-labelledby="wGreet">
+      <svg class="welcome-mark" viewBox="0 0 44 44" aria-hidden="true">
+        <path d="M22 2L38.17 11.5L38.17 30.5L22 40L5.83 30.5L5.83 11.5Z" fill="currentColor"/>
+        <path d="M14 29L14 17L22 25.5L30 17L30 29" stroke="var(--workspace-brand-on)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+      </svg>
+      <h1 class="welcome-headline" id="wGreet">What are you working on?</h1>
 
       <div class="welcome-temp-note" id="welcomeTempNote" role="status" hidden>
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 22h14"/><path d="M5 2h14"/><path d="M17 22v-4.1a2 2 0 0 0-.6-1.4L12 12l-4.4 4.4a2 2 0 0 0-.6 1.4V22"/><path d="M7 2v4.1a2 2 0 0 0 .6 1.4L12 12l4.4-4.4A2 2 0 0 0 17 6.1V2"/></svg>
         <div class="welcome-temp-text">
           <strong>Temporary chat</strong>
-          <span>This chat will not be saved to history, reflected in memory, or used to train AI models. We will keep your chat for up to 30 days.</span>
+          <span>Musa AI leaves this conversation out of history and memory. Model providers still process your messages.</span>
         </div>
       </div>
 
       <div class="welcome-composer">
+        <div class="attachment-preview" id="welcomeAttachPreview" aria-label="Attachments"></div>
         <div class="composer-inner">
+          <textarea class="composer-input" id="welcomeInput" rows="1" placeholder="Message Musa AI" aria-label="Message Musa AI" spellcheck="false"></textarea>
           <button class="composer-btn composer-attach" id="welcomeAttachBtn" title="Attach image or document" aria-label="Attach file">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
           </button>
-          <textarea class="composer-input" id="welcomeInput" rows="1" placeholder="Message Musa AI" aria-label="Message Musa AI" spellcheck="false"></textarea>
           <div class="composer-actions">
             <button class="composer-btn composer-mic" id="welcomeMicBtn" title="Voice input" aria-label="Voice input">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
             </button>
-            <button class="composer-btn composer-send btn-primary" id="welcomeSendBtn" disabled aria-label="Send message">
+            <button class="composer-btn composer-send" id="welcomeSendBtn" disabled aria-label="Send message">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M12 4v16M12 4L6 10M12 4l6 6"/></svg>
             </button>
           </div>
         </div>
       </div>
 
-      <div class="welcome-suggestions" id="welcomeSuggestions" role="list" aria-label="Conversation starters"></div>
+      <div class="welcome-suggestions" id="welcomeSuggestions" role="group" aria-label="Conversation starters"></div>
+
+      <button type="button" class="welcome-recent" id="welcomeRecent" hidden>
+        <svg class="welcome-recent-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5 8.2 8.2 0 0 1-3.1-.6L4 20l1.6-4.4a7.5 7.5 0 1 1 14.4-4.1Z"/><path d="M9 11.5h6"/></svg>
+        <span class="welcome-recent-copy"><span>Resume chat</span><strong id="welcomeRecentTitle"></strong></span>
+        <svg class="welcome-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg>
+      </button>
 
       <p class="welcome-disclaimer">Musa AI can make mistakes. Verify important info.</p>
     </div>
@@ -450,7 +438,7 @@
     <div class="dev-hdr">
       <span class="dev-title">Dev Log</span>
       <div class="dev-actions">
-        <button id="devToggleBtn" class="dev-toggle" title="Collapse / expand log (recent warnings stay visible)" aria-label="Collapse log" aria-expanded="true">
+        <button id="devToggleBtn" class="dev-toggle" title="Collapse log" aria-label="Collapse log" aria-expanded="true" aria-controls="devLogList">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="18 15 12 9 6 15"/></svg>
         </button>
         <input type="text" id="devSearchInput" placeholder="Search…" />
@@ -474,7 +462,7 @@
       <div id="slashMenu">
         <div class="slash-hdr">Quick commands</div>
       </div>
-      <div id="attachPreview"></div>
+      <div class="attachment-preview" id="attachPreview" aria-label="Attachments"></div>
       <div class="input-row">
         <div class="input-left">
           <button class="in-btn" id="attachBtn" title="Attach image or document">
@@ -840,7 +828,7 @@
 </div>
 
 <!-- build:js -->
-  <script src="./src/js/app.bundle.js?v=f0e91f56"></script>
+  <script src="./src/js/app.bundle.js?v=8fb24944"></script>
 <!-- /build:js -->
 
 <script>

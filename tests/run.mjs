@@ -243,7 +243,9 @@ test('motion stays smooth without page-wide blur or permanent compositing', () =
   assert.doesNotMatch(allCss, /transition:[^;}]*box-shadow/,
     'shadows repaint large areas, so they snap instead of tweening');
   assert.match(features, /\*,[\s\S]*?\*::before,[\s\S]*?\*::after\s*\{\s*backdrop-filter: none !important/,
-    'the final stylesheet must neutralise every backdrop blur');
+    'backdrop blur must be off by default');
+  assert.match(features, /@media \(min-width: 768px\) and \(prefers-reduced-transparency: no-preference\) \{\s*#main > header, #main \.input-box, #main \.welcome-composer \{\s*backdrop-filter: blur/,
+    'desktop blur must be limited to the header and composers and respect reduced transparency');
   assert.doesNotMatch(motion, /::view-transition/,
     'full-page View Transition snapshots were removed');
   assert.match(motion, /#chat[\s\S]*?transition: opacity 0\.18s/);

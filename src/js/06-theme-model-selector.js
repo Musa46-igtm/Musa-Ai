@@ -65,6 +65,23 @@ try {
     });
 }
 catch { }
+function applyDevCollapsed(collapsed) {
+    $('devPanel').classList.toggle('collapsed', collapsed);
+    const btn = $('devToggleBtn');
+    btn.setAttribute('aria-expanded', String(!collapsed));
+    const label = collapsed ? 'Expand log' : 'Collapse log';
+    btn.setAttribute('aria-label', label);
+    btn.title = label;
+}
+function initDevToggle() {
+    const btn = $('devToggleBtn');
+    applyDevCollapsed(getSetting('devcollapsed', false));
+    btn.onclick = () => {
+        const collapsed = btn.getAttribute('aria-expanded') === 'true';
+        setSetting('devcollapsed', collapsed, false);
+        applyDevCollapsed(collapsed);
+    };
+}
 /* ═══════════════════════════════════════
 
    FOCUS MODE

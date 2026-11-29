@@ -391,36 +391,27 @@ function rebuildChatFromMsgs(msgs, brId) {
    GREETING & CHIPS
    ════════════════════════════════════════ */
 function setGreeting() {
-    const name = displayName();
-    const greet = $('wGreet');
-    const nameSpan = $('wName');
-    if (name) {
-        greet.innerHTML = 'Hi <span id="wName">' + esc(name) + '</span>, what’s new?';
-        if (nameSpan)
-            nameSpan.classList.add('greet-name');
-        return;
-    }
-    const h = new Date().getHours();
-    let g = 'Good night';
-    if (h >= 5 && h < 12)
-        g = 'Good morning';
-    else if (h >= 12 && h < 17)
-        g = 'Good afternoon';
-    else if (h >= 17 && h < 21)
-        g = 'Good evening';
-    greet.innerHTML = g + '. How can I help?';
-    if (nameSpan)
-        nameSpan.classList.remove('greet-name');
+    const name = (user || '').split('@')[0].split('.')[0];
+    $('wGreet').textContent = name ? 'What are you working on, ' + name + '?' : 'What are you working on?';
 }
-/* Signed-in user’s first name, or nothing when not signed in. Mirrors the
-   sidebar label so the greeting and sidebar agree. */
-function displayName() {
-    if (!user)
-        return '';
-    const id = user.username || user.email || '';
-    if (!id)
-        return '';
-    return id.split('@')[0].split('.')[0];
+function renderWelcomeRecent() {
+    const button = $('welcomeRecent');
+    if (!button)
+        return;
+    const recent = user && !tempChat && [...store().chats]
+        .filter(chat => chat.msgs?.length)
+        .sort((a, b) => (b.updatedAt || Date.parse(b.ts) || 0) - (a.updatedAt || Date.parse(a.ts) || 0))[0];
+    button.hidden = !recent;
+    $('welcomeRecentTitle').textContent = recent ? titleText(recent.title) : '';
+    button.onclick = recent ? () => {
+        const input = $('welcomeInput');
+        if (input.value.trim() || attachments.length) {
+            toast('Send or clear your draft before resuming a chat.');
+            input.focus();
+            return;
+        }
+        openSavedChat(recent.id);
+    } : null;
 }
 /* Small home-screen marker for temporary mode. Kept in one place so every
    route back to the welcome screen stays in sync with the sidebar label. */
@@ -438,8 +429,8 @@ function showWelcome() {
         w.classList.remove('out', 'gone');
     if (c)
         c.classList.remove('in');
-    setTimeout(() => { if ($('chatWrap'))
-        $('chatWrap').classList.add('gone'); }, 470);
+    if (c)
+        c.classList.add('gone');
     resetBranches();
     const pb = $('pinnedBar');
     if (pb) {
@@ -449,10 +440,7 @@ function showWelcome() {
     setGreeting();
     syncWelcomeTempNote();
     renderHistory();
-    /* Hide the main composer — otherwise it stays live and clickable behind
-       the welcome overlay (which is pointer-events:none). */
     document.body.classList.add('on-welcome');
-    /* Initialize new welcome screen elements */
     initWelcomeComposer();
 }
 /* ═══════════════════════════════════════════════════════════════════
@@ -465,10 +453,15 @@ function showScreen(id) {
         if (el)
             el.classList.add('gone');
     });
-    const target = $(id);
-    if (target)
-        target.classList.remove('gone');
-    document.body.classList.toggle('on-welcome', id === 'welcome');
+    if (id === 'welcome') {
+        if (busy)
+            showChat(false);
+        else
+            startNewChat();
+        return;
+    }
+    $(id)?.classList.remove('gone');
+    document.body.classList.remove('on-welcome');
 }
 /* ══════════════════════════════════════════════════
    DISCOVER + LIBRARY — real content
@@ -725,17 +718,16 @@ function initWelcomeComposer() {
     const sendBtn = $('welcomeSendBtn');
     const attachBtn = $('welcomeAttachBtn');
     const micBtn = $('welcomeMicBtn');
-    const suggestions = $('welcomeSuggestions');
     if (!input || !sendBtn)
         return;
     /* Auto-resize + enable/disable send button */
     input.oninput = () => {
         autoResize(input);
-        sendBtn.disabled = !(input.value.trim().length > 0 || attachments.length > 0);
+        updateSendBtn();
     };
     /* Enter to send (Shift+Enter for newline) */
     input.onkeydown = e => {
-        if (e.key === 'Enter' && !e.shiftKey) {
+        if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
             e.preventDefault();
             if (!busy && !sendBtn.disabled)
                 doSend();
@@ -754,10 +746,9 @@ function initWelcomeComposer() {
     if (micBtn) {
         micBtn.onclick = () => startWelcomeVoiceInput();
     }
-    /* Render suggestion chips */
     renderWelcomeSuggestions();
-    /* Focus the input */
-    setTimeout(() => input.focus(), 100);
+    renderAttachPreview();
+    input.oninput();
 }
 function renderWelcomeSuggestions() {
     const container = $('welcomeSuggestions');
@@ -765,27 +756,25 @@ function renderWelcomeSuggestions() {
         return;
     const chips = CHIP_DATA[currentMode] || CHIP_DATA.norm;
     container.innerHTML = '';
-    chips.forEach((chip, i) => {
-        const el = document.createElement('button');
-        el.className = 'suggestion-chip';
-        el.style.animation = 'msgIn 0.3s var(--ease) both';
-        el.style.animationDelay = (i * 60) + 'ms';
-        el.setAttribute('role', 'listitem');
-        el.innerHTML = `${chip.icon}<span>${esc(chip.title)}</span>`;
-        el.onclick = () => {
+    chips.forEach(chip => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'suggestion-chip';
+        button.innerHTML = `<span class="starter-icon" aria-hidden="true">${chip.icon}</span><span class="starter-copy"><strong>${esc(chip.title)}</strong><span>${esc(chip.sub)}</span></span>`;
+        button.onclick = () => {
             if (busy)
                 return;
             const input = $('welcomeInput');
-            if (input) {
-                input.value = chip.p;
-                autoResize(input);
-                const sendBtn = $('welcomeSendBtn');
-                if (sendBtn)
-                    sendBtn.disabled = false;
-                input.focus();
+            if (input.value.trim() && input.value !== chip.p) {
+                toast('Clear your draft to use a different starter.');
             }
+            else {
+                input.value = chip.p;
+                input.dispatchEvent(new Event('input', { bubbles: true }));
+            }
+            input.focus();
         };
-        container.appendChild(el);
+        container.appendChild(button);
     });
 }
 /* Voice input for welcome screen — mirrors main mic logic but targets welcomeInput */
@@ -961,7 +950,10 @@ function showChat(anim = true) {
     if (w) {
         if (anim && !w.classList.contains('gone')) {
             w.classList.add('out');
-            setTimeout(() => w.classList.add('gone'), 470);
+            setTimeout(() => {
+                if (w.classList.contains('out'))
+                    w.classList.add('gone');
+            }, 470);
         }
         else {
             w.classList.add('gone');
@@ -969,13 +961,16 @@ function showChat(anim = true) {
     }
     if (c)
         c.classList.remove('gone');
-    requestAnimationFrame(() => requestAnimationFrame(() => c.classList.add('in')));
+    updateSendBtn();
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+        if (!document.body.classList.contains('on-welcome'))
+            c?.classList.add('in');
+    }));
 }
 /* ════════════════════════════════════════
    NEW CHAT
    ════════════════════════════════════════ */
-$('newChatBtn').onclick = e => {
-    e.stopPropagation();
+function startNewChat() {
     if (busy) {
         toast('Wait for generation to finish.');
         return;
@@ -985,6 +980,10 @@ $('newChatBtn').onclick = e => {
     chatMsgs = [];
     $('chat').innerHTML = '';
     showWelcome();
+}
+$('newChatBtn').onclick = e => {
+    e.stopPropagation();
+    startNewChat();
     closeSb();
 };
 /* ════════════════════════════════════════

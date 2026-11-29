@@ -276,7 +276,9 @@ body.ai-busy .reaction-tray { opacity:0 !important; pointer-events:none !importa
   header { padding: 0 8px; gap: 4px; }
   #menuBtn { margin-right: 4px; width: 32px; height: 32px; padding: 6px; }
   .hdr-center { gap: 6px !important; min-width: 0; flex: 1; }
-  .model-btn { padding: 5px 9px; font-size: 12.5px; gap: 4px; min-width: 0; }
+  .model-pick { min-width: 0; }
+  .model-btn { padding: 5px 9px; font-size: 12.5px; gap: 4px; min-width: 0; max-width: 100%; }
+  .model-chevron { flex-shrink: 0; }
   #modelLabel { max-width: 88px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .mode-chip { font-size: 10px; padding: 3px 7px; flex-shrink: 0; }
   .hdr-actions { gap: 4px; flex-shrink: 0; }

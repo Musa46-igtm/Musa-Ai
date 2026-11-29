@@ -176,8 +176,8 @@ body[data-theme="light"] .msg-prose pre { background:var(--bg-2); }
 }
 
 /* Attachment preview */
-#attachPreview { display:none; gap:8px; flex-wrap:wrap; padding-bottom:10px; }
-#attachPreview.has { display:flex; }
+.attachment-preview { display:none; gap:8px; flex-wrap:wrap; padding-bottom:10px; }
+.attachment-preview.has { display:flex; }
 .a-thumb {
   position:relative; width:56px; height:56px; border-radius:var(--r-sm);
   overflow:hidden; border:1px solid var(--glass-border);

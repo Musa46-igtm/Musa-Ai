@@ -405,10 +405,7 @@ function setMode(m) {
         devLog('Entered ' + m.toUpperCase() + ' mode', 'ok');
     /* Drop any pending attachments so the new mode starts from a clean slate. */
     attachments = [];
-    if ($('attachPreview')) {
-        $('attachPreview').classList.remove('has');
-        $('attachPreview').innerHTML = '';
-    }
+    renderAttachPreview();
     if (typeof updateSendBtn === 'function')
         updateSendBtn();
     const labels = { norm: 'Everyday mode', dev: 'Developer mode — code and systems', root: 'Deep Research mode — thorough analysis' };

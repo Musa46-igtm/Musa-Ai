@@ -924,7 +924,7 @@ function getSetting(base, fallback) {
         return fallback;
     }
 }
-function setSetting(base, value) {
+function setSetting(base, value, sync = true) {
     const k = userKey(base);
     try {
         localStorage.setItem(k, JSON.stringify(value));
@@ -932,7 +932,8 @@ function setSetting(base, value) {
     catch {
         warnQuota(true);
     }
-    cloudPush(k, value); // mirror to cloud even if local storage is full
+    if (sync)
+        cloudPush(k, value); // mirror to cloud even if local storage is full
 }
 /* Migrate the old global memory / system-prompt keys into the new per-user cloud store */
 function migrateLegacySettings() {

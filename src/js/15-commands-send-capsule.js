@@ -177,7 +177,7 @@ async function doSend() {
         _rateRetryTimer = null;
     }
     /* Get input value from welcome screen or chat composer */
-    const isWelcome = !$('welcome').classList.contains('gone');
+    const isWelcome = document.body.classList.contains('on-welcome');
     const inputEl = isWelcome ? $('welcomeInput') : $('inp');
     const val = inputEl ? inputEl.value.trim() : '';
     if (!val && !attachments.length)

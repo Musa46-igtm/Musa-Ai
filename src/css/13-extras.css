@@ -103,8 +103,6 @@
 }
 
 @container layout (min-width: 800px) {
-  .welcome-headline { font-size: clamp(32px, 5vw, 44px); }
-  .welcome-sub { font-size: clamp(16px, 1.5vw, 18px); }
 }
 
 /* ═══════════════════════════════════════════════════════════════
@@ -119,7 +117,6 @@
   }
   .msg { animation: none !important; }
   .toast { animation: none !important; }
-  .welcome-center { animation: none !important; opacity: 1; }
   .suggestion-chip,
   .composer-btn,
   .welcome-composer,

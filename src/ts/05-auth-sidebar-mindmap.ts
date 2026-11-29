@@ -90,6 +90,7 @@ async function authOK(id) {
 
   renderHistory();
   restoreMode();
+  initDevToggle();
   updateModeUI(currentMode);
   applyModelUI(getSetting('model', null));
   /* Restore the temporary-chat preference (the conversation itself never persists). */

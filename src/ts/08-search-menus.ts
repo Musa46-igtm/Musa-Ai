@@ -278,6 +278,7 @@ function refreshHistory() {
 }
 
 function renderHistory(filter='') {
+  renderWelcomeRecent();
   const list = $('histList');
   if (!list) return;
   renderFolderBar();
@@ -357,31 +358,35 @@ function renderHistory(filter='') {
     el.querySelector('.sb-dots').onclick = e => openCtx(e, c.id);
     el.onclick = e => {
       if (e.target.closest('.sb-dots')) return;
-      if (busy) { toast('Please wait.'); return; }
-      /* Opening a saved conversation ends temporary mode first. */
-      if (tempChat) setTempChat(false);
-      chatId = c.id; chatMsgs = [...c.msgs];
-      /* Restore THIS chat's own mode instead of inheriting the active one.
-         Untagged chats default to norm, so entering one drops you back to norm.
-         Locked so the background cloud sync can't snap it back to the
-         remembered default (fixes Dev chat flipping back to Norm). */
-      applyMode(chatMode, { resetChat: false, persist: false, remember: false, lock: true });
-      beginChatSwitch();
-      $('chat').innerHTML = '';
-      c.msgs.forEach((m, i) => renderMsg(m.text, m.role, false, m.img, m.tone, i, false, m.ts || null, m.model || null, m.image || null));
-      requestAnimationFrame(() => requestAnimationFrame(() => {
-        $('chat').scrollTop = $('chat').scrollHeight;
-        $('chat').classList.remove('switching');
-      }));
-      showChat(false);
-      document.querySelectorAll('.sb-item').forEach(x => x.classList.remove('active'));
-      el.classList.add('active');
-      /* Load branches for this chat */
-      loadBranchesFromStore();
-      closeSb();
+      openSavedChat(c.id);
     };
     list.appendChild(el);
   });
+}
+
+function openSavedChat(id) {
+  if (busy) { toast('Please wait for the current response to finish.'); return; }
+  const chat = store().chats.find(item => item.id === id);
+  if (!chat) { refreshHistory(); return; }
+  if (tempChat) setTempChat(false);
+
+  chatId = chat.id;
+  chatMsgs = [...(chat.msgs || [])];
+  const chatMode = ['norm', 'dev', 'root'].includes(chat.mode) ? chat.mode : 'norm';
+  applyMode(chatMode, { resetChat: false, persist: false, remember: false, lock: true });
+  beginChatSwitch();
+  rebuildChatFromMsgs(chatMsgs, null);
+  const thread = $('chat');
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    thread.scrollTop = thread.scrollHeight;
+    thread.classList.remove('switching');
+  }));
+  showChat(false);
+  document.querySelectorAll<HTMLElement>('.sb-item[data-id]').forEach(row => {
+    row.classList.toggle('active', row.dataset.id === id);
+  });
+  loadBranchesFromStore();
+  closeSb();
 }
 
 /* Re-render the CURRENTLY OPEN chat from the store if it changed remotely.
