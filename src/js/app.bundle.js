@@ -810,17 +810,32 @@ async function generateNvidiaImage(prompt) {
         throw new Error('Enable an NVIDIA NIM connection to use NVIDIA image generation.');
     }
     const endpoint = 'https://ai.api.nvidia.com/v1/genai/black-forest-labs/flux.1-schnell';
-    const res = await relayFetch(endpoint, {
+    const description = String(prompt || '').trim();
+    if (!description)
+        throw new Error('Enter a description for the image.');
+    const init = {
         method: 'POST',
         headers: {
             'Content-Type': 'application/json',
             'Accept': 'application/json',
             'Authorization': 'Bearer ' + cfg.apiKey,
         },
-        body: JSON.stringify({ prompt: String(prompt || '').slice(0, 8000), steps: 4, seed: 0, width: 1024, height: 1024 }),
-    }, cfg.corsProxy);
-    if (!res.ok)
-        throw new Error('NVIDIA image API HTTP ' + res.status);
+        body: JSON.stringify({ prompt: description.slice(0, 8000), steps: 4, seed: 0, width: 1024, height: 1024 }),
+    };
+    const hosted = typeof document !== 'undefined' && document.querySelector('meta[name="musa-nvidia-images"]');
+    const res = hosted
+        ? await fetch('/api/nvidia-image', { ...init, credentials: 'omit', redirect: 'error' })
+        : await relayFetch(endpoint, init, cfg.corsProxy);
+    if (!res.ok) {
+        const messages = {
+            401: 'Check your NVIDIA API key in Connections.',
+            403: 'Check that your NVIDIA account has access to FLUX.1 Schnell.',
+            422: 'NVIDIA rejected the image request. Try a shorter description.',
+            429: 'NVIDIA’s request limit was reached. Try again later.',
+            504: 'The image request timed out. Try again.',
+        };
+        throw new Error('NVIDIA image API HTTP ' + res.status + '. ' + (messages[res.status] || 'Image generation is unavailable. Try again later.'));
+    }
     let result;
     try {
         result = await res.json();
@@ -828,6 +843,11 @@ async function generateNvidiaImage(prompt) {
     catch {
         throw new Error('NVIDIA image API returned an invalid response.');
     }
+    const reason = result?.artifacts?.[0]?.finishReason;
+    if (reason === 'CONTENT_FILTERED')
+        throw new Error('NVIDIA filtered this image. Try another description.');
+    if (reason === 'ERROR')
+        throw new Error('NVIDIA could not finish generating the image. Try again.');
     const base64 = result && result.artifacts && result.artifacts[0] && result.artifacts[0].base64;
     if (typeof base64 !== 'string' || !base64.trim()) {
         throw new Error('NVIDIA image API returned no image.');
