@@ -144,8 +144,8 @@ function syncConnectionUI() {
     : 'Direct only — needs an endpoint that allows browser calls';
   const note = $('aiNote');
   if (note) note.innerHTML = cfg.provider === 'nvidia'
-    ? 'NVIDIA NIM uses the same OpenAI-compatible <code>/chat/completions</code> API. Get a key at <code>build.nvidia.com</code>. NVIDIA sends no CORS headers, so <b>Corsfix is on by default</b> — it forwards your key to NVIDIA. Choose Direct only for a proxy you control. Image generation, speech and cloud sync still use Puter.'
-    : 'Point the base URL at an OpenAI-compatible <code>/chat/completions</code> service. Image generation, speech and cloud sync still use Puter, so stay signed in if you need those.';
+    ? 'NVIDIA NIM handles chat through the OpenAI-compatible <code>/chat/completions</code> API. Your chat history, saved name, instructions and memory are included in requests so NIM can continue your conversations. Get a key at <code>build.nvidia.com</code>. <b>Your chat data and key are sent to NVIDIA</b>; the key is stored only in this browser. Corsfix is on by default because NVIDIA blocks browser requests; it forwards your key to NVIDIA. This NIM connection handles text only — image generation and natural speech still use Puter, with device speech as a fallback.'
+    : 'Point the base URL at an OpenAI-compatible <code>/chat/completions</code> service. When enabled, your chat history, saved name, instructions and memory are sent with chat requests. The key stays in this browser. Image generation, speech and cloud sync still use Puter.';
 }
 
 /* Clicking a preset fills defaults but never overwrites the user's key. */

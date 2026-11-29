@@ -210,6 +210,33 @@ test('a NIM model picked from the header actually goes to the API', async () => 
   assert.equal(res.text, 'nim reply');
 });
 
+test('NIM receives conversation history and shared user context', async () => {
+  const ctx = loadDispatch();
+  ctx.setAIConfig({
+    enabled: true,
+    provider: 'nvidia',
+    baseUrl: 'https://integrate.api.nvidia.com/v1',
+    apiKey: 'nvapi-1',
+    model: 'nvidia/nemotron-3.5-bolt-e4b',
+  });
+  const messages = [
+    { role: 'system', content: '[USER] The user is Musa. [USER MEMORY] Prefers concise explanations.' },
+    { role: 'user', content: 'I am building a game.' },
+    { role: 'assistant', content: 'What kind of game?' },
+    { role: 'user', content: 'Continue from where we left off.' },
+  ];
+  let captured;
+  ctx.fetch = async (_url, opts) => {
+    captured = JSON.parse(opts.body);
+    return { ok: true, json: async () => ({ choices: [{ message: { content: 'continuing' } }] }) };
+  };
+
+  await ctx.aiChat(messages, { model: 'nvidia/nemotron-3.5-bolt-e4b' });
+
+  assert.deepEqual(captured.messages, messages,
+    'NIM requests must keep the system context and all loaded conversation turns');
+});
+
 test('direct NVIDIA calls explain the CORS relay instead of Failed to fetch', async () => {
   const ctx = loadDispatch();
   ctx.setAIConfig({
