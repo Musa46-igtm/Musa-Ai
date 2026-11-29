@@ -55,7 +55,7 @@
 <!-- on-welcome: hides the main chat composer while the welcome screen is up
      (the welcome overlay is pointer-events:none, so without this the hidden
      composer below it stays clickable). JS toggles it in showWelcome/showChat. -->
-<body data-theme="light" class="on-welcome">
+<body data-theme="light" class="on-welcome" style="overflow-anchor: none;">
 <script>/* Apply saved theme instantly — prevents flash of wrong theme */
 (function(){
   var t='light', found=false, newest=-1;
