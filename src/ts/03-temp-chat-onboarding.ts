@@ -159,7 +159,6 @@ function applyAIProviderPreset(provider) {
   if (cfg.provider !== provider || !cfg.corsProxy) next.corsProxy = preset.corsProxy || 'direct';
   const saved = setAIConfig(next);
   syncConnectionUI();
-  loadModelCatalog(true).catch(() => {});
   return saved;
 }
 
@@ -177,8 +176,6 @@ function saveConnectionFromUI() {
     corsProxy: relay ? relay.dataset.proxy : getAIConfig().corsProxy,
   });
   syncConnectionUI();
-  /* Refresh the header label without awaiting a network catalogue. */
-  loadModelCatalog(true).catch(() => {});
   return cfg;
 }
 /* Highlight the currently-active choice inside a segmented control. */
@@ -559,4 +556,3 @@ function updateModeUI(m) {
 }
 
 $('backToNormBtn').onclick = () => setMode('norm');
-

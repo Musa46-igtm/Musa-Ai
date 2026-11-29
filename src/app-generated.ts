@@ -1620,7 +1620,6 @@ function applyAIProviderPreset(provider) {
         next.corsProxy = preset.corsProxy || 'direct';
     const saved = setAIConfig(next);
     syncConnectionUI();
-    loadModelCatalog(true).catch(() => { });
     return saved;
 }
 /* Read the Connections page into the local-only config store. */
@@ -1637,8 +1636,6 @@ function saveConnectionFromUI() {
         corsProxy: relay ? relay.dataset.proxy : getAIConfig().corsProxy,
     });
     syncConnectionUI();
-    /* Refresh the header label without awaiting a network catalogue. */
-    loadModelCatalog(true).catch(() => { });
     return cfg;
 }
 /* Highlight the currently-active choice inside a segmented control. */
@@ -3239,9 +3236,6 @@ async function authOK(id) {
     restoreMode();
     updateModeUI(currentMode);
     applyModelUI(getSetting('model', null));
-    /* Refresh the live catalog in the background; the cached/curated list is
-       already on screen, so this never blocks the first paint. */
-    loadModelCatalog().catch(e => devLog('Model catalog refresh failed: ' + (e && e.message || e), 'warn'));
     /* Restore the temporary-chat preference (the conversation itself never persists). */
     try {
         tempChat = localStorage.getItem('musa_temp_' + (user || 'anon')) === '1';
@@ -3946,8 +3940,6 @@ catch {
    MODEL DOT COLOR HELPER — provided by fragment 01 (providerDotColor)
 
    ════════════════════════════════════════ */
-
-
 /* ═══════════════════════════════════════
 
    MODEL SELECTOR RENDERER
@@ -3969,7 +3961,7 @@ function renderModelPicker(searchValue) {
         listEl.innerHTML = html || '<div class="model-empty">No models available.</div>';
     var cnt = $('modelCount');
     if (cnt)
-        count.textContent = _models.length + ' models available';
+        cnt.textContent = _models.length + ' models available';
 }
 function openModelDrop() {
     var drop = $('modelDrop'), btn = $('modelBtn');
@@ -4019,13 +4011,16 @@ if (modelListEl) {
    ════════════════════════════════════════ */
 function modelOpts() {
     var list = $('modelList');
-    return list ? Array.from(list.querySelectorAll('.model-opt')) : [];
+    return list ? Array.from(list.querySelectorAll('.model-opt')).filter(function (opt) {
+        return opt instanceof HTMLElement;
+    }) : [];
 }
 function focusModelOpt(dir) {
     var opts = modelOpts();
     if (!opts.length)
         return;
-    var i = opts.indexOf(document.activeElement);
+    var active = document.activeElement;
+    var i = active instanceof HTMLElement ? opts.indexOf(active) : -1;
     var next = i === -1 ? (dir > 0 ? 0 : opts.length - 1) : Math.min(opts.length - 1, Math.max(0, i + dir));
     opts[next].focus();
 }
@@ -4332,7 +4327,7 @@ async function callAI(userMsg, imgDataUrl, isRegen) {
     
            their sidebar row — do it here once the reply is in. */
         if (tempChat)
-            refreshHealthCheck();
+            refreshHistory();
     }
     /* Helper: push + render the final AI message (post-gen side effects) */
     function renderFinal(text, tone, aiIdx, animate) {
@@ -4365,199 +4360,45 @@ async function callAI(userMsg, imgDataUrl, isRegen) {
         learnFromExchange(userMsg, effText, chatId).catch(function () { });
         return ts;
     }
-    /* ═══════════════════════════════════════
-    
-       RATE-LIMIT CHIP
-    
-       ═══════════════════════════════════════ */
-    function updateRateLimitChip() {
-        document.querySelectorAll('.rate-restore-chip').forEach(function (el) { el.remove(); });
-        if (!_limitedModels.size)
-            return;
-        var soonest = Infinity, soonestId = null;
-        _limitedModels.forEach(function (at, id) { if (at < soonest) {
-            soonest = at;
-            soonestId = id;
-        } });
-        if (!soonestId)
-            return;
-        var mins = Math.max(1, Math.ceil((soonest - Date.now()) / 60000));
-        var chip = document.createElement('span');
-        chip.className = 'rate-restore-chip';
-        chip.id = 'rateLimitChip';
-        chip.title = modelLabel(soonestId) + ' restores in about ' + mins + ' min';
-        chip.innerHTML = '<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>' + mins + 'm';
-        var modelPick = document.querySelector('.model-pick');
-        if (modelPick)
-            modelPick.appendChild(chip);
-    }
-    /* ═══════════════════════════════════════
-    
-       RATE LIMIT ERROR CHECK
-    
-       ═══════════════════════════════════════ */
-    function isRateLimitError(msg) {
-        var m = String(msg || '').toLowerCase();
-        return m.includes('rate limit') || m.includes('rate_limit') || m.includes('rate-limited') ||
-            m.includes('rate_limit_error') || m.includes('too many requests') ||
-            m.includes('limit exceeded') || m.includes('insufficient_quota') ||
-            /\b429\b/.test(m);
-    }
-    /* ═══════════════════════════════════════
-    
-       MODEL OPT RERENDER (legacy IIFE)
-    
-       ════════════════════════════════════════ */
-    (function () {
-        'use strict';
-        var listEl = $('modelList');
-        if (!listEl)
-            return;
-        var items = [];
-        for (var i = 0; i < _models.length; i++) {
-            items.push(_models[i]);
-        }
-        listEl.innerHTML = items.map(function (m) {
-            var sel = m.id === selectedModel;
-            var lim = isModelLimited(m.id);
-            var sub = MODEL_BLURBS[m.id] || PROVIDER_LABEL[m.provider] || m.provider;
-            return '<button type="button" class="model-opt' + (sel ? ' selected' : '') + (lim ? ' limited' : '') + '" data-model="' + esc(m.id) + '" role="option" aria-selected="' + (sel ? 'true' : 'false') + '" tabindex="0">' + '<span class="model-dot ' + esc(m.provider) + '" style="background: hsl(--h:180, 80%, 55%)"></span>' + '<span class="model-opt-main">' + '<span class="model-opt-name">' + esc(m.name) + '</span>' + '<span class="model-opt-sub">' + esc(sub) + (m.context ? ' · ' + contextLabel(m.context) : '') + '</span>' + '</span>' + (sel ? '<span class="model-opt-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span>' : '') + '</button>';
-        }).join('');
-        '<div class="model-empty">No models available.</div>';
-        var cnt = $('modelCount');
-        if (cnt)
-            count.textContent = _models.length + ' models available';
-    })();
-    (function () {
-        'use strict';
-        var listEl = $('modelList');
-        if (!listEl)
-            return;
-        var html = '';
-        for (var i = 0; i < _models.length; i++) {
-            var m = _models[i];
-            var sel = m.id === selectedModel;
-            var lim = isModelLimited(m.id);
-            var sub = MODEL_BLURBS[m.id] || PROVIDER_LABEL[m.provider] || m.provider;
-            html += '<button type="button" class="model-opt' + (sel ? ' selected' : '') + (lim ? ' limited' : '') + '" data-model="' + esc(m.id) + '" role="option" aria-selected="' + (sel ? 'true' : 'false') + '" tabindex="0">' + '\n' + '<span class="model-dot ' + esc(m.provider) + '" style="background:' + providerDotColor(m.provider) + '"></span>' + '\n' + '<span class="model-opt-main">' + '\n' + '<span class="model-opt-name">' + esc(m.name) + '</span>' + '\n' + '<span class="model-opt-sub">' + esc(sub) + (m.context ? ' · ' + contextLabel(m.context) : '') + '</span>' + '\n' + '</span>' + '\n' + (sel ? '<span class="model-opt-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span>' : '') + '\n' + '</button>' + '\n';
-        }
-        join('');
-        '<div class="model-empty">No models available.</div>';
-        var cnt = $('modelCount');
-        if (cnt)
-            count.textContent = _models.length + ' models available';
-    })();
-    (function () {
-        'use strict';
-        var listEl = $('modelList');
-        if (!listEl)
-            return;
-        var html = '`';
-        for (var i = 0; i < _models.length; i++) {
-            var m = _models[i];
-            var sel = m.id === selectedModel;
-            var lim = isModelLimited(m.id);
-            var sub = MODEL_BLURBS[m.id] || PROVIDER_LABEL[m.provider] || m.provider;
-            html += String.fromCharCode(10); // newline
-            html += '<button type="button" class="model-opt' + (sel ? ' selected' : '') + (lim ? ' limited' : '') + '" data-model="' + esc(m.id) + '" role="option" aria-selected="' + (sel ? 'true' : 'false') + '" tabindex="0">' + '\n' + '<span class="model-dot ' + esc(m.provider) + '" style="background:' + providerDotColor(m.provider) + '"></span>' + '\n' + '<span class="model-opt-main">' + '\n' + '<span class="model-opt-name">' + esc(m.name) + '</span>' + '\n' + '<span class="model-opt-sub">' + esc(sub) + (m.context ? ' · ' + contextLabel(m.context) : '') + '</span>' + '\n' + '</span>' + '\n' + (sel ? '<span class="model-opt-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span>' : '') + '\n' + '</button>' + '\n';
-        }
-        join('');
-        '<div class="model-empty">No models available.</div>';
-        var cnt = $('modelCount');
-        if (cnt)
-            count.textContent = _models.length + ' models available';
-    })();
-    (function () {
-        'use strict';
-        var listEl = $('modelList');
-        if (!listEl)
-            return;
-        var html = '<button type="button" class="model-opt'; // html string starts
-        html += (sel ? ' selected' : '') + (lim ? ' limited' : '') + '" data-model="' + esc(m.id) + '" role="option" aria-selected="' + (sel ? 'true' : 'false') + '" tabindex="0">' + '\n';
-        html += '<span class="model-dot ' + esc(m.provider) + '" style="background:' + providerDotColor(m.provider) + '"></span>' + '\n';
-        html += '<span class="model-opt-main">' + '\n' + '<span class="model-opt-name">' + esc(m.name) + '</span>' + '\n' + '<span class="model-opt-sub">' + esc(sub) + (m.context ? ' · ' + contextLabel(m.context) : '') + '</span>' + '\n' + '</span>' + '\n' + (sel ? '<span class="model-opt-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span>' : '') + '\n' + '</button>' + '\n';
-    }).join('');
-    '<div class="model-empty">No models available.</div>';
-    var cnt = $('modelCount');
-    if (cnt)
-        count.textContent = _models.length + ' models available';
 }
-(function () {
-    'use strict';
-    var listEl = $('modelList');
-    if (!listEl)
+/* ═══════════════════════════════════════
+
+   RATE-LIMIT CHIP
+
+   ═══════════════════════════════════════ */
+function updateRateLimitChip() {
+    document.querySelectorAll('.rate-restore-chip').forEach(function (el) { el.remove(); });
+    if (!_limitedModels.size)
         return;
-    var html = '';
-    for (var i = 0; i < _models.length; i++) {
-        var m = _models[i];
-        var sel = m.id === selectedModel;
-        var lim = isModelLimited(m.id);
-        var sub = MODEL_BLURBS[m.id] || PROVIDER_LABEL[m.provider] || m.provider;
-        html += '<button type="button" class="model-opt' + (sel ? ' selected' : '') + (lim ? ' limited' : '') + '" data-model="' + esc(m.id) + '" role="option" aria-selected="' + (sel ? 'true' : 'false') + '" tabindex="0">' + '\n' + '<span class="model-dot ' + esc(m.provider) + '" style="background:' + providerDotColor(m.provider) + '"></span>' + '\n' + '<span class="model-opt-main">' + '\n' + '<span class="model-opt-name">' + esc(m.name) + '</span>' + '\n' + '<span class="model-opt-sub">' + esc(sub) + (m.context ? ' · ' + contextLabel(m.context) : '') + '</span>' + '\n' + '</span>' + '\n' + (sel ? '<span class="model-opt-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span>' : '') + '\n' + '</button>' + '\n';
-    }
-    join('');
-    '<div class="model-empty">No models available.</div>';
-    var cnt = $('modelCount');
-    if (cnt)
-        count.textContent = _models.length + ' models available';
-})(function () {
-    'use strict';
-    var listEl = $('modelList');
-    if (!listEl)
+    var soonest = Infinity, soonestId = null;
+    _limitedModels.forEach(function (at, id) { if (at < soonest) {
+        soonest = at;
+        soonestId = id;
+    } });
+    if (!soonestId)
         return;
-    var html = '`<button type="button" class="model-opt'; // html string starts
-    html += (sel ? ' selected' : '') + (lim ? ' limited' : '') + '" data-model="' + esc(m.id) + '" role="option" aria-selected="' + (sel ? 'true' : 'false') + '" tabindex="0">' + '\n';
-    html += '<span class="model-dot ' + esc(m.provider) + '" style="background:' + providerDotColor(m.provider) + '"></span>' + '\n';
-    html += '<span class="model-opt-main">' + '\n' + '<span class="model-opt-name">' + esc(m.name) + '</span>' + '\n' + '<span class="model-opt-sub">' + esc(sub) + (m.context ? ' · ' + contextLabel(m.context) : '') + '</span>' + '\n' + '</span>' + '\n' + (sel ? '<span class="model-opt-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span>' : '') + '\n' + '</button>' + '\n';
-}).join('');
-'<div class="model-empty">No models available.</div>';
-var cnt = $('modelCount');
-if (cnt)
-    count.textContent = _models.length + ' models available';
-(function () {
-    'use strict';
-    var listEl = $('modelList');
-    if (!listEl)
-        return;
-    var html = '';
-    for (var i = 0; i < _models.length; i++) {
-        var m = _models[i];
-        var sel = m.id === selectedModel;
-        var lim = isModelLimited(m.id);
-        var sub = MODEL_BLURBS[m.id] || PROVIDER_LABEL[m.provider] || m.provider;
-        html += '`<button type="button" class="model-opt'; // html += '<button ...'
-        html += (sel ? ' selected' : '') + (lim ? ' limited' : '') + '" data-model="' + esc(m.id) + '" role="option" aria-selected="' + (sel ? 'true' : 'false') + '" tabindex="0">' + '\n';
-        html += '<span class="model-dot ' + esc(m.provider) + '" style="background:' + providerDotColor(m.provider) + '"></span>' + '\n';
-        html += '<span class="model-opt-main">' + '\n' + '<span class="model-opt-name">' + esc(m.name) + '</span>' + '\n' + '<span class="model-opt-sub">' + esc(sub) + (m.context ? ' · ' + contextLabel(m.context) : '') + '</span>' + '\n' + '</span>' + '\n' + (sel ? '<span class="model-opt-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span>' : '') + '\n' + '</button>' + '\n';
-        join('');
-        '<div class="model-empty">No models available.</div>';
-        var cnt = $('modelCount');
-        if (cnt)
-            count.textContent = _models.length + ' models available';
-    }
-    (function () {
-        'use strict';
-        var listEl = $('modelList');
-        if (!listEl)
-            return;
-        var html = '';
-        for (var i = 0; i < _models.length; i++) {
-            var m = _models[i];
-            var sel = m.id === selectedModel;
-            var lim = isModelLimited(m.id);
-            var sub = MODEL_BLURBS[m.id] || PROVIDER_LABEL[m.provider] || m.provider;
-            html += '`<button type="button" class="model-opt'; // html += '<button ...'
-            html += (sel ? ' selected' : '') + (lim ? ' limited' : '') + '" data-model="' + esc(m.id) + '" role="option" aria-selected="' + (sel ? 'true' : 'false') + '" tabindex="0">' + '\n';
-            html += '<span class="model-dot ' + esc(m.provider) + '" style="background:' + providerDotColor(m.provider) + '"></span>' + '\n';
-            html += '<span class="model-opt-main">' + '\n' + '<span class="model-opt-name">' + esc(m.name) + '</span>' + '\n' + '<span class="model-opt-sub">' + esc(sub) + (m.context ? ' · ' + contextLabel(m.context) : '') + '</span>' + '\n' + '</span>' + '\n' + (sel ? '<span class="model-opt-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span>' : '') + '\n' + '</button>' + '\n';
-            join('');
-            '<div class="model-empty">No models available.</div>';
-            var cnt = $('modelCount');
-            if (cnt)
-                count.textContent = _models.length + ' models available';
-        }
-    });
-});
+    var mins = Math.max(1, Math.ceil((soonest - Date.now()) / 60000));
+    var chip = document.createElement('span');
+    chip.className = 'rate-restore-chip';
+    chip.id = 'rateLimitChip';
+    chip.title = modelLabel(soonestId) + ' restores in about ' + mins + ' min';
+    chip.innerHTML = '<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>' + mins + 'm';
+    var modelPick = document.querySelector('.model-pick');
+    if (modelPick)
+        modelPick.appendChild(chip);
+}
+/* ═══════════════════════════════════════
+
+   RATE LIMIT ERROR CHECK
+
+   ═══════════════════════════════════════ */
+function isRateLimitError(msg) {
+    var m = String(msg || '').toLowerCase();
+    return m.includes('rate limit') || m.includes('rate_limit') || m.includes('rate-limited') ||
+        m.includes('rate_limit_error') || m.includes('too many requests') ||
+        m.includes('limit exceeded') || m.includes('insufficient_quota') ||
+        /\b429\b/.test(m);
+}
 
 /* ════════════════════════════════════════
    TONE & CHAOS
@@ -10230,7 +10071,7 @@ async function doSend() {
            exact same lookup silently, so the model can never stop at "I can't". */
         const commandPrompt = await resolveWebCommand(val, aiPrompt);
         const webPrompt = await autoWebPrompt(commandPrompt, val);
-        callAI(webPrompt, imgDataUrl);
+        callAI(webPrompt, imgDataUrl, false);
     }
 }
 /* ════════════════════════════════════════

@@ -92,9 +92,6 @@ async function authOK(id) {
   restoreMode();
   updateModeUI(currentMode);
   applyModelUI(getSetting('model', null));
-  /* Refresh the live catalog in the background; the cached/curated list is
-     already on screen, so this never blocks the first paint. */
-  loadModelCatalog().catch(e => devLog('Model catalog refresh failed: ' + (e && e.message || e), 'warn'));
   /* Restore the temporary-chat preference (the conversation itself never persists). */
   try { tempChat = localStorage.getItem('musa_temp_' + (user || 'anon')) === '1'; } catch {}
   if (tempChat) {
@@ -461,4 +458,3 @@ $('sbSearchInput').addEventListener('keydown', function(e) {
   if (e.key === 'Enter') { e.preventDefault(); openGlobalSearch(this.value.trim()); }
   if (e.key === 'Escape') { this.value = ''; renderHistory(); this.blur(); }
 });
-

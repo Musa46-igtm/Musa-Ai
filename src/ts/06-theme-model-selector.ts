@@ -411,7 +411,7 @@ function renderModelPicker(searchValue) {
 
   var cnt = $('modelCount');
 
-  if (cnt) count.textContent = _models.length + ' models available';
+  if (cnt) cnt.textContent = _models.length + ' models available';
 
 }
 
@@ -476,11 +476,13 @@ if (modelListEl) {
 
    ════════════════════════════════════════ */
 
-function modelOpts() {
+function modelOpts(): HTMLElement[] {
 
   var list = $('modelList');
 
-  return list ? Array.from(list.querySelectorAll('.model-opt')) : [];
+  return list ? Array.from(list.querySelectorAll('.model-opt')).filter(function(opt): opt is HTMLElement {
+    return opt instanceof HTMLElement;
+  }) : [];
 
 }
 
@@ -488,7 +490,8 @@ function focusModelOpt(dir) {
 
   var opts = modelOpts(); if (!opts.length) return;
 
-  var i = opts.indexOf(document.activeElement);
+  var active = document.activeElement;
+  var i = active instanceof HTMLElement ? opts.indexOf(active) : -1;
 
   var next = i === -1 ? (dir > 0 ? 0 : opts.length - 1) : Math.min(opts.length - 1, Math.max(0, i + dir));
 
@@ -982,7 +985,7 @@ async function callAI(userMsg, imgDataUrl, isRegen) {
 
        their sidebar row — do it here once the reply is in. */
 
-    if (tempChat) refreshHealthCheck();
+    if (tempChat) refreshHistory();
 
   }
 
@@ -1045,6 +1048,7 @@ async function callAI(userMsg, imgDataUrl, isRegen) {
 
   }
 
+}
 
 /* ═══════════════════════════════════════
 
@@ -1103,240 +1107,3 @@ function isRateLimitError(msg) {
 
 
 }
-
-
-/* ═══════════════════════════════════════
-
-   MODEL OPT RERENDER (legacy IIFE)
-
-   ════════════════════════════════════════ */
-
-(function() {
-
-  'use strict';
-
-  var listEl = $('modelList'); if (!listEl) return;
-
-  var items = [];
-
-  for (var i = 0; i < _models.length; i++) {
-
-    items.push(_models[i]);
-
-  }
-
-  listEl.innerHTML = items.map(function(m) {
-
-    var sel = m.id === selectedModel;
-
-    var lim = isModelLimited(m.id);
-
-    var sub = MODEL_BLURBS[m.id] || PROVIDER_LABEL[m.provider] || m.provider;
-
-    return '<button type="button" class="model-opt' + (sel ? ' selected' : '') + (lim ? ' limited' : '') + '" data-model="' + esc(m.id) + '" role="option" aria-selected="' + (sel ? 'true' : 'false') + '" tabindex="0">' + '<span class="model-dot ' + esc(m.provider) + '" style="background: hsl(--h:180, 80%, 55%)"></span>' + '<span class="model-opt-main">' + '<span class="model-opt-name">' + esc(m.name) + '</span>' + '<span class="model-opt-sub">' + esc(sub) + (m.context ? ' · ' + contextLabel(m.context) : '') + '</span>' + '</span>' + (sel ? '<span class="model-opt-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span>' : '') + '</button>';
-
-  }).join('') : '<div class="model-empty">No models available.</div>';
-
-  var cnt = $('modelCount');
-
-  if (cnt) count.textContent = _models.length + ' models available';
-
-})();
-
-(function() {
-
-  'use strict';
-
-  var listEl = $('modelList'); if (!listEl) return;
-
-  var html = '';
-
-  for (var i = 0; i < _models.length; i++) {
-
-    var m = _models[i];
-
-    var sel = m.id === selectedModel;
-
-    var lim = isModelLimited(m.id);
-
-    var sub = MODEL_BLURBS[m.id] || PROVIDER_LABEL[m.provider] || m.provider;
-
-    html += '<button type="button" class="model-opt' + (sel ? ' selected' : '') + (lim ? ' limited' : '') + '" data-model="' + esc(m.id) + '" role="option" aria-selected="' + (sel ? 'true' : 'false') + '" tabindex="0">' + '\n' + '<span class="model-dot ' + esc(m.provider) + '" style="background:' + providerDotColor(m.provider) + '"></span>' + '\n' + '<span class="model-opt-main">' + '\n' + '<span class="model-opt-name">' + esc(m.name) + '</span>' + '\n' + '<span class="model-opt-sub">' + esc(sub) + (m.context ? ' · ' + contextLabel(m.context) : '') + '</span>' + '\n' + '</span>' + '\n' + (sel ? '<span class="model-opt-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span>' : '') + '\n' + '</button>' + '\n';
-
-  }).join('') : '<div class="model-empty">No models available.</div>';
-
-  var cnt = $('modelCount');
-
-  if (cnt) count.textContent = _models.length + ' models available';
-
-})();
-
-(function() {
-
-  'use strict';
-
-  var listEl = $('modelList'); if (!listEl) return;
-
-  var html = '`';
-
-  for (var i = 0; i < _models.length; i++) {
-
-    var m = _models[i];
-
-    var sel = m.id === selectedModel;
-
-    var lim = isModelLimited(m.id);
-
-    var sub = MODEL_BLURBS[m.id] || PROVIDER_LABEL[m.provider] || m.provider;
-
-    html += String.fromCharCode(10); // newline
-
-    html += '<button type="button" class="model-opt' + (sel ? ' selected' : '') + (lim ? ' limited' : '') + '" data-model="' + esc(m.id) + '" role="option" aria-selected="' + (sel ? 'true' : 'false') + '" tabindex="0">' + '\n' + '<span class="model-dot ' + esc(m.provider) + '" style="background:' + providerDotColor(m.provider) + '"></span>' + '\n' + '<span class="model-opt-main">' + '\n' + '<span class="model-opt-name">' + esc(m.name) + '</span>' + '\n' + '<span class="model-opt-sub">' + esc(sub) + (m.context ? ' · ' + contextLabel(m.context) : '') + '</span>' + '\n' + '</span>' + '\n' + (sel ? '<span class="model-opt-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span>' : '') + '\n' + '</button>' + '\n';
-
-  }).join('') : '<div class="model-empty">No models available.</div>';
-
-  var cnt = $('modelCount');
-
-  if (cnt) count.textContent = _models.length + ' models available';
-
-})();
-
-(function() {
-
-  'use strict';
-
-  var listEl = $('modelList'); if (!listEl) return;
-
-  var html = '<button type="button" class="model-opt'; // html string starts
-
-  html += (sel ? ' selected' : '') + (lim ? ' limited' : '') + '" data-model="' + esc(m.id) + '" role="option" aria-selected="' + (sel ? 'true' : 'false') + '" tabindex="0">' + '\n';
-
-  html += '<span class="model-dot ' + esc(m.provider) + '" style="background:' + providerDotColor(m.provider) + '"></span>' + '\n';
-
-  html += '<span class="model-opt-main">' + '\n' + '<span class="model-opt-name">' + esc(m.name) + '</span>' + '\n' + '<span class="model-opt-sub">' + esc(sub) + (m.context ? ' · ' + contextLabel(m.context) : '') + '</span>' + '\n' + '</span>' + '\n' + (sel ? '<span class="model-opt-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span>' : '') + '\n' + '</button>' + '\n';
-
-}).join('') : '<div class="model-empty">No models available.</div>';
-
-  var cnt = $('modelCount');
-
-  if (cnt) count.textContent = _models.length + ' models available';
-
-})
-
-(function() {
-
-  'use strict';
-
-  var listEl = $('modelList'); if (!listEl) return;
-
-  var html = '';
-
-  for (var i = 0; i < _models.length; i++) {
-
-    var m = _models[i];
-
-    var sel = m.id === selectedModel;
-
-    var lim = isModelLimited(m.id);
-
-    var sub = MODEL_BLURBS[m.id] || PROVIDER_LABEL[m.provider] || m.provider;
-
-    html += '<button type="button" class="model-opt' + (sel ? ' selected' : '') + (lim ? ' limited' : '') + '" data-model="' + esc(m.id) + '" role="option" aria-selected="' + (sel ? 'true' : 'false') + '" tabindex="0">' + '\n' + '<span class="model-dot ' + esc(m.provider) + '" style="background:' + providerDotColor(m.provider) + '"></span>' + '\n' + '<span class="model-opt-main">' + '\n' + '<span class="model-opt-name">' + esc(m.name) + '</span>' + '\n' + '<span class="model-opt-sub">' + esc(sub) + (m.context ? ' · ' + contextLabel(m.context) : '') + '</span>' + '\n' + '</span>' + '\n' + (sel ? '<span class="model-opt-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span>' : '') + '\n' + '</button>' + '\n';
-
-  }).join('') : '<div class="model-empty">No models available.</div>';
-
-  var cnt = $('modelCount');
-
-  if (cnt) count.textContent = _models.length + ' models available';
-
-})
-
-(function() {
-
-  'use strict';
-
-  var listEl = $('modelList'); if (!listEl) return;
-
-  var html = '`<button type="button" class="model-opt'; // html string starts
-
-  html += (sel ? ' selected' : '') + (lim ? ' limited' : '') + '" data-model="' + esc(m.id) + '" role="option" aria-selected="' + (sel ? 'true' : 'false') + '" tabindex="0">' + '\n';
-
-  html += '<span class="model-dot ' + esc(m.provider) + '" style="background:' + providerDotColor(m.provider) + '"></span>' + '\n';
-
-  html += '<span class="model-opt-main">' + '\n' + '<span class="model-opt-name">' + esc(m.name) + '</span>' + '\n' + '<span class="model-opt-sub">' + esc(sub) + (m.context ? ' · ' + contextLabel(m.context) : '') + '</span>' + '\n' + '</span>' + '\n' + (sel ? '<span class="model-opt-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span>' : '') + '\n' + '</button>' + '\n';
-
-).join('') : '<div class="model-empty">No models available.</div>';
-
-  var cnt = $('modelCount');
-
-  if (cnt) count.textContent = _models.length + ' models available';
-
-})
-
-(function() {
-
-  'use strict';
-
-  var listEl = $('modelList'); if (!listEl) return;
-
-  var html = '';
-
-  for (var i = 0; i < _models.length; i++) {
-
-    var m = _models[i];
-
-    var sel = m.id === selectedModel;
-
-    var lim = isModelLimited(m.id);
-
-    var sub = MODEL_BLURBS[m.id] || PROVIDER_LABEL[m.provider] || m.provider;
-
-    html += '`<button type="button" class="model-opt'; // html += '<button ...'
-
-  html += (sel ? ' selected' : '') + (lim ? ' limited' : '') + '" data-model="' + esc(m.id) + '" role="option" aria-selected="' + (sel ? 'true' : 'false') + '" tabindex="0">' + '\n';
-
-  html += '<span class="model-dot ' + esc(m.provider) + '" style="background:' + providerDotColor(m.provider) + '"></span>' + '\n';
-
-  html += '<span class="model-opt-main">' + '\n' + '<span class="model-opt-name">' + esc(m.name) + '</span>' + '\n' + '<span class="model-opt-sub">' + esc(sub) + (m.context ? ' · ' + contextLabel(m.context) : '') + '</span>' + '\n' + '</span>' + '\n' + (sel ? '<span class="model-opt-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span>' : '') + '\n' + '</button>' + '\n';
-
-).join('') : '<div class="model-empty">No models available.</div>';
-
-  var cnt = $('modelCount');
-
-  if (cnt) count.textContent = _models.length + ' models available';
-
-})
-
-(function() {
-
-  'use strict';
-
-  var listEl = $('modelList'); if (!listEl) return;
-
-  var html = '';
-
-  for (var i = 0; i < _models.length; i++) {
-
-    var m = _models[i];
-
-    var sel = m.id === selectedModel;
-
-    var lim = isModelLimited(m.id);
-
-    var sub = MODEL_BLURBS[m.id] || PROVIDER_LABEL[m.provider] || m.provider;
-
-    html += '`<button type="button" class="model-opt'; // html += '<button ...'
-
-  html += (sel ? ' selected' : '') + (lim ? ' limited' : '') + '" data-model="' + esc(m.id) + '" role="option" aria-selected="' + (sel ? 'true' : 'false') + '" tabindex="0">' + '\n';
-
-  html += '<span class="model-dot ' + esc(m.provider) + '" style="background:' + providerDotColor(m.provider) + '"></span>' + '\n';
-
-  html += '<span class="model-opt-main">' + '\n' + '<span class="model-opt-name">' + esc(m.name) + '</span>' + '\n' + '<span class="model-opt-sub">' + esc(sub) + (m.context ? ' · ' + contextLabel(m.context) : '') + '</span>' + '\n' + '</span>' + '\n' + (sel ? '<span class="model-opt-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span>' : '') + '\n' + '</button>' + '\n';
-
-).join('') : '<div class="model-empty">No models available.</div>';
-
-  var cnt = $('modelCount');
-
-  if (cnt) count.textContent = _models.length + ' models available';
-
-})

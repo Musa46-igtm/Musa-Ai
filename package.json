@@ -5,7 +5,7 @@
   "description": "Musa AI - A fast, private AI assistant with cross-device sync",
   "scripts": {
     "dev": "vite",
-    "build": "bash tools/build.sh && vite build",
+    "build": "npm run build:classic && bash tools/build.sh && vite build",
     "build:classic": "tsc -p tsconfig.classic.json && node tools/build-app.mjs",
     "preview": "vite preview",
     "lint": "eslint src --ext ts,js",

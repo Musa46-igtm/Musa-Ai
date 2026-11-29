@@ -321,7 +321,7 @@ async function doSend() {
        exact same lookup silently, so the model can never stop at "I can't". */
     const commandPrompt = await resolveWebCommand(val, aiPrompt);
     const webPrompt = await autoWebPrompt(commandPrompt, val);
-    callAI(webPrompt, imgDataUrl);
+    callAI(webPrompt, imgDataUrl, false);
   }
 }
 
@@ -422,4 +422,3 @@ function updateCapsuleCountdowns() {
     if (fillEl)  fillEl.style.width = capsuleProgress(caps[i]) + '%';
   });
 }
-

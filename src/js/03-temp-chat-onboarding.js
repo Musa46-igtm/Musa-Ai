@@ -207,7 +207,6 @@ function applyAIProviderPreset(provider) {
         next.corsProxy = preset.corsProxy || 'direct';
     const saved = setAIConfig(next);
     syncConnectionUI();
-    loadModelCatalog(true).catch(() => { });
     return saved;
 }
 /* Read the Connections page into the local-only config store. */
@@ -224,8 +223,6 @@ function saveConnectionFromUI() {
         corsProxy: relay ? relay.dataset.proxy : getAIConfig().corsProxy,
     });
     syncConnectionUI();
-    /* Refresh the header label without awaiting a network catalogue. */
-    loadModelCatalog(true).catch(() => { });
     return cfg;
 }
 /* Highlight the currently-active choice inside a segmented control. */
