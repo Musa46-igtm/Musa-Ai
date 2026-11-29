@@ -482,23 +482,22 @@ button:focus-visible,
 .welcome-bubble {
   position: absolute;
   border-radius: 50%;
-  filter: blur(64px);
-  opacity: 0.35;
-  animation: bubbleMove 16s ease-in-out infinite;
+  filter: blur(48px);
+  opacity: 0.55;
+  animation: bubbleMove 14s ease-in-out infinite;
 }
 @keyframes bubbleMove {
-  0%, 100% { transform: translate(0, 0) scale(1); opacity: 0.3; }
-  20% { transform: translate(18vw, -12vh) scale(1.15); opacity: 0.45; }
-  40% { transform: translate(-12vw, 18vh) scale(0.9); opacity: 0.25; }
-  60% { transform: translate(22vw, 10vh) scale(1.1); opacity: 0.4; }
-  80% { transform: translate(-8vw, -14vh) scale(1.05); opacity: 0.3; }
+  0%, 100% { transform: translate(0, 0) scale(1); opacity: 0.45; }
+  25% { transform: translate(20vw, -14vh) scale(1.2); opacity: 0.65; }
+  50% { transform: translate(-14vw, 20vh) scale(0.9); opacity: 0.4; }
+  75% { transform: translate(24vw, 12vh) scale(1.15); opacity: 0.55; }
 }
-.welcome-bubble.b1 { top: -8%; left: -6%; width: 52vmax; height: 52vmax; background: oklch(from var(--accent) l c h / 0.14); animation-delay: 0s; animation-duration: 14s; }
-.welcome-bubble.b2 { bottom: -10%; right: -8%; width: 46vmax; height: 46vmax; background: oklch(from var(--accent) l c h / 0.10); animation-delay: 4s; animation-duration: 18s; }
-.welcome-bubble.b3 { top: 28%; left: 12%; width: 40vmax; height: 40vmax; background: oklch(from var(--accent) l c h / 0.08); animation-delay: 2s; animation-duration: 16s; }
-.welcome-bubble.b4 { bottom: 30%; right: 14%; width: 34vmax; height: 34vmax; background: oklch(from var(--accent) l c h / 0.12); animation-delay: 6s; animation-duration: 15s; }
-.welcome-bubble.b5 { top: 50%; left: 50%; width: 28vmax; height: 28vmax; background: oklch(from var(--accent) l c h / 0.06); animation-delay: 1s; animation-duration: 20s; }
-body[data-theme="dark"] .welcome-bubble { filter: blur(56px); opacity: 0.25; }
+.welcome-bubble.b1 { top: -6%; left: -4%; width: 56vmax; height: 56vmax; background: oklch(from var(--accent) l c h / 0.18); animation-delay: 0s; animation-duration: 13s; }
+.welcome-bubble.b2 { bottom: -8%; right: -6%; width: 50vmax; height: 50vmax; background: oklch(from var(--accent) l c h / 0.14); animation-delay: 3s; animation-duration: 17s; }
+.welcome-bubble.b3 { top: 26%; left: 14%; width: 44vmax; height: 44vmax; background: oklch(from var(--accent) l c h / 0.11); animation-delay: 1s; animation-duration: 15s; }
+.welcome-bubble.b4 { bottom: 28%; right: 12%; width: 38vmax; height: 38vmax; background: oklch(from var(--accent) l c h / 0.16); animation-delay: 5s; animation-duration: 14s; }
+.welcome-bubble.b5 { top: 50%; left: 50%; width: 32vmax; height: 32vmax; background: oklch(from var(--accent) l c h / 0.09); animation-delay: 2s; animation-duration: 19s; }
+body[data-theme="dark"] .welcome-bubble { filter: blur(44px); opacity: 0.45; }
 
 body.on-welcome .input-zone {
   visibility: hidden;
