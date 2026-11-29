@@ -356,10 +356,7 @@ function openModelDrop() {
     renderModelPicker('');
     if (search) {
         search.value = '';
-        setTimeout(() => { try {
-            search.focus();
-        }
-        catch { } }, 40);
+        search.focus();
     }
 }
 function closeModelDrop() {

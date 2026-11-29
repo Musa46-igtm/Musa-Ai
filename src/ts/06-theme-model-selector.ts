@@ -290,7 +290,7 @@ function openModelDrop() {
   if (btn) btn.setAttribute('aria-expanded', 'true');
   const search = $('modelSearchInput');
   renderModelPicker('');
-  if (search) { search.value = ''; setTimeout(() => { try { search.focus(); } catch {} }, 40); }
+  if (search) { search.value = ''; search.focus(); }
 }
 function closeModelDrop() {
   const drop = $('modelDrop'), btn = $('modelBtn'); if (!drop) return;
