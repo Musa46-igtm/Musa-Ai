@@ -569,3 +569,36 @@ test('low-balance errors stop Puter KV polling instead of popping forever', () =
   assert.match(sync, /cloudSuspended\(\) \? '' : 'none'/,
     'Settings must reveal the recovery row only while paused');
 });
+
+test('hosted NVIDIA image endpoint validates input and forwards only generation fields', async t => {
+  const { default: handler } = await import('../api/nvidia-image.js');
+  const calls = [];
+  t.mock.method(globalThis, 'fetch', async (url, init) => {
+    calls.push({ url, init });
+    return Response.json({ artifacts: [{ base64: 'sample', finishReason: 'SUCCESS' }] });
+  });
+  async function request(method, authorization, body) {
+    const res = {
+      headers: {},
+      setHeader(key, value) { this.headers[key] = value; },
+      status(code) { this.code = code; return this; },
+      end() {},
+      json(value) { this.body = value; },
+    };
+    await handler({ method, headers: { authorization, cookie: 'private' }, body }, res);
+    assert.equal(res.headers['Cache-Control'], 'no-store');
+    return res;
+  }
+  assert.equal((await request('GET', '', {})).code, 405);
+  assert.equal((await request('POST', '', {})).code, 401);
+  assert.equal((await request('POST', 'Bearer sample', { prompt: '  ' })).code, 422);
+  assert.equal(calls.length, 0);
+  const result = await request('POST', 'Bearer sample', { prompt: 'a pear', steps: 500 });
+  assert.equal(result.code, 200);
+  assert.equal(result.body.artifacts[0].finishReason, 'SUCCESS');
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].url, 'https://ai.api.nvidia.com/v1/genai/black-forest-labs/flux.1-schnell');
+  assert.equal(calls[0].init.headers.Authorization, 'Bearer sample');
+  assert.equal(calls[0].init.headers.cookie, undefined);
+  assert.equal(JSON.parse(calls[0].init.body).steps, 4);
+});

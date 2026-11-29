@@ -215,7 +215,7 @@ async function generateNvidiaImage(prompt) {
     },
     body: JSON.stringify({ prompt: description.slice(0, 8000), steps: 4, seed: 0, width: 1024, height: 1024 }),
   };
-  const hosted = document.querySelector('meta[name="musa-nvidia-images"]');
+  const hosted = typeof document !== 'undefined' && document.querySelector('meta[name="musa-nvidia-images"]');
   const res = hosted
     ? await fetch('/api/nvidia-image', { ...init, credentials: 'omit', redirect: 'error' })
     : await relayFetch(endpoint, init, cfg.corsProxy);
