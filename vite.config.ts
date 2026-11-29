@@ -50,6 +50,9 @@ function injectTypeScriptEntry(): Plugin {
     transformIndexHtml: {
       order: 'pre',
       handler(html: string) {
+        if (process.env.VERCEL === '1') {
+          html = html.replace('</head>', '<meta name="musa-nvidia-images" content="enabled"></head>');
+        }
         const withoutClassicApp = html.replace(
           /^[ \t]*<script\b[^>]*\bsrc=["'][^"']*src\/js\/[^"']+\.js(?:\?[^"']*)?["'][^>]*>\s*<\/script>[ \t]*(?:\r?\n)?/gim,
           '',

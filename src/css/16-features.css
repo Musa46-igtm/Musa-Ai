@@ -398,3 +398,17 @@ body[data-theme="dark"] :is(
     background: var(--workspace-canvas);
   }
 }
+
+@media (min-width: 768px) {
+  #pg-connection .prof-sec {
+    background: var(--desktop-card);
+    border: 1px solid var(--desktop-line);
+    border-radius: 18px;
+    padding: clamp(14px, 2vw, 24px);
+  }
+  #pg-connection .field-input { min-width: 0; }
+  #pg-connection :is(button, input):focus-visible {
+    outline: 2px solid var(--workspace-brand);
+    outline-offset: 3px;
+  }
+}

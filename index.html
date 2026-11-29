@@ -757,12 +757,12 @@
             </div>
             <div class="prof-sec">
               <div class="prof-sec-title">About Musa AI</div>
-              <div class="prof-about">Musa AI — a private, zero-backend assistant. Made with care. Chat data syncs to your cloud; conversations in temporary mode never do.</div>
+              <div class="prof-about">Musa AI — a personal AI assistant. Made with care. Chat data syncs to your cloud; conversations in temporary mode never do.</div>
             </div>
           </div>
 
           <div class="prof-page" id="pg-connection">
-            <div class="prof-page-head"><div class="prof-page-title">Connections</div><div class="prof-page-sub">Puter stays the default. Add OpenAI or NVIDIA NIM with your own key.</div></div>
+            <div class="prof-page-head"><div class="prof-page-title">Connections</div><div class="prof-page-sub">Connect your own provider for chat. NVIDIA NIM also supports text-to-image with FLUX.1 Schnell.</div></div>
             <div class="prof-sec">
               <div class="prof-sec-title">Chat provider</div>
               <div class="pref-row">
@@ -789,7 +789,7 @@
                 <input class="field-input" id="aiBaseUrl" type="url" spellcheck="false" placeholder="https://api.openai.com/v1">
               </div>
               <div class="pref-row">
-                <div class="pref-row-h"><span class="pref-label">API key</span><span class="pref-hint">Kept in this browser only — never cloud-synced</span></div>
+                <div class="pref-row-h"><span class="pref-label">API key</span><span class="pref-hint">Saved on this device. Hosted NVIDIA image requests pass through Musa AI to NVIDIA.</span></div>
                 <input class="field-input" id="aiApiKey" type="password" autocomplete="off" spellcheck="false" placeholder="sk-…">
               </div>
               <div class="pref-row">
@@ -802,7 +802,7 @@
               </div>
               <div class="pref-row">
                 <button class="field-save" id="aiSave">Save connection</button>
-                <button class="field-save" id="aiTest" style="margin-left:8px;background:transparent;color:var(--text-1)">Test</button>
+                <button class="field-save" id="aiTest" style="margin-left:8px;background:transparent;color:var(--text-1)">Test chat</button>
               </div>
               <div class="prof-note" id="aiNote">Point the base URL at an OpenAI-compatible <code>/chat/completions</code> service. Image generation, speech and cloud sync still use Puter, so stay signed in if you need those.</div>
             </div>
