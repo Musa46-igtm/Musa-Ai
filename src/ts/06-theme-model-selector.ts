@@ -371,29 +371,10 @@ try {
 
 /* ═══════════════════════════════════════
 
-   MODEL DOT COLOR HELPER
+   MODEL DOT COLOR HELPER — provided by fragment 01 (providerDotColor)
 
    ════════════════════════════════════════ */
 
-function providerDotColor(provider) {
-
-  var colors = {
-
-    openai: 'hsl(--h:210, 80%, 55%)',
-
-    anthropic: 'hsl(--h:250, 80%, 55%)',
-
-    google: 'hsl(--h:150, 80%, 55%)',
-
-    xai: 'hsl(--h:30, 80%, 55%)',
-
-    other: 'hsl(--h:180, 80%, 55%)',
-
-  };
-
-  return colors[provider.toLowerCase()] || colors.other;
-
-}
 
 
 /* ═══════════════════════════════════════
@@ -473,6 +454,20 @@ document.addEventListener('click', function(e) {
   if (!$('modelDrop').contains(e.target) && !$('modelBtn').contains(e.target)) closeModelDrop();
 
 });
+
+// Model option selection via event delegation on modelList
+var modelListEl = $('modelList');
+if (modelListEl) {
+  modelListEl.addEventListener('click', function(e) {
+    var opt = e.target.closest('.model-opt');
+    if (opt && opt.dataset.model) {
+      var modelId = opt.dataset.model;
+      applyModelUI(modelId);
+      setSetting('model', modelId);
+      closeModelDrop();
+    }
+  });
+}
 
 
 /* ═══════════════════════════════════════
