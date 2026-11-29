@@ -224,6 +224,14 @@ new MutationObserver(function() {
 
 function applyModelUI(model) {
 
+  if (aiConfigured()) {
+    const cfg = getAIConfig();
+    const providerModels = aiProviderModels(cfg.provider);
+    if (providerModels.length && !providerModels.some(function(m) { return m.id === model; })) {
+      model = cfg.model || providerModels[0].id;
+    }
+  }
+
   if (!modelEntry(model)) model = defaultModelId();
 
   selectedModel = model;
@@ -259,6 +267,13 @@ function applyModelUI(model) {
 }
 
 function defaultModelId() {
+
+  if (aiConfigured()) {
+    const cfg = getAIConfig();
+    const providerModels = aiProviderModels(cfg.provider);
+    if (cfg.model && providerModels.some(function(m) { return m.id === cfg.model; })) return cfg.model;
+    if (providerModels.length) return providerModels[0].id;
+  }
 
   var pref = getSetting('model', null);
 
@@ -305,6 +320,12 @@ function contextLabel(n) {
 function modelEntry(id) {
 
   if (!id) return null;
+
+  if (aiConfigured()) {
+    var cfg = getAIConfig();
+    var providerModel = aiProviderModels(cfg.provider).find(function(m) { return m.id === id; });
+    if (providerModel) return { ...providerModel, provider: cfg.provider };
+  }
 
   var m = _models.find(function(x) { return x.id === id; }) || MODEL_FALLBACK.find(function(x) { return x.id === id; });
 
@@ -385,7 +406,13 @@ try {
 
 function renderModelPicker(searchValue) {
 
-  var displayed = _models.filter(function(m) { return !searchValue || true; });
+  var cfg = getAIConfig();
+  var customModels = aiConfigured() ? aiProviderModels(cfg.provider).map(function(m) {
+    return { ...m, provider: cfg.provider };
+  }) : [];
+  var models = customModels.length ? customModels : _models;
+  var activeModel = customModels.length ? (cfg.model || selectedModel) : selectedModel;
+  var displayed = models.filter(function(m) { return !searchValue || true; });
 
   var items = [];
 
@@ -393,13 +420,13 @@ function renderModelPicker(searchValue) {
 
     var m = displayed[i];
 
-    var sel = m.id === selectedModel;
+    var sel = m.id === activeModel;
 
     var lim = isModelLimited(m.id);
 
     var sub = MODEL_BLURBS[m.id] || PROVIDER_LABEL[m.provider] || m.provider;
 
-    items.push('<button type="button" class="model-opt' + (sel ? ' selected' : '') + (lim ? ' limited' : '') + '" data-model="' + esc(m.id) + '" role="option" aria-selected="' + (sel ? 'true' : 'false') + '" tabindex="0">' + '<span class="model-dot ' + esc(m.provider) + '" style="background: hsl(--h:180, 80%, 55%)"></span>' + '<span class="model-opt-main">' + '<span class="model-opt-name">' + esc(m.name) + '</span>' + '<span class="model-opt-sub">' + esc(sub) + (m.context ? ' · ' + contextLabel(m.context) : '') + '</span>' + '</span>' + (sel ? '<span class="model-opt-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span>' : '') + '</button>');
+    items.push('<button type="button" class="model-opt' + (sel ? ' selected' : '') + (lim ? ' limited' : '') + '" data-model="' + esc(m.id) + '" role="option" aria-selected="' + (sel ? 'true' : 'false') + '" tabindex="0">' + '<span class="model-dot ' + esc(m.provider) + '" style="background: ' + providerDotColor(m.provider) + '"></span>' + '<span class="model-opt-main">' + '<span class="model-opt-name">' + esc(m.name) + '</span>' + '<span class="model-opt-sub">' + esc(sub) + (m.context ? ' · ' + contextLabel(m.context) : '') + '</span>' + '</span>' + (sel ? '<span class="model-opt-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span>' : '') + '</button>');
 
   }
 
@@ -411,7 +438,7 @@ function renderModelPicker(searchValue) {
 
   var cnt = $('modelCount');
 
-  if (cnt) cnt.textContent = _models.length + ' models available';
+  if (cnt) cnt.textContent = displayed.length + ' models available';
 
 }
 
@@ -462,6 +489,11 @@ if (modelListEl) {
     var opt = e.target.closest('.model-opt');
     if (opt && opt.dataset.model) {
       var modelId = opt.dataset.model;
+      if (aiConfigured()) {
+        const cfg = getAIConfig();
+        const picked = modelId;
+        setAIConfig({ ...cfg, model: picked });
+      }
       applyModelUI(modelId);
       setSetting('model', modelId);
       closeModelDrop();

@@ -496,6 +496,10 @@ test('NVIDIA NIM is a first-class connection preset', () => {
   assert.doesNotMatch(settings, /setSetting\([^)]*apiKey/i, 'an API key must never be cloud-synced');
 
   assert.match(theme, /aiProviderModels\(cfg\.provider\)/, 'custom connections must show their real model list');
+  assert.match(theme, /var customModels = aiConfigured\(\) \? aiProviderModels\(cfg\.provider\)/,
+    'the header picker must use the active provider model list');
+  assert.match(theme, /var models = customModels\.length \? customModels : _models/,
+    'Puter models must be hidden while a configured provider is active');
   assert.match(theme, /if \(aiConfigured\(\)\) \{[\s\S]{0,600}?setAIConfig\(\{ \.\.\.cfg, model: picked \}\)/,
     'picking a NIM model in the header must update the local connection');
 });

@@ -176,6 +176,8 @@ function saveConnectionFromUI() {
     corsProxy: relay ? relay.dataset.proxy : getAIConfig().corsProxy,
   });
   syncConnectionUI();
+  if (aiConfigured()) applyModelUI(cfg.model || defaultModelId());
+  else applyModelUI(getSetting('model', null));
   return cfg;
 }
 /* Highlight the currently-active choice inside a segmented control. */

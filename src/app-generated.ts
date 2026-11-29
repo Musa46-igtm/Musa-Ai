@@ -1636,6 +1636,10 @@ function saveConnectionFromUI() {
         corsProxy: relay ? relay.dataset.proxy : getAIConfig().corsProxy,
     });
     syncConnectionUI();
+    if (aiConfigured())
+        applyModelUI(cfg.model || defaultModelId());
+    else
+        applyModelUI(getSetting('model', null));
     return cfg;
 }
 /* Highlight the currently-active choice inside a segmented control. */
@@ -3840,6 +3844,13 @@ new MutationObserver(function () {
 
    the model actually used for generation. */
 function applyModelUI(model) {
+    if (aiConfigured()) {
+        const cfg = getAIConfig();
+        const providerModels = aiProviderModels(cfg.provider);
+        if (providerModels.length && !providerModels.some(function (m) { return m.id === model; })) {
+            model = cfg.model || providerModels[0].id;
+        }
+    }
     if (!modelEntry(model))
         model = defaultModelId();
     selectedModel = model;
@@ -3861,6 +3872,14 @@ function applyModelUI(model) {
     updateRateLimitChip();
 }
 function defaultModelId() {
+    if (aiConfigured()) {
+        const cfg = getAIConfig();
+        const providerModels = aiProviderModels(cfg.provider);
+        if (cfg.model && providerModels.some(function (m) { return m.id === cfg.model; }))
+            return cfg.model;
+        if (providerModels.length)
+            return providerModels[0].id;
+    }
     var pref = getSetting('model', null);
     if (pref && modelEntry(pref))
         return pref;
@@ -3897,6 +3916,12 @@ function contextLabel(n) {
 function modelEntry(id) {
     if (!id)
         return null;
+    if (aiConfigured()) {
+        var cfg = getAIConfig();
+        var providerModel = aiProviderModels(cfg.provider).find(function (m) { return m.id === id; });
+        if (providerModel)
+            return { ...providerModel, provider: cfg.provider };
+    }
     var m = _models.find(function (x) { return x.id === id; }) || MODEL_FALLBACK.find(function (x) { return x.id === id; });
     if (m)
         return m;
@@ -3946,14 +3971,20 @@ catch {
 
    ════════════════════════════════════════ */
 function renderModelPicker(searchValue) {
-    var displayed = _models.filter(function (m) { return !searchValue || true; });
+    var cfg = getAIConfig();
+    var customModels = aiConfigured() ? aiProviderModels(cfg.provider).map(function (m) {
+        return { ...m, provider: cfg.provider };
+    }) : [];
+    var models = customModels.length ? customModels : _models;
+    var activeModel = customModels.length ? (cfg.model || selectedModel) : selectedModel;
+    var displayed = models.filter(function (m) { return !searchValue || true; });
     var items = [];
     for (var i = 0; i < displayed.length; i++) {
         var m = displayed[i];
-        var sel = m.id === selectedModel;
+        var sel = m.id === activeModel;
         var lim = isModelLimited(m.id);
         var sub = MODEL_BLURBS[m.id] || PROVIDER_LABEL[m.provider] || m.provider;
-        items.push('<button type="button" class="model-opt' + (sel ? ' selected' : '') + (lim ? ' limited' : '') + '" data-model="' + esc(m.id) + '" role="option" aria-selected="' + (sel ? 'true' : 'false') + '" tabindex="0">' + '<span class="model-dot ' + esc(m.provider) + '" style="background: hsl(--h:180, 80%, 55%)"></span>' + '<span class="model-opt-main">' + '<span class="model-opt-name">' + esc(m.name) + '</span>' + '<span class="model-opt-sub">' + esc(sub) + (m.context ? ' · ' + contextLabel(m.context) : '') + '</span>' + '</span>' + (sel ? '<span class="model-opt-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span>' : '') + '</button>');
+        items.push('<button type="button" class="model-opt' + (sel ? ' selected' : '') + (lim ? ' limited' : '') + '" data-model="' + esc(m.id) + '" role="option" aria-selected="' + (sel ? 'true' : 'false') + '" tabindex="0">' + '<span class="model-dot ' + esc(m.provider) + '" style="background: ' + providerDotColor(m.provider) + '"></span>' + '<span class="model-opt-main">' + '<span class="model-opt-name">' + esc(m.name) + '</span>' + '<span class="model-opt-sub">' + esc(sub) + (m.context ? ' · ' + contextLabel(m.context) : '') + '</span>' + '</span>' + (sel ? '<span class="model-opt-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span>' : '') + '</button>');
     }
     var html = items.join('');
     var listEl = $('modelList');
@@ -3961,7 +3992,7 @@ function renderModelPicker(searchValue) {
         listEl.innerHTML = html || '<div class="model-empty">No models available.</div>';
     var cnt = $('modelCount');
     if (cnt)
-        cnt.textContent = _models.length + ' models available';
+        cnt.textContent = displayed.length + ' models available';
 }
 function openModelDrop() {
     var drop = $('modelDrop'), btn = $('modelBtn');
@@ -3998,6 +4029,11 @@ if (modelListEl) {
         var opt = e.target.closest('.model-opt');
         if (opt && opt.dataset.model) {
             var modelId = opt.dataset.model;
+            if (aiConfigured()) {
+                const cfg = getAIConfig();
+                const picked = modelId;
+                setAIConfig({ ...cfg, model: picked });
+            }
             applyModelUI(modelId);
             setSetting('model', modelId);
             closeModelDrop();
