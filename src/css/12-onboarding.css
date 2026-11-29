@@ -902,18 +902,19 @@ button.disc-card {
   color: inherit; appearance: none;
 }
 .disc-img { display: block; overflow: hidden; }
-.disc-img svg { display: block; width: 100%; height: 100%; }
+.disc-img svg { display: block; width: 100%; height: 100px; object-fit: contain; }
 .disc-body { display: block; }
-.disc-title { display: block; font-size: 16px; font-weight: 700; color: var(--text-0); margin: 0 0 4px; letter-spacing: -0.01em; }
-.disc-desc { display: block; font-size: 13px; color: var(--text-2); line-height: 1.45; }
+.disc-title { display: block; font-size: 13px; font-weight: 600; color: var(--text-0); margin: 0 0 2px; letter-spacing: -0.01em; }
+.disc-desc { display: block; font-size: 11px; color: var(--text-2); line-height: 1.3; }
 
 /* Real generated images, straight from the gallery. */
-.lib-media { grid-template-columns: repeat(2, 1fr); }
+.lib-media { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
 .lib-thumb {
   position: relative; padding: 0; overflow: hidden;
-  border-radius: var(--r-md); border: 1px solid var(--glass-border);
+  border-radius: var(--r-sm); border: 1px solid var(--glass-border);
   background: var(--bg-1) center/cover no-repeat; cursor: pointer; appearance: none;
   transition: border-color var(--dur-fast), background var(--dur-fast);
+  flex: 0 0 140px; /* fixed thumb width */
 }
 .lib-thumb img { display: block; width: 100%; height: auto; object-fit: cover; transition: transform var(--dur-fast) var(--ease); }
 .lib-thumb:hover { border-color: var(--accent); }
@@ -921,24 +922,25 @@ button.disc-card {
 .lib-thumb:active { transform: scale(0.99); }
 
 /* Real pages and research conversations. */
-.lib-list { grid-template-columns: 1fr; gap: 10px; }
+.lib-list { grid-template-columns: 1fr; gap: 8px; }
 .lib-row {
-  display: flex; align-items: center; gap: 12px; width: 100%; text-align: left;
-  padding: 12px 14px; border-radius: var(--r-md); border: 1px solid var(--glass-border);
+  display: flex; align-items: center; gap: 8px; width: 100%; text-align: left;
+  padding: 8px 10px; border-radius: var(--r-sm); border: 1px solid var(--glass-border);
   background: var(--bg-1); color: var(--text-0); font: inherit; cursor: pointer;
-  appearance: none; transition: border-color var(--dur-fast), background var(--dur-fast), transform var(--dur-instant);
+  appearance: none; transition: border-color var(--dur-fast), background var(--dur-fast);
+  flex-shrink: 0;
 }
 .lib-row:hover { border-color: var(--accent); background: var(--bg-2); }
-.lib-row:active { transform: scale(0.995); }
+.lib-row:active { transform: scale(0.99); }
 .lib-row-ico {
-  width: 34px; height: 34px; border-radius: 9px; flex-shrink: 0;
+  width: 28px; height: 28px; border-radius: 7px; flex-shrink: 0;
   display: flex; align-items: center; justify-content: center;
   background: var(--accent-soft); color: var(--accent);
 }
-.lib-row-ico svg { width: 17px; height: 17px; }
-.lib-row-main { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
-.lib-row-title { font-size: 14px; font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 60%; }
-.lib-row-sub { font-size: 12px; color: var(--text-2); }
+.lib-row-ico svg { width: 14px; height: 14px; }
+.lib-row-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.lib-row-title { font-size: 12px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 70%; }
+.lib-row-sub { font-size: 10px; color: var(--text-2); }
 .lib-row-sub { font-size: 12px; color: var(--text-2); }
 
 /* Empty states + starter chips. */
