@@ -804,6 +804,36 @@ function customApiModel(requested, cfg) {
     const known = aiProviderModels(cfg.provider).some(m => m.id === requested);
     return known ? requested : (cfg.model || requested);
 }
+async function generateNvidiaImage(prompt) {
+    const cfg = getAIConfig();
+    if (!aiConfigured() || cfg.provider !== 'nvidia') {
+        throw new Error('Enable an NVIDIA NIM connection to use NVIDIA image generation.');
+    }
+    const endpoint = 'https://ai.api.nvidia.com/v1/genai/black-forest-labs/flux.1-schnell';
+    const res = await relayFetch(endpoint, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'Accept': 'application/json',
+            'Authorization': 'Bearer ' + cfg.apiKey,
+        },
+        body: JSON.stringify({ prompt: String(prompt || '').slice(0, 8000), steps: 4, seed: 0, width: 1024, height: 1024 }),
+    }, cfg.corsProxy);
+    if (!res.ok)
+        throw new Error('NVIDIA image API HTTP ' + res.status);
+    let result;
+    try {
+        result = await res.json();
+    }
+    catch {
+        throw new Error('NVIDIA image API returned an invalid response.');
+    }
+    const base64 = result && result.artifacts && result.artifacts[0] && result.artifacts[0].base64;
+    if (typeof base64 !== 'string' || !base64.trim()) {
+        throw new Error('NVIDIA image API returned no image.');
+    }
+    return 'data:image/jpeg;base64,' + base64;
+}
 function normalizeOpenAiReply(json) {
     const choice = json && Array.isArray(json.choices) ? json.choices[0] : null;
     let content = choice
@@ -1600,7 +1630,7 @@ function syncConnectionUI() {
     const note = $('aiNote');
     if (note)
         note.innerHTML = cfg.provider === 'nvidia'
-            ? 'NVIDIA NIM handles chat through the OpenAI-compatible <code>/chat/completions</code> API. Your chat history, saved name, instructions and memory are included in requests so NIM can continue your conversations. Get a key at <code>build.nvidia.com</code>. <b>Your chat data and key are sent to NVIDIA</b>; the key is stored only in this browser. Corsfix is on by default because NVIDIA blocks browser requests; it forwards your key to NVIDIA. This NIM connection handles text only — image generation and natural speech still use Puter, with device speech as a fallback.'
+            ? 'NVIDIA NIM handles chat through the OpenAI-compatible <code>/chat/completions</code> API. Your chat history, saved name, instructions and memory are included in requests so NIM can continue your conversations. Get a key at <code>build.nvidia.com</code>. <b>Your chat data and key are sent to NVIDIA</b>; the key is stored only in this browser. Corsfix is on by default because NVIDIA blocks browser requests; it forwards your key to NVIDIA. Text-to-image uses NVIDIA FLUX.1 Schnell (4 steps; NVIDIA trial limits and terms apply). Image variations/upscaling still use Puter. Choose the free Device voice in Personalization → Voice for speech without provider usage.'
             : 'Point the base URL at an OpenAI-compatible <code>/chat/completions</code> service. When enabled, your chat history, saved name, instructions and memory are sent with chat requests. The key stays in this browser. Image generation, speech and cloud sync still use Puter.';
 }
 /* Clicking a preset fills defaults but never overwrites the user's key. */
@@ -8367,26 +8397,36 @@ async function generateImage(prompt, opts = {}) {
         /* Try each supported model in turn. A retired/unavailable ID (or a
            transient upstream failure) advances to the next candidate; genuine
            prompt/balance errors are rethrown so the user sees the real cause. */
-        let imgEl = null, lastErr = null;
-        for (const candidate of IMAGE_MODELS) {
-            const req = { model: candidate.model, quality: imageQualityFor(candidate, quality) };
-            // @ts-ignore legacy classic-script port
-            if (opts.inputImage)
-                req.input_image = opts.inputImage;
-            try {
-                imgEl = await puter.ai.txt2img(prompt, req);
-                break;
+        let dataUrl = '';
+        const aiConfig = getAIConfig();
+        if (aiConfigured() && aiConfig.provider === 'nvidia') {
+            if (opts.inputImage) {
+                throw new Error('NVIDIA FLUX.1 Schnell supports text-to-image only here; image variations and upscaling still use Puter.');
             }
-            catch (e) {
-                lastErr = e;
-                if (!imageErrorIsRetryable(e))
-                    throw e;
-                devLog('Image model ' + candidate.model + ' unavailable — trying fallback', 'warn');
-            }
+            dataUrl = await generateNvidiaImage(prompt);
         }
-        if (!imgEl)
-            throw lastErr || new Error('no image model available');
-        const dataUrl = imgEl?.src;
+        else {
+            let imgEl = null, lastErr = null;
+            for (const candidate of IMAGE_MODELS) {
+                const req = { model: candidate.model, quality: imageQualityFor(candidate, quality) };
+                // @ts-ignore legacy classic-script port
+                if (opts.inputImage)
+                    req.input_image = opts.inputImage;
+                try {
+                    imgEl = await puter.ai.txt2img(prompt, req);
+                    break;
+                }
+                catch (e) {
+                    lastErr = e;
+                    if (!imageErrorIsRetryable(e))
+                        throw e;
+                    devLog('Image model ' + candidate.model + ' unavailable — trying fallback', 'warn');
+                }
+            }
+            if (!imgEl)
+                throw lastErr || new Error('no image model available');
+            dataUrl = imgEl?.src || '';
+        }
         if (!dataUrl)
             throw new Error('no image was returned');
         /* Paint instantly from the in-memory data URL, then persist to cloud in

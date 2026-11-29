@@ -522,6 +522,23 @@ test('NVIDIA NIM is a first-class connection preset', () => {
     'picking a NIM model in the header must update the local connection');
 });
 
+test('NVIDIA connections route text-to-image to FLUX and offer free device speech', () => {
+  const dispatch = read('../src/ts/01a-ai-dispatch.ts');
+  const images = read('../src/ts/12-images-docs-artifacts.ts');
+  const html = read('../index.html');
+
+  assert.match(dispatch, /function generateNvidiaImage\(prompt\)/);
+  assert.match(dispatch, /ai\.api\.nvidia\.com\/v1\/genai\/black-forest-labs\/flux\.1-schnell/);
+  assert.match(dispatch, /steps: 4/);
+  assert.match(dispatch, /result\.artifacts\[0\]\.base64/);
+  assert.match(images, /aiConfigured\(\) && aiConfig\.provider === 'nvidia'/,
+    'NIM text-to-image should not call Puter image models');
+  assert.match(images, /if \(opts\.inputImage\)[\s\S]{0,200}image variations and upscaling still use Puter/,
+    'image-edit actions should explain their current provider limitation');
+  assert.match(html, /data-engine="device">Device · Free/);
+  assert.match(html, /no API or usage charges/);
+});
+
 test('low-balance errors stop Puter KV polling instead of popping forever', () => {
   const sync = read('../src/ts/04-storage-sync-settings.ts');
   const usage = read('../src/ts/01-usage-model-catalog.ts');

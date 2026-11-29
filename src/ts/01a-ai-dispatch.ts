@@ -198,6 +198,32 @@ function customApiModel(requested, cfg) {
   return known ? requested : (cfg.model || requested);
 }
 
+async function generateNvidiaImage(prompt) {
+  const cfg = getAIConfig();
+  if (!aiConfigured() || cfg.provider !== 'nvidia') {
+    throw new Error('Enable an NVIDIA NIM connection to use NVIDIA image generation.');
+  }
+  const endpoint = 'https://ai.api.nvidia.com/v1/genai/black-forest-labs/flux.1-schnell';
+  const res = await relayFetch(endpoint, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'Accept': 'application/json',
+      'Authorization': 'Bearer ' + cfg.apiKey,
+    },
+    body: JSON.stringify({ prompt: String(prompt || '').slice(0, 8000), steps: 4, seed: 0, width: 1024, height: 1024 }),
+  }, cfg.corsProxy);
+  if (!res.ok) throw new Error('NVIDIA image API HTTP ' + res.status);
+  let result;
+  try { result = await res.json(); }
+  catch { throw new Error('NVIDIA image API returned an invalid response.'); }
+  const base64 = result && result.artifacts && result.artifacts[0] && result.artifacts[0].base64;
+  if (typeof base64 !== 'string' || !base64.trim()) {
+    throw new Error('NVIDIA image API returned no image.');
+  }
+  return 'data:image/jpeg;base64,' + base64;
+}
+
 function normalizeOpenAiReply(json) {
   const choice = json && Array.isArray(json.choices) ? json.choices[0] : null;
   let content = choice

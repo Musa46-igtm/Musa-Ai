@@ -414,26 +414,36 @@ async function generateImage(prompt, opts = {}) {
         /* Try each supported model in turn. A retired/unavailable ID (or a
            transient upstream failure) advances to the next candidate; genuine
            prompt/balance errors are rethrown so the user sees the real cause. */
-        let imgEl = null, lastErr = null;
-        for (const candidate of IMAGE_MODELS) {
-            const req = { model: candidate.model, quality: imageQualityFor(candidate, quality) };
-            // @ts-ignore legacy classic-script port
-            if (opts.inputImage)
-                req.input_image = opts.inputImage;
-            try {
-                imgEl = await puter.ai.txt2img(prompt, req);
-                break;
+        let dataUrl = '';
+        const aiConfig = getAIConfig();
+        if (aiConfigured() && aiConfig.provider === 'nvidia') {
+            if (opts.inputImage) {
+                throw new Error('NVIDIA FLUX.1 Schnell supports text-to-image only here; image variations and upscaling still use Puter.');
             }
-            catch (e) {
-                lastErr = e;
-                if (!imageErrorIsRetryable(e))
-                    throw e;
-                devLog('Image model ' + candidate.model + ' unavailable — trying fallback', 'warn');
-            }
+            dataUrl = await generateNvidiaImage(prompt);
         }
-        if (!imgEl)
-            throw lastErr || new Error('no image model available');
-        const dataUrl = imgEl?.src;
+        else {
+            let imgEl = null, lastErr = null;
+            for (const candidate of IMAGE_MODELS) {
+                const req = { model: candidate.model, quality: imageQualityFor(candidate, quality) };
+                // @ts-ignore legacy classic-script port
+                if (opts.inputImage)
+                    req.input_image = opts.inputImage;
+                try {
+                    imgEl = await puter.ai.txt2img(prompt, req);
+                    break;
+                }
+                catch (e) {
+                    lastErr = e;
+                    if (!imageErrorIsRetryable(e))
+                        throw e;
+                    devLog('Image model ' + candidate.model + ' unavailable — trying fallback', 'warn');
+                }
+            }
+            if (!imgEl)
+                throw lastErr || new Error('no image model available');
+            dataUrl = imgEl?.src || '';
+        }
         if (!dataUrl)
             throw new Error('no image was returned');
         /* Paint instantly from the in-memory data URL, then persist to cloud in

@@ -210,6 +210,55 @@ test('a NIM model picked from the header actually goes to the API', async () => 
   assert.equal(res.text, 'nim reply');
 });
 
+test('NVIDIA FLUX image generation uses NIM and returns a usable data URL', async () => {
+  const ctx = loadDispatch();
+  ctx.setAIConfig({
+    enabled: true,
+    provider: 'nvidia',
+    baseUrl: 'https://integrate.api.nvidia.com/v1',
+    apiKey: 'nvapi-1',
+    model: 'nvidia/nemotron-3.5-bolt-e4b',
+    corsProxy: 'corsfix',
+  });
+  let captured;
+  ctx.fetch = async (url, opts) => {
+    captured = { url, opts };
+    return {
+      ok: true,
+      headers: { get: () => 'success' },
+      json: async () => ({ artifacts: [{ base64: 'aGVsbG8=', finishReason: 'SUCCESS' }] }),
+    };
+  };
+
+  const image = await ctx.generateNvidiaImage('A lighthouse at dusk');
+
+  assert.equal(captured.url,
+    'https://proxy.corsfix.com/?sdk=1&url=' +
+    encodeURIComponent('https://ai.api.nvidia.com/v1/genai/black-forest-labs/flux.1-schnell'));
+  assert.match(captured.opts.headers.Authorization, /^Bearer /);
+  assert.deepEqual(JSON.parse(captured.opts.body), {
+    prompt: 'A lighthouse at dusk', steps: 4, seed: 0, width: 1024, height: 1024,
+  });
+  assert.equal(image, 'data:image/jpeg;base64,aGVsbG8=');
+});
+
+test('NVIDIA FLUX errors are reported without exposing provider response bodies', async () => {
+  const ctx = loadDispatch();
+  ctx.setAIConfig({
+    enabled: true,
+    provider: 'nvidia',
+    baseUrl: 'https://integrate.api.nvidia.com/v1',
+    apiKey: 'nvapi-1',
+  });
+  ctx.fetch = async () => ({
+    ok: false,
+    status: 429,
+    headers: { get: () => 'success' },
+  });
+
+  await assert.rejects(() => ctx.generateNvidiaImage('A lighthouse'), /NVIDIA image API HTTP 429/);
+});
+
 test('NIM receives conversation history and shared user context', async () => {
   const ctx = loadDispatch();
   ctx.setAIConfig({
