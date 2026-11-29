@@ -1449,15 +1449,23 @@ function setTempChat(on) {
     catch { }
     closeSb();
 }
-/* Desktop rail page-switcher (mobile stacks every page, so this is a no-op there). */
+/* Switch settings sections on desktop and scroll to them on the mobile stack. */
 function openSettingsPage(key) {
     const pnav = $('profNav');
     if (pnav)
         pnav.querySelectorAll('.prof-nav-btn').forEach(x => x.classList.toggle('on', x.dataset.page === key));
     document.querySelectorAll('.prof-page').forEach(p => p.classList.toggle('on', p.id === 'pg-' + key));
-    const m2 = $('profileModal');
-    if (m2)
-        m2.scrollTop = 0;
+    const modal = $('profileModal');
+    if (!modal)
+        return;
+    const target = $('pg-' + key);
+    if (window.matchMedia('(max-width: 767px)').matches && target) {
+        const top = target.getBoundingClientRect().top - modal.getBoundingClientRect().top + modal.scrollTop;
+        modal.scrollTo({ top, behavior: 'smooth' });
+    }
+    else {
+        modal.scrollTop = 0;
+    }
 }
 /* Accent palettes: one attribute drives the whole app's highlight colour. */
 const ACCENTS = ['sand', 'ocean', 'violet', 'rose', 'emerald', 'amber'];
@@ -5412,7 +5420,8 @@ function showChat(anim = true) {
 /* ════════════════════════════════════════
    NEW CHAT
    ════════════════════════════════════════ */
-$('newChatBtn').onclick = () => {
+$('newChatBtn').onclick = e => {
+    e.stopPropagation();
     if (busy) {
         toast('Wait for generation to finish.');
         return;
@@ -8431,7 +8440,6 @@ async function generateImage(prompt, opts = {}) {
             refreshHistory();
     }
 }
-$('sbGalleryBtn').onclick = () => openGallery();
 /* Follow-up chips for a freshly generated image — variations, edits, styles.
    Shares the chip UI with text follow-ups but asks image-forward questions. */
 async function addImageFollowups(desc, msgTs = null, ownerChatId = null) {

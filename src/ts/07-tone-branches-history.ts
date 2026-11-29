@@ -887,7 +887,8 @@ function showChat(anim=true) {
 /* ════════════════════════════════════════
    NEW CHAT
    ════════════════════════════════════════ */
-$('newChatBtn').onclick = () => {
+$('newChatBtn').onclick = e => {
+  e.stopPropagation();
   if (busy) { toast('Wait for generation to finish.'); return; }
   _modeLocked = false;
   chatId = null; chatMsgs = []; $('chat').innerHTML = '';
@@ -1011,5 +1012,4 @@ function openFolderPicker(chatId) {
     }
   };
 }
-
 

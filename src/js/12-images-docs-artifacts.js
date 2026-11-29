@@ -486,7 +486,6 @@ async function generateImage(prompt, opts = {}) {
             refreshHistory();
     }
 }
-$('sbGalleryBtn').onclick = () => openGallery();
 /* Follow-up chips for a freshly generated image — variations, edits, styles.
    Shares the chip UI with text follow-ups but asks image-forward questions. */
 async function addImageFollowups(desc, msgTs = null, ownerChatId = null) {

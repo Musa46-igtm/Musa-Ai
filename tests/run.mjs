@@ -299,6 +299,24 @@ test('model picker from settings does not leave the sidebar drawer open', () => 
     'opening settings from the sidebar should close the drawer behind it');
 });
 
+test('sidebar tools, connections shortcut, and new chat button have separate actions', () => {
+  const html = read('../index.html');
+  const sidebar = read('../src/ts/19-sidebar-tools.ts');
+  const history = read('../src/ts/07-tone-branches-history.ts');
+  const settings = read('../src/ts/03-temp-chat-onboarding.ts');
+
+  assert.doesNotMatch(html, /id="sbGalleryBtn"/,
+    'Image Gallery should not be listed in sidebar Tools');
+  assert.match(html, /id="moreGalleryBtn"/,
+    'keep the gallery available from the header menu');
+  assert.match(history, /\$\('newChatBtn'\)\.onclick = e => \{\s*e\.stopPropagation\(\);/,
+    'New should not bubble into the profile/settings click handler');
+  assert.match(sidebar, /openProfile\(\);\s*openSettingsPage\('connection'\);/,
+    'the Connections shortcut must open its own settings section');
+  assert.match(settings, /window\.matchMedia\('\(max-width: 767px\)'\)\.matches && target/,
+    'mobile Connections navigation must target its section in the stacked settings page');
+});
+
 test('follow-up dropdown is a solid, roomy popover', () => {
   const css = read('../src/css/05-chat-extras.css');
   const dropdown = css.slice(css.indexOf('.fups-dropdown {'), css.indexOf('.fups.open .fups-dropdown'));
