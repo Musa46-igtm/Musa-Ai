@@ -87,7 +87,9 @@ body[data-theme="light"]:not([data-accent]) {
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28);
   transition: transform 0.16s var(--ease);
 }
+@media (hover: hover) and (pointer: fine) {
 .accent-dot:hover { transform: scale(1.12); }
+}
 .accent-dot.on {
   transform: scale(1.05);
   box-shadow: 0 0 0 2px var(--bg-0), 0 0 0 4px var(--sw);
@@ -171,10 +173,12 @@ body[data-theme="light"] .sb-item.active:not(.pinned)::before {
   background:var(--accent); box-shadow:none; border-radius:0 3px 3px 0;
 }
 body[data-theme="light"] .sb-item.pinned .sb-item-icon { color:var(--accent); }
+@media (hover: hover) and (pointer: fine) {
 body[data-theme="light"] .hdr-btn:hover,
 body[data-theme="light"] .tool-btn.ghost:hover,
 body[data-theme="light"] .doc-btn:hover {
   color:var(--accent); background:var(--accent-soft); border-color:var(--accent-line);
+}
 }
 body[data-theme="light"] .doc-badge.pdf { background:var(--accent-soft); color:var(--accent); }
 
@@ -315,10 +319,13 @@ body #sidebar {
   border-color: var(--glass-border);
 }
 
+@media (hover: hover) and (pointer: fine) {
+
 #main .welcome-suggestions .suggestion-chip:hover,
 #main .welcome-recent:hover {
   background: var(--accent-soft);
   border-color: var(--accent);
+}
 }
 
 #main .msg.user .msg-prose {
@@ -377,10 +384,15 @@ body #sidebar {
   border-radius: 12px;
   background: transparent;
 }
-#main :is(#tempChatBtn[aria-pressed="true"], #moreBtn[aria-expanded="true"], #modelBtn[aria-expanded="true"]),
+#main :is(#tempChatBtn[aria-pressed="true"], #moreBtn[aria-expanded="true"], #modelBtn[aria-expanded="true"]) {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+@media (hover: hover) and (pointer: fine) {
 #main :is(#tempChatBtn, #moreBtn):hover {
   background: var(--accent-soft);
   color: var(--accent);
+}
 }
 #main #modelBtn {
   min-height: 38px;
@@ -401,7 +413,9 @@ body #sidebar {
   background: var(--accent);
   color: var(--accent-on);
 }
+@media (hover: hover) and (pointer: fine) {
 #main :is(.send-btn, .composer-send):enabled:hover { transform: translateY(-1px); }
+}
 #main :is(.send-btn, .composer-send):enabled:active { transform: scale(.94); }
 #main .input-left { justify-content: flex-start; gap: 4px; }
 #main #micBtn { margin-inline-start: auto; }
@@ -416,11 +430,16 @@ body #sidebar {
   padding: 6px 9px;
   border-radius: 9px;
 }
-.msg.ai .msg-act:hover,
 .msg.ai .msg-act.copied,
 .reply-more[open] > summary {
   background: var(--accent-soft);
   color: var(--accent);
+}
+@media (hover: hover) and (pointer: fine) {
+.msg.ai .msg-act:hover {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
 }
 .msg-act .copy-check { display: none; width: 14px; text-align: center; }
 .msg-act.copied .copy-check { display: inline-block; }
@@ -495,7 +514,9 @@ body #sidebar {
   font-size: 24px;
   cursor: pointer;
 }
+@media (hover: hover) and (pointer: fine) {
 .sources-close:hover { background: var(--accent-soft); }
+}
 .sources-list {
   min-height: 0;
   overflow: auto;
@@ -517,7 +538,9 @@ body #sidebar {
   overflow-wrap: anywhere;
   line-height: 1.45;
 }
+@media (hover: hover) and (pointer: fine) {
 .sources-list a:hover { border-color: var(--accent); background: var(--accent-soft); }
+}
 .sources-list strong { font-size: 14px; }
 .sources-domain { color: var(--accent); font-size: 12px; }
 .sources-snippet { color: var(--text-2); font-size: 13px; }

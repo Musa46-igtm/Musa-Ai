@@ -54,7 +54,9 @@
 .msg-prose ul,.msg-prose ol { padding-left:20px; margin-bottom:.85em; }
 .msg-prose li { margin-bottom:.35em; }
 .msg-prose a { color:var(--accent); text-decoration:none; }
+@media (hover: hover) and (pointer: fine) {
 .msg-prose a:hover { text-decoration:underline; }
+}
 .msg-prose .katex { font-size:1.05em; }
 .msg-prose .katex-display {
   overflow-x:auto; overflow-y:hidden; padding:2px 0; margin:.7em 0;
@@ -93,7 +95,9 @@
   transition:opacity var(--dur-fast) ease; flex-wrap:wrap; align-items:center;
   transform: translateY(4px);
 }
+@media (hover: hover) and (pointer: fine) {
 .msg:hover .msg-actions { opacity:1; transform: translateY(0); transition: opacity var(--dur-fast) ease, transform var(--dur-fast) var(--ease-spring); }
+}
 /* NOTE: action buttons are intentionally NOT hidden during generation. The old
    blanket busy-state CSS rule made every prior message's Copy / Mind map /
    Speak buttons vanish while a reply streamed in. Individual actions
@@ -105,7 +109,9 @@
   transition:background var(--dur-instant), color var(--dur-instant), transform var(--dur-instant);
   letter-spacing:0.01em;
 }
+@media (hover: hover) and (pointer: fine) {
 .msg-act:hover { background:var(--bg-hover-strong); color:var(--text-0); transform:translateY(-1px); }
+}
 .msg-act:active { transform:scale(0.95); }
 .msg-act svg { width:12px; height:12px; flex-shrink:0; }
 .msg-act.mm-btn.active { color:var(--cyan); background:var(--cyan-soft); }
@@ -132,7 +138,9 @@ body[data-theme="light"] .msg-prose pre { background:var(--bg-2); }
   padding:4px 9px; border-radius:5px; font-size:11.5px; font-family:var(--font);
   display:flex; align-items:center; gap:4px; transition:background var(--dur-instant), color var(--dur-instant), transform var(--dur-instant);
 }
+@media (hover: hover) and (pointer: fine) {
 .code-act:hover { background:var(--bg-hover-strong); color:var(--text-0); transform:translateY(-1px); }
+}
 .code-act:active { transform:scale(0.95); }
 .code-act svg { width:11px; height:11px; flex:none; }
 .msg-prose pre code {
@@ -184,7 +192,9 @@ body[data-theme="light"] .msg-prose pre { background:var(--bg-2); }
   background:var(--glass-bg);
   transition:transform var(--dur-instant);
 }
+@media (hover: hover) and (pointer: fine) {
 .a-thumb:hover { transform:scale(1.02); box-shadow:var(--glass-shadow); }
+}
 .a-thumb img { width:100%; height:100%; object-fit:cover; }
 .a-thumb.a-doc {
   width:auto; max-width:210px; height:56px; overflow:visible;
@@ -207,7 +217,9 @@ body[data-theme="light"] .msg-prose pre { background:var(--bg-2); }
   transition:background var(--dur-instant), color var(--dur-instant), transform var(--dur-instant);
   backdrop-filter: var(--glass-blur);
 }
+@media (hover: hover) and (pointer: fine) {
 .a-thumb-rm:hover { background:var(--red-soft); color:var(--red); transform:scale(1.1); }
+}
 
 .input-row { display:flex; align-items:flex-end; gap:10px; width:100%; }
 .input-row textarea {
@@ -224,7 +236,9 @@ body[data-theme="light"] .msg-prose pre { background:var(--bg-2); }
   cursor:pointer; border-radius:var(--r-sm); display:flex; align-items:center; justify-content:center;
   transition:background var(--dur-instant), color var(--dur-instant), transform var(--dur-instant); position:relative;
 }
+@media (hover: hover) and (pointer: fine) {
 .in-btn:hover { background:var(--bg-hover-strong); color:var(--text-0); transform:scale(1.05); }
+}
 .in-btn:active { transform:scale(0.95); }
 .in-btn.active { color:var(--accent); background:var(--accent-soft); }
 .in-btn svg { width:16px; height:16px; }
@@ -253,7 +267,9 @@ body[data-theme="light"] .msg-prose pre { background:var(--bg-2); }
   pointer-events:all;
   box-shadow: 0 2px 8px var(--accent-glow), 0 0 0 1px var(--accent-soft);
 }
+@media (hover: hover) and (pointer: fine) {
 .send-btn:not(:disabled):hover { opacity:.9; transform:scale(1.08); box-shadow: 0 4px 16px var(--accent-glow), 0 0 0 1px var(--accent-soft); }
+}
 .send-btn:not(:disabled):active { transform:scale(0.95); opacity:1; }
 .send-btn:disabled { background:var(--bg-4); color:var(--text-3); cursor:not-allowed; transform:none; box-shadow:none; }
 .send-btn svg { width:15px; height:15px; pointer-events:none; }
@@ -287,7 +303,9 @@ body[data-theme="light"] .msg-prose pre { background:var(--bg-2); }
 .toast.err::before { background:var(--red); box-shadow:0 0 8px var(--red-glow); }
 .toast.ok::before  { background:var(--green); box-shadow:0 0 8px var(--green-glow); }
 .toast-action { margin-left:10px; font-size:11px; text-decoration:underline; opacity:0.85; }
+@media (hover: hover) and (pointer: fine) {
 .toast-action:hover { opacity:1; }
+}
 
 .presence-dot { width:8px; height:8px; border-radius:50%; background:var(--accent); margin-left:8px; box-shadow:0 0 0 0 rgba(0,0,0,0); animation: presencePulse 1.8s ease-out infinite; }
 .presence-dot.on { background:var(--green); }

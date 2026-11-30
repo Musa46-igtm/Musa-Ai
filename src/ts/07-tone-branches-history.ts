@@ -9,7 +9,14 @@ function setToneDrop(open) {
 }
 $('toneBtn').onclick = e => { e.stopPropagation(); setToneDrop(!$('toneDrop').classList.contains('on')); };
 document.addEventListener('click', e => {
-  if (!$('toneBtn').contains(e.target)) setToneDrop(false);
+  if (!$('toneBtn').contains(e.target) && !$('toneDrop').contains(e.target)) setToneDrop(false);
+}, true);
+document.addEventListener('keydown', e => {
+  const drop = $('toneDrop');
+  if (e.key !== 'Escape' || !drop.classList.contains('on')) return;
+  const restoreFocus = drop.contains(document.activeElement);
+  setToneDrop(false);
+  if (restoreFocus) $('toneBtn').focus();
 });
 $('toneDrop').addEventListener('click', e => {
   const opt = e.target.closest('.tone-opt'); if (!opt) return;

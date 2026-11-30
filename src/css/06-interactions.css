@@ -18,7 +18,9 @@
   cursor:pointer; white-space:nowrap; flex-shrink:0;
   transition:background var(--dur-fast), color var(--dur-fast), border-color var(--dur-fast);
 }
+@media (hover: hover) and (pointer: fine) {
 .branch-pill:hover { background:var(--bg-3); color:var(--text-0); }
+}
 .branch-pill.active {
   background:var(--accent-soft); border-color:var(--accent);
   color:var(--accent); font-weight:600;
@@ -31,8 +33,11 @@
   opacity:0; transition:opacity var(--dur-fast), background var(--dur-fast), transform var(--dur-instant); padding:0; flex-shrink:0;
   font-size:13px; line-height:1;
 }
-.branch-pill:hover .branch-del, .branch-pill:focus-within .branch-del { opacity:.6; }
+.branch-pill:focus-within .branch-del { opacity:.6; }
+@media (hover: hover) and (pointer: fine) {
+.branch-pill:hover .branch-del { opacity:.6; }
 .branch-del:hover { opacity:1 !important; background:var(--red-soft); color:var(--red); transform:scale(1.1); }
+}
 .branch-add {
   width:26px; height:26px; border-radius:50%; border:1.5px dashed var(--border-md);
   background:transparent; color:var(--text-2); cursor:pointer; display:flex;
@@ -40,7 +45,9 @@
   transition:border-color var(--dur-fast), color var(--dur-fast), background var(--dur-fast), transform var(--dur-instant);
   font-size:16px; line-height:1;
 }
+@media (hover: hover) and (pointer: fine) {
 .branch-add:hover { border-color:var(--accent); color:var(--accent); background:var(--accent-soft); transform:scale(1.05); }
+}
 .branch-add:active { transform:scale(0.95); }
 .branch-label { font-size:11px; color:var(--text-3); white-space:nowrap; flex-shrink:0; padding:0 4px; }
 
@@ -69,7 +76,9 @@
   display:flex; align-items:center; gap:3px; flex-wrap:wrap;
   margin-top:5px; min-height:0; opacity:0; transition:opacity var(--dur-fast) ease;
 }
+@media (hover: hover) and (pointer: fine) {
 .msg:hover .reaction-tray { opacity:1; }
+}
 body.ai-busy .reaction-tray { opacity:0 !important; pointer-events:none !important; }
 .reaction-pill {
   display:inline-flex; align-items:center; gap:3px;
@@ -77,7 +86,9 @@ body.ai-busy .reaction-tray { opacity:0 !important; pointer-events:none !importa
   border-radius:6px; padding:2px 7px; font-size:12.5px; cursor:pointer;
   transition:background var(--dur-fast), border-color var(--dur-fast), transform var(--dur-instant); user-select:none; line-height:1.4;
 }
+@media (hover: hover) and (pointer: fine) {
 .reaction-pill:hover { background:var(--bg-3); border-color:var(--border-md); transform:translateY(-1px); }
+}
 .reaction-pill:active { transform:scale(0.95); }
 .reaction-pill.mine { background:var(--accent-soft); border-color:var(--accent); }
 .reaction-pill .r-count { font-size:10.5px; font-weight:600; color:var(--text-2); }
@@ -89,9 +100,14 @@ body.ai-busy .reaction-tray { opacity:0 !important; pointer-events:none !importa
   opacity:0; transition:opacity var(--dur-fast), border-color var(--dur-fast);
   flex-shrink:0; line-height:1;
 }
-.msg:hover .reaction-add-btn, .msg:focus-within .reaction-add-btn { opacity:1; }
+.msg:focus-within .reaction-add-btn { opacity:1; }
+@media (hover: hover) and (pointer: fine) {
+.msg:hover .reaction-add-btn { opacity:1; }
+}
 .msg:focus-within .reaction-tray { opacity:1; }
+@media (hover: hover) and (pointer: fine) {
 .reaction-add-btn:hover { border-color:var(--accent); color:var(--accent); background:var(--accent-soft); transform:scale(1.1); }
+}
 .reaction-add-btn:active { transform:scale(0.9); }
 
 .reaction-picker {
@@ -107,7 +123,9 @@ body.ai-busy .reaction-tray { opacity:0 !important; pointer-events:none !importa
   padding:4px 5px; border-radius:var(--r-xs); line-height:1;
   transition:background var(--dur-fast), transform var(--dur-instant);
 }
+@media (hover: hover) and (pointer: fine) {
 .reaction-picker button:hover { background:var(--bg-hover-strong); transform:scale(1.2); }
+}
 .reaction-picker button:active { transform:scale(0.9); }
 /* Emoji you already picked on this message read as "chosen". */
 .reaction-picker button.on { background:var(--accent-soft); box-shadow:inset 0 0 0 1px var(--accent); }
@@ -164,7 +182,10 @@ body.ai-busy .reaction-tray { opacity:0 !important; pointer-events:none !importa
   transition:background var(--dur-fast);
   border-radius: var(--r-sm); margin: 2px 6px;
 }
-.slash-item:hover, .slash-item.focused { background:var(--bg-hover-strong); }
+.slash-item.focused { background:var(--bg-hover-strong); }
+@media (hover: hover) and (pointer: fine) {
+.slash-item:hover { background:var(--bg-hover-strong); }
+}
 .slash-icon { font-size:16px; width:20px; flex-shrink:0; text-align:center; }
 .slash-name { font-size:13px; font-weight:600; color:var(--text-0); }
 .slash-desc { font-size:12px; color:var(--text-2); margin-left:auto; }
@@ -218,7 +239,9 @@ body.ai-busy .reaction-tray { opacity:0 !important; pointer-events:none !importa
   transition: border-color var(--dur-fast);
   backdrop-filter: var(--glass-blur);
 }
+@media (hover: hover) and (pointer: fine) {
 .tc-pending-item:hover { border-color: var(--glass-border-strong); box-shadow: var(--glass-shadow); }
+}
 .tc-pending-top { display: flex; align-items: center; gap: 10px; }
 .tc-pending-text {
   flex: 1; font-size: 13px; color: var(--text-0);
@@ -240,7 +263,9 @@ body.ai-busy .reaction-tray { opacity:0 !important; pointer-events:none !importa
   border-radius: 4px; display: flex; align-items: center;
   transition: color var(--dur-fast), background var(--dur-fast), transform var(--dur-instant);
 }
+@media (hover: hover) and (pointer: fine) {
 .tc-del-btn:hover { color: var(--red); background: var(--red-soft); transform:scale(1.1); }
+}
 
 /* Capsule arrival banner */
 .capsule-arrival {
@@ -266,7 +291,9 @@ body.ai-busy .reaction-tray { opacity:0 !important; pointer-events:none !importa
   color: var(--text-2); cursor: pointer; font-size: 18px; line-height: 1; padding: 2px 4px;
   border-radius: 4px; transition: background var(--dur-fast), color var(--dur-fast);
 }
+@media (hover: hover) and (pointer: fine) {
 .capsule-arrival-close:hover { background: var(--bg-hover-strong); color: var(--text-0); }
+}
 
 /* ══════ RESPONSIVE ══════ */
 @media(max-width:560px) {
@@ -300,7 +327,9 @@ body.ai-busy .reaction-tray { opacity:0 !important; pointer-events:none !importa
   background:var(--bg-3); border:1px solid var(--border); border-radius:var(--r-md);
   padding:12px 14px; transition:background var(--dur-fast), border-color var(--dur-fast), transform var(--dur-fast);
 }
+@media (hover: hover) and (pointer: fine) {
 .qa-suggest:hover { background:var(--bg-4); border-color:var(--border-md); transform:translateY(-1px); box-shadow: var(--glass-shadow); }
+}
 .qa-suggest:active { transform:translateY(0) scale(0.99); }
 .qa-suggest-title { font-size:13px; font-weight:600; color:var(--text-0); }
 .qa-suggest-use { font-size:11px; color:var(--accent); font-weight:600; white-space:nowrap; display:inline-flex; align-items:center; gap:3px; }
@@ -321,7 +350,9 @@ body.ai-busy .reaction-tray { opacity:0 !important; pointer-events:none !importa
   display:flex; align-items:center; justify-content:center; gap:7px;
 }
 .qa-more svg { width:13px; height:13px; flex:none; }
+@media (hover: hover) and (pointer: fine) {
 .qa-more:hover { background:var(--accent-glow); transform:translateY(-1px); }
+}
 .qa-more:active { transform:scale(0.99); }
 
 /* ── Keyboard shortcuts panel ── */
@@ -331,7 +362,9 @@ body.ai-busy .reaction-tray { opacity:0 !important; pointer-events:none !importa
   padding:11px 14px; border:1px solid var(--border); border-radius:var(--r-md);
   background:var(--bg-3); transition:background var(--dur-fast), border-color var(--dur-fast);
 }
+@media (hover: hover) and (pointer: fine) {
 .sc-row:hover { background:var(--bg-4); border-color:var(--border-md); }
+}
 .sc-row:last-child { border-bottom:1px solid var(--border); }
 .sc-keys {
   font-family:var(--mono); font-size:12px; color:var(--accent);

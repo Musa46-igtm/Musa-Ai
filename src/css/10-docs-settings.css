@@ -34,16 +34,20 @@
   backdrop-filter: var(--glass-blur);
 }
 .doc-btn svg { width: 13px; height: 13px; }
+@media (hover: hover) and (pointer: fine) {
 .doc-btn.pdf:hover  { background: var(--red-soft); border-color: var(--red-glow); }
 .doc-btn.word:hover { background: oklch(0.6 0.2 250 / 0.16); border-color: oklch(0.6 0.2 250 / 0.45); }
 .doc-btn.odt:hover  { background: oklch(0.62 0.16 155 / 0.16); border-color: oklch(0.62 0.16 155 / 0.45); }
 .doc-btn:hover { transform: translateY(-1px); }
+}
 .doc-btn:active { transform: scale(0.98); }
 .doc-btn.primary { color: var(--accent-on); border-color: transparent; }
 .doc-btn.primary.pdf  { background: linear-gradient(135deg, var(--red), var(--amber)); }
 .doc-btn.primary.word { background: linear-gradient(135deg, oklch(0.6 0.2 250), oklch(0.65 0.2 285)); }
 .doc-btn.primary.odt  { background: linear-gradient(135deg, oklch(0.58 0.15 155), oklch(0.62 0.16 175)); }
+@media (hover: hover) and (pointer: fine) {
 .doc-btn.primary:hover { filter: brightness(1.05); }
+}
 
 /* Keep the generated text readable in chat while still offering real files. */
 .doc-preview { width: 100%; border-top: 1px solid var(--glass-border); padding-top: 10px; }
@@ -184,7 +188,9 @@ body.reduce-motion .doc-prep-spin { animation: docSpin 2.4s linear infinite !imp
   font-size:16px; font-weight:600; letter-spacing:-0.01em; padding:8px 10px; margin-left:-10px;
   border-radius:var(--r-sm); transition:background var(--dur-fast), transform var(--dur-instant);
 }
+@media (hover: hover) and (pointer: fine) {
 .prof-back:hover { background:var(--bg-hover-strong); transform:translateX(-2px); }
+}
 .prof-back:active { transform:scale(0.98); }
 .prof-identity {
   display:flex; align-items:center; gap:16px; min-width:0;
@@ -219,7 +225,9 @@ body[data-theme="light"] .prof-avatar { background:linear-gradient(135deg, oklch
 .pref-label { font-size:14px; font-weight:500; color:var(--text-0); }
 .pref-hint { font-size:12px; color:var(--text-3); }
 .pref-click { cursor:pointer; border-radius:var(--r-sm); margin:0 -8px; padding:9px 8px; transition:background var(--dur-fast), transform var(--dur-instant); }
+@media (hover: hover) and (pointer: fine) {
 .pref-click:hover { background:var(--bg-hover-strong); transform:translateX(2px); }
+}
 .pref-click:active { transform:scale(0.99); }
 .pref-click.red .pref-label { color:var(--red); }
 .pref-click.red .pref-hint { color:oklch(from var(--red) l c h / 0.7); }
@@ -240,7 +248,9 @@ body[data-theme="light"] .prof-avatar { background:linear-gradient(135deg, oklch
   transition:background var(--dur-fast), color var(--dur-fast), transform var(--dur-instant);
 }
 .seg-btn .mode-dot { width:7px; height:7px; }
+@media (hover: hover) and (pointer: fine) {
 .seg-btn:hover { color:var(--text-0); background:var(--bg-hover-strong); }
+}
 .seg-btn:active { transform:scale(0.98); }
 .seg-btn.on { background:var(--glass-bg-strong); color:var(--text-0); box-shadow:var(--glass-shadow); }
 
@@ -287,7 +297,9 @@ body[data-theme="light"] .prof-avatar { background:linear-gradient(135deg, oklch
   padding:11px 14px; border-radius:var(--r-sm);
   transition:background var(--dur-fast), color var(--dur-fast), transform var(--dur-instant);
 }
+@media (hover: hover) and (pointer: fine) {
 .prof-nav-btn:hover { background:var(--bg-hover-strong); color:var(--text-0); transform:translateX(2px); }
+}
 .prof-nav-btn:active { transform:scale(.97); }
 .prof-nav-btn.on { background:var(--accent-soft); color:var(--text-0); font-weight:600; box-shadow:0 0 12px var(--accent-glow); }
 .prof-nav-btn { display:flex; align-items:center; gap:10px; }
@@ -376,7 +388,9 @@ body.reduce-motion *, body.reduce-motion *::before, body.reduce-motion *::after 
   transition:background var(--dur-fast), transform var(--dur-instant), opacity var(--dur-fast);
   backdrop-filter: var(--glass-blur);
 }
+@media (hover: hover) and (pointer: fine) {
 .field-save:hover { background:var(--glass-bg-strong); transform:translateY(-1px); }
+}
 .field-save:active { transform:scale(.96); }
 .field-btn-row { display:flex; gap:8px; margin-top:10px; }
 .field-btn-row .flex1 { flex:1; margin-top:0; }
@@ -385,7 +399,9 @@ body.reduce-motion *, body.reduce-motion *::before, body.reduce-motion *::after 
   border-radius:var(--r-md); padding:9px 16px; font-size:13px; font-weight:500; cursor:pointer;
   transition:background var(--dur-fast), color var(--dur-fast), transform var(--dur-instant);
 }
+@media (hover: hover) and (pointer: fine) {
 .field-sub:hover { color:var(--red); border-color:var(--red); }
+}
 .field-sub:active { transform:scale(.96); }
 
 /* Learned-memory list */
@@ -403,7 +419,9 @@ body.reduce-motion *, body.reduce-motion *::before, body.reduce-motion *::after 
   font-size:15px; line-height:1; padding:2px 5px; border-radius:6px;
   transition:color var(--dur-fast), background var(--dur-fast), transform var(--dur-instant);
 }
+@media (hover: hover) and (pointer: fine) {
 .mem-del:hover { color:var(--red); background:var(--red-soft); transform:scale(1.1); }
+}
 .mem-del:active { transform:scale(.94); }
 .mem-empty { font-size:13px; color:var(--text-3); padding:6px 0; }
 
@@ -416,9 +434,13 @@ body.reduce-motion *, body.reduce-motion *::before, body.reduce-motion *::after 
   transition:background var(--dur-fast), transform var(--dur-instant), border-color var(--dur-fast);
 }
 .tool-btn.primary { background:var(--accent); color:var(--accent-on); border-color:transparent; }
+@media (hover: hover) and (pointer: fine) {
 .tool-btn.primary:hover { filter:brightness(1.08); transform:translateY(-1px); }
+}
 .tool-btn.ghost { background:var(--bg-3); color:var(--text-1); }
+@media (hover: hover) and (pointer: fine) {
 .tool-btn.ghost:hover { background:var(--bg-hover-strong); color:var(--text-0); }
+}
 .tool-btn:active { transform:scale(.97); }
 
 .calc-wrap { display:flex; gap:8px; }
@@ -442,7 +464,9 @@ body.reduce-motion *, body.reduce-motion *::before, body.reduce-motion *::after 
   color:var(--text-0); font-size:14px; font-weight:600; padding:10px 4px; cursor:pointer;
   transition:background var(--dur-fast), transform var(--dur-instant);
 }
+@media (hover: hover) and (pointer: fine) {
 .calc-key:hover { background:var(--bg-hover-strong); border-color:var(--glass-border-strong); }
+}
 .calc-key:active { transform:scale(.94); }
 
 .mem-search {

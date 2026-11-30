@@ -204,3 +204,66 @@ body.reduce-motion *::after {
   #chat,
   #chat.switching { transform: none !important; }
 }
+
+/* Press feedback releases with the pointer. Open/selected states have their own styles. */
+:where(button, summary) { touch-action: manipulation; }
+:where(.composer-btn, .sources-close, .reply-more > summary, .agent-trail summary) {
+  transition: background-color var(--dur-fast) var(--motion-out),
+              color var(--dur-fast) var(--motion-out),
+              scale var(--dur-fast) var(--motion-out);
+}
+:where(.composer-btn, .sources-close, .reply-more > summary, .agent-trail summary):active:not(:disabled) {
+  scale: 0.97;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  body:not(.reduce-motion) :is(.reply-more[open] > .reply-more-panel, #sourcesPanel[open]) {
+    animation: menuRise 0.18s var(--motion-out) both;
+  }
+  @media (min-width: 960px) {
+    body:not(.reduce-motion) #sourcesPanel[open] {
+      animation-name: sourcesSlideIn;
+    }
+  }
+
+  /* Keep the popup painted for its exit while immediately disabling interaction. */
+  @supports (transition-behavior: allow-discrete) {
+    body:not(.reduce-motion) :is(#moreMenu, #modelDrop, #toneDrop, #slashMenu) {
+      --menu-offset: -6px;
+      opacity: 0;
+      translate: 0 var(--menu-offset);
+      pointer-events: none;
+      visibility: hidden;
+      transition: opacity 0.14s var(--motion-out),
+                  translate 0.16s var(--motion-out),
+                  visibility 0.16s allow-discrete,
+                  display 0.16s allow-discrete;
+    }
+    body:not(.reduce-motion) :is(#toneDrop, #slashMenu) { --menu-offset: 6px; }
+    body:not(.reduce-motion) :is(#moreMenu, #modelDrop, #toneDrop, #slashMenu).on {
+      animation: none;
+      opacity: 1;
+      translate: 0 0;
+      visibility: visible;
+      pointer-events: auto;
+    }
+    @starting-style {
+      body:not(.reduce-motion) :is(#moreMenu, #modelDrop, #toneDrop, #slashMenu).on {
+        opacity: 0;
+        translate: 0 var(--menu-offset);
+      }
+    }
+  }
+}
+
+@keyframes sourcesSlideIn {
+  from { opacity: 0; translate: 12px 0; }
+  to { opacity: 1; translate: 0 0; }
+}
+
+body.reduce-motion :where(.composer-btn, .sources-close, .reply-more > summary, .agent-trail summary):active {
+  scale: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  :where(.composer-btn, .sources-close, .reply-more > summary, .agent-trail summary):active { scale: none; }
+}

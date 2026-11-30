@@ -17,7 +17,9 @@ body[data-theme="light"] header {
 }
 
 #menuBtn { background:var(--glass-bg); border:1px solid var(--glass-border); color:var(--text-0); cursor:pointer; padding:8px; display:none; border-radius:8px; transition:background var(--dur-fast), border-color var(--dur-fast), color var(--dur-fast), transform var(--dur-instant); margin-right: 12px; backdrop-filter:var(--glass-blur); }
+@media (hover: hover) and (pointer: fine) {
 #menuBtn:hover { background:var(--glass-bg-strong); transform:scale(1.02); }
+}
 #menuBtn:active { transform:scale(0.97); }
 #menuBtn[data-state="arrow"] { color:var(--accent); border-color:var(--accent-soft); }
 @media(max-width:767px) { #menuBtn { display:flex; align-items:center; justify-content:center; } }
@@ -68,7 +70,9 @@ body[data-theme="light"] header {
   transition:background var(--dur-fast), border-color var(--dur-fast);
   backdrop-filter:var(--glass-blur);
 }
+@media (hover: hover) and (pointer: fine) {
 .model-btn:hover { background:var(--glass-bg-strong); border-color:var(--glass-border-strong); }
+}
 .model-dot { width:7px; height:7px; border-radius:50%; flex-shrink:0; box-shadow:0 0 6px currentColor; }
 .model-dot.gpt,
 .model-dot.openai { background:#19c37d; }
@@ -118,7 +122,9 @@ body[data-theme="light"] header {
   cursor:pointer; text-align:left; font-family:inherit;
   font-size:13.5px; color:var(--text-0); transition:background var(--dur-fast), transform var(--dur-instant);
 }
+@media (hover: hover) and (pointer: fine) {
 .model-opt:hover { background:var(--bg-hover-strong); transform:translateX(2px); }
+}
 .model-opt:active { transform:scale(0.98); }
 .model-opt.selected { background:var(--accent-soft); }
 .model-opt-main { display:flex; flex-direction:column; gap:1px; min-width:0; flex:1; }
@@ -138,16 +144,22 @@ body[data-theme="light"] header {
   font:inherit; font-size:11px; font-weight:600; cursor:pointer;
   padding:2px 5px; border-radius:4px; transition:background var(--dur-fast), transform var(--dur-instant);
 }
+@media (hover: hover) and (pointer: fine) {
 .model-refresh:hover { background:var(--accent-soft); transform:scale(1.02); }
+}
 .model-refresh:active { transform:scale(0.98); }
 .model-refresh:disabled { opacity:.5; cursor:default; }
 .seg-btn.pref-model-btn { border:1px solid var(--glass-border); background:var(--glass-bg); color:var(--text-1); }
+@media (hover: hover) and (pointer: fine) {
 .seg-btn.pref-model-btn:hover { background:var(--glass-bg-strong); color:var(--text-0); }
+}
 
 /* Voice engine selector in settings */
 .seg#profVoiceEngine { display: flex; }
 .seg#profVoiceEngine .seg-btn { flex:1; width:auto; justify-content:center; }
+@media (hover: hover) and (pointer: fine) {
 .seg#profVoiceEngine .seg-btn:hover { background:var(--bg-hover-strong); }
+}
 #naturalVoiceRow, #deviceVoiceRow { transition:opacity var(--dur-fast), height var(--dur-fast), margin var(--dur-fast); overflow:hidden; }
 #naturalVoiceRow.hidden, #deviceVoiceRow.hidden { display:none; }
 #ttsVoiceSelect, #voiceSelect { width:100%; }
@@ -168,8 +180,10 @@ body[data-theme="light"] header {
   font-size:13.5px; font-weight:500; text-align:left; cursor:pointer;
   border-radius:var(--r-sm); transition:background var(--dur-fast), color var(--dur-fast), transform var(--dur-instant);
 }
+@media (hover: hover) and (pointer: fine) {
 .hdr-menu-item:hover {
   background:var(--bg-hover-strong); color:var(--text-0); transform:translateX(2px);
+}
 }
 .hdr-menu-item:focus-visible {
   background:var(--bg-hover-strong); color:var(--text-0); transform:translateX(2px);
@@ -177,7 +191,9 @@ body[data-theme="light"] header {
 }
 .hdr-menu-item:active { transform:scale(0.98); }
 .hdr-menu-item svg { color:var(--text-2); flex-shrink:0; transition:color var(--dur-fast); }
+@media (hover: hover) and (pointer: fine) {
 .hdr-menu-item:hover svg { color:var(--text-1); }
+}
 .hdr-menu-sep { height:1px; background:var(--glass-border); margin:5px 6px; }
 .privacy-sheet p { font-size:14px; line-height:1.65; color:var(--text-1); margin-bottom:14px; }
 .privacy-sheet p strong { color:var(--text-0); font-weight:600; }
@@ -187,7 +203,9 @@ body[data-theme="light"] header {
   width:34px; height:34px; border-radius:var(--r-sm); display:flex;
   align-items:center; justify-content:center; transition:background var(--dur-fast), color var(--dur-fast), transform var(--dur-instant);
 }
+@media (hover: hover) and (pointer: fine) {
 .hdr-btn:hover { background:var(--bg-hover-strong); color:var(--text-0); transform:scale(1.05); }
+}
 .hdr-btn:active { transform:scale(0.95); }
 .hdr-btn.active { color:var(--accent); background:var(--accent-soft); }
 /* Kebab rotates 90° into horizontal ellipsis while menu open */

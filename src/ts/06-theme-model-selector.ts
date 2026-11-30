@@ -180,9 +180,14 @@ function setFocusMode(on, silent = false, persist = true) {
 
   };
 
-  document.addEventListener('click', e => { if (!menu.contains(e.target) && !btn.contains(e.target)) close(); });
+  document.addEventListener('click', e => { if (!menu.contains(e.target) && !btn.contains(e.target)) close(); }, true);
 
-  document.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'Escape' || !menu.classList.contains('on')) return;
+    const restoreFocus = menu.contains(document.activeElement);
+    close();
+    if (restoreFocus) btn.focus();
+  });
 
   $('moreGalleryBtn').onclick = () => { close(); openGallery(); };
 
@@ -489,6 +494,14 @@ document.addEventListener('click', function(e) {
 
   if (!$('modelDrop').contains(e.target) && !$('modelBtn').contains(e.target)) closeModelDrop();
 
+}, true);
+
+document.addEventListener('keydown', e => {
+  const drop = $('modelDrop');
+  if (e.key !== 'Escape' || !drop.classList.contains('on')) return;
+  const restoreFocus = drop.contains(document.activeElement);
+  closeModelDrop();
+  if (restoreFocus) $('modelBtn').focus();
 });
 
 // Model option selection via event delegation on modelList
