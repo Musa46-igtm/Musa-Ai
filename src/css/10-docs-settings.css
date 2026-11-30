@@ -94,6 +94,7 @@ body.reduce-motion .doc-prep-spin { animation: docSpin 2.4s linear infinite !imp
   font-size: 12px;
 }
 .agent-trail details > summary {
+  display: flex; align-items: center; min-height: 36px;
   cursor: pointer; list-style: none; user-select: none;
   padding: 8px 12px; font-weight: 600; color: var(--accent);
 }
@@ -106,8 +107,8 @@ body.reduce-motion .doc-prep-spin { animation: docSpin 2.4s linear infinite !imp
 }
 .msg-body .response-activity { width: 100%; margin-inline: 0; }
 .response-activity .activity-status {
-  display: block; padding: 8px 12px 0;
-  color: var(--text-2);
+  min-width: 0; overflow-wrap: anywhere;
+  color: var(--text-1);
 }
 .agent-trail ul {
   margin: 0; padding: 0 12px 10px 30px; color: var(--text-2);

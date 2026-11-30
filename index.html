@@ -43,13 +43,13 @@
   <link rel="stylesheet" href="./src/css/07-images.css?v=f44f66cd">
   <link rel="stylesheet" href="./src/css/08-panels.css?v=d06d259f">
   <link rel="stylesheet" href="./src/css/09-mobile-toasts.css?v=19761acd">
-  <link rel="stylesheet" href="./src/css/10-docs-settings.css?v=6c4f3709">
+  <link rel="stylesheet" href="./src/css/10-docs-settings.css?v=5f3d3722">
   <link rel="stylesheet" href="./src/css/11-typography-motion.css?v=30ecc510">
   <link rel="stylesheet" href="./src/css/12-onboarding.css?v=b35d5a13">
   <link rel="stylesheet" href="./src/css/13-extras.css?v=0ba7d0db">
   <link rel="stylesheet" href="./src/css/14-mobile-overrides.css?v=d29d0f7b">
   <link rel="stylesheet" href="./src/css/15-motion.css?v=bda1bffe">
-  <link rel="stylesheet" href="./src/css/16-features.css?v=bbbbc62a">
+  <link rel="stylesheet" href="./src/css/16-features.css?v=bf58d4fb">
 <!-- /build:css -->
 </head>
 <!-- on-welcome controls which composer is available. -->
@@ -293,7 +293,7 @@
       <button class="hdr-btn" id="tempChatBtn" title="Temporary chat — conversations are not saved" aria-label="Temporary chat" aria-pressed="false">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="3 2.4"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>
       </button>
-      <button class="hdr-btn" id="moreBtn" title="More" aria-label="More options" aria-haspopup="menu" aria-expanded="false">
+      <button class="hdr-btn" id="moreBtn" title="More options" aria-label="More options" aria-controls="moreMenu" aria-haspopup="menu" aria-expanded="false">
         <svg class="ico-kebab" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="19" r="1"/></svg>
       </button>
       <div class="hdr-menu" id="moreMenu" role="menu" aria-label="More options">
@@ -352,7 +352,7 @@
         <div class="composer-inner">
           <textarea class="composer-input" id="welcomeInput" rows="1" placeholder="Message Musa AI" aria-label="Message Musa AI" spellcheck="false"></textarea>
           <button class="composer-btn composer-attach" id="welcomeAttachBtn" title="Attach image or document" aria-label="Attach file">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
           </button>
           <div class="composer-actions">
             <button class="composer-btn composer-mic" id="welcomeMicBtn" title="Voice input" aria-label="Voice input">
@@ -466,10 +466,7 @@
       <div class="input-row">
         <div class="input-left">
           <button class="in-btn" id="attachBtn" title="Attach image or document">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
-          </button>
-          <button class="in-btn" id="micBtn" title="Voice input">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
           </button>
           <div style="position:relative;">
             <button class="in-btn has-chev" id="toneBtn" title="Response tone" aria-haspopup="listbox" aria-controls="toneDrop" aria-expanded="false">
@@ -491,11 +488,14 @@
           <button class="in-btn" id="imageModeBtn" title="Image generation">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>
           </button>
+          <button class="in-btn" id="micBtn" title="Voice input">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
+          </button>
         </div>
         <textarea id="inp" rows="1" placeholder="Message Musa AI…"></textarea>
-        <button class="send-btn" id="sendBtn" disabled>
+        <button class="send-btn" id="sendBtn" type="button" aria-label="Send message" title="Send message" disabled>
           <span class="send-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M12 4v16M12 4L6 10M12 4l6 6"/></svg></span>
-          <span class="stop-icon" style="display:none"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><rect x="6" y="6" width="12" height="12" rx="2"/></svg></span>
+          <span class="stop-icon" style="display:none"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor" stroke="none"/></svg></span>
         </button>
       </div>
     </div>
@@ -828,7 +828,7 @@
 </div>
 
 <!-- build:js -->
-  <script src="./src/js/app.bundle.js?v=62b56e87"></script>
+  <script src="./src/js/app.bundle.js?v=ec1d1dee"></script>
 <!-- /build:js -->
 
 <script>

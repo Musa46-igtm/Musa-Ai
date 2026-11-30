@@ -242,7 +242,12 @@ function setBusy(state) {
   const st = btn?.querySelector('.stop-icon');
   if (si) si.style.display = state ? 'none' : '';
   if (st) st.style.display = state ? '' : 'none';
-  btn?.setAttribute('aria-label', state ? 'Stop' : 'Send');
+  if (btn) {
+    const label = state ? 'Stop response' : 'Send message';
+    btn.setAttribute('aria-label', label);
+    btn.title = label;
+    if (state) btn.disabled = false;
+  }
   /* Re-evaluate disabled state after a generation ends, so any text that
      landed in the box while busy (e.g. a late voice transcript) enables
      the button again. */

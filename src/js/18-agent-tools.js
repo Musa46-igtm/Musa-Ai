@@ -425,13 +425,14 @@ function createResponseActivity() {
     host.className = 'agent-trail response-activity';
     const details = document.createElement('details');
     const title = document.createElement('summary');
-    title.textContent = 'Response activity';
     const status = document.createElement('span');
     status.className = 'activity-status';
     status.setAttribute('role', 'status');
+    status.textContent = 'Preparing response…';
+    title.appendChild(status);
     const list = document.createElement('ul');
     details.append(title, list);
-    host.append(status, details);
+    host.appendChild(details);
     $('chat').appendChild(host);
     function report(label) {
         status.textContent = label;
@@ -442,7 +443,9 @@ function createResponseActivity() {
             scrollBot(false);
     }
     function finish(label) {
+        const count = list.childElementCount;
         report(label);
+        status.textContent = 'Activity · ' + count + (count === 1 ? ' step' : ' steps');
         const row = $('chat').lastElementChild;
         const body = row?.classList.contains('ai') && row.querySelector('.msg-body');
         if (host.isConnected && body)

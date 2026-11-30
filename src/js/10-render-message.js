@@ -50,13 +50,21 @@ function renderMsg(text, role, animate = true, imgDataUrl = null, msgTone = null
           <div class="msg-prose target${isImage ? ' is-image' : ''}"></div>
           <div class="mind-map-wrap"><canvas class="mm-canvas"></canvas></div>
           <div class="msg-actions">
-            <button class="msg-act act-copy"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>Copy</button>
-            ${isShared ? '' : `<button class="msg-act act-regen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>Retry</button>`}
+            <button class="msg-act act-copy"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><span class="copy-check" aria-hidden="true">✓</span><span class="copy-label">Copy</span></button>
+            ${isShared ? '' : `<button class="msg-act act-regen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>Regenerate</button>`}
+            ${canContinue ? `<button class="msg-act act-continue" title="Continue this response"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>Continue</button>` : ''}
+            ${!(isImage || isDoc) || (!isShared && msgIndex !== null) || branchBtn ? `
+            <details class="reply-more">
+              <summary class="msg-act" aria-label="More reply actions" title="More reply actions">
+                <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="19" cy="12" r="1.7"/></svg>
+              </summary>
+              <div class="reply-more-panel">
             ${(isImage || isDoc) ? '' : `<button class="msg-act act-speak"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>Speak</button>
             <button class="msg-act mm-btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 9V3M12 21v-6M9 12H3M21 12h-6M18.36 5.64l-4.24 4.24M9.88 14.12l-4.24 4.24M18.36 18.36l-4.24-4.24M9.88 9.88l-4.24-4.24"/></svg>Mind Map</button>`}
             ${!isShared && msgIndex !== null ? `<button class="msg-act act-pin${isPinned ? ' active' : ''}">${ICON_PIN}${isPinned ? 'Unpin' : 'Pin'}</button>` : ''}
-            ${canContinue ? `<button class="msg-act act-continue" title="Continue this response"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>Continue</button>` : ''}
-            ${branchBtn}
+                ${branchBtn}
+              </div>
+            </details>` : ''}
           </div>
         </div>
       </div>`;
@@ -88,8 +96,47 @@ function renderMsg(text, role, animate = true, imgDataUrl = null, msgTone = null
         const btnRegen = isShared ? null : q('.act-regen');
         const btnBranch = canBranch ? q('.act-branch') : null;
         const btnContinue = canContinue ? q('.act-continue') : null;
+        const more = row.querySelector('.reply-more');
+        if (more) {
+            const summary = more.querySelector('summary');
+            more.addEventListener('focusout', e => {
+                if (e.relatedTarget instanceof Node && !more.contains(e.relatedTarget))
+                    more.open = false;
+            });
+            more.addEventListener('keydown', e => {
+                if (e.key !== 'Escape' || !more.open)
+                    return;
+                e.stopPropagation();
+                more.open = false;
+                summary?.focus();
+            });
+            more.querySelector('.reply-more-panel').addEventListener('click', e => {
+                if (!(e.target instanceof Element) || !e.target.closest('button'))
+                    return;
+                more.open = false;
+                if (summary?.isConnected)
+                    summary.focus();
+            });
+        }
+        let copyTimer;
         if (btnCopy)
-            btnCopy.onclick = async () => { await navigator.clipboard.writeText(docData ? docData.content : (docLike ? cleanPartialDoc(text) : text)).catch(() => { }); toast('Copied!', 'ok'); };
+            btnCopy.onclick = async () => {
+                const label = btnCopy.querySelector('.copy-label');
+                try {
+                    await navigator.clipboard.writeText(docData ? docData.content : (docLike ? cleanPartialDoc(text) : text));
+                    clearTimeout(copyTimer);
+                    btnCopy.classList.add('copied');
+                    label.textContent = 'Copied';
+                    toast('Copied!', 'ok');
+                    copyTimer = setTimeout(() => {
+                        btnCopy.classList.remove('copied');
+                        label.textContent = 'Copy';
+                    }, 1500);
+                }
+                catch {
+                    toast('Could not copy this reply.', 'err');
+                }
+            };
         if (btnPin)
             btnPin.onclick = () => togglePin(msgIndex);
         if (btnContinue)
