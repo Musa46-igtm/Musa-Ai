@@ -550,11 +550,12 @@ test('unknown tools are refused without touching settings', async () => {
 });
 
 test('agent loop runs tools, injects results and stops after the final answer', async () => {
-  const ctx = loadAgent();
+  const ctx = loadAgent({ getSetting: (key, fallback) => key === 'agentmode' ? true : fallback });
   const executed = [];
-  ctx.executeAgentTool = async (call) => {
+  const executeTool = ctx.executeAgentTool;
+  ctx.executeAgentTool = async (call, run) => {
     executed.push(call.name);
-    return { ok: true, result: '42' };
+    return executeTool(call, run);
   };
   const messages = [
     { role: 'system', content: 'system prompt' },
@@ -569,15 +570,16 @@ test('agent loop runs tools, injects results and stops after the final answer', 
   const steps = [];
   const result = await ctx.runAgentLoop({
     messages,
-    report: step => steps.push(step),
+    report: (step, state) => steps.push({ step, state }),
     firstText: await callModel(),
     callModel,
     signal: undefined,
   });
   assert.equal(result.text, 'The answer is 42.');
   assert.deepEqual(executed, ['calculator']);
-  assert.match(steps[0], /6\*7…$/);
-  assert.match(steps[1], /done$/);
+  assert.match(steps[0].step, /6\*7…$/);
+  assert.match(steps[1].step, /done$/);
+  assert.deepEqual(steps.map(entry => entry.state), ['running', 'done']);
   assert.equal(result.trail.length, 1);
   assert.ok(messages.some(m => String(m.content).startsWith('TOOL RESULTS:')),
     'tool results must be injected into the local message array');

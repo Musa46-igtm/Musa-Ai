@@ -152,10 +152,10 @@ async function resolveWebCommand(val, aiPrompt, signal, report, collect) {
         res = await webSearch(arg, signal, report);
     }
     else {
-        report?.('Opening webpage…');
+        report?.('Opening webpage…', 'running');
         res = await visitWebpage(arg, signal);
     }
-    report?.(res?.ok ? 'Results from ' + res.source : 'Web lookup unavailable');
+    report?.(res?.ok ? 'Results from ' + res.source : 'Web lookup unavailable', res?.ok ? 'done' : 'failed');
     if (!res || !res.ok) {
         const why = res && res.error ? res.error : 'the web source could not be reached';
         return aiPrompt + '\n\n[WEB LOOKUP FAILED] ' + why + ' Answer from your own knowledge if you can, and be clear that you could not verify it online.';

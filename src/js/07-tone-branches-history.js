@@ -953,8 +953,15 @@ async function startWelcomePuterRecording() {
 }
 /* Soft cross-fade around a full message-list swap (opening a saved chat),
    so the switch glides instead of flashing. */
-function beginChatSwitch() { const b = $('chat'); if (b)
-    b.classList.add('switching'); }
+let chatSwitchAnimation;
+function animateChatSwitch() {
+    chatSwitchAnimation?.cancel();
+    const thread = $('chat');
+    if (document.body.classList.contains('reduce-motion') ||
+        matchMedia('(prefers-reduced-motion: reduce)').matches || !thread.animate)
+        return;
+    chatSwitchAnimation = thread.animate([{ opacity: .65, transform: 'translateY(4px)' }, { opacity: 1, transform: 'none' }], { duration: 180, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
+}
 function showChat(anim = true) {
     const sourcesPanel = document.querySelector('#sourcesPanel[open]');
     sourcesPanel?.close();

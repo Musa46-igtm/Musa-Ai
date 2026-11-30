@@ -189,7 +189,6 @@ function openChatAtMessage(cid, idx) {
   chatId = c.id; chatMsgs = [...c.msgs];
   const chatMode = ['norm','dev','root'].includes(c.mode) ? c.mode : 'norm';
   applyMode(chatMode, { resetChat: false, persist: false, remember: false, lock: true });
-  beginChatSwitch();
   $('chat').innerHTML = '';
   c.msgs.forEach((m, i) => renderMsg(m.text, m.role, false, m.img, m.tone, i, false, m.ts || null, m.model || null, m.image || null, m.sources, m.searchQueries));
   showChat(false);
@@ -197,17 +196,18 @@ function openChatAtMessage(cid, idx) {
   renderHistory();
   loadBranchesFromStore();
   closeSb();
+  animateChatSwitch();
   requestAnimationFrame(() => {
+    if (chatId !== cid) return;
     const rows = $('chat').querySelectorAll('.msg');
     const row = rows[idx];
     if (row) {
-      row.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      row.scrollIntoView({ block: 'center' });
       row.classList.add('pin-flash');
       setTimeout(() => row.classList.remove('pin-flash'), 1800);
     } else {
       $('chat').scrollTop = $('chat').scrollHeight;
     }
-    $('chat').classList.remove('switching');
   });
 }
 
@@ -374,14 +374,11 @@ function openSavedChat(id) {
   chatMsgs = [...(chat.msgs || [])];
   const chatMode = ['norm', 'dev', 'root'].includes(chat.mode) ? chat.mode : 'norm';
   applyMode(chatMode, { resetChat: false, persist: false, remember: false, lock: true });
-  beginChatSwitch();
   rebuildChatFromMsgs(chatMsgs, null);
   const thread = $('chat');
-  requestAnimationFrame(() => requestAnimationFrame(() => {
-    thread.scrollTop = thread.scrollHeight;
-    thread.classList.remove('switching');
-  }));
   showChat(false);
+  thread.scrollTop = thread.scrollHeight;
+  animateChatSwitch();
   document.querySelectorAll<HTMLElement>('.sb-item[data-id]').forEach(row => {
     row.classList.toggle('active', row.dataset.id === id);
   });
