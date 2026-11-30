@@ -134,7 +134,7 @@ document.addEventListener('click', e => {
    ════════════════════════════════════════ */
 function isWebCommand(val) { return /^\/(search|browse|open)\b/i.test(String(val || '').trim()); }
 
-async function resolveWebCommand(val, aiPrompt, signal?: AbortSignal, report?: (label: string) => void) {
+async function resolveWebCommand(val, aiPrompt, signal?: AbortSignal, report?: (label: string) => void, collect?: CollectWebSources) {
   const m = /^\/(search|browse|open)\b\s*([\s\S]*)$/i.exec(String(val || '').trim());
   if (!m) return aiPrompt;
   const kind = m[1].toLowerCase();
@@ -154,6 +154,7 @@ async function resolveWebCommand(val, aiPrompt, signal?: AbortSignal, report?: (
     const why = res && res.error ? res.error : 'the web source could not be reached';
     return aiPrompt + '\n\n[WEB LOOKUP FAILED] ' + why + ' Answer from your own knowledge if you can, and be clear that you could not verify it online.';
   }
+  collect?.(res);
   return webResultsPromptBlock(aiPrompt, res, kind);
 }
 

@@ -664,7 +664,7 @@ function setStreamingProse(prose, text, docMode) {
 
    ═══════════════════════════════════════ */
 
-async function callAI(userMsg, imgDataUrl, isRegen, rawWebQuery?: string) {
+async function callAI(userMsg, imgDataUrl, isRegen, rawWebQuery?: string, previousSources: WebSource[] = []) {
 
   if (window.__aiRunning) { devLog('callAI ignored — already generating', 'warn'); return; }
 
@@ -751,6 +751,12 @@ async function callAI(userMsg, imgDataUrl, isRegen, rawWebQuery?: string) {
   _userScrolled = false;
 
   const activity = createResponseActivity();
+  const sources = previousSources;
+  const collectSources: CollectWebSources = lookup => {
+    mergeWebSources(sources, lookup.page
+      ? [{ url: lookup.page.url, title: lookup.page.title, snippet: lookup.page.text }]
+      : lookup.results);
+  };
   let activityComplete = false;
 
   var controller = (typeof AbortController !== 'undefined') ? new AbortController() : null;
@@ -881,8 +887,8 @@ async function callAI(userMsg, imgDataUrl, isRegen, rawWebQuery?: string) {
   try {
 
     if (rawWebQuery !== undefined) {
-      const commandPrompt = await resolveWebCommand(rawWebQuery, userMsg, _signal, activity.report);
-      userMsg = await autoWebPrompt(commandPrompt, rawWebQuery, _signal, activity.report);
+      const commandPrompt = await resolveWebCommand(rawWebQuery, userMsg, _signal, activity.report, collectSources);
+      userMsg = await autoWebPrompt(commandPrompt, rawWebQuery, _signal, activity.report, collectSources);
       if (abortRequested) return;
       const last = messages[messages.length - 1];
       if (last?.role === 'user') {
@@ -916,6 +922,7 @@ async function callAI(userMsg, imgDataUrl, isRegen, rawWebQuery?: string) {
           signal: _signal,
 
           report: activity.report,
+          collectSources,
 
         });
 
@@ -1006,7 +1013,7 @@ async function callAI(userMsg, imgDataUrl, isRegen, rawWebQuery?: string) {
 
         _rateRetryTimer = null;
 
-        callAI(userMsg, imgDataUrl, isRegen);
+        callAI(userMsg, imgDataUrl, isRegen, undefined, sources);
 
       }, 400);
 
@@ -1090,9 +1097,9 @@ async function callAI(userMsg, imgDataUrl, isRegen, rawWebQuery?: string) {
 
     var ts = new Date().toISOString();
 
-    chatMsgs.push({ role: 'ai', text: finalText, tone, ts, model: selectedModel });
+    chatMsgs.push({ role: 'ai', text: finalText, tone, ts, model: selectedModel, ...(sources.length ? { sources } : {}) });
 
-    renderMsg(finalText, 'ai', animate, null, tone, aiIdx, false, ts, selectedModel);
+    renderMsg(finalText, 'ai', animate, null, tone, aiIdx, false, ts, selectedModel, null, sources);
 
 
     if (!abortRequested && !parsed) {

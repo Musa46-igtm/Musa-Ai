@@ -191,7 +191,7 @@ function openChatAtMessage(cid, idx) {
   applyMode(chatMode, { resetChat: false, persist: false, remember: false, lock: true });
   beginChatSwitch();
   $('chat').innerHTML = '';
-  c.msgs.forEach((m, i) => renderMsg(m.text, m.role, false, m.img, m.tone, i, false, m.ts || null, m.model || null, m.image || null));
+  c.msgs.forEach((m, i) => renderMsg(m.text, m.role, false, m.img, m.tone, i, false, m.ts || null, m.model || null, m.image || null, m.sources));
   showChat(false);
   if ($('sbSearchInput')) $('sbSearchInput').value = '';
   renderHistory();
@@ -430,7 +430,7 @@ function renderActiveChat() {
   if (msgs.length < chatMsgs.length && msgs.every((m, i) => JSON.stringify(m) === JSON.stringify(chatMsgs[i]))) return;
   chatMsgs = [...msgs];
   $('chat').innerHTML = '';
-  msgs.forEach((m, i) => renderMsg(m.text, m.role, false, m.img, m.tone, i, false, m.ts || null, m.model || null, m.image || null));
+  msgs.forEach((m, i) => renderMsg(m.text, m.role, false, m.img, m.tone, i, false, m.ts || null, m.model || null, m.image || null, m.sources));
   requestAnimationFrame(() => { $('chat').scrollTop = $('chat').scrollHeight; });
   if (typeof loadBranchesFromStore === 'function') loadBranchesFromStore();
 }

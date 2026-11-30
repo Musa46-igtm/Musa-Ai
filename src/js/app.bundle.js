@@ -4224,7 +4224,7 @@ function setStreamingProse(prose, text, docMode) {
    AI CALL LOGIC
 
    ═══════════════════════════════════════ */
-async function callAI(userMsg, imgDataUrl, isRegen, rawWebQuery) {
+async function callAI(userMsg, imgDataUrl, isRegen, rawWebQuery, previousSources = []) {
     if (window.__aiRunning) {
         devLog('callAI ignored — already generating', 'warn');
         return;
@@ -4274,6 +4274,12 @@ async function callAI(userMsg, imgDataUrl, isRegen, rawWebQuery) {
     setBusy(true);
     _userScrolled = false;
     const activity = createResponseActivity();
+    const sources = previousSources;
+    const collectSources = lookup => {
+        mergeWebSources(sources, lookup.page
+            ? [{ url: lookup.page.url, title: lookup.page.title, snippet: lookup.page.text }]
+            : lookup.results);
+    };
     let activityComplete = false;
     var controller = (typeof AbortController !== 'undefined') ? new AbortController() : null;
     var _signal = controller ? controller.signal : undefined;
@@ -4367,8 +4373,8 @@ async function callAI(userMsg, imgDataUrl, isRegen, rawWebQuery) {
     };
     try {
         if (rawWebQuery !== undefined) {
-            const commandPrompt = await resolveWebCommand(rawWebQuery, userMsg, _signal, activity.report);
-            userMsg = await autoWebPrompt(commandPrompt, rawWebQuery, _signal, activity.report);
+            const commandPrompt = await resolveWebCommand(rawWebQuery, userMsg, _signal, activity.report, collectSources);
+            userMsg = await autoWebPrompt(commandPrompt, rawWebQuery, _signal, activity.report, collectSources);
             if (abortRequested)
                 return;
             const last = messages[messages.length - 1];
@@ -4392,6 +4398,7 @@ async function callAI(userMsg, imgDataUrl, isRegen, rawWebQuery) {
                     callModel: function (msgs) { return modelTurn(msgs, false); },
                     signal: _signal,
                     report: activity.report,
+                    collectSources,
                 });
                 fullText = agent.text;
             }
@@ -4446,7 +4453,7 @@ async function callAI(userMsg, imgDataUrl, isRegen, rawWebQuery) {
             }
             _rateRetryTimer = setTimeout(function () {
                 _rateRetryTimer = null;
-                callAI(userMsg, imgDataUrl, isRegen);
+                callAI(userMsg, imgDataUrl, isRegen, undefined, sources);
             }, 400);
             /* Do NOT return here without clearing the re-entrancy flag: the
       
@@ -4498,8 +4505,8 @@ async function callAI(userMsg, imgDataUrl, isRegen, rawWebQuery) {
             ? '[DOCUMENT]\ntype: ' + parsed.type + '\ntitle: ' + parsed.title + '\n[CONTENT]\n' + parsed.content + '\n[END DOCUMENT]'
             : text;
         var ts = new Date().toISOString();
-        chatMsgs.push({ role: 'ai', text: finalText, tone, ts, model: selectedModel });
-        renderMsg(finalText, 'ai', animate, null, tone, aiIdx, false, ts, selectedModel);
+        chatMsgs.push({ role: 'ai', text: finalText, tone, ts, model: selectedModel, ...(sources.length ? { sources } : {}) });
+        renderMsg(finalText, 'ai', animate, null, tone, aiIdx, false, ts, selectedModel, null, sources);
         if (!abortRequested && !parsed) {
             try {
                 if (getSetting('autospeak', false))
@@ -4915,7 +4922,7 @@ function rebuildChatForBranch(br) {
     const sharedMsgs = mainMsgs.slice(0, br.forkIndex + 1);
     // Render shared messages (dimmed to show they are the common root)
     sharedMsgs.forEach((m, i) => {
-        renderMsg(m.text, m.role, false, m.img || null, m.tone || null, i, true, m.ts || null, m.model || null, m.image || null);
+        renderMsg(m.text, m.role, false, m.img || null, m.tone || null, i, true, m.ts || null, m.model || null, m.image || null, m.sources);
     });
     // Fork point marker
     const marker = document.createElement('div');
@@ -4931,7 +4938,7 @@ function rebuildChatForBranch(br) {
     // Render branch-specific messages
     chatMsgs = [...br.msgs];
     br.msgs.forEach((m, i) => {
-        renderMsg(m.text, m.role, false, m.img || null, m.tone || null, i, false, m.ts || null, m.model || null, m.image || null);
+        renderMsg(m.text, m.role, false, m.img || null, m.tone || null, i, false, m.ts || null, m.model || null, m.image || null, m.sources);
     });
     scrollBot(false);
 }
@@ -4940,7 +4947,7 @@ function rebuildChatFromMsgs(msgs, brId) {
     const chat = $('chat');
     chat.innerHTML = '';
     msgs.forEach((m, i) => {
-        renderMsg(m.text, m.role, false, m.img || null, m.tone || null, i, false, m.ts || null, m.model || null, m.image || null);
+        renderMsg(m.text, m.role, false, m.img || null, m.tone || null, i, false, m.ts || null, m.model || null, m.image || null, m.sources);
     });
     scrollBot(false);
 }
@@ -4981,6 +4988,8 @@ function syncWelcomeTempNote() {
    SCREEN TRANSITIONS
    ════════════════════════════════════════ */
 function showWelcome() {
+    const sourcesPanel = document.querySelector('#sourcesPanel[open]');
+    sourcesPanel?.close();
     const w = $('welcome'), c = $('chatWrap');
     if (w)
         w.classList.remove('out', 'gone');
@@ -5502,6 +5511,8 @@ async function startWelcomePuterRecording() {
 function beginChatSwitch() { const b = $('chat'); if (b)
     b.classList.add('switching'); }
 function showChat(anim = true) {
+    const sourcesPanel = document.querySelector('#sourcesPanel[open]');
+    sourcesPanel?.close();
     const w = $('welcome'), c = $('chatWrap');
     document.body.classList.remove('on-welcome');
     if (w) {
@@ -5913,7 +5924,7 @@ function openChatAtMessage(cid, idx) {
     applyMode(chatMode, { resetChat: false, persist: false, remember: false, lock: true });
     beginChatSwitch();
     $('chat').innerHTML = '';
-    c.msgs.forEach((m, i) => renderMsg(m.text, m.role, false, m.img, m.tone, i, false, m.ts || null, m.model || null, m.image || null));
+    c.msgs.forEach((m, i) => renderMsg(m.text, m.role, false, m.img, m.tone, i, false, m.ts || null, m.model || null, m.image || null, m.sources));
     showChat(false);
     if ($('sbSearchInput'))
         $('sbSearchInput').value = '';
@@ -6165,7 +6176,7 @@ function renderActiveChat() {
         return;
     chatMsgs = [...msgs];
     $('chat').innerHTML = '';
-    msgs.forEach((m, i) => renderMsg(m.text, m.role, false, m.img, m.tone, i, false, m.ts || null, m.model || null, m.image || null));
+    msgs.forEach((m, i) => renderMsg(m.text, m.role, false, m.img, m.tone, i, false, m.ts || null, m.model || null, m.image || null, m.sources));
     requestAnimationFrame(() => { $('chat').scrollTop = $('chat').scrollHeight; });
     if (typeof loadBranchesFromStore === 'function')
         loadBranchesFromStore();
@@ -6888,7 +6899,7 @@ async function saveChat() {
    ════════════════════════════════════════ */
 /* msgIndex: the index of this message in the effective list (used for branch fork point)
    isShared: true when rendering a shared-root message in a branch view (dimmed, no retry/branch) */
-function renderMsg(text, role, animate = true, imgDataUrl = null, msgTone = null, msgIndex = null, isShared = false, msgTs = null, msgModel = null, msgImage = null) {
+function renderMsg(text, role, animate = true, imgDataUrl = null, msgTone = null, msgIndex = null, isShared = false, msgTs = null, msgModel = null, msgImage = null, msgSources) {
     const activeTone = msgTone || (role === 'ai' ? currentTone : null);
     const chat = $('chat');
     const row = document.createElement('div');
@@ -6976,6 +6987,8 @@ function renderMsg(text, role, animate = true, imgDataUrl = null, msgTone = null
             target.innerHTML = renderMarkdown(text);
             applyCode(target);
         }
+        if (msgSources?.length)
+            addSourcesButton(row, msgSources);
         const q = s => row.querySelector(s);
         const btnCopy = q('.act-copy'), btnSpeak = q('.act-speak'), btnMM = q('.mm-btn'), btnPin = q('.act-pin');
         const btnRegen = isShared ? null : q('.act-regen');
@@ -7377,7 +7390,7 @@ function openEditMessage(index) {
 function applyEditAndResend(index, text, img) {
     chatMsgs = chatMsgs.slice(0, index);
     $('chat').innerHTML = '';
-    chatMsgs.forEach((m, i) => renderMsg(m.text, m.role, false, m.img, m.tone, i, false, m.ts || null, m.model || null, m.image || null));
+    chatMsgs.forEach((m, i) => renderMsg(m.text, m.role, false, m.img, m.tone, i, false, m.ts || null, m.model || null, m.image || null, m.sources));
     if (typeof loadBranchesFromStore === 'function')
         loadBranchesFromStore();
     attachments = img ? [{ file: null, dataUrl: img, name: 'image.png' }] : [];
@@ -10074,7 +10087,7 @@ document.addEventListener('click', e => {
    WEB COMMANDS — user-initiated, so no approval modal
    ════════════════════════════════════════ */
 function isWebCommand(val) { return /^\/(search|browse|open)\b/i.test(String(val || '').trim()); }
-async function resolveWebCommand(val, aiPrompt, signal, report) {
+async function resolveWebCommand(val, aiPrompt, signal, report, collect) {
     const m = /^\/(search|browse|open)\b\s*([\s\S]*)$/i.exec(String(val || '').trim());
     if (!m)
         return aiPrompt;
@@ -10100,6 +10113,7 @@ async function resolveWebCommand(val, aiPrompt, signal, report) {
         const why = res && res.error ? res.error : 'the web source could not be reached';
         return aiPrompt + '\n\n[WEB LOOKUP FAILED] ' + why + ' Answer from your own knowledge if you can, and be clear that you could not verify it online.';
     }
+    collect?.(res);
     return webResultsPromptBlock(aiPrompt, res, kind);
 }
 /* ════════════════════════════════════════
@@ -11819,6 +11833,7 @@ async function executeAgentTool(call, ctx) {
             const r = await webSearch(query, ctx?.signal, ctx?.report);
             if (!r.ok)
                 return { ok: false, error: r.error };
+            ctx?.collectSources?.(r);
             const note = formatWebResults(r.results);
             return { ok: true, results: r.results, source: r.source, note };
         }
@@ -11829,6 +11844,7 @@ async function executeAgentTool(call, ctx) {
             const r = await visitWebpage(url, ctx && ctx.signal);
             if (!r.ok)
                 return { ok: false, error: r.error };
+            ctx?.collectSources?.(r);
             return { ok: true, page: r.page, source: r.source, note: formatWebPage(r.page) };
         }
         return { ok: false, error: 'Tool not implemented.' };
@@ -12093,6 +12109,18 @@ function pushWebResult(list, seen, url, title, snippet) {
         snippet: String(snippet || '').replace(/\s+/g, ' ').trim().slice(0, 320),
     });
 }
+function mergeWebSources(target, incoming) {
+    if (!Array.isArray(incoming))
+        return;
+    const seen = new Set(target.map(source => source.url));
+    for (const source of incoming) {
+        if (target.length >= WEB_SEARCH_MAX_RESULTS * 2)
+            break;
+        if (!source || typeof source.url !== 'string' || source.url.length > 2048)
+            continue;
+        pushWebResult(target, seen, source.url, typeof source.title === 'string' ? source.title : '', typeof source.snippet === 'string' ? source.snippet : '');
+    }
+}
 /* DuckDuckGo wraps result links in /l/?uddg=<target>. Cite the real page. */
 function decodeDdgUrl(raw) {
     let s = String(raw || '').trim();
@@ -12350,7 +12378,7 @@ function webResultsPromptBlock(aiPrompt, res, kind = 'search') {
 }
 /* Silent pre-flight: no toast, no approval, no agent trail. The results are
    simply attached to the prompt as if the user had typed /search first. */
-async function autoWebPrompt(aiPrompt, rawText, signal, report) {
+async function autoWebPrompt(aiPrompt, rawText, signal, report, collect) {
     if (!shouldAutoWebSearch(rawText))
         return aiPrompt;
     const query = autoSearchQuery(rawText);
@@ -12376,6 +12404,7 @@ async function autoWebPrompt(aiPrompt, rawText, signal, report) {
         return aiPrompt + '\n\n[WEB LOOKUP FAILED] ' + why
             + ' Answer from your own knowledge if you can, and be clear that you could not verify it online.';
     }
+    collect?.(res);
     return webResultsPromptBlock(aiPrompt, res, 'search');
 }
 /* ── Prompt-friendly formatting ──────────────────────────────── */
@@ -12385,6 +12414,85 @@ function formatWebResults(results) {
 function formatWebPage(page) {
     const p = page || {};
     return 'Source: ' + (p.url || '') + '\nTitle: ' + (p.title || '') + '\n\n' + (p.text || '');
+}
+function addSourcesButton(row, sources) {
+    const safeSources = [];
+    mergeWebSources(safeSources, sources);
+    if (!safeSources.length)
+        return;
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'msg-act sources-button';
+    button.textContent = 'Sources · ' + safeSources.length;
+    button.setAttribute('aria-haspopup', 'dialog');
+    button.setAttribute('aria-controls', 'sourcesPanel');
+    button.onclick = () => openSourcesPanel(safeSources, button);
+    row.querySelector('.msg-actions')?.appendChild(button);
+}
+let sourcesTrigger = null;
+function openSourcesPanel(sources, trigger) {
+    const panel = document.querySelector('#sourcesPanel');
+    if (!panel)
+        return;
+    if (panel.open && sourcesTrigger === trigger) {
+        panel.close();
+        return;
+    }
+    if (!panel.open) {
+        const wide = matchMedia('(min-width: 960px)');
+        const closeOnResize = () => panel.close();
+        wide.addEventListener('change', closeOnResize);
+        panel.onclose = () => {
+            wide.removeEventListener('change', closeOnResize);
+            sourcesTrigger?.removeAttribute('aria-expanded');
+            if (sourcesTrigger?.isConnected)
+                sourcesTrigger.focus();
+            sourcesTrigger = null;
+            panel.querySelector('.sources-list')?.replaceChildren();
+        };
+        panel.onkeydown = event => {
+            if (event.key !== 'Escape' || !wide.matches)
+                return;
+            event.stopPropagation();
+            panel.close();
+        };
+        if (wide.matches)
+            panel.show();
+        else
+            panel.showModal();
+    }
+    showSourcesList(panel, sources);
+    sourcesTrigger?.removeAttribute('aria-expanded');
+    sourcesTrigger = trigger;
+    trigger.setAttribute('aria-expanded', 'true');
+    panel.querySelector('.sources-close')?.focus();
+}
+function showSourcesList(panel, sources) {
+    const list = panel.querySelector('.sources-list');
+    if (!list)
+        return;
+    list.replaceChildren();
+    for (const source of sources) {
+        const link = document.createElement('a');
+        link.href = source.url;
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+        const domain = document.createElement('span');
+        domain.className = 'sources-domain';
+        domain.textContent = new URL(source.url).hostname;
+        const title = document.createElement('strong');
+        title.textContent = source.title;
+        link.append(domain, title);
+        if (source.snippet) {
+            const snippet = document.createElement('span');
+            snippet.className = 'sources-snippet';
+            snippet.textContent = source.snippet;
+            link.appendChild(snippet);
+        }
+        const item = document.createElement('li');
+        item.appendChild(link);
+        list.appendChild(item);
+    }
 }
 
 /* ═══════════════════════════════════════════════════════════════

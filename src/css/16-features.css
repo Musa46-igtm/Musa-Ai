@@ -456,3 +456,88 @@ body #sidebar {
 @media (prefers-reduced-motion: reduce) {
   #main :is(.send-btn, .composer-send):enabled:is(:hover, :active) { transform: none; }
 }
+
+#sourcesPanel {
+  position: fixed;
+  inset: auto 0 0;
+  width: 100%;
+  max-width: none;
+  max-height: min(80dvh, 680px);
+  margin: 0;
+  padding: 0;
+  color: var(--text-0);
+  background: var(--bg-1);
+  border: 1px solid var(--glass-border-strong);
+  border-radius: 24px 24px 0 0;
+  box-shadow: var(--glass-shadow-strong);
+  overflow: hidden;
+}
+
+#sourcesPanel[open] { display: flex; flex-direction: column; }
+#sourcesPanel::backdrop { background: rgb(0 0 0 / 30%); }
+
+.sources-header {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--glass-border);
+}
+.sources-header h2 { font-size: 17px; }
+.sources-close {
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--glass-bg);
+  color: var(--text-0);
+  font-size: 24px;
+  cursor: pointer;
+}
+.sources-close:hover { background: var(--accent-soft); }
+.sources-list {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  list-style: none;
+  display: grid;
+  gap: 8px;
+  padding: 12px 16px max(16px, env(safe-area-inset-bottom));
+}
+.sources-list a {
+  display: grid;
+  gap: 4px;
+  padding: 12px;
+  border: 1px solid var(--glass-border);
+  border-radius: 12px;
+  background: var(--glass-bg);
+  color: var(--text-0);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+  line-height: 1.45;
+}
+.sources-list a:hover { border-color: var(--accent); background: var(--accent-soft); }
+.sources-list strong { font-size: 14px; }
+.sources-domain { color: var(--accent); font-size: 12px; }
+.sources-snippet { color: var(--text-2); font-size: 13px; }
+
+@media (min-width: 960px) {
+  body:has(#sourcesPanel[open]) { padding-inline-end: 392px; }
+  #sourcesPanel {
+    inset: 12px 12px 12px auto;
+    width: 380px;
+    max-height: none;
+    border-radius: 20px;
+  }
+}
+@media (prefers-reduced-transparency: no-preference) {
+  @supports (color: color-mix(in oklch, black, transparent)) and
+      ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    #sourcesPanel {
+      background: color-mix(in oklch, var(--bg-1) 88%, transparent);
+      backdrop-filter: blur(16px) saturate(140%) !important;
+      -webkit-backdrop-filter: blur(16px) saturate(140%) !important;
+    }
+  }
+}

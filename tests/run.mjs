@@ -460,8 +460,8 @@ test('web access is wired through prompts, loops, commands and settings', () => 
   assert.match(commands, /cmd:'\/search'/);
   assert.match(commands, /cmd:'\/open'/);
   assert.match(commands, /callAI\(aiPrompt, imgDataUrl, false, val\)/);
-  assert.match(theme, /resolveWebCommand\(rawWebQuery, userMsg, _signal, activity\.report\)/);
-  assert.match(theme, /autoWebPrompt\(commandPrompt, rawWebQuery, _signal, activity\.report\)/,
+  assert.match(theme, /resolveWebCommand\(rawWebQuery, userMsg, _signal, activity\.report, collectSources\)/);
+  assert.match(theme, /autoWebPrompt\(commandPrompt, rawWebQuery, _signal, activity\.report, collectSources\)/,
     'normal messages must go through the same search path without a slash command');
   assert.match(auth, /setGreeting\(\);[\s\S]{0,400}?initWelcomeComposer\(\);/,
     'the welcome composer must be wired on first sign-in, not only after New chat');

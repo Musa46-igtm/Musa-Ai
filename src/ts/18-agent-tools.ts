@@ -289,6 +289,7 @@ async function executeAgentTool(call, ctx) {
       if (!query) return { ok: false, error: 'A search query is required.' };
       const r = await webSearch(query, ctx?.signal, ctx?.report);
       if (!r.ok) return { ok: false, error: r.error };
+      ctx?.collectSources?.(r);
       const note = formatWebResults(r.results);
       return { ok: true, results: r.results, source: r.source, note };
     }
@@ -297,6 +298,7 @@ async function executeAgentTool(call, ctx) {
       if (!url) return { ok: false, error: 'A URL is required.' };
       const r = await visitWebpage(url, ctx && ctx.signal);
       if (!r.ok) return { ok: false, error: r.error };
+      ctx?.collectSources?.(r);
       return { ok: true, page: r.page, source: r.source, note: formatWebPage(r.page) };
     }
     return { ok: false, error: 'Tool not implemented.' };

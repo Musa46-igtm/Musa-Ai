@@ -49,7 +49,7 @@
   <link rel="stylesheet" href="./src/css/13-extras.css?v=0ba7d0db">
   <link rel="stylesheet" href="./src/css/14-mobile-overrides.css?v=d29d0f7b">
   <link rel="stylesheet" href="./src/css/15-motion.css?v=bda1bffe">
-  <link rel="stylesheet" href="./src/css/16-features.css?v=74142a1f">
+  <link rel="stylesheet" href="./src/css/16-features.css?v=76be4b88">
 <!-- /build:css -->
 </head>
 <!-- on-welcome controls which composer is available. -->
@@ -827,8 +827,18 @@
   </div>
 </div>
 
+<dialog id="sourcesPanel" aria-labelledby="sourcesPanelTitle">
+  <div class="sources-header">
+    <h2 id="sourcesPanelTitle">Web sources</h2>
+    <form method="dialog">
+      <button type="submit" class="sources-close" aria-label="Close sources" autofocus>×</button>
+    </form>
+  </div>
+  <ol class="sources-list"></ol>
+</dialog>
+
 <!-- build:js -->
-  <script src="./src/js/app.bundle.js?v=ec1d1dee"></script>
+  <script src="./src/js/app.bundle.js?v=db007816"></script>
 <!-- /build:js -->
 
 <script>

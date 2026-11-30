@@ -134,7 +134,7 @@ document.addEventListener('click', e => {
    WEB COMMANDS — user-initiated, so no approval modal
    ════════════════════════════════════════ */
 function isWebCommand(val) { return /^\/(search|browse|open)\b/i.test(String(val || '').trim()); }
-async function resolveWebCommand(val, aiPrompt, signal, report) {
+async function resolveWebCommand(val, aiPrompt, signal, report, collect) {
     const m = /^\/(search|browse|open)\b\s*([\s\S]*)$/i.exec(String(val || '').trim());
     if (!m)
         return aiPrompt;
@@ -160,6 +160,7 @@ async function resolveWebCommand(val, aiPrompt, signal, report) {
         const why = res && res.error ? res.error : 'the web source could not be reached';
         return aiPrompt + '\n\n[WEB LOOKUP FAILED] ' + why + ' Answer from your own knowledge if you can, and be clear that you could not verify it online.';
     }
+    collect?.(res);
     return webResultsPromptBlock(aiPrompt, res, kind);
 }
 /* ════════════════════════════════════════

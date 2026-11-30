@@ -358,7 +358,7 @@ function rebuildChatForBranch(br) {
     const sharedMsgs = mainMsgs.slice(0, br.forkIndex + 1);
     // Render shared messages (dimmed to show they are the common root)
     sharedMsgs.forEach((m, i) => {
-        renderMsg(m.text, m.role, false, m.img || null, m.tone || null, i, true, m.ts || null, m.model || null, m.image || null);
+        renderMsg(m.text, m.role, false, m.img || null, m.tone || null, i, true, m.ts || null, m.model || null, m.image || null, m.sources);
     });
     // Fork point marker
     const marker = document.createElement('div');
@@ -374,7 +374,7 @@ function rebuildChatForBranch(br) {
     // Render branch-specific messages
     chatMsgs = [...br.msgs];
     br.msgs.forEach((m, i) => {
-        renderMsg(m.text, m.role, false, m.img || null, m.tone || null, i, false, m.ts || null, m.model || null, m.image || null);
+        renderMsg(m.text, m.role, false, m.img || null, m.tone || null, i, false, m.ts || null, m.model || null, m.image || null, m.sources);
     });
     scrollBot(false);
 }
@@ -383,7 +383,7 @@ function rebuildChatFromMsgs(msgs, brId) {
     const chat = $('chat');
     chat.innerHTML = '';
     msgs.forEach((m, i) => {
-        renderMsg(m.text, m.role, false, m.img || null, m.tone || null, i, false, m.ts || null, m.model || null, m.image || null);
+        renderMsg(m.text, m.role, false, m.img || null, m.tone || null, i, false, m.ts || null, m.model || null, m.image || null, m.sources);
     });
     scrollBot(false);
 }
@@ -424,6 +424,8 @@ function syncWelcomeTempNote() {
    SCREEN TRANSITIONS
    ════════════════════════════════════════ */
 function showWelcome() {
+    const sourcesPanel = document.querySelector('#sourcesPanel[open]');
+    sourcesPanel?.close();
     const w = $('welcome'), c = $('chatWrap');
     if (w)
         w.classList.remove('out', 'gone');
@@ -945,6 +947,8 @@ async function startWelcomePuterRecording() {
 function beginChatSwitch() { const b = $('chat'); if (b)
     b.classList.add('switching'); }
 function showChat(anim = true) {
+    const sourcesPanel = document.querySelector('#sourcesPanel[open]');
+    sourcesPanel?.close();
     const w = $('welcome'), c = $('chatWrap');
     document.body.classList.remove('on-welcome');
     if (w) {

@@ -150,6 +150,18 @@ function pushWebResult(list, seen, url, title, snippet) {
         snippet: String(snippet || '').replace(/\s+/g, ' ').trim().slice(0, 320),
     });
 }
+function mergeWebSources(target, incoming) {
+    if (!Array.isArray(incoming))
+        return;
+    const seen = new Set(target.map(source => source.url));
+    for (const source of incoming) {
+        if (target.length >= WEB_SEARCH_MAX_RESULTS * 2)
+            break;
+        if (!source || typeof source.url !== 'string' || source.url.length > 2048)
+            continue;
+        pushWebResult(target, seen, source.url, typeof source.title === 'string' ? source.title : '', typeof source.snippet === 'string' ? source.snippet : '');
+    }
+}
 /* DuckDuckGo wraps result links in /l/?uddg=<target>. Cite the real page. */
 function decodeDdgUrl(raw) {
     let s = String(raw || '').trim();
@@ -407,7 +419,7 @@ function webResultsPromptBlock(aiPrompt, res, kind = 'search') {
 }
 /* Silent pre-flight: no toast, no approval, no agent trail. The results are
    simply attached to the prompt as if the user had typed /search first. */
-async function autoWebPrompt(aiPrompt, rawText, signal, report) {
+async function autoWebPrompt(aiPrompt, rawText, signal, report, collect) {
     if (!shouldAutoWebSearch(rawText))
         return aiPrompt;
     const query = autoSearchQuery(rawText);
@@ -433,6 +445,7 @@ async function autoWebPrompt(aiPrompt, rawText, signal, report) {
         return aiPrompt + '\n\n[WEB LOOKUP FAILED] ' + why
             + ' Answer from your own knowledge if you can, and be clear that you could not verify it online.';
     }
+    collect?.(res);
     return webResultsPromptBlock(aiPrompt, res, 'search');
 }
 /* ── Prompt-friendly formatting ──────────────────────────────── */
@@ -442,4 +455,83 @@ function formatWebResults(results) {
 function formatWebPage(page) {
     const p = page || {};
     return 'Source: ' + (p.url || '') + '\nTitle: ' + (p.title || '') + '\n\n' + (p.text || '');
+}
+function addSourcesButton(row, sources) {
+    const safeSources = [];
+    mergeWebSources(safeSources, sources);
+    if (!safeSources.length)
+        return;
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'msg-act sources-button';
+    button.textContent = 'Sources · ' + safeSources.length;
+    button.setAttribute('aria-haspopup', 'dialog');
+    button.setAttribute('aria-controls', 'sourcesPanel');
+    button.onclick = () => openSourcesPanel(safeSources, button);
+    row.querySelector('.msg-actions')?.appendChild(button);
+}
+let sourcesTrigger = null;
+function openSourcesPanel(sources, trigger) {
+    const panel = document.querySelector('#sourcesPanel');
+    if (!panel)
+        return;
+    if (panel.open && sourcesTrigger === trigger) {
+        panel.close();
+        return;
+    }
+    if (!panel.open) {
+        const wide = matchMedia('(min-width: 960px)');
+        const closeOnResize = () => panel.close();
+        wide.addEventListener('change', closeOnResize);
+        panel.onclose = () => {
+            wide.removeEventListener('change', closeOnResize);
+            sourcesTrigger?.removeAttribute('aria-expanded');
+            if (sourcesTrigger?.isConnected)
+                sourcesTrigger.focus();
+            sourcesTrigger = null;
+            panel.querySelector('.sources-list')?.replaceChildren();
+        };
+        panel.onkeydown = event => {
+            if (event.key !== 'Escape' || !wide.matches)
+                return;
+            event.stopPropagation();
+            panel.close();
+        };
+        if (wide.matches)
+            panel.show();
+        else
+            panel.showModal();
+    }
+    showSourcesList(panel, sources);
+    sourcesTrigger?.removeAttribute('aria-expanded');
+    sourcesTrigger = trigger;
+    trigger.setAttribute('aria-expanded', 'true');
+    panel.querySelector('.sources-close')?.focus();
+}
+function showSourcesList(panel, sources) {
+    const list = panel.querySelector('.sources-list');
+    if (!list)
+        return;
+    list.replaceChildren();
+    for (const source of sources) {
+        const link = document.createElement('a');
+        link.href = source.url;
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+        const domain = document.createElement('span');
+        domain.className = 'sources-domain';
+        domain.textContent = new URL(source.url).hostname;
+        const title = document.createElement('strong');
+        title.textContent = source.title;
+        link.append(domain, title);
+        if (source.snippet) {
+            const snippet = document.createElement('span');
+            snippet.className = 'sources-snippet';
+            snippet.textContent = source.snippet;
+            link.appendChild(snippet);
+        }
+        const item = document.createElement('li');
+        item.appendChild(link);
+        list.appendChild(item);
+    }
 }
