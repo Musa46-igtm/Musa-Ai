@@ -244,8 +244,10 @@ test('motion stays smooth without page-wide blur or permanent compositing', () =
     'shadows repaint large areas, so they snap instead of tweening');
   assert.match(features, /\*,[\s\S]*?\*::before,[\s\S]*?\*::after\s*\{\s*backdrop-filter: none !important/,
     'backdrop blur must be off by default');
-  assert.match(features, /@media \(min-width: 768px\) and \(prefers-reduced-transparency: no-preference\) \{\s*#main > header, #main \.input-box, #main \.welcome-composer \{\s*backdrop-filter: blur/,
-    'desktop blur must be limited to the header and composers and respect reduced transparency');
+  assert.match(features, /@media \(prefers-reduced-transparency: no-preference\) \{[\s\S]*?#sidebar, #main > header, #main \.input-box, #main \.welcome-composer \{\s*backdrop-filter: blur/,
+    'shared blur must stay on the sidebar, header and composers');
+  assert.match(features, /@media \(prefers-reduced-transparency: reduce\) \{\s*body, body\.on-welcome \{ background: var\(--bg-0\); \}/,
+    'the workspace must offer solid surfaces when reduced transparency is requested');
   assert.doesNotMatch(motion, /::view-transition/,
     'full-page View Transition snapshots were removed');
   assert.match(motion, /#chat[\s\S]*?transition: opacity 0\.18s/);

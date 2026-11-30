@@ -256,7 +256,7 @@ body[data-theme="dark"] :is(
   border-color: transparent;
 }
 
-/* Disable legacy per-control filters. The desktop header and composer opt in below. */
+/* Reset legacy filters on individual controls before enabling shared glass. */
 *,
 *::before,
 *::after {
@@ -264,144 +264,92 @@ body[data-theme="dark"] :is(
   -webkit-backdrop-filter: none !important;
 }
 
-/* Desktop workspace surfaces share a canvas so translucency reads across the shell. */
+/* Shared workspace surfaces. Keep expensive blur on the large panels only. */
+body {
+  --workspace-panel: var(--bg-1);
+  --workspace-panel-strong: var(--bg-1);
+  background:
+    radial-gradient(ellipse at 58% 0%, var(--accent-soft), transparent 68%),
+    var(--bg-0);
+}
+
+body.on-welcome {
+  background:
+    radial-gradient(ellipse at 58% 0%, var(--accent-glow), transparent 68%),
+    var(--bg-0);
+}
+
+#welcome { background: transparent; }
+
+body #sidebar {
+  background: var(--workspace-panel-strong);
+  border-right-color: var(--glass-border);
+  border-radius: 0 18px 18px 0;
+}
+
+#main > header,
+#main .input-box,
+#main .welcome-composer {
+  background: var(--workspace-panel);
+  border-color: var(--glass-border);
+}
+
+#main .input-box,
+#main .welcome-composer {
+  border-radius: 22px;
+  box-shadow: var(--glass-shadow), inset 0 1px 0 var(--glass-border) !important;
+}
+
+#main .input-box:focus-within,
+#main .welcome-composer:focus-within {
+  border-color: var(--accent);
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+#main .welcome-suggestions .suggestion-chip,
+#main .welcome-recent,
+#main .welcome-temp-note {
+  background: var(--workspace-panel);
+  border-color: var(--glass-border);
+}
+
+#main .welcome-suggestions .suggestion-chip:hover,
+#main .welcome-recent:hover {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+}
+
+#main .msg.user .msg-prose {
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-border);
+  border-radius: 16px 16px 4px 16px;
+  padding: 10px 14px;
+  font-size: 15.5px;
+}
+
+/* Wider screens retain the sidebar layout and the centered reading column. */
 @media (min-width: 768px) {
-  body {
-    --desktop-surface: rgb(24 25 39 / 74%);
-    --desktop-rail: rgb(15 16 27 / 67%);
-    --desktop-card: rgb(29 31 47 / 54%);
-    --desktop-line: rgb(199 195 248 / 17%);
-    --desktop-highlight: rgb(255 255 255 / 8%);
-    --desktop-shadow: rgb(7 7 17 / 32%);
-    --desktop-glow: #2d2348;
-    --desktop-edge-glow: #1b3346;
+  #main > header { margin-inline: var(--chat-gutter); }
+  .welcome-center { width: min(100%, var(--chat-column-width)); }
+}
 
-    background:
-      radial-gradient(ellipse at 62% 0%, var(--desktop-glow), transparent 65%),
-      radial-gradient(ellipse at 100% 100%, var(--desktop-edge-glow), transparent 58%),
-      var(--workspace-canvas);
-  }
+@media (prefers-reduced-transparency: no-preference) {
+  @supports (color: color-mix(in oklch, black, transparent)) and
+      ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    body {
+      --workspace-panel: color-mix(in oklch, var(--bg-1) 76%, transparent);
+      --workspace-panel-strong: color-mix(in oklch, var(--bg-1) 88%, transparent);
+    }
 
-  body[data-theme="light"] {
-    --desktop-surface: rgb(255 255 255 / 71%);
-    --desktop-rail: rgb(255 255 255 / 46%);
-    --desktop-card: rgb(255 255 255 / 49%);
-    --desktop-line: rgb(83 70 138 / 17%);
-    --desktop-highlight: rgb(255 255 255 / 72%);
-    --desktop-shadow: rgb(52 40 104 / 13%);
-    --desktop-glow: #e7dfff;
-    --desktop-edge-glow: #e0f1f7;
-  }
-
-  body[data-theme] #sidebar {
-    background: var(--desktop-rail);
-    border-right-color: var(--desktop-line);
-  }
-
-  body.on-welcome {
-    --desktop-glow: var(--accent-glow);
-    --desktop-edge-glow: var(--accent-soft);
-  }
-
-  #welcome { background: transparent; }
-
-  #main > header, #main .input-box, #main .welcome-composer {
-    background: var(--desktop-surface);
-    border-color: var(--desktop-line);
-    /* The light theme's global reset still applies to individual controls. */
-    box-shadow: 0 14px 36px -23px var(--desktop-shadow),
-      inset 0 1px 0 var(--desktop-highlight) !important;
-  }
-
-  #main > header {
-    margin-inline: var(--chat-gutter);
-    border-radius: 16px;
-  }
-
-  #main .input-box, #main .welcome-composer {
-    border-radius: 22px;
-    box-shadow: 0 20px 48px -23px var(--desktop-shadow),
-      inset 0 1px 0 var(--desktop-highlight) !important;
-  }
-
-  #main .input-box:focus-within, #main .welcome-composer:focus-within {
-    border-color: var(--workspace-brand);
-    outline: 2px solid var(--workspace-brand);
-    outline-offset: 2px;
-  }
-
-  #main .welcome-suggestions .suggestion-chip, #main .welcome-recent,
-  #main .welcome-temp-note {
-    background: var(--desktop-card);
-    border-color: var(--desktop-line);
-  }
-
-  #main #welcome { --desktop-line: var(--accent-soft); }
-
-  #main .welcome-suggestions .suggestion-chip:hover, #main .welcome-recent:hover {
-    background: var(--desktop-surface);
-    border-color: var(--workspace-brand);
-  }
-
-  #main .input-left { border-top-color: var(--desktop-line); }
-  #main .model-btn { background: var(--desktop-card); border-color: var(--desktop-line); }
-  #main .model-btn:hover, #main .model-btn[aria-expanded="true"] {
-    background: var(--desktop-surface);
-    border-color: var(--workspace-brand);
-  }
-
-  #sidebar .sb-search input, #sidebar .sb-tools-btn, #sidebar .usage-widget {
-    background: var(--desktop-card);
-    border-color: var(--desktop-line);
-  }
-
-  #main :is(.composer-input, #inp)::placeholder,
-  #sidebar .sb-search input::placeholder { color: var(--text-2); }
-  #sidebar .sb-search input:focus { border-color: var(--workspace-brand); }
-
-  #sidebar .sb-logo, #main .ai-av {
-    background: var(--workspace-tint);
-    border: 1px solid var(--desktop-line);
-    box-shadow: none;
-  }
-  #sidebar .sb-logo svg, #main .ai-av svg { fill: var(--workspace-brand); }
-  #sidebar .sb-logo svg path:nth-child(2), #main .ai-av svg path:nth-child(2) {
-    stroke: var(--workspace-brand-on);
-  }
-
-  #main .mode-chip { box-shadow: none; }
-  #sidebar .sb-nav-item.sb-nav-on {
-    background: var(--workspace-tint);
-    border-color: var(--desktop-line);
-    color: var(--workspace-brand);
-    box-shadow: none;
-  }
-  #sidebar .sb-nav-item.sb-nav-on svg { color: currentColor; }
-
-  #main .msg.user .msg-prose {
-    background: var(--desktop-card);
-    border-color: var(--desktop-line);
-  }
-
-  #main .send-btn:enabled {
-    background: var(--workspace-brand);
-    color: var(--workspace-brand-on);
+    #sidebar, #main > header, #main .input-box, #main .welcome-composer {
+      backdrop-filter: blur(14px) saturate(140%) !important;
+      -webkit-backdrop-filter: blur(14px) saturate(140%) !important;
+    }
   }
 }
 
-/* Blur only the header and the visible composer on desktop. */
-@media (min-width: 768px) and (prefers-reduced-transparency: no-preference) {
-  #main > header, #main .input-box, #main .welcome-composer {
-    backdrop-filter: blur(14px) saturate(125%) !important;
-    -webkit-backdrop-filter: blur(14px) saturate(125%) !important;
-  }
-}
-
-@media (min-width: 768px) and (prefers-reduced-transparency: reduce) {
-  body, body[data-theme="light"], body.on-welcome {
-    --desktop-surface: var(--workspace-surface);
-    --desktop-rail: var(--workspace-surface);
-    --desktop-card: var(--workspace-surface);
-    background: var(--workspace-canvas);
-  }
+@media (prefers-reduced-transparency: reduce) {
+  body, body.on-welcome { background: var(--bg-0); }
+  #main .msg.user .msg-prose { background: var(--bg-1); }
 }
