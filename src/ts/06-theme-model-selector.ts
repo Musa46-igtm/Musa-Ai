@@ -664,7 +664,7 @@ function setStreamingProse(prose, text, docMode) {
 
    ═══════════════════════════════════════ */
 
-async function callAI(userMsg, imgDataUrl, isRegen) {
+async function callAI(userMsg, imgDataUrl, isRegen, rawWebQuery?: string) {
 
   if (window.__aiRunning) { devLog('callAI ignored — already generating', 'warn'); return; }
 
@@ -750,9 +750,8 @@ async function callAI(userMsg, imgDataUrl, isRegen) {
 
   _userScrolled = false;
 
-
-  showTyping();
-
+  const activity = createResponseActivity();
+  let activityComplete = false;
 
   var controller = (typeof AbortController !== 'undefined') ? new AbortController() : null;
 
@@ -793,7 +792,7 @@ async function callAI(userMsg, imgDataUrl, isRegen) {
   var streamed = false, streamDirty = false, lastFlush = 0;
 
 
-  var trail = [];
+
 
   /* One model turn. The first turn paints into the visible streaming row;
 
@@ -806,6 +805,8 @@ async function callAI(userMsg, imgDataUrl, isRegen) {
     streamDirty = false;
 
     lastFlush = 0;
+
+    activity.report('Waiting for the model…');
 
     armWatchdog();
 
@@ -842,7 +843,10 @@ async function callAI(userMsg, imgDataUrl, isRegen) {
 
         if (typeof t !== 'string' || !t) continue;
 
-        if (display && !streamed) { removeTyping(); prose = showStreaming(); streamed = true; }
+        if (display && !streamed) {
+          activity.report('Writing the reply…');
+          removeTyping(); prose = showStreaming(); streamed = true;
+        }
 
         text += t; streamDirty = true;
 
@@ -876,6 +880,17 @@ async function callAI(userMsg, imgDataUrl, isRegen) {
 
   try {
 
+    if (rawWebQuery !== undefined) {
+      const commandPrompt = await resolveWebCommand(rawWebQuery, userMsg, _signal, activity.report);
+      userMsg = await autoWebPrompt(commandPrompt, rawWebQuery, _signal, activity.report);
+      if (abortRequested) return;
+      const last = messages[messages.length - 1];
+      if (last?.role === 'user') {
+        if (Array.isArray(last.content)) last.content[0].text = userMsg;
+        else last.content = userMsg;
+      }
+    }
+    showTyping();
     fullText = await modelTurn(messages, true);
 
 
@@ -900,17 +915,19 @@ async function callAI(userMsg, imgDataUrl, isRegen) {
 
           signal: _signal,
 
+          report: activity.report,
+
         });
 
         fullText = agent.text;
 
-        trail = agent.trail || [];
 
       } catch (e) {
 
         devLog('Agent loop failed: ' + ((e && e.message) || e), 'err');
 
-        fullText = abortRequested ? '' : stripToolBlocks(fullText);
+        if (!abortRequested) throw e;
+        fullText = '';
 
       } finally {
 
@@ -924,7 +941,7 @@ async function callAI(userMsg, imgDataUrl, isRegen) {
 
     if (abortRequested) {
 
-      if (fullText.trim()) appendAgentActivity(renderFinal(fullText.trim(), currentTone, chatMsgs.length, !streamed), trail);
+      if (fullText.trim()) renderFinal(fullText.trim(), currentTone, chatMsgs.length, !streamed);
 
       else devLog('Generation stopped by user', 'ok');
 
@@ -935,8 +952,10 @@ async function callAI(userMsg, imgDataUrl, isRegen) {
 
     }
 
-    appendAgentActivity(renderFinal(fullText.trim(), currentTone, chatMsgs.length, !streamed), trail);
+    renderFinal(fullText.trim(), currentTone, chatMsgs.length, !streamed);
 
+    activity.finish(fullText.trim() ? 'Response complete' : 'No reply received');
+    activityComplete = true;
     _modelRetryDepth = 0;
 
     return;
@@ -945,12 +964,15 @@ async function callAI(userMsg, imgDataUrl, isRegen) {
   } catch (err) {
 
     removeStreaming();
+    removeTyping();
 
     if (abortRequested || (err && err.name === 'AbortError')) {
 
       if (fullText.trim()) renderFinal(fullText.trim(), currentTone, chatMsgs.length, !streamed);
 
       else devLog('Generation stopped.', 'ok');
+      activity.finish('Response stopped');
+      activityComplete = true;
 
       _modelRetryDepth = 0;
 
@@ -972,7 +994,9 @@ async function callAI(userMsg, imgDataUrl, isRegen) {
 
         removeTyping();
 
-        renderMsg('That model is at its limit right now. Try again in a few minutes, or pick another model from the header.', 'ai', true);
+        renderMsg(aiConfigured() ? err.message : 'That model is at its limit right now. Try again in a few minutes, or pick another model from the header.', 'ai', true);
+        activity.finish('Response failed');
+        activityComplete = true;
 
         return;
 
@@ -1005,10 +1029,17 @@ async function callAI(userMsg, imgDataUrl, isRegen) {
     removeTyping();
 
     renderMsg('Something went wrong: ' + ((err && err.message) || 'unknown error — please try again.'), 'ai', true);
+    activity.finish('Response failed');
+    activityComplete = true;
 
   } finally {
 
     clearTimeout(_watchdog);
+
+    if (!activityComplete) {
+      if (abortRequested) activity.finish('Response stopped');
+      else activity.remove();
+    }
 
     abortRequested = false;
 

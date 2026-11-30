@@ -423,7 +423,6 @@ test('web access is wired through prompts, loops, commands and settings', () => 
   const sync = read('../src/ts/04-storage-sync-settings.ts');
   const html = read('../index.html');
 
-  assert.match(web, /tools: \[\{ type: 'web_search' \}\]/, 'Puter web search must be requested');
   assert.match(web, /puter\.net\.fetch/, 'CORS-free page reading must be attempted');
   assert.match(web, /api\.duckduckgo\.com/, 'a free no-key search fallback must exist');
   assert.match(web, /en\.wikipedia\.org\/w\/api\.php/, 'a second free search fallback must exist');
@@ -449,8 +448,6 @@ test('web access is wired through prompts, loops, commands and settings', () => 
   assert.match(agent, /name === 'web_search' \|\| name === 'visit_website'/,
     'web reads must not be blocked by the approval gate');
   assert.match(agent, /function findToolBlocks/, 'plain json fences and bare JSON calls must be accepted');
-  assert.match(web, /openai\/gpt-6-luna/, 'Puter search must use the built-in web_search model');
-  assert.match(web, /function webReplyText/, 'Puter prose answers must be retained as sources');
   assert.match(web, /function shouldAutoWebSearch/, 'ordinary questions must be detected for silent lookup');
   assert.match(web, /async function autoWebPrompt/, 'auto lookup must reuse the web search pipeline');
   assert.match(web, /function webResultsPromptBlock/, 'auto and manual search must share one prompt block');
@@ -462,8 +459,9 @@ test('web access is wired through prompts, loops, commands and settings', () => 
 
   assert.match(commands, /cmd:'\/search'/);
   assert.match(commands, /cmd:'\/open'/);
-  assert.match(commands, /resolveWebCommand\(val, aiPrompt\)/);
-  assert.match(commands, /autoWebPrompt\(commandPrompt, val\)/,
+  assert.match(commands, /callAI\(aiPrompt, imgDataUrl, false, val\)/);
+  assert.match(theme, /resolveWebCommand\(rawWebQuery, userMsg, _signal, activity\.report\)/);
+  assert.match(theme, /autoWebPrompt\(commandPrompt, rawWebQuery, _signal, activity\.report\)/,
     'normal messages must go through the same search path without a slash command');
   assert.match(auth, /setGreeting\(\);[\s\S]{0,400}?initWelcomeComposer\(\);/,
     'the welcome composer must be wired on first sign-in, not only after New chat');

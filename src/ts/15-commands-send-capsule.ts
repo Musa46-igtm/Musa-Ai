@@ -134,7 +134,7 @@ document.addEventListener('click', e => {
    ════════════════════════════════════════ */
 function isWebCommand(val) { return /^\/(search|browse|open)\b/i.test(String(val || '').trim()); }
 
-async function resolveWebCommand(val, aiPrompt) {
+async function resolveWebCommand(val, aiPrompt, signal?: AbortSignal, report?: (label: string) => void) {
   const m = /^\/(search|browse|open)\b\s*([\s\S]*)$/i.exec(String(val || '').trim());
   if (!m) return aiPrompt;
   const kind = m[1].toLowerCase();
@@ -147,8 +147,9 @@ async function resolveWebCommand(val, aiPrompt) {
     return aiPrompt + '\n\n[WEB ACCESS OFF] Web access is turned off in Settings. Tell the user so and do not pretend to have looked anything up.';
   }
   let res;
-  if (kind === 'search') { toast('Searching the web…'); res = await webSearch(arg); }
-  else { toast('Opening page…'); res = await visitWebpage(arg); }
+  if (kind === 'search') { res = await webSearch(arg, signal, report); }
+  else { report?.('Opening webpage…'); res = await visitWebpage(arg, signal); }
+  report?.(res?.ok ? 'Results from ' + res.source : 'Web lookup unavailable');
   if (!res || !res.ok) {
     const why = res && res.error ? res.error : 'the web source could not be reached';
     return aiPrompt + '\n\n[WEB LOOKUP FAILED] ' + why + ' Answer from your own knowledge if you can, and be clear that you could not verify it online.';
@@ -315,13 +316,7 @@ async function doSend() {
     generateImage(finalMsg, imgDataUrl ? { inputImage: imgDataUrl } : {});
   }
   else {
-    /* /search and /open fetch real web data first, then hand a rich prompt to
-       the normal answer pipeline (same streaming, history and temp-chat rules).
-       Ordinary questions that look web-related or unfamiliar go through the
-       exact same lookup silently, so the model can never stop at "I can't". */
-    const commandPrompt = await resolveWebCommand(val, aiPrompt);
-    const webPrompt = await autoWebPrompt(commandPrompt, val);
-    callAI(webPrompt, imgDataUrl, false);
+    callAI(aiPrompt, imgDataUrl, false, val);
   }
 }
 

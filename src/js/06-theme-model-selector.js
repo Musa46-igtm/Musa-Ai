@@ -458,7 +458,7 @@ function setStreamingProse(prose, text, docMode) {
    AI CALL LOGIC
 
    ═══════════════════════════════════════ */
-async function callAI(userMsg, imgDataUrl, isRegen) {
+async function callAI(userMsg, imgDataUrl, isRegen, rawWebQuery) {
     if (window.__aiRunning) {
         devLog('callAI ignored — already generating', 'warn');
         return;
@@ -507,7 +507,8 @@ async function callAI(userMsg, imgDataUrl, isRegen) {
     }
     setBusy(true);
     _userScrolled = false;
-    showTyping();
+    const activity = createResponseActivity();
+    let activityComplete = false;
     var controller = (typeof AbortController !== 'undefined') ? new AbortController() : null;
     var _signal = controller ? controller.signal : undefined;
     _stopSignal = function () {
@@ -537,7 +538,6 @@ async function callAI(userMsg, imgDataUrl, isRegen) {
     };
     var fullText = '';
     var streamed = false, streamDirty = false, lastFlush = 0;
-    var trail = [];
     /* One model turn. The first turn paints into the visible streaming row;
   
        intermediate agent turns are gathered silently so tool traffic cannot
@@ -546,6 +546,7 @@ async function callAI(userMsg, imgDataUrl, isRegen) {
     var modelTurn = async function (msgs, display) {
         streamDirty = false;
         lastFlush = 0;
+        activity.report('Waiting for the model…');
         armWatchdog();
         var res = await aiChat(msgs, { model: selectedModel, signal: _signal, stream: true });
         if (res && typeof res[Symbol.asyncIterator] === 'function') {
@@ -570,6 +571,7 @@ async function callAI(userMsg, imgDataUrl, isRegen) {
                 if (typeof t !== 'string' || !t)
                     continue;
                 if (display && !streamed) {
+                    activity.report('Writing the reply…');
                     removeTyping();
                     prose = showStreaming();
                     streamed = true;
@@ -598,6 +600,20 @@ async function callAI(userMsg, imgDataUrl, isRegen) {
         return String(res ?? '');
     };
     try {
+        if (rawWebQuery !== undefined) {
+            const commandPrompt = await resolveWebCommand(rawWebQuery, userMsg, _signal, activity.report);
+            userMsg = await autoWebPrompt(commandPrompt, rawWebQuery, _signal, activity.report);
+            if (abortRequested)
+                return;
+            const last = messages[messages.length - 1];
+            if (last?.role === 'user') {
+                if (Array.isArray(last.content))
+                    last.content[0].text = userMsg;
+                else
+                    last.content = userMsg;
+            }
+        }
+        showTyping();
         fullText = await modelTurn(messages, true);
         removeTyping();
         removeStreaming();
@@ -609,13 +625,15 @@ async function callAI(userMsg, imgDataUrl, isRegen) {
                     firstText: fullText.trim(),
                     callModel: function (msgs) { return modelTurn(msgs, false); },
                     signal: _signal,
+                    report: activity.report,
                 });
                 fullText = agent.text;
-                trail = agent.trail || [];
             }
             catch (e) {
                 devLog('Agent loop failed: ' + ((e && e.message) || e), 'err');
-                fullText = abortRequested ? '' : stripToolBlocks(fullText);
+                if (!abortRequested)
+                    throw e;
+                fullText = '';
             }
             finally {
                 removeTyping();
@@ -623,23 +641,28 @@ async function callAI(userMsg, imgDataUrl, isRegen) {
         }
         if (abortRequested) {
             if (fullText.trim())
-                appendAgentActivity(renderFinal(fullText.trim(), currentTone, chatMsgs.length, !streamed), trail);
+                renderFinal(fullText.trim(), currentTone, chatMsgs.length, !streamed);
             else
                 devLog('Generation stopped by user', 'ok');
             _modelRetryDepth = 0;
             return;
         }
-        appendAgentActivity(renderFinal(fullText.trim(), currentTone, chatMsgs.length, !streamed), trail);
+        renderFinal(fullText.trim(), currentTone, chatMsgs.length, !streamed);
+        activity.finish(fullText.trim() ? 'Response complete' : 'No reply received');
+        activityComplete = true;
         _modelRetryDepth = 0;
         return;
     }
     catch (err) {
         removeStreaming();
+        removeTyping();
         if (abortRequested || (err && err.name === 'AbortError')) {
             if (fullText.trim())
                 renderFinal(fullText.trim(), currentTone, chatMsgs.length, !streamed);
             else
                 devLog('Generation stopped.', 'ok');
+            activity.finish('Response stopped');
+            activityComplete = true;
             _modelRetryDepth = 0;
             return;
         }
@@ -650,7 +673,9 @@ async function callAI(userMsg, imgDataUrl, isRegen) {
                 _modelRetryDepth = 0;
                 devLog('Rate limit: no alternative model available', 'err');
                 removeTyping();
-                renderMsg('That model is at its limit right now. Try again in a few minutes, or pick another model from the header.', 'ai', true);
+                renderMsg(aiConfigured() ? err.message : 'That model is at its limit right now. Try again in a few minutes, or pick another model from the header.', 'ai', true);
+                activity.finish('Response failed');
+                activityComplete = true;
                 return;
             }
             _rateRetryTimer = setTimeout(function () {
@@ -670,9 +695,17 @@ async function callAI(userMsg, imgDataUrl, isRegen) {
         console.error(err);
         removeTyping();
         renderMsg('Something went wrong: ' + ((err && err.message) || 'unknown error — please try again.'), 'ai', true);
+        activity.finish('Response failed');
+        activityComplete = true;
     }
     finally {
         clearTimeout(_watchdog);
+        if (!activityComplete) {
+            if (abortRequested)
+                activity.finish('Response stopped');
+            else
+                activity.remove();
+        }
         abortRequested = false;
         _stopSignal = null;
         window.__aiRunning = false;

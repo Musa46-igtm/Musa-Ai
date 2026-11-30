@@ -301,7 +301,7 @@ test('direct NVIDIA calls explain the CORS relay instead of Failed to fetch', as
     /NVIDIA blocks browser requests \(CORS\).*Corsfix/);
 });
 
-test('Corsfix relay failures keep the real reason in the error', async () => {
+test('Corsfix reports its own allowance separately from NVIDIA credits', async () => {
   const ctx = loadDispatch();
   ctx.setAIConfig({
     enabled: true,
@@ -318,7 +318,28 @@ test('Corsfix relay failures keep the real reason in the error', async () => {
     clone: () => ({ json: async () => ({ message: 'Rate limit reached' }) }),
   });
   await assert.rejects(() => ctx.aiChat([{ role: 'user', content: 'hi' }], {}),
-    /CORS relay HTTP 429: Rate limit reached/);
+    /Corsfix has reached its relay allowance/);
+});
+
+test('NVIDIA credit errors are distinguished from a missing upstream response', async () => {
+  const ctx = loadDispatch();
+  ctx.setAIConfig({
+    enabled: true, provider: 'nvidia', baseUrl: 'https://integrate.api.nvidia.com/v1',
+    apiKey: 'nvapi-private-key',
+  });
+  const response = (status, relay, body) => ({
+    ok: false, status,
+    headers: { get: name => name === 'x-corsfix-status' ? relay : null },
+    json: async () => body,
+  });
+  ctx.fetch = async () => response(402, 'success', { message: 'nvapi-private-key' });
+  await assert.rejects(() => ctx.aiChat([]), /^Error: NVIDIA NIM credits or account quota have run out\./);
+  ctx.fetch = async () => response(502, 'no_response', {});
+  await assert.rejects(() => ctx.aiChat([]), /^Error: Corsfix did not receive a response from NVIDIA NIM\./);
+  ctx.fetch = async () => response(429, 'success', { error: { type: 'insufficient_quota', message: 'nvapi-private-key' } });
+  await assert.rejects(() => ctx.aiChat([]), error => /credits or account quota/.test(error.message) && !error.message.includes('nvapi-private-key'));
+  ctx.fetch = async () => response(429, 'success', {});
+  await assert.rejects(() => ctx.aiChat([]), /receiving too many requests/);
 });
 
 test('OpenAI replies normalise into every shape the app parses', () => {
@@ -545,14 +566,18 @@ test('agent loop runs tools, injects results and stops after the final answer', 
     if (turn === 1) return '```musa-tool\n{"name":"calculator","args":{"expr":"6*7"}}\n```';
     return 'The answer is 42.';
   };
+  const steps = [];
   const result = await ctx.runAgentLoop({
     messages,
+    report: step => steps.push(step),
     firstText: await callModel(),
     callModel,
     signal: undefined,
   });
   assert.equal(result.text, 'The answer is 42.');
   assert.deepEqual(executed, ['calculator']);
+  assert.match(steps[0], /6\*7…$/);
+  assert.match(steps[1], /done$/);
   assert.equal(result.trail.length, 1);
   assert.ok(messages.some(m => String(m.content).startsWith('TOOL RESULTS:')),
     'tool results must be injected into the local message array');
@@ -640,10 +665,9 @@ test('fetched HTML becomes bounded readable text', () => {
   assert.ok(ctx.htmlToWebText('x'.repeat(20000)).length <= 9000, 'page text must be clamped');
 });
 
-test('search falls back from Puter to the free DuckDuckGo endpoint', async () => {
+test('search tries DuckDuckGo Instant Answer after DuckDuckGo HTML', async () => {
   const seen = [];
   const ctx = loadAgent({
-    puter: { ai: { chat: async () => { throw new Error('no puter search'); } } },
     fetch: async (url) => {
       seen.push(url);
       return { ok: true, status: 200, text: async () => JSON.stringify({
@@ -696,10 +720,14 @@ test('Jina-rendered DuckDuckGo results decode to real, safe source URLs', () => 
   assert.equal(parsed[1].url, 'https://www.foxsports.com/soccer/boxscore');
 });
 
-test('live-score queries succeed through the Jina DuckDuckGo results fallback', async () => {
+test('DuckDuckGo HTML search runs first without calling Puter', async () => {
   const seen = [];
+  const puterCalls = [];
   const ctx = loadAgent({
-    puter: { ai: { chat: async () => { throw new Error('no puter search'); } } },
+    puter: {
+      ai: { chat: async () => { puterCalls.push('chat'); } },
+      net: { fetch: async () => { puterCalls.push('fetch'); } },
+    },
     fetch: async (url) => {
       seen.push(url);
       return { ok: true, status: 200, text: async () => url.includes('r.jina.ai/https://html.duckduckgo.com/html/')
@@ -711,6 +739,8 @@ test('live-score queries succeed through the Jina DuckDuckGo results fallback', 
   assert.equal(r.ok, true);
   assert.equal(r.source, 'DuckDuckGo web results');
   assert.match(r.results[0].title, /1-4/);
+  assert.deepEqual(puterCalls, []);
+  assert.equal(seen.length, 1);
   assert.match(seen[0], /r\.jina\.ai\/https:\/\/html\.duckduckgo\.com\/html\/\?q=/);
 });
 
@@ -720,61 +750,6 @@ test('search failures name the sources that failed', async () => {
   assert.equal(r.ok, false);
   assert.match(r.error, /DuckDuckGo HTML: offline/);
   assert.match(r.error, /Wikipedia: offline/);
-});
-
-test('free search APIs go through the Puter proxy when it is available', async () => {
-  const proxied = [];
-  const ctx = loadAgent({
-    puter: { net: { fetch: async (u) => {
-      proxied.push(u);
-      return { ok: true, text: async () => JSON.stringify({
-        RelatedTopics: [{ FirstURL: 'https://example.com/proxied', Text: 'Proxied result' }],
-      }) };
-    } } },
-    fetch: async () => { throw new Error('direct fetch should not be needed'); },
-  });
-  const r = await ctx.webSearch('proxy test');
-  assert.equal(r.ok, true);
-  assert.equal(r.source, 'DuckDuckGo');
-  assert.ok(proxied.some(u => u.startsWith('https://api.duckduckgo.com/')));
-});
-
-test('Puter web search results are accepted without hitting a fallback', async () => {
-  let fetched = false;
-  const ctx = loadAgent({
-    puter: { ai: { chat: async (_prompt, opts) => {
-      assert.equal(opts.tools[0].type, 'web_search');
-      return { search_results: [{ title: 'Docs', url: 'https://docs.example.com/x', snippet: 'Reference' }] };
-    } } },
-    fetch: async () => { fetched = true; throw new Error('fallback should not run'); },
-  });
-  const r = await ctx.webSearch('docs');
-  assert.equal(r.ok, true);
-  assert.equal(r.source, 'Puter web search');
-  assert.equal(fetched, false);
-});
-
-test('Puter built-in web search uses gpt-6-luna and harvests its citations', async () => {
-  let opts;
-  const ctx = loadAgent({
-    puter: { ai: { chat: async (_prompt, o) => {
-      opts = o;
-      return { message: { content: 'Leeds won 4-1. Sources: https://www.espn.com/score and [BBC](https://www.bbc.com/sport).' } };
-    } } },
-    fetch: async () => { throw new Error('fallback should not run'); },
-  });
-  const r = await ctx.webSearch('chelsea leeds score');
-  assert.equal(r.ok, true);
-  assert.equal(r.source, 'Puter web search');
-  assert.equal(opts.model, 'openai/gpt-6-luna');
-  assert.equal(opts.tools[0].type, 'web_search');
-  assert.deepEqual([...r.results].map(x => x.url), ['https://www.bbc.com/sport', 'https://www.espn.com/score']);
-
-  const plain = loadAgent({ puter: { ai: { chat: async () => ({ message: { content: 'No links in this answer.' } }) } } });
-  const r2 = await plain.webSearch('anything');
-  assert.equal(r2.ok, true);
-  assert.equal(r2.answer, 'No links in this answer.');
-  assert.equal(r2.results.length, 0);
 });
 
 test('ordinary web-shaped questions silently trigger the same search path', () => {
@@ -801,7 +776,7 @@ test('auto web search attaches results quietly and retries a shorter query', asy
   ctx.webSearch = async q => {
     queries.push(q);
     if (queries.length === 1) return { ok: false, error: 'source timeout' };
-    return { ok: true, source: 'Puter web search',
+    return { ok: true, source: 'DuckDuckGo web results',
       results: [{ title: 'R', url: 'https://r.example/x', snippet: 's' }] };
   };
   const out = await ctx.autoWebPrompt('base', 'what is the latest score for Chelsea vs Leeds?');
@@ -809,7 +784,7 @@ test('auto web search attaches results quietly and retries a shorter query', asy
     'the latest score for Chelsea vs Leeds',
     'latest score for Chelsea vs Leeds',
   ]);
-  assert.match(out, /^base\n\n\[WEB RESULTS — Puter web search\]/);
+  assert.match(out, /^base\n\n\[WEB RESULTS — DuckDuckGo web results\]/);
   assert.match(out, /r\.example\/x/);
   assert.deepEqual(toasts, [], 'automatic search must stay silent');
 });

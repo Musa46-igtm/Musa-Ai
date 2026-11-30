@@ -329,10 +329,10 @@ async function executeAgentTool(call, ctx) {
             const query = String(call.args.query || '').trim().slice(0, 200);
             if (!query)
                 return { ok: false, error: 'A search query is required.' };
-            const r = await webSearch(query, ctx && ctx.signal);
+            const r = await webSearch(query, ctx?.signal, ctx?.report);
             if (!r.ok)
                 return { ok: false, error: r.error };
-            const note = (r.answer ? r.answer + '\n\n' : '') + formatWebResults(r.results || []);
+            const note = formatWebResults(r.results);
             return { ok: true, results: r.results, source: r.source, note };
         }
         if (name === 'visit_website') {
@@ -353,7 +353,7 @@ async function executeAgentTool(call, ctx) {
 /* The bounded loop. `callModel` is supplied by callAI so the SAME abort
    signal, busy state and streaming UI stay in charge of every turn. */
 async function runAgentLoop(ctx) {
-    const { messages, firstText, callModel, signal } = ctx;
+    const { messages, firstText, callModel, signal, report } = ctx;
     let text = String(firstText || '');
     const trail = [];
     const pendingDocs = [];
@@ -384,9 +384,13 @@ async function runAgentLoop(ctx) {
                 continue;
             }
             devLog('Agent tool: ' + call.name, 'ok');
+            const label = agentToolLabel(call.name, call.args);
+            report?.(label + '…');
             const result = await executeAgentTool(call, ctx);
             const reason = result.ok ? '' : ' — ' + String(result.error || 'failed').replace(/\s+/g, ' ').slice(0, 120);
-            trail.push(agentToolLabel(call.name, call.args) + reason);
+            const outcome = label + (reason || (result.source ? ' — ' + result.source : ' — done'));
+            trail.push(outcome);
+            report?.(outcome);
             results.push({ tool: call.name, ...result });
         }
         messages.push({
@@ -415,27 +419,34 @@ async function runAgentLoop(ctx) {
     }
     return { text: finalText.trim(), trail };
 }
-/* Attach a small, collapsible activity log to the finished reply. */
-function appendAgentActivity(ts, trail) {
-    try {
-        if (!trail || !trail.length || !ts)
-            return;
-        const rows = [...document.querySelectorAll('#chat .msg.ai')];
-        const row = rows.find(r => r.dataset.ts === ts);
-        const body = row && row.querySelector('.msg-body');
-        if (!body || body.querySelector('.agent-trail'))
-            return;
-        const host = document.createElement('div');
-        host.className = 'agent-trail';
-        const items = trail.map(t => '<li>' + esc(t) + '</li>').join('');
-        host.innerHTML = '<details><summary>✦ ' + trail.length + ' agent step' + (trail.length === 1 ? '' : 's') + '</summary><ul>' + items + '</ul></details>';
-        const actions = body.querySelector('.msg-actions');
-        if (actions)
-            body.insertBefore(host, actions);
-        else
-            body.appendChild(host);
+/* Keep one activity panel across the loading, streaming, and final states. */
+function createResponseActivity() {
+    const host = document.createElement('div');
+    host.className = 'agent-trail response-activity';
+    const details = document.createElement('details');
+    const title = document.createElement('summary');
+    title.textContent = 'Response activity';
+    const status = document.createElement('span');
+    status.className = 'activity-status';
+    status.setAttribute('role', 'status');
+    const list = document.createElement('ul');
+    details.append(title, list);
+    host.append(status, details);
+    $('chat').appendChild(host);
+    function report(label) {
+        status.textContent = label;
+        const item = document.createElement('li');
+        item.textContent = label;
+        list.appendChild(item);
+        if (!_userScrolled)
+            scrollBot(false);
     }
-    catch (e) {
-        devLog('Agent activity render failed: ' + ((e && e.message) || e), 'warn');
+    function finish(label) {
+        report(label);
+        const row = $('chat').lastElementChild;
+        const body = row?.classList.contains('ai') && row.querySelector('.msg-body');
+        if (host.isConnected && body)
+            body.insertBefore(host, body.querySelector('.msg-actions'));
     }
+    return { report, finish, remove: () => host.remove() };
 }

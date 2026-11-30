@@ -144,13 +144,35 @@ function safeProviderError(err) {
   return String(raw).replace(/[^\w .:-]/g, '').slice(0, 120);
 }
 
+/* Inspect provider errors without exposing upstream bodies or credentials. */
+function nvidiaRequestError(status: number, body: any, relayStatus = ''): Error {
+  const err = body?.error || body;
+  const reason = [relayStatus, body?.corsfix_error, body?.message, body?.detail, err?.code, err?.type, err?.message, typeof err === 'string' ? err : '']
+    .join(' ').toLowerCase().replace(/[_-]/g, ' ');
+  const relayFailed = relayStatus && relayStatus !== 'success' && relayStatus !== 'preflight';
+  if (relayFailed && (/relay|corsfix|free tier|trial|subscription/.test(reason) || relayStatus === 'rate_limited') && /rate limit|too many|quota|free tier|trial|subscription/.test(reason) && !/nvidia|cloud credits/.test(reason)) {
+    return new Error('Corsfix has reached its relay allowance. Check the browser relay in Settings → Connections or try again later.');
+  }
+  if (status === 402 || /payment required|insufficient (?:quota|credits|balance|funds)|(?:credits?|quota|balance).{0,32}(?:expired|exhausted|depleted|used up|run out)|(?:out of|no remaining|not enough).{0,16}credits/.test(reason)) {
+    return new Error('NVIDIA NIM credits or account quota have run out. Check your NVIDIA account or switch chat providers in Settings → Connections.');
+  }
+  if (relayFailed && /no response|timeout|timed out/.test(reason)) {
+    return new Error('Corsfix did not receive a response from NVIDIA NIM. Try again shortly. If it keeps happening, check your NVIDIA credits and model access.');
+  }
+  if (status === 401) return new Error('NVIDIA NIM rejected the API key. Check it in Settings → Connections.');
+  if (status === 403) return new Error('NVIDIA NIM denied access to this model. Check model access and the API key in Settings → Connections.');
+  if (status === 429 || /rate limit|too many requests/.test(reason)) return new Error('NVIDIA NIM is receiving too many requests. Wait a moment before retrying.');
+  if (relayFailed) return new Error('Corsfix could not complete the NVIDIA NIM request (HTTP ' + status + '). Check the browser relay in Settings → Connections.');
+  return new Error('NVIDIA NIM could not complete the request' + (status ? ' (HTTP ' + status + ')' : '') + '. Try again or check Settings → Connections.');
+}
+
 /* NVIDIA's hosted gateway deliberately sends no CORS headers, so a browser
    fetch always dies before it reaches the API. The Corsfix SDK endpoint is the
    same public relay the user already uses; inlining its tiny URL rewrite keeps
    Musa a single classic bundle. The relay DOES see the key — the Connections
    note says so, and the UI exposes a Direct toggle for trusted proxies. */
 function isNvidiaEndpoint(url: any): boolean {
-  return /integrate\.api\.nvidia\.com/i.test(String(url || ''));
+  return /^https:\/\/(?:integrate|ai)\.api\.nvidia\.com\//i.test(String(url || ''));
 }
 function relayedUrl(url: string, proxy: any): string {
   return proxy === 'corsfix' ? CORSFIX_PROXY + encodeURIComponent(url) : url;
@@ -165,6 +187,7 @@ async function relayFetch(url: string, init: any, proxy: any) {
     if (proxy !== 'corsfix' && isNvidiaEndpoint(url)) {
       throw new Error('Connection failed: NVIDIA blocks browser requests (CORS). Open Connections -> Browser relay -> Corsfix.');
     }
+    if (proxy === 'corsfix' && isNvidiaEndpoint(url)) throw nvidiaRequestError(0, null, 'no_response');
     if (proxy === 'corsfix') throw new Error('Connection failed: Corsfix relay - ' + msg);
     throw new Error('Connection failed: ' + msg);
   }
@@ -178,6 +201,7 @@ async function relayFetch(url: string, init: any, proxy: any) {
         if (typeof res.clone === 'function') body = await res.clone().json();
         else if (typeof res.json === 'function') body = await res.json();
       } catch {}
+      if (isNvidiaEndpoint(url)) throw nvidiaRequestError(res.status || 0, body, status);
       const detail = safeProviderError({ message: (body && (body.message || body.corsfix_error)) || status });
       throw new Error('CORS relay HTTP ' + (res.status || 0) + ': ' + detail);
     }
@@ -246,12 +270,12 @@ function normalizeOpenAiReply(json) {
 }
 
 /* SSE → the `{ text }` chunks the streaming consumers already expect. */
-async function* openAiStream(body, signal) {
+async function* openAiStream(body, signal, nvidia = false) {
   if (!body) return;
   if (typeof body.getReader !== 'function') {
     let json = null;
     try { json = JSON.parse(await body.text()); } catch {}
-    if (json && json.error) throw new Error('Custom API: ' + safeProviderError(json.error));
+    if (json?.error) throw nvidia ? nvidiaRequestError(0, json) : new Error('Custom API: ' + safeProviderError(json.error));
     const text = normalizeOpenAiReply(json).text;
     if (text) yield { text };
     return;
@@ -270,7 +294,7 @@ async function* openAiStream(body, signal) {
     try { json = JSON.parse(data); } catch { return null; }
     /* Some providers report rate limits as HTTP-200 SSE error frames. If we
        swallow these, the app never sees a 429 and never offers a fallback. */
-    if (json && json.error) throw new Error('Custom API: ' + safeProviderError(json.error) + ' (rate_limit_error)');
+    if (json?.error) throw nvidia ? nvidiaRequestError(0, json) : new Error('Custom API: ' + safeProviderError(json.error) + ' (rate_limit_error)');
     const ch = json && Array.isArray(json.choices) ? json.choices[0] : null;
     const delta = ch ? (ch.delta ? ch.delta.content : ch.text) : null;
     if (!delta) return null;
@@ -324,6 +348,7 @@ async function aiChat(messages: any, opts: any = {}) {
   const base = cfg.baseUrl.replace(/\/+$/, '');
   const endpoint = base + '/chat/completions';
   const stream = !!opts.stream;
+  const nvidia = cfg.provider === 'nvidia';
   const res = await relayFetch(endpoint, {
     method: 'POST',
     headers: {
@@ -339,6 +364,11 @@ async function aiChat(messages: any, opts: any = {}) {
     signal: opts.signal,
   }, cfg.corsProxy);
   if (!res.ok) {
+    if (nvidia) {
+      let body = null;
+      try { body = await res.json(); } catch {}
+      throw nvidiaRequestError(res.status, body);
+    }
     /* Never echo an untrusted error body into toasts / chat / dev log. Keep
        only the numeric status so isRateLimitError() still recognises 429s. */
     const statusText = String(res.statusText || '').replace(/[^\w ]/g, '').slice(0, 60);
@@ -352,14 +382,14 @@ async function aiChat(messages: any, opts: any = {}) {
     if (!/text\/event-stream/i.test(ct)) {
       let json = null;
       try { json = await res.json(); } catch {}
-      if (json && json.error) throw new Error('Custom API: ' + safeProviderError(json.error));
+      if (json?.error) throw nvidia ? nvidiaRequestError(0, json) : new Error('Custom API: ' + safeProviderError(json.error));
       const text = normalizeOpenAiReply(json).text;
       return (async function* () { if (text) yield { text }; })();
     }
-    return openAiStream(res.body, opts.signal);
+    return openAiStream(res.body, opts.signal, nvidia);
   }
   const json = await res.json().catch(() => null);
-  if (json && json.error) throw new Error('Custom API: ' + safeProviderError(json.error));
+  if (json?.error) throw nvidia ? nvidiaRequestError(0, json) : new Error('Custom API: ' + safeProviderError(json.error));
   return normalizeOpenAiReply(json);
 }
 

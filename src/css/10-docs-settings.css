@@ -97,7 +97,18 @@ body.reduce-motion .doc-prep-spin { animation: docSpin 2.4s linear infinite !imp
   cursor: pointer; list-style: none; user-select: none;
   padding: 8px 12px; font-weight: 600; color: var(--accent);
 }
+.agent-trail details > summary::before { content: '▸'; margin-inline-end: 6px; }
+.agent-trail details[open] > summary::before { content: '▾'; }
 .agent-trail details > summary::-webkit-details-marker { display: none; }
+.response-activity {
+  width: min(calc(100% - 28px), var(--chat-column-width, 780px));
+  margin-inline: auto;
+}
+.msg-body .response-activity { width: 100%; margin-inline: 0; }
+.response-activity .activity-status {
+  display: block; padding: 8px 12px 0;
+  color: var(--text-2);
+}
 .agent-trail ul {
   margin: 0; padding: 0 12px 10px 30px; color: var(--text-2);
   line-height: 1.7;
