@@ -119,11 +119,6 @@ function setFocusMode(on, silent = false, persist = true) {
         const on = menu.classList.toggle('on');
         btn.setAttribute('aria-expanded', on ? 'true' : 'false');
         if (on) {
-            const lbl = $('themeMenuItemLabel');
-            if (lbl) {
-                const choice = storedThemeChoice();
-                lbl.textContent = choice === 'system' ? 'Theme: system' : choice === 'light' ? 'Theme: light' : 'Theme: dark';
-            }
             const fl = $('focusMenuItemLabel');
             if (fl)
                 fl.textContent = document.body.classList.contains('focus-mode') ? 'Exit focus mode' : 'Focus mode';
@@ -141,7 +136,7 @@ function setFocusMode(on, silent = false, persist = true) {
     const focusItem = $('moreFocusBtn');
     if (focusItem)
         focusItem.onclick = () => { close(); setFocusMode(!document.body.classList.contains('focus-mode')); };
-    ['themeBtn', 'quickActionsBtn', 'shortcutsBtn'].forEach(id => {
+    ['quickActionsBtn', 'shortcutsBtn'].forEach(id => {
         const el = $(id);
         if (el)
             el.addEventListener('click', close);
