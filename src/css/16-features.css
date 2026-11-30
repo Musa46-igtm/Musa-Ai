@@ -298,6 +298,11 @@ body[data-theme="dark"] :is(
     border-right-color: var(--desktop-line);
   }
 
+  body.on-welcome {
+    --desktop-glow: var(--accent-glow);
+    --desktop-edge-glow: var(--accent-soft);
+  }
+
   #welcome { background: transparent; }
 
   #main > header, #main .input-box, #main .welcome-composer {
@@ -330,6 +335,8 @@ body[data-theme="dark"] :is(
     background: var(--desktop-card);
     border-color: var(--desktop-line);
   }
+
+  #main #welcome { --desktop-line: var(--accent-soft); }
 
   #main .welcome-suggestions .suggestion-chip:hover, #main .welcome-recent:hover {
     background: var(--desktop-surface);
@@ -391,7 +398,7 @@ body[data-theme="dark"] :is(
 }
 
 @media (min-width: 768px) and (prefers-reduced-transparency: reduce) {
-  body, body[data-theme="light"] {
+  body, body[data-theme="light"], body.on-welcome {
     --desktop-surface: var(--workspace-surface);
     --desktop-rail: var(--workspace-surface);
     --desktop-card: var(--workspace-surface);
