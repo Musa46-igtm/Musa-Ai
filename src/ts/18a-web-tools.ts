@@ -232,7 +232,7 @@ function parseWikipediaSearch(json: any) {
 
 /* ── Search ───────────────────────────────────────────────────── */
 
-async function webSearch(rawQuery: any, signal?: AbortSignal, report?: (label: string) => void) {
+async function webSearch(rawQuery: any, signal?: AbortSignal, report?: ActivityReport) {
   const query = String(rawQuery || '').trim().slice(0, 200);
   if (!query) return { ok: false, error: 'Give me something to search for.' };
   const errors: string[] = [];
@@ -241,7 +241,7 @@ async function webSearch(rawQuery: any, signal?: AbortSignal, report?: (label: s
      fast but empty for live events (e.g. a score from today); these results
      carry real titles, snippets and source URLs. */
   if (signal?.aborted) return { ok: false, error: 'Search stopped.' };
-  report?.('Searching DuckDuckGo…');
+  report?.('Searching DuckDuckGo…', 'running');
   try {
     const u = 'https://r.jina.ai/https://html.duckduckgo.com/html/?q=' + encodeURIComponent(query);
     const res = await webFetchResponse(u, signal);
@@ -255,7 +255,7 @@ async function webSearch(rawQuery: any, signal?: AbortSignal, report?: (label: s
   } catch (e) { errors.push('DuckDuckGo HTML: ' + ((e && e.message) || e)); }
 
   if (signal?.aborted) return { ok: false, error: 'Search stopped.' };
-  report?.('Checking DuckDuckGo Instant Answers…');
+  report?.('Checking DuckDuckGo Instant Answers…', 'running');
   try {
     const u = 'https://api.duckduckgo.com/?q=' + encodeURIComponent(query) + '&format=json&no_html=1&skip_disambig=1';
     const res = await webFetchResponse(u, signal);
@@ -265,7 +265,7 @@ async function webSearch(rawQuery: any, signal?: AbortSignal, report?: (label: s
   } catch (e) { errors.push('DuckDuckGo: ' + ((e && e.message) || e)); }
 
   if (signal?.aborted) return { ok: false, error: 'Search stopped.' };
-  report?.('Searching Wikipedia…');
+  report?.('Searching Wikipedia…', 'running');
   try {
     const u = 'https://en.wikipedia.org/w/api.php?action=opensearch&search=' + encodeURIComponent(query)
       + '&limit=' + WEB_SEARCH_MAX_RESULTS + '&namespace=0&format=json&origin=*';
@@ -370,7 +370,7 @@ function webResultsPromptBlock(aiPrompt: string, res: any, kind = 'search'): str
 
 /* Silent pre-flight: no toast, no approval, no agent trail. The results are
    simply attached to the prompt as if the user had typed /search first. */
-async function autoWebPrompt(aiPrompt: string, rawText: any, signal?: AbortSignal, report?: (label: string) => void, collect?: CollectWebSources): Promise<string> {
+async function autoWebPrompt(aiPrompt: string, rawText: any, signal?: AbortSignal, report?: ActivityReport, collect?: CollectWebSources): Promise<string> {
   if (!shouldAutoWebSearch(rawText)) return aiPrompt;
   const query = autoSearchQuery(rawText);
   if (!query) return aiPrompt;
@@ -390,7 +390,7 @@ async function autoWebPrompt(aiPrompt: string, rawText: any, signal?: AbortSigna
     }
   }
 
-  report?.(res?.ok ? 'Search results from ' + res.source : 'Web search unavailable');
+  report?.(res?.ok ? 'Search results from ' + res.source : 'Web search unavailable', res?.ok ? 'done' : 'failed');
   if (!res || !res.ok) {
     const why = res && res.error ? res.error : 'the web source could not be reached';
     return aiPrompt + '\n\n[WEB LOOKUP FAILED] ' + why

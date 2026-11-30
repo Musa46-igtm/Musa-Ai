@@ -134,7 +134,7 @@ document.addEventListener('click', e => {
    ════════════════════════════════════════ */
 function isWebCommand(val) { return /^\/(search|browse|open)\b/i.test(String(val || '').trim()); }
 
-async function resolveWebCommand(val, aiPrompt, signal?: AbortSignal, report?: (label: string) => void, collect?: CollectWebSources) {
+async function resolveWebCommand(val, aiPrompt, signal?: AbortSignal, report?: ActivityReport, collect?: CollectWebSources) {
   const m = /^\/(search|browse|open)\b\s*([\s\S]*)$/i.exec(String(val || '').trim());
   if (!m) return aiPrompt;
   const kind = m[1].toLowerCase();
@@ -148,8 +148,8 @@ async function resolveWebCommand(val, aiPrompt, signal?: AbortSignal, report?: (
   }
   let res;
   if (kind === 'search') { res = await webSearch(arg, signal, report); }
-  else { report?.('Opening webpage…'); res = await visitWebpage(arg, signal); }
-  report?.(res?.ok ? 'Results from ' + res.source : 'Web lookup unavailable');
+  else { report?.('Opening webpage…', 'running'); res = await visitWebpage(arg, signal); }
+  report?.(res?.ok ? 'Results from ' + res.source : 'Web lookup unavailable', res?.ok ? 'done' : 'failed');
   if (!res || !res.ok) {
     const why = res && res.error ? res.error : 'the web source could not be reached';
     return aiPrompt + '\n\n[WEB LOOKUP FAILED] ' + why + ' Answer from your own knowledge if you can, and be clear that you could not verify it online.';

@@ -115,10 +115,6 @@ header {
 #chat {
   transition: opacity 0.18s var(--ease), transform 0.18s var(--ease);
 }
-#chat.switching {
-  opacity: 0;
-  transform: translateY(4px);
-}
 #artifactPanel {
   transition: transform 0.22s var(--motion-out);
 }
@@ -201,8 +197,7 @@ body.reduce-motion *::after {
   scroll-behavior: auto !important;
 }
 @media (prefers-reduced-motion: reduce) {
-  #chat,
-  #chat.switching { transform: none !important; }
+  #chat { transform: none !important; }
 }
 
 /* Press feedback releases with the pointer. Open/selected states have their own styles. */
@@ -266,4 +261,26 @@ body.reduce-motion :where(.composer-btn, .sources-close, .reply-more > summary, 
 }
 @media (prefers-reduced-motion: reduce) {
   :where(.composer-btn, .sources-close, .reply-more > summary, .agent-trail summary):active { scale: none; }
+}
+
+.activity-icon:not([data-state="running"]):empty { display: none; }
+.activity-icon {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 14px;
+  height: 14px;
+  margin-inline-end: 7px;
+  color: var(--accent);
+}
+.activity-icon[data-state="running"] {
+  border: 2px solid var(--accent-soft);
+  border-inline-start-color: var(--accent);
+  border-radius: 50%;
+  animation: activity-spin .8s linear infinite;
+}
+.activity-icon[data-state="failed"] { color: var(--red); font-weight: 700; }
+@keyframes activity-spin { to { rotate: 1turn; } }
+body.reduce-motion .activity-icon { animation: none; }
+@media (prefers-reduced-motion: reduce) {
+  .activity-icon { animation: none; }
 }
