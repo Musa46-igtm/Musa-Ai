@@ -166,7 +166,42 @@ async function resolveWebCommand(val, aiPrompt, signal, report, collect) {
 /* ════════════════════════════════════════
    MAIN SEND FUNCTION
    ════════════════════════════════════════ */
-async function doSend() {
+let pendingSendTimer;
+function undoPendingSend() {
+    if (pendingSendTimer === undefined)
+        return;
+    clearTimeout(pendingSendTimer);
+    pendingSendTimer = undefined;
+    $('pendingSend').hidden = true;
+}
+$('undoSendBtn').onclick = () => {
+    undoPendingSend();
+    (document.body.classList.contains('on-welcome') ? $('welcomeInput') : $('inp')).focus();
+};
+for (const composer of [$('welcomeInput'), $('inp')]) {
+    composer.addEventListener('input', undoPendingSend);
+}
+function doSend() {
+    if (busy || window.__aiRunning || pendingSendTimer !== undefined)
+        return;
+    const input = document.body.classList.contains('on-welcome') ? $('welcomeInput') : $('inp');
+    const draft = input.value;
+    const files = [...attachments];
+    if (!draft.trim() && !files.length)
+        return;
+    const owner = { chatId, activeBranch, tempChat, user };
+    $('pendingSend').hidden = false;
+    pendingSendTimer = setTimeout(() => {
+        undoPendingSend();
+        const visible = document.body.classList.contains('on-welcome') ? $('welcomeInput') : $('inp');
+        if (visible !== input || input.value !== draft || chatId !== owner.chatId ||
+            activeBranch !== owner.activeBranch || tempChat !== owner.tempChat || user !== owner.user ||
+            attachments.length !== files.length || attachments.some((file, i) => file !== files[i]))
+            return;
+        sendConfirmedDraft();
+    }, 3000);
+}
+async function sendConfirmedDraft() {
     if (busy || window.__aiRunning) {
         toast('Please wait for the current response.');
         return;

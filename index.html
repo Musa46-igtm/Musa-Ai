@@ -49,7 +49,7 @@
   <link rel="stylesheet" href="./src/css/13-extras.css?v=0ba7d0db">
   <link rel="stylesheet" href="./src/css/14-mobile-overrides.css?v=d29d0f7b">
   <link rel="stylesheet" href="./src/css/15-motion.css?v=c9a8d7b4">
-  <link rel="stylesheet" href="./src/css/16-features.css?v=ee670f50">
+  <link rel="stylesheet" href="./src/css/16-features.css?v=accbc257">
 <!-- /build:css -->
 </head>
 <!-- on-welcome controls which composer is available. -->
@@ -255,6 +255,10 @@
 </aside>
 
 <div id="main">
+  <div id="pendingSend" hidden>
+    <span role="status">Sending in 3 seconds</span>
+    <button type="button" class="msg-act" id="undoSendBtn">Undo send</button>
+  </div>
   <header>
     <!-- Icon morphs while the sidebar is dragged: hamburger -> directional
          arrow -> close X. Stacked and cross-faded via #menuBtn[data-state]. -->
@@ -301,6 +305,7 @@
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/></svg>
           <span id="focusMenuItemLabel">Focus mode</span>
         </button>
+        <button class="hdr-menu-item" id="commandSearchBtn" role="menuitem">Command search</button>
         <button class="hdr-menu-item" id="quickActionsBtn" role="menuitem">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3h7v7H3z"/><path d="M14 3h7v7h-7z"/><path d="M14 14h7v7h-7z"/><path d="M3 14h7v7H3z"/></svg>
           Quick actions
@@ -355,7 +360,8 @@
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
           </button>
           <div class="composer-actions">
-            <button class="composer-btn composer-mic" id="welcomeMicBtn" title="Voice input" aria-label="Voice input">
+            <button type="button" class="composer-btn" id="welcomeExpandBtn" aria-label="Expand composer" title="Expand composer">⤢</button>
+          <button class="composer-btn composer-mic" id="welcomeMicBtn" title="Voice input" aria-label="Voice input">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
             </button>
             <button class="composer-btn composer-send" id="welcomeSendBtn" disabled aria-label="Send message">
@@ -465,6 +471,7 @@
       <div class="attachment-preview" id="attachPreview" aria-label="Attachments"></div>
       <div class="input-row">
         <div class="input-left">
+          <button type="button" class="in-btn" id="expandComposerBtn" aria-label="Expand composer" title="Expand composer">⤢</button>
           <button class="in-btn" id="attachBtn" title="Attach image or document">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
           </button>
@@ -845,7 +852,7 @@
 </dialog>
 
 <!-- build:js -->
-  <script src="./src/js/app.bundle.js?v=7de43059"></script>
+  <script src="./src/js/app.bundle.js?v=4f8e51c8"></script>
 <!-- /build:js -->
 
 <script>

@@ -65,7 +65,13 @@ async function authOK(id) {
   _cloudSeedTried = false;
 
   /* Pull latest chats from cloud first so this device reflects other devices */
-  await cloudSyncUser();
+  const history = $('histList');
+  if (history && !store().chats.length) {
+    history.setAttribute('aria-busy', 'true');
+    history.innerHTML = '<span class="sr-only">Loading conversations</span>' +
+      '<div class="history-skeleton" aria-hidden="true"><i></i><i></i><i></i></div>';
+  } else renderHistory();
+  try { await cloudSyncUser(); } finally { history?.removeAttribute('aria-busy'); renderHistory(); }
   /* After the first sync every local chat has a known cloud signature, so
      later saves only push what actually changed. */
   seedPushSigs(store());

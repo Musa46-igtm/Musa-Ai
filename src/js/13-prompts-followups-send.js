@@ -11,6 +11,7 @@ function buildSysPrompt() {
 When writing code, always use fenced code blocks with the correct language label. When a diagram, flowchart, sequence, timeline or mind map would explain something more clearly than prose, include a \`\`\`mermaid fenced block with valid Mermaid syntax. When you are unsure, say so plainly rather than inventing facts or sources. If a request is outside what you can verify, explain the limits and offer the best next step.
 
 Today's date: ${new Date().toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}.`;
+    base += '\n\n[MUSA RENDER] When a comparison, checklist, or simple bar chart is useful, you may include one fenced musa-render JSON block after your readable Markdown explanation. Use version: 1, type, title, and items (2 to 8 entries). For comparison use type "comparison", each item with label and detail. For checklist use type "checklist", each item with label and optionally detail. For chart use type "chart", each item with label and finite numeric value. Use short plain-text strings and valid JSON. Never put code, markup, or links in the component data.';
     if (notes.trim())
         base += `\n\n[USER MEMORY]\n${notes.trim()}`;
     const nick = (getSetting('nickname', '') || '').trim().slice(0, 40);

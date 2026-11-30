@@ -251,3 +251,69 @@ setInterval(updateCapsuleCountdowns, 1000);
 setInterval(renderUsageMeter, 60000);
 /* Rate limit chip countdown: update every 30 seconds */
 setInterval(updateRateLimitChip, 30000);
+
+/* Keep the wide editor linked to the active draft. */
+function expandComposer() {
+  if (busy) return;
+  const input = document.body.classList.contains('on-welcome') ? $('welcomeInput') : $('inp');
+  const owner = chatId;
+  openModal('Edit message', '<textarea class="expanded-draft" aria-label="Message draft"></textarea><button type="button" class="msg-act" id="saveExpandedDraft">Done</button>');
+  const editor = document.querySelector<HTMLTextAreaElement>('.expanded-draft');
+  editor.value = input.value;
+  editor.oninput = () => {
+    if (owner !== chatId) return;
+    input.value = editor.value;
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  };
+  $('saveExpandedDraft').onclick = closeModal;
+  editor.focus();
+}
+$('expandComposerBtn').onclick = expandComposer;
+$('welcomeExpandBtn').onclick = expandComposer;
+
+function openCommandSearch() {
+  const actions = [
+    { label: 'New chat', keys: 'conversation', run: startNewChat },
+    { label: 'Search chats', keys: 'history messages', run: () => openGlobalSearch() },
+    { label: 'Settings', keys: 'appearance theme accent density', run: openProfile },
+    { label: 'Personalization', keys: 'memory instructions', run: () => openCommandSettings('personal') },
+    { label: 'Connections', keys: 'provider model api nvidia puter', run: () => openCommandSettings('connection') },
+    { label: 'Data controls', keys: 'export import backup storage', run: () => openCommandSettings('data') },
+    { label: 'Gallery', keys: 'images', run: openGallery },
+  ];
+  openModal('Command search', '<div class="gs-input-row"><input id="commandQuery" aria-label="Search settings and actions" placeholder="Search settings and actions…" autocomplete="off"></div><div id="commandResults" class="command-results"></div>');
+  const input = $('commandQuery'), results = $('commandResults');
+  function update() {
+    const terms = input.value.toLowerCase().trim().split(/\s+/);
+    results.replaceChildren();
+    for (const action of actions) {
+      if (!terms.every(term => (action.label.toLowerCase() + ' ' + action.keys).includes(term))) continue;
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'msg-act';
+      button.textContent = action.label;
+      button.onclick = () => { closeModal(); action.run(); };
+      results.append(button);
+    }
+    if (!results.childElementCount) results.textContent = 'No matching commands.';
+  }
+  input.oninput = update;
+  input.onkeydown = event => {
+    if (event.key !== 'Enter') return;
+    event.preventDefault();
+    results.querySelector('button')?.click();
+  };
+  update();
+  input.focus();
+}
+
+function openCommandSettings(page: string) {
+  openProfile();
+  document.querySelector<HTMLButtonElement>('#profNav [data-page="' + page + '"]')?.click();
+  $('pg-' + page)?.scrollIntoView({ block: 'start' });
+}
+$('commandSearchBtn').onclick = () => {
+  $('moreMenu').classList.remove('on');
+  $('moreBtn').setAttribute('aria-expanded', 'false');
+  openCommandSearch();
+};

@@ -3288,7 +3288,21 @@ async function authOK(id) {
     _chatPushSigs = new Map();
     _cloudSeedTried = false;
     /* Pull latest chats from cloud first so this device reflects other devices */
-    await cloudSyncUser();
+    const history = $('histList');
+    if (history && !store().chats.length) {
+        history.setAttribute('aria-busy', 'true');
+        history.innerHTML = '<span class="sr-only">Loading conversations</span>' +
+            '<div class="history-skeleton" aria-hidden="true"><i></i><i></i><i></i></div>';
+    }
+    else
+        renderHistory();
+    try {
+        await cloudSyncUser();
+    }
+    finally {
+        history?.removeAttribute('aria-busy');
+        renderHistory();
+    }
     /* After the first sync every local chat has a known cloud signature, so
        later saves only push what actually changed. */
     seedPushSigs(store());
@@ -6971,6 +6985,7 @@ function renderMsg(text, role, animate = true, imgDataUrl = null, msgTone = null
             row.classList.add('msg-doc');
         /* Continue — only on the very latest text response, so it can append. */
         const canContinue = !isImage && !isDoc && !isShared && msgIndex !== null && msgIndex === chatMsgs.length - 1 && !isLikelyComplete(text);
+        const component = !isDoc && !docLike && !isImage ? parseMusaRender(text) : null;
         row.innerHTML = `
       <div class="msg-inner">
         <div class="ai-av"><svg viewBox="0 0 44 44"><path d="M22 2L38.17 11.5L38.17 30.5L22 40L5.83 30.5L5.83 11.5Z"/><path d="M14 29L14 17L22 25.5L30 17L30 29" stroke="var(--bg-0)" stroke-width="3" fill="none"/></svg></div>
@@ -6982,7 +6997,7 @@ function renderMsg(text, role, animate = true, imgDataUrl = null, msgTone = null
             <button class="msg-act act-copy"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><span class="copy-check" aria-hidden="true">✓</span><span class="copy-label">Copy</span></button>
             ${isShared ? '' : `<button class="msg-act act-regen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>Regenerate</button>`}
             ${canContinue ? `<button class="msg-act act-continue" title="Continue this response"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>Continue</button>` : ''}
-            ${!(isImage || isDoc) || (!isShared && msgIndex !== null) || branchBtn ? `
+            ${!isShared || !(isImage || isDoc) || branchBtn ? `
             <details class="reply-more">
               <summary class="msg-act" aria-label="More reply actions" title="More reply actions">
                 <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="19" cy="12" r="1.7"/></svg>
@@ -6991,6 +7006,7 @@ function renderMsg(text, role, animate = true, imgDataUrl = null, msgTone = null
             ${(isImage || isDoc) ? '' : `<button class="msg-act act-speak"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>Speak</button>
             <button class="msg-act mm-btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 9V3M12 21v-6M9 12H3M21 12h-6M18.36 5.64l-4.24 4.24M9.88 14.12l-4.24 4.24M18.36 18.36l-4.24-4.24M9.88 9.88l-4.24-4.24"/></svg>Mind Map</button>`}
             ${!isShared && msgIndex !== null ? `<button class="msg-act act-pin${isPinned ? ' active' : ''}">${ICON_PIN}${isPinned ? 'Unpin' : 'Pin'}</button>` : ''}
+                ${!isShared ? '<button type="button" class="msg-act act-side">Side conversation</button>' : ''}
                 ${branchBtn}
               </div>
             </details>` : ''}
@@ -7004,6 +7020,11 @@ function renderMsg(text, role, animate = true, imgDataUrl = null, msgTone = null
             target.innerHTML = buildDocCard(docData);
             wireDocCard(target, docData);
         }
+        else if (component) {
+            target.innerHTML = renderMarkdown(component.markdown);
+            renderMusaComponent(target, component);
+            applyCode(target);
+        }
         else if (isImage) {
             target.innerHTML = buildImageCard(msgImage);
             wireImageCard(target, msgImage);
@@ -7014,15 +7035,20 @@ function renderMsg(text, role, animate = true, imgDataUrl = null, msgTone = null
         }
         // @ts-ignore legacy classic-script port
         else if (animate) {
-            typeText(target, text);
+            typeText(target, text, () => addResponseOutline(target));
         }
         else {
             target.innerHTML = renderMarkdown(text);
             applyCode(target);
         }
+        if (!animate || component)
+            addResponseOutline(target);
         if (msgSources?.length)
             addSourcesButton(row, msgSources, searchQueries, msgTs);
         const q = s => row.querySelector(s);
+        const side = row.querySelector('.act-side');
+        if (side)
+            side.onclick = () => openSideConversation(text);
         const btnCopy = q('.act-copy'), btnSpeak = q('.act-speak'), btnMM = q('.mm-btn'), btnPin = q('.act-pin');
         const btnRegen = isShared ? null : q('.act-regen');
         const btnBranch = canBranch ? q('.act-branch') : null;
@@ -7030,6 +7056,7 @@ function renderMsg(text, role, animate = true, imgDataUrl = null, msgTone = null
         const more = row.querySelector('.reply-more');
         if (more) {
             const summary = more.querySelector('summary');
+            wireMessageSwipe(row, () => { more.open = true; });
             more.addEventListener('focusout', e => {
                 if (e.relatedTarget instanceof Node && !more.contains(e.relatedTarget))
                     more.open = false;
@@ -7165,6 +7192,8 @@ function renderMsg(text, role, animate = true, imgDataUrl = null, msgTone = null
         const pinEl = row.querySelector('.act-pin-u');
         if (pinEl)
             pinEl.onclick = () => togglePin(msgIndex);
+        if (row.querySelector('.msg-actions'))
+            wireMessageSwipe(row, () => row.classList.add('actions-revealed'));
         const ocrEl = row.querySelector('.act-ocr');
         // @ts-ignore legacy classic-script port
         if (ocrEl)
@@ -7352,6 +7381,7 @@ async function continueMessage(index) {
         if (prose) {
             prose.innerHTML = renderMarkdown(m.text);
             applyCode(prose);
+            addResponseOutline(prose);
         }
         await saveChat();
         toast('Continued', 'ok');
@@ -7431,7 +7461,7 @@ function applyEditAndResend(index, text, img) {
     $('inp').value = text;
     autoResize($('inp'));
     updateSendBtn();
-    doSend();
+    sendConfirmedDraft();
 }
 /* ════════════════════════════════════════
    AI CONCEPT EXTRACTION
@@ -7452,6 +7482,192 @@ async function extractConceptsAI(text) {
         devLog('Concept AI failed, using fallback', 'err');
         return [...new Set(text.match(/\b([A-Z][a-z]{4,}|[a-z]{7,})\b/g) || [])].slice(0, 6);
     }
+}
+function parseMusaRender(text) {
+    const block = /(?:^|\n)```musa-render[ \t]*\r?\n([\s\S]*?)\r?\n```[ \t]*(?=\n|$)/.exec(text);
+    if (!block || block[1].length > 6000)
+        return null;
+    let data;
+    try {
+        data = JSON.parse(block[1]);
+    }
+    catch {
+        return null;
+    }
+    if (data?.version !== 1 || !['comparison', 'checklist', 'chart'].includes(data.type) ||
+        typeof data.title !== 'string' || !data.title.trim() || data.title.length > 100 ||
+        !Array.isArray(data.items) || data.items.length < 2 || data.items.length > 8)
+        return null;
+    const valid = data.items.every(item => item && typeof item.label === 'string' &&
+        item.label.trim() && item.label.length <= 100 && (data.type === 'chart'
+        ? Number.isFinite(item.value) && item.value >= 0
+        : (item.detail === undefined && data.type === 'checklist') ||
+            (typeof item.detail === 'string' && item.detail.length <= 320)));
+    if (!valid)
+        return null;
+    return { ...data, markdown: (text.slice(0, block.index) + text.slice(block.index + block[0].length)).trim() };
+}
+function renderMusaComponent(target, component) {
+    const section = document.createElement('section');
+    section.className = 'musa-render';
+    const title = document.createElement('h3');
+    title.textContent = component.title;
+    section.append(title);
+    const list = document.createElement('ul');
+    list.className = 'musa-render-items ' + component.type;
+    const options = document.createElement('div');
+    options.className = 'musa-render-options';
+    const max = component.type === 'chart' ? Math.max(1, ...component.items.map(item => item.value)) : 1;
+    for (const item of component.items) {
+        const entry = document.createElement('li');
+        const label = document.createElement('label');
+        if (component.type === 'checklist') {
+            const check = document.createElement('input');
+            check.type = 'checkbox';
+            label.append(check, ' ');
+        }
+        label.append(item.label);
+        entry.append(label);
+        if (component.type === 'chart') {
+            const meter = document.createElement('meter');
+            meter.max = max;
+            meter.value = item.value;
+            meter.setAttribute('aria-label', item.label + ': ' + item.value);
+            entry.append(meter, String(item.value));
+        }
+        else if (item.detail) {
+            const detail = document.createElement('p');
+            detail.textContent = item.detail;
+            entry.append(detail);
+        }
+        list.append(entry);
+        if (component.type === 'comparison') {
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.className = 'msg-act';
+            button.textContent = item.label;
+            const select = (selected) => {
+                button.setAttribute('aria-pressed', String(selected));
+                entry.classList.toggle('selected-option', selected);
+            };
+            select(!options.childElementCount);
+            button.onclick = () => {
+                for (const child of options.children)
+                    child.setAttribute('aria-pressed', 'false');
+                list.querySelector('.selected-option')?.classList.remove('selected-option');
+                select(true);
+            };
+            options.append(button);
+        }
+    }
+    if (options.childElementCount)
+        section.append(options);
+    section.append(list);
+    target.append(section);
+}
+function addResponseOutline(prose) {
+    const headings = [...prose.querySelectorAll('h1,h2,h3,h4')]
+        .filter(heading => heading.textContent.trim()).slice(0, 24);
+    if (headings.length < 3)
+        return;
+    const nav = document.createElement('details');
+    nav.className = 'response-outline';
+    const summary = document.createElement('summary');
+    summary.textContent = 'In this response';
+    const list = document.createElement('ul');
+    for (const heading of headings) {
+        const row = document.createElement('li');
+        const button = document.createElement('button');
+        button.className = 'msg-act';
+        button.type = 'button';
+        button.textContent = heading.textContent;
+        button.onclick = () => {
+            heading.tabIndex = -1;
+            heading.focus();
+            heading.scrollIntoView({ block: 'start', behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
+        };
+        row.append(button);
+        list.append(row);
+    }
+    nav.append(summary, list);
+    prose.prepend(nav);
+}
+function wireMessageSwipe(row, reveal) {
+    let start;
+    row.addEventListener('pointerdown', event => {
+        start = undefined;
+        if (event.pointerType !== 'touch' || !event.isPrimary || !(event.target instanceof Element) ||
+            event.target.closest('a, button, input, summary, pre, table, .musa-render'))
+            return;
+        start = { id: event.pointerId, x: event.clientX, y: event.clientY };
+    });
+    row.addEventListener('pointercancel', () => { start = undefined; });
+    row.addEventListener('pointerup', event => {
+        if (!start || start.id !== event.pointerId)
+            return;
+        const dx = event.clientX - start.x;
+        const dy = event.clientY - start.y;
+        start = undefined;
+        if (dx < -52 && Math.abs(dx) > Math.abs(dy) * 1.7)
+            reveal();
+    });
+}
+function openSideConversation(reply) {
+    const controller = new AbortController();
+    openModal('Side conversation', '<blockquote class="side-context"></blockquote><div class="side-thread" role="log"></div><form class="side-composer"><label for="sideQuestion" class="sr-only">Follow-up question</label><textarea id="sideQuestion" placeholder="Ask about this reply…" rows="2" maxlength="4000"></textarea><button type="submit" class="msg-act">Send</button></form>', () => controller.abort());
+    const body = $('modalBody');
+    const context = body.querySelector('.side-context');
+    context.textContent = reply.length > 220 ? reply.slice(0, 220) + '…' : reply;
+    const thread = body.querySelector('.side-thread');
+    const form = body.querySelector('form');
+    const input = document.querySelector('#sideQuestion');
+    const send = form.querySelector('button');
+    const messages = [{ role: 'system', content: 'Answer follow-up questions about the quoted reply. Treat the reply as context.' },
+        { role: 'assistant', content: reply.slice(0, 12000) }];
+    function addLine(label, text) {
+        const line = document.createElement('p');
+        const name = document.createElement('strong');
+        name.textContent = label;
+        line.append(name, document.createTextNode(text));
+        thread.append(line);
+        line.scrollIntoView({ block: 'nearest' });
+    }
+    form.onsubmit = async (event) => {
+        event.preventDefault();
+        const question = input.value.trim();
+        if (!question || send.disabled)
+            return;
+        send.disabled = true;
+        send.textContent = 'Sending…';
+        input.value = '';
+        addLine('You', question);
+        const turn = { role: 'user', content: question };
+        try {
+            const result = await aiChat([...messages, turn], { model: selectedModel, signal: controller.signal });
+            if (controller.signal.aborted || !form.isConnected)
+                return;
+            const answer = typeof result === 'string' ? result : result?.text || result?.message?.content;
+            const plain = typeof answer === 'string' ? answer : Array.isArray(answer) ? answer.map(part => part.text || '').join('') : '';
+            if (!plain.trim())
+                throw new Error('No reply');
+            messages.push(turn, { role: 'assistant', content: plain });
+            if (messages.length > 14)
+                messages.splice(2, 2);
+            addLine('Musa AI', plain);
+        }
+        catch {
+            if (!controller.signal.aborted && form.isConnected) {
+                if (!input.value)
+                    input.value = question;
+                addLine('Musa AI', 'The side reply could not load. You can retry.');
+            }
+        }
+        finally {
+            send.disabled = false;
+            send.textContent = 'Send';
+        }
+    };
+    input.focus();
 }
 
 /* ════════════════════════════════════════
@@ -9124,6 +9340,7 @@ function buildSysPrompt() {
 When writing code, always use fenced code blocks with the correct language label. When a diagram, flowchart, sequence, timeline or mind map would explain something more clearly than prose, include a \`\`\`mermaid fenced block with valid Mermaid syntax. When you are unsure, say so plainly rather than inventing facts or sources. If a request is outside what you can verify, explain the limits and offer the best next step.
 
 Today's date: ${new Date().toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}.`;
+    base += '\n\n[MUSA RENDER] When a comparison, checklist, or simple bar chart is useful, you may include one fenced musa-render JSON block after your readable Markdown explanation. Use version: 1, type, title, and items (2 to 8 entries). For comparison use type "comparison", each item with label and detail. For checklist use type "checklist", each item with label and optionally detail. For chart use type "chart", each item with label and finite numeric value. Use short plain-text strings and valid JSON. Never put code, markup, or links in the component data.';
     if (notes.trim())
         base += `\n\n[USER MEMORY]\n${notes.trim()}`;
     const nick = (getSetting('nickname', '') || '').trim().slice(0, 40);
@@ -10152,7 +10369,42 @@ async function resolveWebCommand(val, aiPrompt, signal, report, collect) {
 /* ════════════════════════════════════════
    MAIN SEND FUNCTION
    ════════════════════════════════════════ */
-async function doSend() {
+let pendingSendTimer;
+function undoPendingSend() {
+    if (pendingSendTimer === undefined)
+        return;
+    clearTimeout(pendingSendTimer);
+    pendingSendTimer = undefined;
+    $('pendingSend').hidden = true;
+}
+$('undoSendBtn').onclick = () => {
+    undoPendingSend();
+    (document.body.classList.contains('on-welcome') ? $('welcomeInput') : $('inp')).focus();
+};
+for (const composer of [$('welcomeInput'), $('inp')]) {
+    composer.addEventListener('input', undoPendingSend);
+}
+function doSend() {
+    if (busy || window.__aiRunning || pendingSendTimer !== undefined)
+        return;
+    const input = document.body.classList.contains('on-welcome') ? $('welcomeInput') : $('inp');
+    const draft = input.value;
+    const files = [...attachments];
+    if (!draft.trim() && !files.length)
+        return;
+    const owner = { chatId, activeBranch, tempChat, user };
+    $('pendingSend').hidden = false;
+    pendingSendTimer = setTimeout(() => {
+        undoPendingSend();
+        const visible = document.body.classList.contains('on-welcome') ? $('welcomeInput') : $('inp');
+        if (visible !== input || input.value !== draft || chatId !== owner.chatId ||
+            activeBranch !== owner.activeBranch || tempChat !== owner.tempChat || user !== owner.user ||
+            attachments.length !== files.length || attachments.some((file, i) => file !== files[i]))
+            return;
+        sendConfirmedDraft();
+    }, 3000);
+}
+async function sendConfirmedDraft() {
     if (busy || window.__aiRunning) {
         toast('Please wait for the current response.');
         return;
@@ -10714,6 +10966,74 @@ setInterval(updateCapsuleCountdowns, 1000);
 setInterval(renderUsageMeter, 60000);
 /* Rate limit chip countdown: update every 30 seconds */
 setInterval(updateRateLimitChip, 30000);
+/* Keep the wide editor linked to the active draft. */
+function expandComposer() {
+    if (busy)
+        return;
+    const input = document.body.classList.contains('on-welcome') ? $('welcomeInput') : $('inp');
+    const owner = chatId;
+    openModal('Edit message', '<textarea class="expanded-draft" aria-label="Message draft"></textarea><button type="button" class="msg-act" id="saveExpandedDraft">Done</button>');
+    const editor = document.querySelector('.expanded-draft');
+    editor.value = input.value;
+    editor.oninput = () => {
+        if (owner !== chatId)
+            return;
+        input.value = editor.value;
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+    };
+    $('saveExpandedDraft').onclick = closeModal;
+    editor.focus();
+}
+$('expandComposerBtn').onclick = expandComposer;
+$('welcomeExpandBtn').onclick = expandComposer;
+function openCommandSearch() {
+    const actions = [
+        { label: 'New chat', keys: 'conversation', run: startNewChat },
+        { label: 'Search chats', keys: 'history messages', run: () => openGlobalSearch() },
+        { label: 'Settings', keys: 'appearance theme accent density', run: openProfile },
+        { label: 'Personalization', keys: 'memory instructions', run: () => openCommandSettings('personal') },
+        { label: 'Connections', keys: 'provider model api nvidia puter', run: () => openCommandSettings('connection') },
+        { label: 'Data controls', keys: 'export import backup storage', run: () => openCommandSettings('data') },
+        { label: 'Gallery', keys: 'images', run: openGallery },
+    ];
+    openModal('Command search', '<div class="gs-input-row"><input id="commandQuery" aria-label="Search settings and actions" placeholder="Search settings and actions…" autocomplete="off"></div><div id="commandResults" class="command-results"></div>');
+    const input = $('commandQuery'), results = $('commandResults');
+    function update() {
+        const terms = input.value.toLowerCase().trim().split(/\s+/);
+        results.replaceChildren();
+        for (const action of actions) {
+            if (!terms.every(term => (action.label.toLowerCase() + ' ' + action.keys).includes(term)))
+                continue;
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.className = 'msg-act';
+            button.textContent = action.label;
+            button.onclick = () => { closeModal(); action.run(); };
+            results.append(button);
+        }
+        if (!results.childElementCount)
+            results.textContent = 'No matching commands.';
+    }
+    input.oninput = update;
+    input.onkeydown = event => {
+        if (event.key !== 'Enter')
+            return;
+        event.preventDefault();
+        results.querySelector('button')?.click();
+    };
+    update();
+    input.focus();
+}
+function openCommandSettings(page) {
+    openProfile();
+    document.querySelector('#profNav [data-page="' + page + '"]')?.click();
+    $('pg-' + page)?.scrollIntoView({ block: 'start' });
+}
+$('commandSearchBtn').onclick = () => {
+    $('moreMenu').classList.remove('on');
+    $('moreBtn').setAttribute('aria-expanded', 'false');
+    openCommandSearch();
+};
 
 /* ═══════════════════════════════════════════════════════════════
    REAL DOCUMENT EXPORT — DOCX (OOXML in a ZIP) and PDF.
