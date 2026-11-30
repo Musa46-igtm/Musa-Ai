@@ -677,7 +677,7 @@ function setStreamingProse(prose, text, docMode) {
 
    ═══════════════════════════════════════ */
 
-async function callAI(userMsg, imgDataUrl, isRegen, rawWebQuery?: string, previousSources: WebSource[] = []) {
+async function callAI(userMsg, imgDataUrl, isRegen, rawWebQuery?: string, previousSources: WebSource[] = [], searchQueries: string[] = []) {
 
   if (window.__aiRunning) { devLog('callAI ignored — already generating', 'warn'); return; }
 
@@ -766,6 +766,9 @@ async function callAI(userMsg, imgDataUrl, isRegen, rawWebQuery?: string, previo
   const activity = createResponseActivity();
   const sources = previousSources;
   const collectSources: CollectWebSources = lookup => {
+    if (lookup.query && searchQueries.length < 3 && !searchQueries.includes(lookup.query)) {
+      searchQueries.push(lookup.query);
+    }
     mergeWebSources(sources, lookup.page
       ? [{ url: lookup.page.url, title: lookup.page.title, snippet: lookup.page.text }]
       : lookup.results);
@@ -1026,7 +1029,7 @@ async function callAI(userMsg, imgDataUrl, isRegen, rawWebQuery?: string, previo
 
         _rateRetryTimer = null;
 
-        callAI(userMsg, imgDataUrl, isRegen, undefined, sources);
+        callAI(userMsg, imgDataUrl, isRegen, undefined, sources, searchQueries);
 
       }, 400);
 
@@ -1110,9 +1113,9 @@ async function callAI(userMsg, imgDataUrl, isRegen, rawWebQuery?: string, previo
 
     var ts = new Date().toISOString();
 
-    chatMsgs.push({ role: 'ai', text: finalText, tone, ts, model: selectedModel, ...(sources.length ? { sources } : {}) });
+    chatMsgs.push({ role: 'ai', text: finalText, tone, ts, model: selectedModel, ...(sources.length ? { sources, searchQueries } : {}) });
 
-    renderMsg(finalText, 'ai', animate, null, tone, aiIdx, false, ts, selectedModel, null, sources);
+    renderMsg(finalText, 'ai', animate, null, tone, aiIdx, false, ts, selectedModel, null, sources, searchQueries);
 
 
     if (!abortRequested && !parsed) {

@@ -3,7 +3,7 @@
    ════════════════════════════════════════ */
 /* msgIndex: the index of this message in the effective list (used for branch fork point)
    isShared: true when rendering a shared-root message in a branch view (dimmed, no retry/branch) */
-function renderMsg(text, role, animate = true, imgDataUrl = null, msgTone = null, msgIndex = null, isShared = false, msgTs = null, msgModel = null, msgImage = null, msgSources) {
+function renderMsg(text, role, animate = true, imgDataUrl = null, msgTone = null, msgIndex = null, isShared = false, msgTs = null, msgModel = null, msgImage = null, msgSources, searchQueries) {
     const activeTone = msgTone || (role === 'ai' ? currentTone : null);
     const chat = $('chat');
     const row = document.createElement('div');
@@ -92,7 +92,7 @@ function renderMsg(text, role, animate = true, imgDataUrl = null, msgTone = null
             applyCode(target);
         }
         if (msgSources?.length)
-            addSourcesButton(row, msgSources);
+            addSourcesButton(row, msgSources, searchQueries, msgTs);
         const q = s => row.querySelector(s);
         const btnCopy = q('.act-copy'), btnSpeak = q('.act-speak'), btnMM = q('.mm-btn'), btnPin = q('.act-pin');
         const btnRegen = isShared ? null : q('.act-regen');
@@ -186,7 +186,7 @@ function renderMsg(text, role, animate = true, imgDataUrl = null, msgTone = null
                 /* Keep the user message so the regenerated reply still has the
                    original question (and image) as context. */
                 chatMsgs = chatMsgs.slice(0, lastUserIdx + 1);
-                callAI(lastUser.text, lastUser.img, true);
+                callAI(lastUser.text, lastUser.img, true, lastUser.text);
             };
         if (btnBranch)
             btnBranch.onclick = () => {
@@ -494,7 +494,7 @@ function openEditMessage(index) {
 function applyEditAndResend(index, text, img) {
     chatMsgs = chatMsgs.slice(0, index);
     $('chat').innerHTML = '';
-    chatMsgs.forEach((m, i) => renderMsg(m.text, m.role, false, m.img, m.tone, i, false, m.ts || null, m.model || null, m.image || null, m.sources));
+    chatMsgs.forEach((m, i) => renderMsg(m.text, m.role, false, m.img, m.tone, i, false, m.ts || null, m.model || null, m.image || null, m.sources, m.searchQueries));
     if (typeof loadBranchesFromStore === 'function')
         loadBranchesFromStore();
     attachments = img ? [{ file: null, dataUrl: img, name: 'image.png' }] : [];

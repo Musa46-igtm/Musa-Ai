@@ -128,7 +128,7 @@ function pushWebResult(list: any[], seen: any, url: any, title: any, snippet: an
 }
 
 type WebSource = { title: string; url: string; snippet: string };
-type CollectWebSources = (lookup: { results?: WebSource[]; page?: { title: string; url: string; text: string } }) => void;
+type CollectWebSources = (lookup: { query?: string; results?: WebSource[]; page?: { title: string; url: string; text: string } }) => void;
 
 function mergeWebSources(target: WebSource[], incoming: unknown) {
   if (!Array.isArray(incoming)) return;
@@ -251,7 +251,7 @@ async function webSearch(rawQuery: any, signal?: AbortSignal, report?: (label: s
       throw new Error('reader could not load the results page');
     }
     const results = parseJinaDdg(raw);
-    if (results.length) return { ok: true, results, source: 'DuckDuckGo web results' };
+    if (results.length) return { ok: true, results, query, source: 'DuckDuckGo web results' };
   } catch (e) { errors.push('DuckDuckGo HTML: ' + ((e && e.message) || e)); }
 
   if (signal?.aborted) return { ok: false, error: 'Search stopped.' };
@@ -261,7 +261,7 @@ async function webSearch(rawQuery: any, signal?: AbortSignal, report?: (label: s
     const res = await webFetchResponse(u, signal);
     if (!res || res.ok === false) throw new Error('HTTP ' + (res && res.status));
     const results = parseDdgSearch(JSON.parse(await webResponseText(res)));
-    if (results.length) return { ok: true, results, source: 'DuckDuckGo' };
+    if (results.length) return { ok: true, results, query, source: 'DuckDuckGo' };
   } catch (e) { errors.push('DuckDuckGo: ' + ((e && e.message) || e)); }
 
   if (signal?.aborted) return { ok: false, error: 'Search stopped.' };
@@ -272,7 +272,7 @@ async function webSearch(rawQuery: any, signal?: AbortSignal, report?: (label: s
     const res = await webFetchResponse(u, signal);
     if (!res || res.ok === false) throw new Error('HTTP ' + (res && res.status));
     const results = parseWikipediaSearch(JSON.parse(await webResponseText(res)));
-    if (results.length) return { ok: true, results, source: 'Wikipedia' };
+    if (results.length) return { ok: true, results, query, source: 'Wikipedia' };
   } catch (e) { errors.push('Wikipedia: ' + ((e && e.message) || e)); }
 
   const detail = errors.map(e => String(e).replace(/\s+/g, ' ').slice(0, 80)).join(' | ').slice(0, 220);
@@ -413,7 +413,7 @@ function formatWebPage(page: any): string {
   return 'Source: ' + (p.url || '') + '\nTitle: ' + (p.title || '') + '\n\n' + (p.text || '');
 }
 
-function addSourcesButton(row: HTMLElement, sources: WebSource[]) {
+function addSourcesButton(row: HTMLElement, sources: WebSource[], queries?: string[], replyDate?: string) {
   const safeSources: WebSource[] = [];
   mergeWebSources(safeSources, sources);
   if (!safeSources.length) return;
@@ -424,13 +424,13 @@ function addSourcesButton(row: HTMLElement, sources: WebSource[]) {
   button.textContent = 'Sources · ' + safeSources.length;
   button.setAttribute('aria-haspopup', 'dialog');
   button.setAttribute('aria-controls', 'sourcesPanel');
-  button.onclick = () => openSourcesPanel(safeSources, button);
+  button.onclick = () => openSourcesPanel(safeSources, button, queries, replyDate);
   row.querySelector('.msg-actions')?.appendChild(button);
 }
 
 let sourcesTrigger: HTMLButtonElement | null = null;
 
-function openSourcesPanel(sources: WebSource[], trigger: HTMLButtonElement) {
+function openSourcesPanel(sources: WebSource[], trigger: HTMLButtonElement, queries?: string[], replyDate?: string) {
   const panel = document.querySelector<HTMLDialogElement>('#sourcesPanel');
   if (!panel) return;
   if (panel.open && sourcesTrigger === trigger) {
@@ -448,6 +448,8 @@ function openSourcesPanel(sources: WebSource[], trigger: HTMLButtonElement) {
       if (sourcesTrigger?.isConnected) sourcesTrigger.focus();
       sourcesTrigger = null;
       panel.querySelector('.sources-list')?.replaceChildren();
+      resetSourceRecheck(panel);
+      panel.querySelector<HTMLButtonElement>('.sources-recheck-button').onclick = null;
     };
     panel.onkeydown = event => {
       if (event.key !== 'Escape' || !wide.matches) return;
@@ -458,15 +460,23 @@ function openSourcesPanel(sources: WebSource[], trigger: HTMLButtonElement) {
     else panel.showModal();
   }
 
-  showSourcesList(panel, sources);
+  const recheckButton = panel.querySelector<HTMLButtonElement>('.sources-recheck-button');
+  resetSourceRecheck(panel);
+  const savedQueries = Array.isArray(queries)
+    ? queries.filter(query => typeof query === 'string' && query.trim()).slice(0, 3)
+    : [];
+  recheckButton.hidden = !savedQueries.length;
+  recheckButton.onclick = savedQueries.length
+    ? () => recheckSources(panel, sources, savedQueries, replyDate)
+    : null;
+  showSourcesList(panel.querySelector('.sources-list'), sources);
   sourcesTrigger?.removeAttribute('aria-expanded');
   sourcesTrigger = trigger;
   trigger.setAttribute('aria-expanded', 'true');
   panel.querySelector<HTMLButtonElement>('.sources-close')?.focus();
 }
 
-function showSourcesList(panel: HTMLDialogElement, sources: WebSource[]) {
-  const list = panel.querySelector('.sources-list');
+function showSourcesList(list: Element, sources: WebSource[]) {
   if (!list) return;
   list.replaceChildren();
   for (const source of sources) {
@@ -489,5 +499,63 @@ function showSourcesList(panel: HTMLDialogElement, sources: WebSource[]) {
     const item = document.createElement('li');
     item.appendChild(link);
     list.appendChild(item);
+  }
+}
+
+let sourceRecheck: AbortController | null = null;
+
+function resetSourceRecheck(panel: HTMLDialogElement) {
+  sourceRecheck?.abort();
+  sourceRecheck = null;
+  panel.querySelector<HTMLButtonElement>('.sources-recheck-button').disabled = false;
+  panel.querySelector('.sources-recheck-status').textContent = '';
+  panel.querySelector('.sources-recheck-results').replaceChildren();
+}
+
+async function recheckSources(panel: HTMLDialogElement, original: WebSource[], queries: string[], replyDate?: string) {
+  if (sourceRecheck) return;
+  const status = panel.querySelector('.sources-recheck-status');
+  if (!webAccessEnabled()) {
+    status.textContent = 'Enable Web access in Settings to recheck this reply.';
+    return;
+  }
+  const button = panel.querySelector<HTMLButtonElement>('.sources-recheck-button');
+  const list = panel.querySelector('.sources-recheck-results');
+  list.replaceChildren();
+  const controller = new AbortController();
+  sourceRecheck = controller;
+  button.disabled = true;
+  status.textContent = 'Checking for newer search results…';
+  try {
+    const lookups = await Promise.all(queries.map(query => webSearch(query, controller.signal)));
+    if (controller.signal.aborted || !panel.open) return;
+    const refreshed: WebSource[] = [];
+    for (const lookup of lookups) if (lookup.ok) mergeWebSources(refreshed, lookup.results);
+    if (!refreshed.length) {
+      status.textContent = 'No fresh results were available. Try again later.';
+      return;
+    }
+
+    const previous = new Map(original.map(source => [source.url, source]));
+    const changes = refreshed.filter(source => {
+      const old = previous.get(source.url);
+      return !old || old.title !== source.title || old.snippet !== source.snippet;
+    });
+    const date = replyDate && new Date(replyDate);
+    const compared = date && Number.isFinite(date.getTime()) ? ' · Original ' + date.toLocaleDateString() : '';
+    const checked = 'Checked ' + new Date().toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
+    const summary = changes.length
+      ? changes.length + (changes.length === 1 ? ' new or updated result.' : ' new or updated results.')
+      : 'No new links or changed snippets in the returned results.';
+    const partial = lookups.some(lookup => !lookup.ok) ? ' Some searches could not be refreshed.' : '';
+    status.textContent = checked + compared + '. ' + summary + partial;
+    showSourcesList(list, changes);
+  } catch {
+    if (!controller.signal.aborted) status.textContent = 'Could not recheck the sources. Try again later.';
+  } finally {
+    if (sourceRecheck === controller) {
+      sourceRecheck = null;
+      button.disabled = false;
+    }
   }
 }

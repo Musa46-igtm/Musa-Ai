@@ -49,7 +49,7 @@
   <link rel="stylesheet" href="./src/css/13-extras.css?v=0ba7d0db">
   <link rel="stylesheet" href="./src/css/14-mobile-overrides.css?v=d29d0f7b">
   <link rel="stylesheet" href="./src/css/15-motion.css?v=d01214ac">
-  <link rel="stylesheet" href="./src/css/16-features.css?v=9f348251">
+  <link rel="stylesheet" href="./src/css/16-features.css?v=ee670f50">
 <!-- /build:css -->
 </head>
 <!-- on-welcome controls which composer is available. -->
@@ -834,11 +834,18 @@
       <button type="submit" class="sources-close" aria-label="Close sources" autofocus>×</button>
     </form>
   </div>
-  <ol class="sources-list"></ol>
+  <div class="sources-content">
+    <div class="sources-recheck">
+      <button type="button" class="sources-recheck-button" hidden>Recheck answer</button>
+      <p class="sources-recheck-status" role="status"></p>
+      <ol class="sources-recheck-results"></ol>
+    </div>
+    <ol class="sources-list"></ol>
+  </div>
 </dialog>
 
 <!-- build:js -->
-  <script src="./src/js/app.bundle.js?v=d26285ae"></script>
+  <script src="./src/js/app.bundle.js?v=6303b4ac"></script>
 <!-- /build:js -->
 
 <script>

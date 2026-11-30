@@ -282,7 +282,7 @@ async function webSearch(rawQuery, signal, report) {
         }
         const results = parseJinaDdg(raw);
         if (results.length)
-            return { ok: true, results, source: 'DuckDuckGo web results' };
+            return { ok: true, results, query, source: 'DuckDuckGo web results' };
     }
     catch (e) {
         errors.push('DuckDuckGo HTML: ' + ((e && e.message) || e));
@@ -297,7 +297,7 @@ async function webSearch(rawQuery, signal, report) {
             throw new Error('HTTP ' + (res && res.status));
         const results = parseDdgSearch(JSON.parse(await webResponseText(res)));
         if (results.length)
-            return { ok: true, results, source: 'DuckDuckGo' };
+            return { ok: true, results, query, source: 'DuckDuckGo' };
     }
     catch (e) {
         errors.push('DuckDuckGo: ' + ((e && e.message) || e));
@@ -313,7 +313,7 @@ async function webSearch(rawQuery, signal, report) {
             throw new Error('HTTP ' + (res && res.status));
         const results = parseWikipediaSearch(JSON.parse(await webResponseText(res)));
         if (results.length)
-            return { ok: true, results, source: 'Wikipedia' };
+            return { ok: true, results, query, source: 'Wikipedia' };
     }
     catch (e) {
         errors.push('Wikipedia: ' + ((e && e.message) || e));
@@ -456,7 +456,7 @@ function formatWebPage(page) {
     const p = page || {};
     return 'Source: ' + (p.url || '') + '\nTitle: ' + (p.title || '') + '\n\n' + (p.text || '');
 }
-function addSourcesButton(row, sources) {
+function addSourcesButton(row, sources, queries, replyDate) {
     const safeSources = [];
     mergeWebSources(safeSources, sources);
     if (!safeSources.length)
@@ -467,11 +467,11 @@ function addSourcesButton(row, sources) {
     button.textContent = 'Sources · ' + safeSources.length;
     button.setAttribute('aria-haspopup', 'dialog');
     button.setAttribute('aria-controls', 'sourcesPanel');
-    button.onclick = () => openSourcesPanel(safeSources, button);
+    button.onclick = () => openSourcesPanel(safeSources, button, queries, replyDate);
     row.querySelector('.msg-actions')?.appendChild(button);
 }
 let sourcesTrigger = null;
-function openSourcesPanel(sources, trigger) {
+function openSourcesPanel(sources, trigger, queries, replyDate) {
     const panel = document.querySelector('#sourcesPanel');
     if (!panel)
         return;
@@ -490,6 +490,8 @@ function openSourcesPanel(sources, trigger) {
                 sourcesTrigger.focus();
             sourcesTrigger = null;
             panel.querySelector('.sources-list')?.replaceChildren();
+            resetSourceRecheck(panel);
+            panel.querySelector('.sources-recheck-button').onclick = null;
         };
         panel.onkeydown = event => {
             if (event.key !== 'Escape' || !wide.matches)
@@ -502,14 +504,22 @@ function openSourcesPanel(sources, trigger) {
         else
             panel.showModal();
     }
-    showSourcesList(panel, sources);
+    const recheckButton = panel.querySelector('.sources-recheck-button');
+    resetSourceRecheck(panel);
+    const savedQueries = Array.isArray(queries)
+        ? queries.filter(query => typeof query === 'string' && query.trim()).slice(0, 3)
+        : [];
+    recheckButton.hidden = !savedQueries.length;
+    recheckButton.onclick = savedQueries.length
+        ? () => recheckSources(panel, sources, savedQueries, replyDate)
+        : null;
+    showSourcesList(panel.querySelector('.sources-list'), sources);
     sourcesTrigger?.removeAttribute('aria-expanded');
     sourcesTrigger = trigger;
     trigger.setAttribute('aria-expanded', 'true');
     panel.querySelector('.sources-close')?.focus();
 }
-function showSourcesList(panel, sources) {
-    const list = panel.querySelector('.sources-list');
+function showSourcesList(list, sources) {
     if (!list)
         return;
     list.replaceChildren();
@@ -533,5 +543,66 @@ function showSourcesList(panel, sources) {
         const item = document.createElement('li');
         item.appendChild(link);
         list.appendChild(item);
+    }
+}
+let sourceRecheck = null;
+function resetSourceRecheck(panel) {
+    sourceRecheck?.abort();
+    sourceRecheck = null;
+    panel.querySelector('.sources-recheck-button').disabled = false;
+    panel.querySelector('.sources-recheck-status').textContent = '';
+    panel.querySelector('.sources-recheck-results').replaceChildren();
+}
+async function recheckSources(panel, original, queries, replyDate) {
+    if (sourceRecheck)
+        return;
+    const status = panel.querySelector('.sources-recheck-status');
+    if (!webAccessEnabled()) {
+        status.textContent = 'Enable Web access in Settings to recheck this reply.';
+        return;
+    }
+    const button = panel.querySelector('.sources-recheck-button');
+    const list = panel.querySelector('.sources-recheck-results');
+    list.replaceChildren();
+    const controller = new AbortController();
+    sourceRecheck = controller;
+    button.disabled = true;
+    status.textContent = 'Checking for newer search results…';
+    try {
+        const lookups = await Promise.all(queries.map(query => webSearch(query, controller.signal)));
+        if (controller.signal.aborted || !panel.open)
+            return;
+        const refreshed = [];
+        for (const lookup of lookups)
+            if (lookup.ok)
+                mergeWebSources(refreshed, lookup.results);
+        if (!refreshed.length) {
+            status.textContent = 'No fresh results were available. Try again later.';
+            return;
+        }
+        const previous = new Map(original.map(source => [source.url, source]));
+        const changes = refreshed.filter(source => {
+            const old = previous.get(source.url);
+            return !old || old.title !== source.title || old.snippet !== source.snippet;
+        });
+        const date = replyDate && new Date(replyDate);
+        const compared = date && Number.isFinite(date.getTime()) ? ' · Original ' + date.toLocaleDateString() : '';
+        const checked = 'Checked ' + new Date().toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
+        const summary = changes.length
+            ? changes.length + (changes.length === 1 ? ' new or updated result.' : ' new or updated results.')
+            : 'No new links or changed snippets in the returned results.';
+        const partial = lookups.some(lookup => !lookup.ok) ? ' Some searches could not be refreshed.' : '';
+        status.textContent = checked + compared + '. ' + summary + partial;
+        showSourcesList(list, changes);
+    }
+    catch {
+        if (!controller.signal.aborted)
+            status.textContent = 'Could not recheck the sources. Try again later.';
+    }
+    finally {
+        if (sourceRecheck === controller) {
+            sourceRecheck = null;
+            button.disabled = false;
+        }
     }
 }

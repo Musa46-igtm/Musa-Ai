@@ -473,7 +473,7 @@ function setStreamingProse(prose, text, docMode) {
    AI CALL LOGIC
 
    ═══════════════════════════════════════ */
-async function callAI(userMsg, imgDataUrl, isRegen, rawWebQuery, previousSources = []) {
+async function callAI(userMsg, imgDataUrl, isRegen, rawWebQuery, previousSources = [], searchQueries = []) {
     if (window.__aiRunning) {
         devLog('callAI ignored — already generating', 'warn');
         return;
@@ -525,6 +525,9 @@ async function callAI(userMsg, imgDataUrl, isRegen, rawWebQuery, previousSources
     const activity = createResponseActivity();
     const sources = previousSources;
     const collectSources = lookup => {
+        if (lookup.query && searchQueries.length < 3 && !searchQueries.includes(lookup.query)) {
+            searchQueries.push(lookup.query);
+        }
         mergeWebSources(sources, lookup.page
             ? [{ url: lookup.page.url, title: lookup.page.title, snippet: lookup.page.text }]
             : lookup.results);
@@ -702,7 +705,7 @@ async function callAI(userMsg, imgDataUrl, isRegen, rawWebQuery, previousSources
             }
             _rateRetryTimer = setTimeout(function () {
                 _rateRetryTimer = null;
-                callAI(userMsg, imgDataUrl, isRegen, undefined, sources);
+                callAI(userMsg, imgDataUrl, isRegen, undefined, sources, searchQueries);
             }, 400);
             /* Do NOT return here without clearing the re-entrancy flag: the
       
@@ -754,8 +757,8 @@ async function callAI(userMsg, imgDataUrl, isRegen, rawWebQuery, previousSources
             ? '[DOCUMENT]\ntype: ' + parsed.type + '\ntitle: ' + parsed.title + '\n[CONTENT]\n' + parsed.content + '\n[END DOCUMENT]'
             : text;
         var ts = new Date().toISOString();
-        chatMsgs.push({ role: 'ai', text: finalText, tone, ts, model: selectedModel, ...(sources.length ? { sources } : {}) });
-        renderMsg(finalText, 'ai', animate, null, tone, aiIdx, false, ts, selectedModel, null, sources);
+        chatMsgs.push({ role: 'ai', text: finalText, tone, ts, model: selectedModel, ...(sources.length ? { sources, searchQueries } : {}) });
+        renderMsg(finalText, 'ai', animate, null, tone, aiIdx, false, ts, selectedModel, null, sources, searchQueries);
         if (!abortRequested && !parsed) {
             try {
                 if (getSetting('autospeak', false))

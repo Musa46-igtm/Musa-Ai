@@ -517,16 +517,35 @@ body #sidebar {
 @media (hover: hover) and (pointer: fine) {
 .sources-close:hover { background: var(--accent-soft); }
 }
-.sources-list {
+.sources-content {
   min-height: 0;
   overflow: auto;
   overscroll-behavior: contain;
+  padding: 12px 16px max(16px, env(safe-area-inset-bottom));
+}
+.sources-recheck:has(button[hidden]) { display: none; }
+.sources-recheck { margin-bottom: 12px; }
+.sources-recheck-button {
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--accent-line);
+  border-radius: 12px;
+  background: var(--accent-soft);
+  color: var(--text-0);
+  font-weight: 600;
+  cursor: pointer;
+}
+.sources-recheck-button:disabled { opacity: .65; cursor: progress; }
+.sources-recheck-status { color: var(--text-2); font-size: 13px; line-height: 1.5; }
+.sources-recheck-status:not(:empty) { margin-top: 8px; }
+.sources-recheck-results:not(:empty) { margin-top: 8px; }
+.sources-list,
+.sources-recheck-results {
   list-style: none;
   display: grid;
   gap: 8px;
-  padding: 12px 16px max(16px, env(safe-area-inset-bottom));
 }
-.sources-list a {
+:is(.sources-list, .sources-recheck-results) a {
   display: grid;
   gap: 4px;
   padding: 12px;
@@ -539,9 +558,9 @@ body #sidebar {
   line-height: 1.45;
 }
 @media (hover: hover) and (pointer: fine) {
-.sources-list a:hover { border-color: var(--accent); background: var(--accent-soft); }
+:is(.sources-list, .sources-recheck-results) a:hover { border-color: var(--accent); background: var(--accent-soft); }
 }
-.sources-list strong { font-size: 14px; }
+:is(.sources-list, .sources-recheck-results) strong { font-size: 14px; }
 .sources-domain { color: var(--accent); font-size: 12px; }
 .sources-snippet { color: var(--text-2); font-size: 13px; }
 

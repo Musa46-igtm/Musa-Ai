@@ -233,7 +233,7 @@ function openChatAtMessage(cid, idx) {
     applyMode(chatMode, { resetChat: false, persist: false, remember: false, lock: true });
     beginChatSwitch();
     $('chat').innerHTML = '';
-    c.msgs.forEach((m, i) => renderMsg(m.text, m.role, false, m.img, m.tone, i, false, m.ts || null, m.model || null, m.image || null, m.sources));
+    c.msgs.forEach((m, i) => renderMsg(m.text, m.role, false, m.img, m.tone, i, false, m.ts || null, m.model || null, m.image || null, m.sources, m.searchQueries));
     showChat(false);
     if ($('sbSearchInput'))
         $('sbSearchInput').value = '';
@@ -485,7 +485,7 @@ function renderActiveChat() {
         return;
     chatMsgs = [...msgs];
     $('chat').innerHTML = '';
-    msgs.forEach((m, i) => renderMsg(m.text, m.role, false, m.img, m.tone, i, false, m.ts || null, m.model || null, m.image || null, m.sources));
+    msgs.forEach((m, i) => renderMsg(m.text, m.role, false, m.img, m.tone, i, false, m.ts || null, m.model || null, m.image || null, m.sources, m.searchQueries));
     requestAnimationFrame(() => { $('chat').scrollTop = $('chat').scrollHeight; });
     if (typeof loadBranchesFromStore === 'function')
         loadBranchesFromStore();

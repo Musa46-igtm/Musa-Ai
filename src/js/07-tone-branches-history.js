@@ -367,7 +367,7 @@ function rebuildChatForBranch(br) {
     const sharedMsgs = mainMsgs.slice(0, br.forkIndex + 1);
     // Render shared messages (dimmed to show they are the common root)
     sharedMsgs.forEach((m, i) => {
-        renderMsg(m.text, m.role, false, m.img || null, m.tone || null, i, true, m.ts || null, m.model || null, m.image || null, m.sources);
+        renderMsg(m.text, m.role, false, m.img || null, m.tone || null, i, true, m.ts || null, m.model || null, m.image || null, m.sources, m.searchQueries);
     });
     // Fork point marker
     const marker = document.createElement('div');
@@ -383,7 +383,7 @@ function rebuildChatForBranch(br) {
     // Render branch-specific messages
     chatMsgs = [...br.msgs];
     br.msgs.forEach((m, i) => {
-        renderMsg(m.text, m.role, false, m.img || null, m.tone || null, i, false, m.ts || null, m.model || null, m.image || null, m.sources);
+        renderMsg(m.text, m.role, false, m.img || null, m.tone || null, i, false, m.ts || null, m.model || null, m.image || null, m.sources, m.searchQueries);
     });
     scrollBot(false);
 }
@@ -392,7 +392,7 @@ function rebuildChatFromMsgs(msgs, brId) {
     const chat = $('chat');
     chat.innerHTML = '';
     msgs.forEach((m, i) => {
-        renderMsg(m.text, m.role, false, m.img || null, m.tone || null, i, false, m.ts || null, m.model || null, m.image || null, m.sources);
+        renderMsg(m.text, m.role, false, m.img || null, m.tone || null, i, false, m.ts || null, m.model || null, m.image || null, m.sources, m.searchQueries);
     });
     scrollBot(false);
 }
