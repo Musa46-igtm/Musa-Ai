@@ -266,6 +266,7 @@ async function executeAgentTool(call, ctx) {
         if (!allowed)
             return { ok: false, error: 'The user declined this action. Continue without it.' };
     }
+    ctx?.report?.(agentToolLabel(name, call.args) + '…', 'running');
     try {
         if (name === 'calculator')
             return { ok: true, result: agentCalc(call.args.expr) };
@@ -387,12 +388,11 @@ async function runAgentLoop(ctx) {
             }
             devLog('Agent tool: ' + call.name, 'ok');
             const label = agentToolLabel(call.name, call.args);
-            report?.(label + '…');
             const result = await executeAgentTool(call, ctx);
             const reason = result.ok ? '' : ' — ' + String(result.error || 'failed').replace(/\s+/g, ' ').slice(0, 120);
             const outcome = label + (reason || (result.source ? ' — ' + result.source : ' — done'));
             trail.push(outcome);
-            report?.(outcome);
+            report?.(outcome, result.ok ? 'done' : 'failed');
             results.push({ tool: call.name, ...result });
         }
         messages.push({
@@ -431,19 +431,24 @@ function createResponseActivity() {
     status.className = 'activity-status';
     status.setAttribute('role', 'status');
     status.textContent = 'Preparing response…';
-    title.appendChild(status);
+    const icon = document.createElement('span');
+    icon.className = 'activity-icon';
+    icon.setAttribute('aria-hidden', 'true');
+    title.append(icon, status);
     const list = document.createElement('ul');
     details.append(title, list);
     host.appendChild(details);
     $('chat').appendChild(host);
-    function report(label) {
+    const report = (label, state) => {
         status.textContent = label;
+        icon.dataset.state = state || '';
+        icon.textContent = state === 'done' ? '✓' : state === 'failed' ? '!' : '';
         const item = document.createElement('li');
         item.textContent = label;
         list.appendChild(item);
         if (!_userScrolled)
             scrollBot(false);
-    }
+    };
     function finish(label) {
         const count = list.childElementCount;
         report(label);

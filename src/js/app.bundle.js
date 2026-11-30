@@ -5535,8 +5535,15 @@ async function startWelcomePuterRecording() {
 }
 /* Soft cross-fade around a full message-list swap (opening a saved chat),
    so the switch glides instead of flashing. */
-function beginChatSwitch() { const b = $('chat'); if (b)
-    b.classList.add('switching'); }
+let chatSwitchAnimation;
+function animateChatSwitch() {
+    chatSwitchAnimation?.cancel();
+    const thread = $('chat');
+    if (document.body.classList.contains('reduce-motion') ||
+        matchMedia('(prefers-reduced-motion: reduce)').matches || !thread.animate)
+        return;
+    chatSwitchAnimation = thread.animate([{ opacity: .65, transform: 'translateY(4px)' }, { opacity: 1, transform: 'none' }], { duration: 180, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
+}
 function showChat(anim = true) {
     const sourcesPanel = document.querySelector('#sourcesPanel[open]');
     sourcesPanel?.close();
@@ -5949,7 +5956,6 @@ function openChatAtMessage(cid, idx) {
     chatMsgs = [...c.msgs];
     const chatMode = ['norm', 'dev', 'root'].includes(c.mode) ? c.mode : 'norm';
     applyMode(chatMode, { resetChat: false, persist: false, remember: false, lock: true });
-    beginChatSwitch();
     $('chat').innerHTML = '';
     c.msgs.forEach((m, i) => renderMsg(m.text, m.role, false, m.img, m.tone, i, false, m.ts || null, m.model || null, m.image || null, m.sources, m.searchQueries));
     showChat(false);
@@ -5958,18 +5964,20 @@ function openChatAtMessage(cid, idx) {
     renderHistory();
     loadBranchesFromStore();
     closeSb();
+    animateChatSwitch();
     requestAnimationFrame(() => {
+        if (chatId !== cid)
+            return;
         const rows = $('chat').querySelectorAll('.msg');
         const row = rows[idx];
         if (row) {
-            row.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            row.scrollIntoView({ block: 'center' });
             row.classList.add('pin-flash');
             setTimeout(() => row.classList.remove('pin-flash'), 1800);
         }
         else {
             $('chat').scrollTop = $('chat').scrollHeight;
         }
-        $('chat').classList.remove('switching');
     });
 }
 /* Bucket a chat by age for the sidebar's date sections. */
@@ -6142,14 +6150,11 @@ function openSavedChat(id) {
     chatMsgs = [...(chat.msgs || [])];
     const chatMode = ['norm', 'dev', 'root'].includes(chat.mode) ? chat.mode : 'norm';
     applyMode(chatMode, { resetChat: false, persist: false, remember: false, lock: true });
-    beginChatSwitch();
     rebuildChatFromMsgs(chatMsgs, null);
     const thread = $('chat');
-    requestAnimationFrame(() => requestAnimationFrame(() => {
-        thread.scrollTop = thread.scrollHeight;
-        thread.classList.remove('switching');
-    }));
     showChat(false);
+    thread.scrollTop = thread.scrollHeight;
+    animateChatSwitch();
     document.querySelectorAll('.sb-item[data-id]').forEach(row => {
         row.classList.toggle('active', row.dataset.id === id);
     });
@@ -10132,10 +10137,10 @@ async function resolveWebCommand(val, aiPrompt, signal, report, collect) {
         res = await webSearch(arg, signal, report);
     }
     else {
-        report?.('Opening webpage…');
+        report?.('Opening webpage…', 'running');
         res = await visitWebpage(arg, signal);
     }
-    report?.(res?.ok ? 'Results from ' + res.source : 'Web lookup unavailable');
+    report?.(res?.ok ? 'Results from ' + res.source : 'Web lookup unavailable', res?.ok ? 'done' : 'failed');
     if (!res || !res.ok) {
         const why = res && res.error ? res.error : 'the web source could not be reached';
         return aiPrompt + '\n\n[WEB LOOKUP FAILED] ' + why + ' Answer from your own knowledge if you can, and be clear that you could not verify it online.';
@@ -11794,6 +11799,7 @@ async function executeAgentTool(call, ctx) {
         if (!allowed)
             return { ok: false, error: 'The user declined this action. Continue without it.' };
     }
+    ctx?.report?.(agentToolLabel(name, call.args) + '…', 'running');
     try {
         if (name === 'calculator')
             return { ok: true, result: agentCalc(call.args.expr) };
@@ -11915,12 +11921,11 @@ async function runAgentLoop(ctx) {
             }
             devLog('Agent tool: ' + call.name, 'ok');
             const label = agentToolLabel(call.name, call.args);
-            report?.(label + '…');
             const result = await executeAgentTool(call, ctx);
             const reason = result.ok ? '' : ' — ' + String(result.error || 'failed').replace(/\s+/g, ' ').slice(0, 120);
             const outcome = label + (reason || (result.source ? ' — ' + result.source : ' — done'));
             trail.push(outcome);
-            report?.(outcome);
+            report?.(outcome, result.ok ? 'done' : 'failed');
             results.push({ tool: call.name, ...result });
         }
         messages.push({
@@ -11959,19 +11964,24 @@ function createResponseActivity() {
     status.className = 'activity-status';
     status.setAttribute('role', 'status');
     status.textContent = 'Preparing response…';
-    title.appendChild(status);
+    const icon = document.createElement('span');
+    icon.className = 'activity-icon';
+    icon.setAttribute('aria-hidden', 'true');
+    title.append(icon, status);
     const list = document.createElement('ul');
     details.append(title, list);
     host.appendChild(details);
     $('chat').appendChild(host);
-    function report(label) {
+    const report = (label, state) => {
         status.textContent = label;
+        icon.dataset.state = state || '';
+        icon.textContent = state === 'done' ? '✓' : state === 'failed' ? '!' : '';
         const item = document.createElement('li');
         item.textContent = label;
         list.appendChild(item);
         if (!_userScrolled)
             scrollBot(false);
-    }
+    };
     function finish(label) {
         const count = list.childElementCount;
         report(label);
@@ -12256,7 +12266,7 @@ async function webSearch(rawQuery, signal, report) {
        carry real titles, snippets and source URLs. */
     if (signal?.aborted)
         return { ok: false, error: 'Search stopped.' };
-    report?.('Searching DuckDuckGo…');
+    report?.('Searching DuckDuckGo…', 'running');
     try {
         const u = 'https://r.jina.ai/https://html.duckduckgo.com/html/?q=' + encodeURIComponent(query);
         const res = await webFetchResponse(u, signal);
@@ -12275,7 +12285,7 @@ async function webSearch(rawQuery, signal, report) {
     }
     if (signal?.aborted)
         return { ok: false, error: 'Search stopped.' };
-    report?.('Checking DuckDuckGo Instant Answers…');
+    report?.('Checking DuckDuckGo Instant Answers…', 'running');
     try {
         const u = 'https://api.duckduckgo.com/?q=' + encodeURIComponent(query) + '&format=json&no_html=1&skip_disambig=1';
         const res = await webFetchResponse(u, signal);
@@ -12290,7 +12300,7 @@ async function webSearch(rawQuery, signal, report) {
     }
     if (signal?.aborted)
         return { ok: false, error: 'Search stopped.' };
-    report?.('Searching Wikipedia…');
+    report?.('Searching Wikipedia…', 'running');
     try {
         const u = 'https://en.wikipedia.org/w/api.php?action=opensearch&search=' + encodeURIComponent(query)
             + '&limit=' + WEB_SEARCH_MAX_RESULTS + '&namespace=0&format=json&origin=*';
@@ -12425,7 +12435,7 @@ async function autoWebPrompt(aiPrompt, rawText, signal, report, collect) {
             res = await webSearch(shorter, signal, report);
         }
     }
-    report?.(res?.ok ? 'Search results from ' + res.source : 'Web search unavailable');
+    report?.(res?.ok ? 'Search results from ' + res.source : 'Web search unavailable', res?.ok ? 'done' : 'failed');
     if (!res || !res.ok) {
         const why = res && res.error ? res.error : 'the web source could not be reached';
         return aiPrompt + '\n\n[WEB LOOKUP FAILED] ' + why

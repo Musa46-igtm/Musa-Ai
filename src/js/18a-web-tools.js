@@ -270,7 +270,7 @@ async function webSearch(rawQuery, signal, report) {
        carry real titles, snippets and source URLs. */
     if (signal?.aborted)
         return { ok: false, error: 'Search stopped.' };
-    report?.('Searching DuckDuckGo…');
+    report?.('Searching DuckDuckGo…', 'running');
     try {
         const u = 'https://r.jina.ai/https://html.duckduckgo.com/html/?q=' + encodeURIComponent(query);
         const res = await webFetchResponse(u, signal);
@@ -289,7 +289,7 @@ async function webSearch(rawQuery, signal, report) {
     }
     if (signal?.aborted)
         return { ok: false, error: 'Search stopped.' };
-    report?.('Checking DuckDuckGo Instant Answers…');
+    report?.('Checking DuckDuckGo Instant Answers…', 'running');
     try {
         const u = 'https://api.duckduckgo.com/?q=' + encodeURIComponent(query) + '&format=json&no_html=1&skip_disambig=1';
         const res = await webFetchResponse(u, signal);
@@ -304,7 +304,7 @@ async function webSearch(rawQuery, signal, report) {
     }
     if (signal?.aborted)
         return { ok: false, error: 'Search stopped.' };
-    report?.('Searching Wikipedia…');
+    report?.('Searching Wikipedia…', 'running');
     try {
         const u = 'https://en.wikipedia.org/w/api.php?action=opensearch&search=' + encodeURIComponent(query)
             + '&limit=' + WEB_SEARCH_MAX_RESULTS + '&namespace=0&format=json&origin=*';
@@ -439,7 +439,7 @@ async function autoWebPrompt(aiPrompt, rawText, signal, report, collect) {
             res = await webSearch(shorter, signal, report);
         }
     }
-    report?.(res?.ok ? 'Search results from ' + res.source : 'Web search unavailable');
+    report?.(res?.ok ? 'Search results from ' + res.source : 'Web search unavailable', res?.ok ? 'done' : 'failed');
     if (!res || !res.ok) {
         const why = res && res.error ? res.error : 'the web source could not be reached';
         return aiPrompt + '\n\n[WEB LOOKUP FAILED] ' + why
