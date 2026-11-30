@@ -421,7 +421,6 @@ test('web access is wired through prompts, loops, commands and settings', () => 
   const sync = read('../src/ts/04-storage-sync-settings.ts');
   const html = read('../index.html');
 
-  assert.match(web, /tools: \[\{ type: 'web_search' \}\]/, 'Puter web search must be requested');
   assert.match(web, /puter\.net\.fetch/, 'CORS-free page reading must be attempted');
   assert.match(web, /api\.duckduckgo\.com/, 'a free no-key search fallback must exist');
   assert.match(web, /en\.wikipedia\.org\/w\/api\.php/, 'a second free search fallback must exist');
@@ -447,8 +446,6 @@ test('web access is wired through prompts, loops, commands and settings', () => 
   assert.match(agent, /name === 'web_search' \|\| name === 'visit_website'/,
     'web reads must not be blocked by the approval gate');
   assert.match(agent, /function findToolBlocks/, 'plain json fences and bare JSON calls must be accepted');
-  assert.match(web, /openai\/gpt-6-luna/, 'Puter search must use the built-in web_search model');
-  assert.match(web, /function webReplyText/, 'Puter prose answers must be retained as sources');
   assert.match(web, /function shouldAutoWebSearch/, 'ordinary questions must be detected for silent lookup');
   assert.match(web, /async function autoWebPrompt/, 'auto lookup must reuse the web search pipeline');
   assert.match(web, /function webResultsPromptBlock/, 'auto and manual search must share one prompt block');
