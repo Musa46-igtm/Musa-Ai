@@ -339,10 +339,22 @@ body #sidebar {
       ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
     body {
       --workspace-panel: color-mix(in oklch, var(--bg-1) 76%, transparent);
-      --workspace-panel-strong: color-mix(in oklch, var(--bg-1) 88%, transparent);
+      --workspace-panel-strong: color-mix(in oklch, var(--bg-1) 84%, transparent);
     }
 
     #sidebar, #main > header, #main .input-box, #main .welcome-composer {
+      backdrop-filter: blur(14px) saturate(140%) !important;
+      -webkit-backdrop-filter: blur(14px) saturate(140%) !important;
+    }
+
+    /* Let the light menu frost the chat behind the header when it opens. */
+    body[data-theme="light"] #main > header:has(#moreMenu.on) {
+      backdrop-filter: none !important;
+      -webkit-backdrop-filter: none !important;
+    }
+
+    body[data-theme="light"] #moreMenu {
+      background: color-mix(in oklch, var(--pop-bg) 82%, transparent);
       backdrop-filter: blur(14px) saturate(140%) !important;
       -webkit-backdrop-filter: blur(14px) saturate(140%) !important;
     }
