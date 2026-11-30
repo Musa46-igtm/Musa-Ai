@@ -34,7 +34,7 @@
      never keep a stale copy. Add files to src/, run the build, commit. -->
 <!-- build:css -->
   <link rel="stylesheet" href="./src/css/00-base.css?v=3c9dd17b">
-  <link rel="stylesheet" href="./src/css/01-auth.css?v=b49460d7">
+  <link rel="stylesheet" href="./src/css/01-auth.css?v=a6e4d47b">
   <link rel="stylesheet" href="./src/css/02-layout-sidebar.css?v=afb4c1bb">
   <link rel="stylesheet" href="./src/css/03-header.css?v=ed909ff7">
   <link rel="stylesheet" href="./src/css/04-chat-input.css?v=a0de588d">
@@ -45,11 +45,11 @@
   <link rel="stylesheet" href="./src/css/09-mobile-toasts.css?v=1e606c81">
   <link rel="stylesheet" href="./src/css/10-docs-settings.css?v=b52614d6">
   <link rel="stylesheet" href="./src/css/11-typography-motion.css?v=30ecc510">
-  <link rel="stylesheet" href="./src/css/12-onboarding.css?v=ee6dc702">
+  <link rel="stylesheet" href="./src/css/12-onboarding.css?v=b35d5a13">
   <link rel="stylesheet" href="./src/css/13-extras.css?v=0ba7d0db">
   <link rel="stylesheet" href="./src/css/14-mobile-overrides.css?v=d29d0f7b">
   <link rel="stylesheet" href="./src/css/15-motion.css?v=bda1bffe">
-  <link rel="stylesheet" href="./src/css/16-features.css?v=9d6d9859">
+  <link rel="stylesheet" href="./src/css/16-features.css?v=aab45670">
 <!-- /build:css -->
 </head>
 <!-- on-welcome controls which composer is available. -->
@@ -88,8 +88,12 @@
       <span class="auth-wordmark">Musa&nbsp;AI</span>
     </div>
 
-    <h1 class="auth-h">Your AI workspace</h1>
-    <p class="auth-sub">Write, research, and build with the models you choose. Sign in to sync your conversations across devices.</p>
+    <h1 class="auth-h">Think faster.<br><span class="auth-h-accent">Create more.</span></h1>
+    <p class="auth-sub">One assistant for writing, research, images and code — with memory that follows you across every device.</p>
+
+    <div class="auth-points" aria-hidden="true">
+      <span>Chat &amp; vision</span><span>Image generation</span><span>Docs &amp; code</span><span>Cross-device memory</span>
+    </div>
 
     <button class="auth-google" id="googleBtn" type="button">
       <svg class="auth-google-ico" width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M17.64 9.2c0-.637-.057-1.251-.164-1.84H9v3.481h4.844c-.209 1.125-.843 2.078-1.796 2.717v2.258h2.908c1.702-1.567 2.684-3.875 2.684-6.615z" fill="#4285F4"/><path d="M9 18c2.43 0 4.467-.806 5.956-2.18l-2.908-2.259c-.806.54-1.837.86-3.048.86-2.344 0-4.328-1.584-5.036-3.711H.957v2.332A8.997 8.997 0 0 0 9 18z" fill="#34A853"/><path d="M3.964 10.71A5.41 5.41 0 0 1 3.682 9c0-.593.102-1.17.282-1.71V4.958H.957A8.996 8.996 0 0 0 0 9c0 1.452.348 2.827.957 4.042l3.007-2.332z" fill="#FBBC05"/><path d="M9 3.58c1.321 0 2.508.454 3.44 1.345l2.582-2.58C13.463.891 11.426 0 9 0A8.997 8.997 0 0 0 .957 4.958L3.964 7.29C4.672 5.163 6.656 3.58 9 3.58z" fill="#EA4335"/></svg>
@@ -757,12 +761,12 @@
             </div>
             <div class="prof-sec">
               <div class="prof-sec-title">About Musa AI</div>
-              <div class="prof-about">Musa AI — a private, zero-backend assistant. Made with care. Chat data syncs to your cloud; conversations in temporary mode never do.</div>
+              <div class="prof-about">Musa AI — a personal AI assistant. Made with care. Chat data syncs to your cloud; conversations in temporary mode never do.</div>
             </div>
           </div>
 
           <div class="prof-page" id="pg-connection">
-            <div class="prof-page-head"><div class="prof-page-title">Connections</div><div class="prof-page-sub">Puter stays the default. Add OpenAI or NVIDIA NIM with your own key.</div></div>
+            <div class="prof-page-head"><div class="prof-page-title">Connections</div><div class="prof-page-sub">Connect your own provider for chat. NVIDIA NIM also supports text-to-image with FLUX.1 Schnell.</div></div>
             <div class="prof-sec">
               <div class="prof-sec-title">Chat provider</div>
               <div class="pref-row">
@@ -789,7 +793,7 @@
                 <input class="field-input" id="aiBaseUrl" type="url" spellcheck="false" placeholder="https://api.openai.com/v1">
               </div>
               <div class="pref-row">
-                <div class="pref-row-h"><span class="pref-label">API key</span><span class="pref-hint">Kept in this browser only — never cloud-synced</span></div>
+                <div class="pref-row-h"><span class="pref-label">API key</span><span class="pref-hint">Saved on this device. Hosted NVIDIA image requests pass through Musa AI to NVIDIA.</span></div>
                 <input class="field-input" id="aiApiKey" type="password" autocomplete="off" spellcheck="false" placeholder="sk-…">
               </div>
               <div class="pref-row">
@@ -802,7 +806,7 @@
               </div>
               <div class="pref-row">
                 <button class="field-save" id="aiSave">Save connection</button>
-                <button class="field-save" id="aiTest" style="margin-left:8px;background:transparent;color:var(--text-1)">Test</button>
+                <button class="field-save" id="aiTest" style="margin-left:8px;background:transparent;color:var(--text-1)">Test chat</button>
               </div>
               <div class="prof-note" id="aiNote">Point the base URL at an OpenAI-compatible <code>/chat/completions</code> service. Image generation, speech and cloud sync still use Puter, so stay signed in if you need those.</div>
             </div>
@@ -828,7 +832,7 @@
 </div>
 
 <!-- build:js -->
-  <script src="./src/js/app.bundle.js?v=8fb24944"></script>
+  <script src="./src/js/app.bundle.js?v=09706c17"></script>
 <!-- /build:js -->
 
 <script>

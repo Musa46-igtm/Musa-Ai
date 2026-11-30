@@ -421,7 +421,6 @@ test('web access is wired through prompts, loops, commands and settings', () => 
   const sync = read('../src/ts/04-storage-sync-settings.ts');
   const html = read('../index.html');
 
-  assert.match(web, /tools: \[\{ type: 'web_search' \}\]/, 'Puter web search must be requested');
   assert.match(web, /puter\.net\.fetch/, 'CORS-free page reading must be attempted');
   assert.match(web, /api\.duckduckgo\.com/, 'a free no-key search fallback must exist');
   assert.match(web, /en\.wikipedia\.org\/w\/api\.php/, 'a second free search fallback must exist');
@@ -447,8 +446,6 @@ test('web access is wired through prompts, loops, commands and settings', () => 
   assert.match(agent, /name === 'web_search' \|\| name === 'visit_website'/,
     'web reads must not be blocked by the approval gate');
   assert.match(agent, /function findToolBlocks/, 'plain json fences and bare JSON calls must be accepted');
-  assert.match(web, /openai\/gpt-6-luna/, 'Puter search must use the built-in web_search model');
-  assert.match(web, /function webReplyText/, 'Puter prose answers must be retained as sources');
   assert.match(web, /function shouldAutoWebSearch/, 'ordinary questions must be detected for silent lookup');
   assert.match(web, /async function autoWebPrompt/, 'auto lookup must reuse the web search pipeline');
   assert.match(web, /function webResultsPromptBlock/, 'auto and manual search must share one prompt block');
@@ -568,4 +565,37 @@ test('low-balance errors stop Puter KV polling instead of popping forever', () =
   assert.match(settings, /cloudRetryBtn\.onclick[\s\S]{0,200}?resumeCloudAfterLowBalance/);
   assert.match(sync, /cloudSuspended\(\) \? '' : 'none'/,
     'Settings must reveal the recovery row only while paused');
+});
+
+test('hosted NVIDIA image endpoint validates input and forwards only generation fields', async t => {
+  const { default: handler } = await import('../api/nvidia-image.js');
+  const calls = [];
+  t.mock.method(globalThis, 'fetch', async (url, init) => {
+    calls.push({ url, init });
+    return Response.json({ artifacts: [{ base64: 'sample', finishReason: 'SUCCESS' }] });
+  });
+  async function request(method, authorization, body) {
+    const res = {
+      headers: {},
+      setHeader(key, value) { this.headers[key] = value; },
+      status(code) { this.code = code; return this; },
+      end() {},
+      json(value) { this.body = value; },
+    };
+    await handler({ method, headers: { authorization, cookie: 'private' }, body }, res);
+    assert.equal(res.headers['Cache-Control'], 'no-store');
+    return res;
+  }
+  assert.equal((await request('GET', '', {})).code, 405);
+  assert.equal((await request('POST', '', {})).code, 401);
+  assert.equal((await request('POST', 'Bearer sample', { prompt: '  ' })).code, 422);
+  assert.equal(calls.length, 0);
+  const result = await request('POST', 'Bearer sample', { prompt: 'a pear', steps: 500 });
+  assert.equal(result.code, 200);
+  assert.equal(result.body.artifacts[0].finishReason, 'SUCCESS');
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].url, 'https://ai.api.nvidia.com/v1/genai/black-forest-labs/flux.1-schnell');
+  assert.equal(calls[0].init.headers.Authorization, 'Bearer sample');
+  assert.equal(calls[0].init.headers.cookie, undefined);
+  assert.equal(JSON.parse(calls[0].init.body).steps, 4);
 });

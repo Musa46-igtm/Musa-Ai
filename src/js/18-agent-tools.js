@@ -332,7 +332,7 @@ async function executeAgentTool(call, ctx) {
             const r = await webSearch(query, ctx && ctx.signal);
             if (!r.ok)
                 return { ok: false, error: r.error };
-            const note = (r.answer ? r.answer + '\n\n' : '') + formatWebResults(r.results || []);
+            const note = formatWebResults(r.results);
             return { ok: true, results: r.results, source: r.source, note };
         }
         if (name === 'visit_website') {

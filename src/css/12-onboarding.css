@@ -455,6 +455,11 @@ button:focus-visible,
 
 /* Home and new chat */
 #welcome {
+  --workspace-brand: var(--accent);
+  --workspace-brand-on: var(--accent-on);
+  --workspace-tint: var(--accent-soft);
+  --workspace-glow: var(--accent-soft);
+  --workspace-line: var(--accent-line);
   position: relative;
   flex: 1;
   min-height: 0;
