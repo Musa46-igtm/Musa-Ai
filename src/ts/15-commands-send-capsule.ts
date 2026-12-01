@@ -191,7 +191,10 @@ function doSend(onCommit?: () => void) {
   const delay = [0, 3, 5, 10].includes(preference) ? preference : 3;
   if (!delay) { sendConfirmedDraft(); if (typeof onCommit === 'function') onCommit(); return; }
   const owner = { chatId, activeBranch, tempChat, user };
+  const box = input.closest('.welcome-composer, .input-box');
+  if (box) box.before($('pendingSend'));
   $('pendingSend').hidden = false;
+  $('undoSendBtn').focus();
   $('pendingSendSeconds').textContent = String(delay);
   $('pendingSend').style.setProperty('--send-delay', delay + 's');
   const sendAt = Date.now() + delay * 1000;

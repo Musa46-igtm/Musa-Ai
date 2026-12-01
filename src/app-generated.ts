@@ -2872,7 +2872,7 @@ async function pullSettingsUsage() {
                     else
                         winner = local;
                 }
-                const current = document.body.getAttribute('data-theme') || 'light';
+                const current = document.body.getAttribute('data-theme') || 'dark';
                 const choice = (winner && ['dark', 'light', 'system'].includes(winner.v)) ? winner.v : 'light';
                 if (winner && winner.v)
                     setSetting('theme', winner);
@@ -3789,9 +3789,9 @@ $('sbSearchInput').addEventListener('keydown', function (e) {
    ═══════════════════════════════════════ */
 /* Theme choice is 'dark' | 'light' | 'system' (follows the device). */
 function storedThemeChoice() {
-    const s = getSetting('theme', { v: 'light', ts: 0 });
-    const v = (s && s.v) || 'light';
-    return ['dark', 'light', 'system'].includes(v) ? v : 'light';
+    const s = getSetting('theme', { v: 'dark', ts: 0 });
+    const v = (s && s.v) || 'dark';
+    return ['dark', 'light', 'system'].includes(v) ? v : 'dark';
 }
 function effectiveTheme(choice) {
     if (choice === 'system') {
@@ -3799,7 +3799,7 @@ function effectiveTheme(choice) {
             return window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
         }
         catch {
-            return 'light';
+            return 'dark';
         }
     }
     return choice;
@@ -3838,7 +3838,7 @@ async function setThemeChoice(choice, silent = false) {
 }
 async function toggleTheme() {
     const cur = storedThemeChoice();
-    const eff = document.body.getAttribute('data-theme') || 'light';
+    const eff = document.body.getAttribute('data-theme') || 'dark';
     await setThemeChoice(cur === 'system' ? (eff === 'dark' ? 'light' : 'dark') : (cur === 'dark' ? 'light' : 'dark'));
 }
 /* Follow the OS while the choice is System. */
@@ -4249,7 +4249,10 @@ function setStreamingProse(prose, text, docMode) {
             prose.innerHTML = DOC_PREPARING_HTML;
     }
     else {
-        prose.innerHTML = renderMarkdown(text);
+        const visible = visibleRenderProse(text);
+        prose.innerHTML = renderMarkdown(visible);
+        if (visible !== text && !visible.trim())
+            prose.textContent = 'Preparing interactive card…';
     }
 }
 /* ═══════════════════════════════════════
@@ -7419,7 +7422,7 @@ async function continueMessage(index) {
                     continue;
                 add += t;
                 if (prose)
-                    prose.innerHTML = renderMarkdown(m.text.replace(/\s+$/, '') + '\n\n' + add);
+                    prose.innerHTML = renderMarkdown(visibleRenderProse(m.text.replace(/\s+$/, '') + '\n\n' + add));
             }
         }
         else if (typeof res === 'string')
@@ -7434,11 +7437,8 @@ async function continueMessage(index) {
             return;
         }
         m.text = m.text.replace(/\s+$/, '') + '\n\n' + add;
-        if (prose) {
-            prose.innerHTML = renderMarkdown(m.text);
-            applyCode(prose);
-            addResponseOutline(prose);
-        }
+        if (prose)
+            displayContinuedReply(prose, m, index);
         await saveChat();
         toast('Continued', 'ok');
     }
@@ -7447,10 +7447,8 @@ async function continueMessage(index) {
             devLog('Continue failed: ' + (e && e.message || e), 'err');
             toast('Could not continue: ' + ((e && e.message) || 'error'));
         }
-        if (prose) {
-            prose.innerHTML = renderMarkdown(m.text);
-            applyCode(prose);
-        }
+        if (prose)
+            displayContinuedReply(prose, m, index);
     }
     finally {
         _stopSignal = null;
@@ -7574,6 +7572,18 @@ async function repairRenderReply(text, signal, report) {
         }
     }
     return text;
+}
+function displayContinuedReply(prose, message, index) {
+    const reply = parseRenderReply(message.text);
+    prose.innerHTML = renderMarkdown(reply ? reply.markdown : message.text);
+    reply?.cards.forEach((card, i) => renderMusaComponent(prose, card, true, i ? JSON.stringify([message.ts || index, i]) : message.ts || index));
+    applyCode(prose);
+    addResponseOutline(prose);
+}
+function visibleRenderProse(text) {
+    const clean = text.replace(/^```musa-render[^\S\n]*\n[\s\S]*?(?:^```[^\S\n]*(?=\n|$)|(?![\s\S]))/gm, '');
+    const last = clean.slice(clean.lastIndexOf('\n') + 1);
+    return last && '```musa-render'.startsWith(last) ? clean.slice(0, clean.lastIndexOf('\n') + 1) : clean;
 }
 function parseRenderReply(text) {
     const cards = [];
@@ -9739,6 +9749,8 @@ Today's date: ${new Date().toLocaleDateString('en-US', { weekday: 'long', year: 
     if (notes.trim())
         base += `\n\n[USER MEMORY]\n${notes.trim()}`;
     const nick = (getSetting('nickname', '') || '').trim().slice(0, 40);
+    base += '\n[MUSA AI APP GUIDE] Help users navigate Musa AI using actual controls. More → Command search finds chats, models, tools and saved prompts. The sidebar opens saved conversations. Settings includes appearance, accent, Undo Send window and Connections. Enter adds a newline; the send arrow submits. Expand composer provides formatting and attachments. Regular text drafts recover on this device. Temporary chats stay out of history. Reply More → Side conversation opens a separate follow-up thread. Long replies have an In this response outline. Search replies can show Sources and Recheck. Users can answer Render quizzes, fill worksheets, select chart bars and send contextual follow-ups. Guide users through controls they operate. Only claim a change was performed when the runtime confirms it. You cannot see arbitrary screen contents or access private files.';
+    base += '\nCurrent app context: ' + JSON.stringify({ mode: currentMode, temporaryChat: tempChat, theme: document.body.dataset.theme, tools: activeToolList().map(tool => tool.name) });
     base += '\nYou may combine up to eight independent musa-render fences after the explanation. For quizzes use type "quiz". Each item has label (question), options (2–6 distinct strings), answer (zero-based correct option index), and detail (short explanation).';
     base += '\nFor interactive exercises or planning briefs use type "worksheet" with label (question) and detail (input hint). For known percentages use type "progress" with label and numeric value 0–100. These types support 1 to 8 items. Never invent progress for live tasks.';
     if (nick)
@@ -10791,7 +10803,11 @@ function doSend(onCommit) {
         return;
     }
     const owner = { chatId, activeBranch, tempChat, user };
+    const box = input.closest('.welcome-composer, .input-box');
+    if (box)
+        box.before($('pendingSend'));
     $('pendingSend').hidden = false;
+    $('undoSendBtn').focus();
     $('pendingSendSeconds').textContent = String(delay);
     $('pendingSend').style.setProperty('--send-delay', delay + 's');
     const sendAt = Date.now() + delay * 1000;

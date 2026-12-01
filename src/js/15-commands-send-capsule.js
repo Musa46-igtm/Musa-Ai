@@ -202,7 +202,11 @@ function doSend(onCommit) {
         return;
     }
     const owner = { chatId, activeBranch, tempChat, user };
+    const box = input.closest('.welcome-composer, .input-box');
+    if (box)
+        box.before($('pendingSend'));
     $('pendingSend').hidden = false;
+    $('undoSendBtn').focus();
     $('pendingSendSeconds').textContent = String(delay);
     $('pendingSend').style.setProperty('--send-delay', delay + 's');
     const sendAt = Date.now() + delay * 1000;

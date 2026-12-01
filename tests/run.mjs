@@ -187,26 +187,26 @@ test('theme switching is instant and does not snapshot the whole page', () => {
     'diagram re-renders after a theme flip must be debounced');
 });
 
-test('light is the theme on first entry, and System still follows the device', () => {
+test('dark is the theme on first entry, and System still follows the device', () => {
   const html = read('../index.html');
   const theme = read('../src/ts/06-theme-model-selector.ts');
   const sync = read('../src/ts/04-storage-sync-settings.ts');
   const bootStart = html.indexOf('Apply saved theme instantly');
   const boot = html.slice(bootStart, html.indexOf('</script>', bootStart));
 
-  assert.match(html, /<body data-theme="light"/,
-    'the static document must paint light before any script runs');
-  assert.doesNotMatch(html, /<body data-theme="dark"/);
-  assert.match(boot, /var t='light'/, 'no saved choice must start from light');
-  assert.equal((boot.match(/musa_theme'\)\|\|'light'/g) || []).length, 2,
-    'both legacy-key fallbacks must use light');
+  assert.match(html, /<body data-theme="dark"/,
+    'the static document must paint dark before any script runs');
+  assert.doesNotMatch(html, /<body data-theme="light"/);
+  assert.match(boot, /var t='dark'/, 'no saved choice must start from dark');
+  assert.equal((boot.match(/musa_theme'\)\|\|'dark'/g) || []).length, 2,
+    'both legacy-key fallbacks must use dark');
   assert.match(boot, /t==='system'/, 'System must remain a selectable choice');
-  assert.match(boot, /\?t:'light'\)/, 'an unknown stored value must fall back to light');
+  assert.match(boot, /\?t:'dark'\)/, 'an unknown stored value must fall back to dark');
 
-  assert.match(theme, /getSetting\('theme', \{ v: 'light', ts: 0 \}\)/);
-  assert.match(theme, /includes\(v\) \? v : 'light'/);
-  assert.match(theme, /catch \{ return 'light'; \}/);
-  assert.match(sync, /data-theme'\) \|\| 'light'/);
+  assert.match(theme, /getSetting\('theme', \{ v: 'dark', ts: 0 \}\)/);
+  assert.match(theme, /includes\(v\) \? v : 'dark'/);
+  assert.match(theme, /catch \{ return 'dark'; \}/);
+  assert.match(sync, /data-theme'\) \|\| 'dark'/);
 });
 
 test('dark-theme controls read as borderless like light, with states intact', () => {

@@ -420,7 +420,7 @@ async function continueMessage(index) {
                     continue;
                 add += t;
                 if (prose)
-                    prose.innerHTML = renderMarkdown(m.text.replace(/\s+$/, '') + '\n\n' + add);
+                    prose.innerHTML = renderMarkdown(visibleRenderProse(m.text.replace(/\s+$/, '') + '\n\n' + add));
             }
         }
         else if (typeof res === 'string')
@@ -435,11 +435,8 @@ async function continueMessage(index) {
             return;
         }
         m.text = m.text.replace(/\s+$/, '') + '\n\n' + add;
-        if (prose) {
-            prose.innerHTML = renderMarkdown(m.text);
-            applyCode(prose);
-            addResponseOutline(prose);
-        }
+        if (prose)
+            displayContinuedReply(prose, m, index);
         await saveChat();
         toast('Continued', 'ok');
     }
@@ -448,10 +445,8 @@ async function continueMessage(index) {
             devLog('Continue failed: ' + (e && e.message || e), 'err');
             toast('Could not continue: ' + ((e && e.message) || 'error'));
         }
-        if (prose) {
-            prose.innerHTML = renderMarkdown(m.text);
-            applyCode(prose);
-        }
+        if (prose)
+            displayContinuedReply(prose, m, index);
     }
     finally {
         _stopSignal = null;
@@ -575,6 +570,18 @@ async function repairRenderReply(text, signal, report) {
         }
     }
     return text;
+}
+function displayContinuedReply(prose, message, index) {
+    const reply = parseRenderReply(message.text);
+    prose.innerHTML = renderMarkdown(reply ? reply.markdown : message.text);
+    reply?.cards.forEach((card, i) => renderMusaComponent(prose, card, true, i ? JSON.stringify([message.ts || index, i]) : message.ts || index));
+    applyCode(prose);
+    addResponseOutline(prose);
+}
+function visibleRenderProse(text) {
+    const clean = text.replace(/^```musa-render[^\S\n]*\n[\s\S]*?(?:^```[^\S\n]*(?=\n|$)|(?![\s\S]))/gm, '');
+    const last = clean.slice(clean.lastIndexOf('\n') + 1);
+    return last && '```musa-render'.startsWith(last) ? clean.slice(0, clean.lastIndexOf('\n') + 1) : clean;
 }
 function parseRenderReply(text) {
     const cards = [];

@@ -5,9 +5,9 @@
    ═══════════════════════════════════════ */
 /* Theme choice is 'dark' | 'light' | 'system' (follows the device). */
 function storedThemeChoice() {
-    const s = getSetting('theme', { v: 'light', ts: 0 });
-    const v = (s && s.v) || 'light';
-    return ['dark', 'light', 'system'].includes(v) ? v : 'light';
+    const s = getSetting('theme', { v: 'dark', ts: 0 });
+    const v = (s && s.v) || 'dark';
+    return ['dark', 'light', 'system'].includes(v) ? v : 'dark';
 }
 function effectiveTheme(choice) {
     if (choice === 'system') {
@@ -15,7 +15,7 @@ function effectiveTheme(choice) {
             return window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
         }
         catch {
-            return 'light';
+            return 'dark';
         }
     }
     return choice;
@@ -54,7 +54,7 @@ async function setThemeChoice(choice, silent = false) {
 }
 async function toggleTheme() {
     const cur = storedThemeChoice();
-    const eff = document.body.getAttribute('data-theme') || 'light';
+    const eff = document.body.getAttribute('data-theme') || 'dark';
     await setThemeChoice(cur === 'system' ? (eff === 'dark' ? 'light' : 'dark') : (cur === 'dark' ? 'light' : 'dark'));
 }
 /* Follow the OS while the choice is System. */
@@ -465,7 +465,10 @@ function setStreamingProse(prose, text, docMode) {
             prose.innerHTML = DOC_PREPARING_HTML;
     }
     else {
-        prose.innerHTML = renderMarkdown(text);
+        const visible = visibleRenderProse(text);
+        prose.innerHTML = renderMarkdown(visible);
+        if (visible !== text && !visible.trim())
+            prose.textContent = 'Preparing interactive card…';
     }
 }
 /* ═══════════════════════════════════════

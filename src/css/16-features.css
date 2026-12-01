@@ -604,6 +604,8 @@ body #sourcesPanel { box-shadow: var(--feature-elevation) !important; }
   animation: pending-send-in .24s ease-out both;
 }
 #pendingSend[hidden] { display: none; }
+#pendingSend:not([hidden]) { position: relative; inset: auto; width: 100%; max-width: none; box-sizing: border-box; }
+#pendingSend:not([hidden]) + :is(.welcome-composer, .input-box) { display: none !important; }
 .side-title { width: 100%; padding: 10px 12px; border: 1px solid var(--glass-border); border-radius: 12px; background: var(--glass-bg); color: var(--text-0); font: inherit; font-weight: 650; }
 .musa-render-items.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
 .musa-render-items.cards li { border: 1px solid var(--glass-border); border-radius: 14px; padding: 12px; background: var(--glass-bg); }

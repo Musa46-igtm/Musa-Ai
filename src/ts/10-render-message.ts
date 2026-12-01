@@ -352,7 +352,7 @@ async function continueMessage(index) {
         const t = part?.text;
         if (typeof t !== 'string' || !t) continue;
         add += t;
-        if (prose) prose.innerHTML = renderMarkdown(m.text.replace(/\s+$/, '') + '\n\n' + add);
+        if (prose) prose.innerHTML = renderMarkdown(visibleRenderProse(m.text.replace(/\s+$/, '') + '\n\n' + add));
       }
     } else if (typeof res === 'string') add = res;
     else if (res?.message?.content) add = Array.isArray(res.message.content) ? res.message.content[0].text : res.message.content;
@@ -361,7 +361,7 @@ async function continueMessage(index) {
     add = (add || '').trim();
     if (!add) { toast('Nothing more to add.'); return; }
     m.text = m.text.replace(/\s+$/, '') + '\n\n' + add;
-    if (prose) { prose.innerHTML = renderMarkdown(m.text); applyCode(prose); addResponseOutline(prose); }
+    if (prose) displayContinuedReply(prose, m, index);
     await saveChat();
     toast('Continued', 'ok');
   } catch (e) {
@@ -369,7 +369,7 @@ async function continueMessage(index) {
       devLog('Continue failed: ' + (e && e.message || e), 'err');
       toast('Could not continue: ' + ((e && e.message) || 'error'));
     }
-    if (prose) { prose.innerHTML = renderMarkdown(m.text); applyCode(prose); }
+    if (prose) displayContinuedReply(prose, m, index);
   } finally {
     _stopSignal = null;
     window.__aiRunning = false;
@@ -479,6 +479,20 @@ async function repairRenderReply(text: string, signal, report: ActivityReport) {
     } catch { if (!signal?.aborted) report('Card unavailable · showing readable reply', 'failed'); }
   }
   return text;
+}
+
+function displayContinuedReply(prose, message, index) {
+  const reply = parseRenderReply(message.text);
+  prose.innerHTML = renderMarkdown(reply ? reply.markdown : message.text);
+  reply?.cards.forEach((card,i) => renderMusaComponent(prose, card, true, i ? JSON.stringify([message.ts || index,i]) : message.ts || index));
+  applyCode(prose);
+  addResponseOutline(prose);
+}
+
+function visibleRenderProse(text: string) {
+  const clean = text.replace(/^```musa-render[^\S\n]*\n[\s\S]*?(?:^```[^\S\n]*(?=\n|$)|(?![\s\S]))/gm, '');
+  const last = clean.slice(clean.lastIndexOf('\n') + 1);
+  return last && '```musa-render'.startsWith(last) ? clean.slice(0, clean.lastIndexOf('\n') + 1) : clean;
 }
 
 function parseRenderReply(text: string) {

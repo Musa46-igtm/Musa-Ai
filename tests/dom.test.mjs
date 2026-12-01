@@ -213,6 +213,7 @@ if (!jsdom) {
     const src = read('src/js/06-theme-model-selector.js');
     const m = /function setStreamingProse\(prose, text[^)]*\) \{[\s\S]*?\n\}/.exec(src);
     assert.ok(m, 'streaming prose helper missing');
+    win.eval(/function visibleRenderProse\(text\) \{[\s\S]*?\n\}/.exec(read('src/js/10-render-message.js'))[0]);
     const spacer = /(?:var|const) DOC_PREPARING_HTML =[\s\S]*?;\n/.exec(src);
     assert.ok(spacer, 'document placeholder markup missing');
     win.eval(spacer[0].replace(/^(?:var|const) DOC_PREPARING_HTML/, 'window.DOC_PREPARING_HTML'));
@@ -233,6 +234,12 @@ if (!jsdom) {
 
     win.setStreamingProse(prose, 'plain **text**');
     assert.match(prose.innerHTML, /<strong>text<\/strong>/);
+    const card = 'Intro\n```musa-render\n{"title":"Hidden payload"}\n```\nAfter';
+    for (let end = 1; end <= card.length; end++) {
+      win.setStreamingProse(prose, card.slice(0,end));
+      assert.doesNotMatch(prose.textContent, /[{}`]|Hidden payload|musa-render/);
+    }
+    assert.match(prose.textContent, /After/);
   });
 
   test('welcome send button enables on typing and calls doSend', () => {
