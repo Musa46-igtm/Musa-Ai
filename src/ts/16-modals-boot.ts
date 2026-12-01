@@ -259,8 +259,50 @@ function expandComposer() {
   const owner = chatId;
   openModal('Edit message', '<textarea class="expanded-draft" aria-label="Message draft"></textarea><button type="button" class="msg-act" id="saveExpandedDraft">Done</button>');
   const editor = document.querySelector<HTMLTextAreaElement>('.expanded-draft');
+  const toolbar = document.createElement('div');
+  toolbar.className = 'draft-toolbar';
+  editor.before(toolbar);
+  const attach = document.createElement('button');
+  attach.type = 'button';
+  attach.className = 'msg-act';
+  attach.textContent = 'Attach file';
+  attach.onclick = () => $('fileInput').click();
+  toolbar.append(attach);
+  const preview = document.createElement('div');
+  preview.id = 'expandedAttachPreview';
+  preview.className = 'attachment-preview';
+  editor.after(preview);
+  renderAttachmentList(preview);
+  for (const [label, marker] of [['Bold', '**'], ['Italic', '*'], ['Code', '`']]) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'msg-act';
+    button.textContent = label;
+    button.onclick = () => {
+      const start = editor.selectionStart, end = editor.selectionEnd;
+      editor.setRangeText(marker + editor.value.slice(start, end) + marker, start, end);
+      editor.focus();
+      editor.setSelectionRange(start + marker.length, end + marker.length);
+      editor.dispatchEvent(new Event('input'));
+    };
+    toolbar.append(button);
+  }
+  const count = document.createElement('small');
+  toolbar.append(count);
+  const updateCount = () => {
+    const words = editor.value.match(/\S+/g)?.length || 0;
+    count.textContent = words + (words === 1 ? ' word' : ' words');
+  };
   editor.value = input.value;
+  updateCount();
+  editor.onkeydown = event => {
+    if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') {
+      event.preventDefault();
+      closeModal();
+    }
+  };
   editor.oninput = () => {
+    updateCount();
     if (owner !== chatId) return;
     input.value = editor.value;
     input.dispatchEvent(new Event('input', { bubbles: true }));
@@ -272,6 +314,15 @@ $('expandComposerBtn').onclick = expandComposer;
 $('welcomeExpandBtn').onclick = expandComposer;
 
 function openCommandSearch() {
+  const composer = document.body.classList.contains('on-welcome') ? $('welcomeInput') : $('inp');
+  function insert(text: string) {
+    composer.setRangeText(text, composer.selectionStart, composer.selectionEnd, 'end');
+    composer.dispatchEvent(new Event('input', { bubbles: true }));
+    composer.focus();
+  }
+  const prompts = getSetting('commandPrompts', []);
+  const saved = Array.isArray(prompts) ? prompts.filter(p => typeof p === 'string') : [];
+  const models = aiConfigured() ? aiProviderModels(getAIConfig().provider) : _models;
   const actions = [
     { label: 'New chat', keys: 'conversation', run: startNewChat },
     { label: 'Search chats', keys: 'history messages', run: () => openGlobalSearch() },
@@ -280,28 +331,80 @@ function openCommandSearch() {
     { label: 'Connections', keys: 'provider model api nvidia puter', run: () => openCommandSettings('connection') },
     { label: 'Data controls', keys: 'export import backup storage', run: () => openCommandSettings('data') },
     { label: 'Gallery', keys: 'images', run: openGallery },
+    { label: 'Choose model', keys: 'models selector', run: openModelDrop },
+    { label: 'Keyboard shortcuts', keys: 'keys help', run: openShortcuts },
+    { label: 'Expand composer', keys: 'write draft editor', run: expandComposer },
+    { label: 'Save current draft as prompt', keys: 'save template', run: () => {
+      const value = composer.value.trim();
+      if (!value || tempChat) { toast('Write a draft in a regular chat first.'); return; }
+      setSetting('commandPrompts', [...new Set([value, ...saved])]);
+      toast('Prompt saved');
+    } },
   ];
-  openModal('Command search', '<div class="gs-input-row"><input id="commandQuery" aria-label="Search settings and actions" placeholder="Search settings and actions…" autocomplete="off"></div><div id="commandResults" class="command-results"></div>');
+  const entries = [
+    ...actions.map(action => ({ ...action, kind: 'Action' })),
+    ...store().chats.map(chat => ({ label: String(chat.title || 'Untitled chat'), keys: 'conversation', kind: 'Chat', run: () => openSavedChat(chat.id) })),
+    ...saved.map(value => ({ label: value.slice(0,80), keys: value.toLowerCase(), kind: 'Saved prompt', run: () => insert(value) })),
+    ...activeToolList().map(tool => ({ label: tool.label, keys: tool.name + ' ' + tool.description.toLowerCase(), kind: 'Tool', run: () => insert('Use ' + tool.label + ' to ') })),
+    ...models.map(m => ({ label: String(m.name || m.id), keys: String(m.id).toLowerCase(), kind: 'Model', run: () => {
+      if (aiConfigured()) setAIConfig({ ...getAIConfig(), model: m.id });
+      applyModelUI(m.id);
+      setSetting('model', m.id);
+    } })),
+  ];
+  openModal('Command search', '<div class="gs-input-row"><input id="commandQuery" aria-label="Search chats, models, prompts, and tools" placeholder="Search chats, models, prompts, tools…" autocomplete="off"></div><div id="commandResults" class="command-results"></div>');
   const input = $('commandQuery'), results = $('commandResults');
   function update() {
     const terms = input.value.toLowerCase().trim().split(/\s+/);
     results.replaceChildren();
-    for (const action of actions) {
-      if (!terms.every(term => (action.label.toLowerCase() + ' ' + action.keys).includes(term))) continue;
+    const ranked = entries.map(action => {
+      const name = action.label.toLowerCase();
+      let score = 0;
+      for (const term of terms) {
+        if (!term) continue;
+        if (name.startsWith(term)) score += 12;
+        else if (name.includes(term)) score += 8;
+        else if (action.keys.includes(term)) score += 4;
+        else {
+          let matched = 0;
+          for (const char of name) if (char === term[matched]) matched++;
+          if (matched !== term.length) return { action, score: -1 };
+          score++;
+        }
+      }
+      return { action, score };
+    }).filter(item => item.score >= 0).sort((a, b) => b.score - a.score);
+    for (const { action } of ranked.slice(0, 40)) {
       const button = document.createElement('button');
       button.type = 'button';
       button.className = 'msg-act';
       button.textContent = action.label;
+      const kind = document.createElement('small');
+      kind.textContent = action.kind;
+      button.append(kind);
       button.onclick = () => { closeModal(); action.run(); };
       results.append(button);
     }
-    if (!results.childElementCount) results.textContent = 'No matching commands.';
+    if (!results.childElementCount) results.textContent = 'No matching actions or chats.';
   }
   input.oninput = update;
   input.onkeydown = event => {
+    if (event.isComposing) return;
+    if (event.key === 'ArrowDown') {
+      event.preventDefault();
+      results.querySelector('button')?.focus();
+      return;
+    }
     if (event.key !== 'Enter') return;
     event.preventDefault();
     results.querySelector('button')?.click();
+  };
+  results.onkeydown = event => {
+    if (!['ArrowUp', 'ArrowDown'].includes(event.key)) return;
+    event.preventDefault();
+    const button = document.activeElement;
+    const next = event.key === 'ArrowUp' ? button.previousElementSibling || input : button.nextElementSibling;
+    next?.focus();
   };
   update();
   input.focus();

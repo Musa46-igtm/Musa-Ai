@@ -403,6 +403,7 @@ async function aiChat(messages, opts = {}) {
             model: customApiModel(opts.model, cfg),
             messages: messages,
             stream: stream,
+            ...(opts.response_format ? { response_format: opts.response_format } : {}),
         }),
         signal: opts.signal,
     }, cfg.corsProxy);

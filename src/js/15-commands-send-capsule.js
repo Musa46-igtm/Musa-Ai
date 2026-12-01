@@ -155,7 +155,7 @@ async function resolveWebCommand(val, aiPrompt, signal, report, collect) {
         report?.('Opening webpage…', 'running');
         res = await visitWebpage(arg, signal);
     }
-    report?.(res?.ok ? 'Results from ' + res.source : 'Web lookup unavailable', res?.ok ? 'done' : 'failed');
+    report?.(kind === 'search' ? searchActivitySummary(res) : res?.ok ? 'Webpage opened' : 'Could not open webpage', res?.ok ? 'done' : 'failed');
     if (!res || !res.ok) {
         const why = res && res.error ? res.error : 'the web source could not be reached';
         return aiPrompt + '\n\n[WEB LOOKUP FAILED] ' + why + ' Answer from your own knowledge if you can, and be clear that you could not verify it online.';
@@ -167,10 +167,14 @@ async function resolveWebCommand(val, aiPrompt, signal, report, collect) {
    MAIN SEND FUNCTION
    ════════════════════════════════════════ */
 let pendingSendTimer;
+let pendingSendTick;
 function undoPendingSend() {
     if (pendingSendTimer === undefined)
         return;
     clearTimeout(pendingSendTimer);
+    if (pendingSendTick !== undefined)
+        clearInterval(pendingSendTick);
+    pendingSendTick = undefined;
     pendingSendTimer = undefined;
     $('pendingSend').hidden = true;
 }
@@ -181,7 +185,7 @@ $('undoSendBtn').onclick = () => {
 for (const composer of [$('welcomeInput'), $('inp')]) {
     composer.addEventListener('input', undoPendingSend);
 }
-function doSend() {
+function doSend(onCommit) {
     if (busy || window.__aiRunning || pendingSendTimer !== undefined)
         return;
     const input = document.body.classList.contains('on-welcome') ? $('welcomeInput') : $('inp');
@@ -189,8 +193,22 @@ function doSend() {
     const files = [...attachments];
     if (!draft.trim() && !files.length)
         return;
+    const preference = Number(getSetting('sendDelay', 3));
+    const delay = [0, 3, 5, 10].includes(preference) ? preference : 3;
+    if (!delay) {
+        sendConfirmedDraft();
+        if (typeof onCommit === 'function')
+            onCommit();
+        return;
+    }
     const owner = { chatId, activeBranch, tempChat, user };
     $('pendingSend').hidden = false;
+    $('pendingSendSeconds').textContent = String(delay);
+    $('pendingSend').style.setProperty('--send-delay', delay + 's');
+    const sendAt = Date.now() + delay * 1000;
+    pendingSendTick = setInterval(() => {
+        $('pendingSendSeconds').textContent = String(Math.max(1, Math.ceil((sendAt - Date.now()) / 1000)));
+    }, 100);
     pendingSendTimer = setTimeout(() => {
         undoPendingSend();
         const visible = document.body.classList.contains('on-welcome') ? $('welcomeInput') : $('inp');
@@ -198,8 +216,12 @@ function doSend() {
             activeBranch !== owner.activeBranch || tempChat !== owner.tempChat || user !== owner.user ||
             attachments.length !== files.length || attachments.some((file, i) => file !== files[i]))
             return;
+        if (busy || window.__aiRunning)
+            return;
         sendConfirmedDraft();
-    }, 3000);
+        if (typeof onCommit === 'function')
+            onCommit();
+    }, delay * 1000);
 }
 async function sendConfirmedDraft() {
     if (busy || window.__aiRunning) {
@@ -218,6 +240,7 @@ async function sendConfirmedDraft() {
     const val = inputEl ? inputEl.value.trim() : '';
     if (!val && !attachments.length)
         return;
+    saveDraftText('');
     _userScrolled = false;
     /* ── Memory interception (held in temporary chat — nothing may persist) ── */
     const memItem = tryExtractMemory(val);

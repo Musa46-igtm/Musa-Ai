@@ -432,6 +432,55 @@ function syncWelcomeTempNote() {
 /* ════════════════════════════════════════
    SCREEN TRANSITIONS
    ════════════════════════════════════════ */
+function draftKey() {
+    return user && !tempChat ? 'musa_draft_' + JSON.stringify([user, chatId || null]) : null;
+}
+function saveDraftText(value) {
+    const key = draftKey();
+    if (!key)
+        return;
+    try {
+        if (value)
+            localStorage.setItem(key, value);
+        else
+            localStorage.removeItem(key);
+    }
+    catch { /* Keep the active text if browser storage is full. */ }
+}
+function restoreDraftText(input) {
+    let value = '';
+    const key = draftKey();
+    try {
+        if (key)
+            value = localStorage.getItem(key) || '';
+    }
+    catch { }
+    input.value = value;
+    autoResize(input);
+    updateSendBtn();
+    document.querySelector('.draft-recovered')?.remove();
+    if (!value)
+        return;
+    const hint = document.createElement('div');
+    hint.className = 'draft-recovered';
+    hint.append('Draft restored');
+    const discard = document.createElement('button');
+    discard.type = 'button';
+    discard.textContent = 'Discard';
+    discard.onclick = () => {
+        input.value = '';
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+        input.focus();
+    };
+    hint.append(discard);
+    input.parentElement.parentElement.after(hint);
+}
+for (const input of [$('inp'), $('welcomeInput')]) {
+    input.addEventListener('input', () => {
+        saveDraftText(input.value);
+        document.querySelector('.draft-recovered')?.remove();
+    });
+}
 function showWelcome() {
     const sourcesPanel = document.querySelector('#sourcesPanel[open]');
     sourcesPanel?.close();
@@ -453,6 +502,7 @@ function showWelcome() {
     renderHistory();
     document.body.classList.add('on-welcome');
     initWelcomeComposer();
+    restoreDraftText($('welcomeInput'));
 }
 /* ═══════════════════════════════════════════════════════════════════
    SCREEN NAVIGATION — Home / Discover / Library (reference ui-2, ui-4, ui-5)
@@ -736,14 +786,7 @@ function initWelcomeComposer() {
         autoResize(input);
         updateSendBtn();
     };
-    /* Enter to send (Shift+Enter for newline) */
-    input.onkeydown = e => {
-        if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
-            e.preventDefault();
-            if (!busy && !sendBtn.disabled)
-                doSend();
-        }
-    };
+    /* Enter inserts a newline; sending is an explicit button action. */
     /* Send button click */
     sendBtn.onclick = () => {
         if (!busy && !sendBtn.disabled)
@@ -981,6 +1024,7 @@ function showChat(anim = true) {
     }
     if (c)
         c.classList.remove('gone');
+    restoreDraftText($('inp'));
     updateSendBtn();
     requestAnimationFrame(() => requestAnimationFrame(() => {
         if (!document.body.classList.contains('on-welcome'))

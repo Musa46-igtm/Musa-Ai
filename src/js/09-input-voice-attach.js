@@ -351,7 +351,7 @@ $('micBtn').onclick = () => {
    ATTACH PREVIEW  (restore — was clobbered by voice-input patch)
    ════════════════════════════════════════ */
 function renderAttachPreview() {
-    for (const id of ['attachPreview', 'welcomeAttachPreview']) {
+    for (const id of ['attachPreview', 'welcomeAttachPreview', 'expandedAttachPreview']) {
         const preview = $(id);
         if (preview)
             renderAttachmentList(preview);

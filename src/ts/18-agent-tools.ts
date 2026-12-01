@@ -341,7 +341,10 @@ async function runAgentLoop(ctx) {
       }
       devLog('Agent tool: ' + call.name, 'ok');
       const label = agentToolLabel(call.name, call.args);
-      const result = await executeAgentTool(call, ctx);
+      report?.('Queued · ' + label, 'queued');
+      let result;
+      try { result = await executeAgentTool(call, ctx); }
+      catch (error) { result = { ok: false, error: signal?.aborted ? 'Stopped' : String(error?.message || 'Tool failed') }; }
       const reason = result.ok ? '' : ' — ' + String(result.error || 'failed').replace(/\s+/g, ' ').slice(0, 120);
       const outcome = label + (reason || (result.source ? ' — ' + result.source : ' — done'));
       trail.push(outcome);
@@ -374,7 +377,7 @@ async function runAgentLoop(ctx) {
   return { text: finalText.trim(), trail };
 }
 
-type ActivityReport = (label: string, state?: 'running' | 'done' | 'failed') => void;
+type ActivityReport = (label: string, state?: 'queued' | 'retrying' | 'running' | 'done' | 'failed') => void;
 
 /* Keep one activity panel across the loading, streaming, and final states. */
 function createResponseActivity() {
@@ -400,6 +403,7 @@ function createResponseActivity() {
     icon.dataset.state = state || '';
     icon.textContent = state === 'done' ? '✓' : state === 'failed' ? '!' : '';
     const item = document.createElement('li');
+    item.dataset.state = state || '';
     item.textContent = label;
     list.appendChild(item);
     if (!_userScrolled) scrollBot(false);

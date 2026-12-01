@@ -364,6 +364,10 @@ function renderHistory(filter='') {
   });
 }
 
+const savedScroll = new Map<string, number>();
+$('chat').addEventListener('scroll', () => {
+  if (chatId && !tempChat) savedScroll.set(JSON.stringify([user, chatId]), $('chat').scrollTop);
+}, { passive: true });
 function openSavedChat(id) {
   if (busy) { toast('Please wait for the current response to finish.'); return; }
   const chat = store().chats.find(item => item.id === id);
@@ -377,7 +381,7 @@ function openSavedChat(id) {
   rebuildChatFromMsgs(chatMsgs, null);
   const thread = $('chat');
   showChat(false);
-  thread.scrollTop = thread.scrollHeight;
+  thread.scrollTop = savedScroll.get(JSON.stringify([user, id])) ?? thread.scrollHeight;
   animateChatSwitch();
   document.querySelectorAll<HTMLElement>('.sb-item[data-id]').forEach(row => {
     row.classList.toggle('active', row.dataset.id === id);

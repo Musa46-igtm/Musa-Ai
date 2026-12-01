@@ -108,6 +108,8 @@ function syncProfileUI() {
     applyAccent(getSetting('accent', 'sand'));
     ringSw('swMotion', !!getSetting('reducemotion', false));
     ringSw('swDraftWarn', !!getSetting('draftwarn', true));
+    $('sendDelay').value = String(getSetting('sendDelay', 3));
+    $('sendDelay').onchange = () => setSetting('sendDelay', Number($('sendDelay').value));
     ringSw('swAutospeak', !!getSetting('autospeak', false));
     fillVoiceSelect();
     fillTtsVoiceSelect();

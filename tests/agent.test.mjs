@@ -577,9 +577,10 @@ test('agent loop runs tools, injects results and stops after the final answer', 
   });
   assert.equal(result.text, 'The answer is 42.');
   assert.deepEqual(executed, ['calculator']);
-  assert.match(steps[0].step, /6\*7…$/);
-  assert.match(steps[1].step, /done$/);
-  assert.deepEqual(steps.map(entry => entry.state), ['running', 'done']);
+  assert.match(steps[0].step, /Queued.*Calculator/);
+  assert.match(steps[1].step, /6\*7…$/);
+  assert.match(steps[2].step, /done$/);
+  assert.deepEqual(steps.map(entry => entry.state), ['queued', 'running', 'done']);
   assert.equal(result.trail.length, 1);
   assert.ok(messages.some(m => String(m.content).startsWith('TOOL RESULTS:')),
     'tool results must be injected into the local message array');

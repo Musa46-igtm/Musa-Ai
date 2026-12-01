@@ -11,10 +11,12 @@ function buildSysPrompt() {
 When writing code, always use fenced code blocks with the correct language label. When a diagram, flowchart, sequence, timeline or mind map would explain something more clearly than prose, include a \`\`\`mermaid fenced block with valid Mermaid syntax. When you are unsure, say so plainly rather than inventing facts or sources. If a request is outside what you can verify, explain the limits and offer the best next step.
 
 Today's date: ${new Date().toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}.`;
-    base += '\n\n[MUSA RENDER] When a comparison, checklist, or simple bar chart is useful, you may include one fenced musa-render JSON block after your readable Markdown explanation. Use version: 1, type, title, and items (2 to 8 entries). For comparison use type "comparison", each item with label and detail. For checklist use type "checklist", each item with label and optionally detail. For chart use type "chart", each item with label and finite numeric value. Use short plain-text strings and valid JSON. Never put code, markup, or links in the component data.';
+    base += '\n\n[MUSA RENDER] When a comparison, checklist, simple bar chart, cards, timeline, or accordion is useful, you may include one fenced musa-render JSON block after your readable Markdown explanation. Use version: 1, type, title, and items (2 to 8 entries). For comparison, cards, timeline, and accordion use an item label and detail. For checklist use label and optional detail. For chart use label and finite numeric value. Use short plain-text strings and valid JSON. Never put code, markup, or links in the component data.';
     if (notes.trim())
         base += `\n\n[USER MEMORY]\n${notes.trim()}`;
     const nick = (getSetting('nickname', '') || '').trim().slice(0, 40);
+    base += '\nYou may combine up to eight independent musa-render fences after the explanation. For quizzes use type "quiz". Each item has label (question), options (2–6 distinct strings), answer (zero-based correct option index), and detail (short explanation).';
+    base += '\nFor interactive exercises or planning briefs use type "worksheet" with label (question) and detail (input hint). For known percentages use type "progress" with label and numeric value 0–100. These types support 1 to 8 items. Never invent progress for live tasks.';
     if (nick)
         base += `\n\n[USER] The user's name is ${nick}. Address them by name occasionally and naturally — do not overuse it.`;
     /* Long-term facts the assistant learned from earlier conversations. */
@@ -297,17 +299,10 @@ function updateSendBtn() {
 /* ════════════════════════════════════════
    SEND / STOP — single unified handler
    ════════════════════════════════════════ */
-let _sendPending = false;
 function handleSendTrigger(e) {
-    if (e && e.type === 'pointerup' && e.button !== 0)
-        return;
     const btn = $('sendBtn');
     if (btn.disabled && !busy)
         return;
-    if (_sendPending)
-        return;
-    _sendPending = true;
-    setTimeout(() => { _sendPending = false; }, 300);
     /* When busy, this same button is the STOP control */
     if (busy) {
         abortRequested = true;
@@ -317,7 +312,6 @@ function handleSendTrigger(e) {
     }
     doSend();
 }
-$('sendBtn').addEventListener('pointerup', handleSendTrigger);
 $('sendBtn').addEventListener('click', handleSendTrigger);
 /* Draft guard: warn before leaving the page with unsent composer text. */
 window.addEventListener('beforeunload', e => {
@@ -341,11 +335,7 @@ setTimeout(() => updateSendBtn(), 50);
    ════════════════════════════════════════ */
 function autoResize(el) { el.style.height = 'auto'; el.style.height = Math.min(el.scrollHeight, 160) + 'px'; }
 /* NOTE: input listener is defined in the SLASH COMMANDS section — handles autoResize + updateSendBtn + slash detection */
-$('inp').onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && !$('slashMenu').classList.contains('on')) {
-    e.preventDefault();
-    if (!busy)
-        doSend();
-} };
+$('inp').onkeydown = null;
 /* ════════════════════════════════════════
    DRAG & DROP
    ════════════════════════════════════════ */
@@ -375,3 +365,4 @@ document.addEventListener('paste', async (e) => {
         await addFiles(files);
     }
 });
+/* Musa Render components are rendered by the app, using plain data only. */

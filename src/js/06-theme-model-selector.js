@@ -672,6 +672,10 @@ async function callAI(userMsg, imgDataUrl, isRegen, rawWebQuery, previousSources
             _modelRetryDepth = 0;
             return;
         }
+        if (fullText.includes('```musa-render'))
+            fullText = await repairRenderReply(fullText, _signal, activity.report);
+        if (abortRequested)
+            return;
         renderFinal(fullText.trim(), currentTone, chatMsgs.length, !streamed);
         activity.finish(fullText.trim() ? 'Response complete' : 'No reply received');
         activityComplete = true;

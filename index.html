@@ -49,7 +49,7 @@
   <link rel="stylesheet" href="./src/css/13-extras.css?v=0ba7d0db">
   <link rel="stylesheet" href="./src/css/14-mobile-overrides.css?v=d29d0f7b">
   <link rel="stylesheet" href="./src/css/15-motion.css?v=c9a8d7b4">
-  <link rel="stylesheet" href="./src/css/16-features.css?v=accbc257">
+  <link rel="stylesheet" href="./src/css/16-features.css?v=22ae58ec">
 <!-- /build:css -->
 </head>
 <!-- on-welcome controls which composer is available. -->
@@ -242,7 +242,7 @@
   <div class="sb-profile">
     <div class="sb-profile-row" id="profileRow" title="Profile & settings">
       <div class="sb-avatar" id="sbAvatar">U</div>
-      <span class="sb-uname" id="sbUname">Loading…</span>
+      <span class="sb-uname" id="sbUname"><span class="loading-shape">Loading…</span></span>
       <button class="sb-more" id="sbProfileMore" title="More">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="1"/><circle cx="12" cy="5" r="1"/><circle cx="12" cy="19" r="1"/></svg>
       </button>
@@ -256,8 +256,10 @@
 
 <div id="main">
   <div id="pendingSend" hidden>
-    <span role="status">Sending in 3 seconds</span>
-    <button type="button" class="msg-act" id="undoSendBtn">Undo send</button>
+    <span class="pending-send-icon" aria-hidden="true">↗</span>
+    <span class="pending-send-copy" role="status"><strong>Ready to send</strong><small>Sending in <span id="pendingSendSeconds">3</span>s</small></span>
+    <button type="button" class="msg-act" id="undoSendBtn">Undo</button>
+    <span class="pending-send-progress" aria-hidden="true"></span>
   </div>
   <header>
     <!-- Icon morphs while the sidebar is dragged: hamburger -> directional
@@ -277,7 +279,7 @@
           <svg class="model-chevron" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><polyline points="6 9 12 15 18 9"/></svg>
         </button>
         <div class="model-drop" id="modelDrop" role="dialog" aria-label="Choose a model">
-          <div class="model-list" id="modelList" role="listbox" aria-label="Models"></div>
+          <div class="model-list" id="modelList" role="listbox" aria-label="Models"><span class="loading-shape">Loading models…</span></div>
           <div class="model-foot">
             <span id="modelCount">Loading models…</span>
             <button type="button" class="model-refresh" id="modelRefreshBtn">Refresh</button>
@@ -639,6 +641,7 @@
                 <div class="pref-row-h"><span class="pref-label">Warn about unsent text</span><span class="pref-hint">Ask before leaving with a draft</span></div>
                 <button class="sw" id="swDraftWarn" role="switch" aria-label="Warn about unsent text"></button>
               </div>
+              <label class="pref-row"><span class="pref-label">Undo Send window</span><select id="sendDelay"><option value="0">Off</option><option value="3" selected>3 seconds</option><option value="5">5 seconds</option><option value="10">10 seconds</option></select></label>
               <div class="pref-row">
                 <div class="pref-row-h"><span class="pref-label">Agent mode</span><span class="pref-hint">Let Musa use safe tools to finish multi-step tasks</span></div>
                 <button class="sw" id="swAgentMode" role="switch" aria-label="Agent mode"></button>
@@ -852,7 +855,7 @@
 </dialog>
 
 <!-- build:js -->
-  <script src="./src/js/app.bundle.js?v=4f8e51c8"></script>
+  <script src="./src/js/app.bundle.js?v=9ee9a193"></script>
 <!-- /build:js -->
 
 <script>

@@ -325,6 +325,12 @@ async function webSearch(rawQuery, signal, report) {
         error: 'Web search could not reach any source right now' + (detail ? ' (' + detail + ')' : '') + '.',
     };
 }
+function searchActivitySummary(result) {
+    if (!result?.ok)
+        return result?.error || 'Search unavailable';
+    const count = result.results.length;
+    return count + (count === 1 ? ' source' : ' sources') + ' from ' + result.source;
+}
 /* ── Page reading ─────────────────────────────────────────────── */
 async function visitWebpage(rawUrl, signal) {
     const url = safeWebUrl(rawUrl);
@@ -436,10 +442,11 @@ async function autoWebPrompt(aiPrompt, rawText, signal, report, collect) {
             .slice(0, 80);
         if (shorter && shorter !== query) {
             devLog('Retrying shorter search — ' + shorter, 'warn');
+            report?.('Retrying with a shorter query…', 'retrying');
             res = await webSearch(shorter, signal, report);
         }
     }
-    report?.(res?.ok ? 'Search results from ' + res.source : 'Web search unavailable', res?.ok ? 'done' : 'failed');
+    report?.(searchActivitySummary(res), res?.ok ? 'done' : 'failed');
     if (!res || !res.ok) {
         const why = res && res.error ? res.error : 'the web source could not be reached';
         return aiPrompt + '\n\n[WEB LOOKUP FAILED] ' + why
