@@ -529,7 +529,7 @@ test('NVIDIA connections route text-to-image to FLUX and offer free device speec
   const images = read('../src/ts/12-images-docs-artifacts.ts');
   const html = read('../index.html');
 
-  assert.match(dispatch, /function generateNvidiaImage\(prompt\)/);
+  assert.match(dispatch, /function generateNvidiaImage\(prompt, signal\?: AbortSignal\)/);
   assert.match(dispatch, /ai\.api\.nvidia\.com\/v1\/genai\/black-forest-labs\/flux\.1-schnell/);
   assert.match(dispatch, /steps: 4/);
   assert.match(dispatch, /result\.artifacts\[0\]\.base64/);

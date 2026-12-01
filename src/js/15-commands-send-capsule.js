@@ -406,7 +406,7 @@ async function sendConfirmedDraft() {
     }
     /* Call the new streaming AI function. Web commands take priority even if
        Image Mode happens to be left on from an earlier request. */
-    if (!isWebCommand(val) && (imageMode || autoImage)) {
+    if (!/\bmusa[\s-]*render\b/i.test(val) && !isWebCommand(val) && !/^(?:please\s+)?(?:search|look up|research)\b/i.test(val) && (imageMode || autoImage)) {
         if (autoImage)
             toast('Looks like an image request — generating it', 'ok');
         generateImage(finalMsg, imgDataUrl ? { inputImage: imgDataUrl } : {});

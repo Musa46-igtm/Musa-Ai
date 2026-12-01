@@ -687,9 +687,13 @@ async function callAI(userMsg, imgDataUrl, isRegen, rawWebQuery?: string, previo
 
   window.__aiRunning = true;
 
-  var wantsDoc = !!documentIntent(userMsg);
+  const originalRequest = rawWebQuery ?? userMsg;
+  const lookup = /(?:^\/search\b|\b(?:search|look up|research|browse)\b)/i.test(originalRequest);
+  const exportRequested = /\b(?:export|download|save as)\b|\b(?:as|create|generate|make|write)\s+(?:an?\s+)?(?:pdf|docx?|odt|word document|document)\b/i.test(originalRequest);
+  var wantsDoc = !!documentIntent(originalRequest) && (!lookup || exportRequested);
 
   var sysPrompt = buildSysPrompt();
+  if (!wantsDoc) sysPrompt += '\nAnswer directly in chat. Do not call write_document or wrap the reply in document markers.';
 
   var contextMsgs = [...chatMsgs];
 
@@ -941,6 +945,7 @@ async function callAI(userMsg, imgDataUrl, isRegen, rawWebQuery?: string, previo
 
           report: activity.report,
           collectSources,
+          allowDocument: wantsDoc,
 
         });
 
@@ -1103,9 +1108,10 @@ async function callAI(userMsg, imgDataUrl, isRegen, rawWebQuery?: string, previo
 
     }
 
-    var marked = parseDocBlock(text);
+    if (!wantsDoc && /\[DOCUMENT\]/i.test(text)) text = cleanPartialDoc(text);
+    var marked = wantsDoc && parseDocBlock(text);
 
-    var parsed = marked || makeDocFromReply(userMsg, text);
+    var parsed = marked || (wantsDoc && makeDocFromReply(originalRequest, text));
 
     var effText = parsed ? parsed.content : text;
 

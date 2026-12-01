@@ -232,7 +232,7 @@ function customApiModel(requested, cfg) {
     const known = aiProviderModels(cfg.provider).some(m => m.id === requested);
     return known ? requested : (cfg.model || requested);
 }
-async function generateNvidiaImage(prompt) {
+async function generateNvidiaImage(prompt, signal) {
     const cfg = getAIConfig();
     if (!aiConfigured() || cfg.provider !== 'nvidia') {
         throw new Error('Enable an NVIDIA NIM connection to use NVIDIA image generation.');
@@ -246,6 +246,7 @@ async function generateNvidiaImage(prompt) {
             'Authorization': 'Bearer ' + cfg.apiKey,
         },
         body: JSON.stringify({ prompt: String(prompt || '').slice(0, 8000), steps: 4, seed: 0, width: 1024, height: 1024 }),
+        signal,
     }, cfg.corsProxy);
     if (!res.ok)
         throw new Error('NVIDIA image API HTTP ' + res.status);

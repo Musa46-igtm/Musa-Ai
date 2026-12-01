@@ -486,8 +486,13 @@ async function callAI(userMsg, imgDataUrl, isRegen, rawWebQuery, previousSources
         _rateRetryTimer = null;
     }
     window.__aiRunning = true;
-    var wantsDoc = !!documentIntent(userMsg);
+    const originalRequest = rawWebQuery ?? userMsg;
+    const lookup = /(?:^\/search\b|\b(?:search|look up|research|browse)\b)/i.test(originalRequest);
+    const exportRequested = /\b(?:export|download|save as)\b|\b(?:as|create|generate|make|write)\s+(?:an?\s+)?(?:pdf|docx?|odt|word document|document)\b/i.test(originalRequest);
+    var wantsDoc = !!documentIntent(originalRequest) && (!lookup || exportRequested);
     var sysPrompt = buildSysPrompt();
+    if (!wantsDoc)
+        sysPrompt += '\nAnswer directly in chat. Do not call write_document or wrap the reply in document markers.';
     var contextMsgs = [...chatMsgs];
     if (activeBranch && chatId) {
         try {
@@ -654,6 +659,7 @@ async function callAI(userMsg, imgDataUrl, isRegen, rawWebQuery, previousSources
                     signal: _signal,
                     report: activity.report,
                     collectSources,
+                    allowDocument: wantsDoc,
                 });
                 fullText = agent.text;
             }
@@ -757,8 +763,10 @@ async function callAI(userMsg, imgDataUrl, isRegen, rawWebQuery, previousSources
             renderMsg('The AI returned an empty response. Try again.', 'ai', true);
             return null;
         }
-        var marked = parseDocBlock(text);
-        var parsed = marked || makeDocFromReply(userMsg, text);
+        if (!wantsDoc && /\[DOCUMENT\]/i.test(text))
+            text = cleanPartialDoc(text);
+        var marked = wantsDoc && parseDocBlock(text);
+        var parsed = marked || (wantsDoc && makeDocFromReply(originalRequest, text));
         var effText = parsed ? parsed.content : text;
         var finalText = (!marked && parsed)
             ? '[DOCUMENT]\ntype: ' + parsed.type + '\ntitle: ' + parsed.title + '\n[CONTENT]\n' + parsed.content + '\n[END DOCUMENT]'

@@ -714,3 +714,7 @@ body #sourcesPanel { box-shadow: var(--feature-elevation) !important; }
 #sourcesPanel:has(.sources-recheck-button:disabled) .sources-recheck-results:empty::after { content: ''; height: 36px; }
 .response-activity li[data-state="queued"] { opacity: .7; }
 .response-activity li[data-state="retrying"] { color: var(--accent); }
+.pending-send-icon svg { display: block; }
+img.app-image-loading { object-position: -99999px -99999px !important; background: linear-gradient(105deg,var(--bg-2) 30%,var(--glass-border) 48%,var(--bg-2) 66%); background-size: 220% 100%; animation: app-image-shimmer 1.4s linear infinite; }
+@keyframes app-image-shimmer { to { background-position: -220% 0; } }
+@media (prefers-reduced-motion: reduce) { img.app-image-loading { animation: none; } }

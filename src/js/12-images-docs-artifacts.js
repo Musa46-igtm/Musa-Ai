@@ -4,6 +4,48 @@
    long-lived signed URL, so chats and the gallery stay lightweight.
    ════════════════════════════════════════ */
 function getGallery() { return getSetting('gallery', []) || []; }
+/* Keep the image's own layout and controls intact while its pixels decode. */
+function watchAppImage(img) {
+    const source = img.getAttribute('src') || '';
+    if (!source)
+        return;
+    img.classList.add('app-image-loading');
+    async function reveal() {
+        if (img.getAttribute('src') !== source)
+            return;
+        try {
+            if (img.decode)
+                await img.decode();
+        }
+        catch { }
+        if (img.getAttribute('src') === source)
+            img.classList.remove('app-image-loading');
+    }
+    if (img.complete)
+        void reveal();
+    else {
+        const settled = () => {
+            img.removeEventListener('load', settled);
+            img.removeEventListener('error', settled);
+            void reveal();
+        };
+        img.addEventListener('load', settled);
+        img.addEventListener('error', settled);
+    }
+}
+new MutationObserver(records => {
+    for (const record of records) {
+        if (record.type === 'attributes' && record.target instanceof HTMLImageElement)
+            watchAppImage(record.target);
+        for (const node of record.addedNodes) {
+            if (node instanceof HTMLImageElement)
+                watchAppImage(node);
+            else if (node instanceof Element)
+                node.querySelectorAll('img').forEach(watchAppImage);
+        }
+    }
+}).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['src'] });
+document.querySelectorAll('img').forEach(watchAppImage);
 function setGallery(list) { setSetting('gallery', list); }
 async function persistGeneratedImage(dataUrl) {
     const id = 'gen_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
@@ -393,11 +435,8 @@ function imageErrorIsRetryable(e) {
     return !/moderation|content.filter|prompt_required|insufficient|balance|access_denied|permission/.test(msg);
 }
 async function generateImage(prompt, opts = {}) {
-    if (window.__aiRunning) {
-        devLog('generateImage ignored — already generating', 'warn');
-        setBusy(false);
+    if (window.__aiRunning)
         return;
-    }
     window.__aiRunning = true;
     setBusy(true);
     _userScrolled = false;
@@ -410,6 +449,16 @@ async function generateImage(prompt, opts = {}) {
     pending.innerHTML = `<div class="msg-inner"><div class="ai-av"><svg viewBox="0 0 44 44"><path d="M22 2L38.17 11.5L38.17 30.5L22 40L5.83 30.5L5.83 11.5Z"/><path d="M14 29L14 17L22 25.5L30 17L30 29" stroke="var(--bg-0)" stroke-width="3" fill="none"/></svg></div><div class="msg-body"><div class="msg-meta"><span class="msg-name">Musa AI</span></div>${buildImageLoader()}</div></div>`;
     $('chat').appendChild(pending);
     scrollBot(true);
+    const controller = new AbortController();
+    abortRequested = false;
+    _stopSignal = () => {
+        controller.abort();
+        pending.remove();
+        window.__aiRunning = false;
+        _stopSignal = null;
+        setBusy(false);
+        toast('Image generation stopped');
+    };
     try {
         /* Try each supported model in turn. A retired/unavailable ID (or a
            transient upstream failure) advances to the next candidate; genuine
@@ -420,7 +469,7 @@ async function generateImage(prompt, opts = {}) {
             if (opts.inputImage) {
                 throw new Error('NVIDIA FLUX.1 Schnell supports text-to-image only here; image variations and upscaling still use Puter.');
             }
-            dataUrl = await generateNvidiaImage(prompt);
+            dataUrl = await generateNvidiaImage(prompt, controller.signal);
         }
         else {
             let imgEl = null, lastErr = null;
@@ -434,6 +483,8 @@ async function generateImage(prompt, opts = {}) {
                     break;
                 }
                 catch (e) {
+                    if (controller.signal.aborted)
+                        return;
                     lastErr = e;
                     if (!imageErrorIsRetryable(e))
                         throw e;
@@ -444,6 +495,8 @@ async function generateImage(prompt, opts = {}) {
                 throw lastErr || new Error('no image model available');
             dataUrl = imgEl?.src || '';
         }
+        if (controller.signal.aborted)
+            return;
         if (!dataUrl)
             throw new Error('no image was returned');
         /* Paint instantly from the in-memory data URL, then persist to cloud in
@@ -486,10 +539,15 @@ async function generateImage(prompt, opts = {}) {
     catch (e) {
         pending.remove();
         const msg = (e && e.message) || 'unknown error';
+        if (controller.signal.aborted)
+            return;
         devLog('Image generation failed: ' + msg, 'err');
         renderMsg('Image generation failed: ' + msg, 'ai', false);
     }
     finally {
+        if (controller.signal.aborted)
+            return;
+        _stopSignal = null;
         window.__aiRunning = false;
         setBusy(false);
         if (tempChat)

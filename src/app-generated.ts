@@ -834,7 +834,7 @@ function customApiModel(requested, cfg) {
     const known = aiProviderModels(cfg.provider).some(m => m.id === requested);
     return known ? requested : (cfg.model || requested);
 }
-async function generateNvidiaImage(prompt) {
+async function generateNvidiaImage(prompt, signal) {
     const cfg = getAIConfig();
     if (!aiConfigured() || cfg.provider !== 'nvidia') {
         throw new Error('Enable an NVIDIA NIM connection to use NVIDIA image generation.');
@@ -848,6 +848,7 @@ async function generateNvidiaImage(prompt) {
             'Authorization': 'Bearer ' + cfg.apiKey,
         },
         body: JSON.stringify({ prompt: String(prompt || '').slice(0, 8000), steps: 4, seed: 0, width: 1024, height: 1024 }),
+        signal,
     }, cfg.corsProxy);
     if (!res.ok)
         throw new Error('NVIDIA image API HTTP ' + res.status);
@@ -4270,8 +4271,13 @@ async function callAI(userMsg, imgDataUrl, isRegen, rawWebQuery, previousSources
         _rateRetryTimer = null;
     }
     window.__aiRunning = true;
-    var wantsDoc = !!documentIntent(userMsg);
+    const originalRequest = rawWebQuery ?? userMsg;
+    const lookup = /(?:^\/search\b|\b(?:search|look up|research|browse)\b)/i.test(originalRequest);
+    const exportRequested = /\b(?:export|download|save as)\b|\b(?:as|create|generate|make|write)\s+(?:an?\s+)?(?:pdf|docx?|odt|word document|document)\b/i.test(originalRequest);
+    var wantsDoc = !!documentIntent(originalRequest) && (!lookup || exportRequested);
     var sysPrompt = buildSysPrompt();
+    if (!wantsDoc)
+        sysPrompt += '\nAnswer directly in chat. Do not call write_document or wrap the reply in document markers.';
     var contextMsgs = [...chatMsgs];
     if (activeBranch && chatId) {
         try {
@@ -4438,6 +4444,7 @@ async function callAI(userMsg, imgDataUrl, isRegen, rawWebQuery, previousSources
                     signal: _signal,
                     report: activity.report,
                     collectSources,
+                    allowDocument: wantsDoc,
                 });
                 fullText = agent.text;
             }
@@ -4541,8 +4548,10 @@ async function callAI(userMsg, imgDataUrl, isRegen, rawWebQuery, previousSources
             renderMsg('The AI returned an empty response. Try again.', 'ai', true);
             return null;
         }
-        var marked = parseDocBlock(text);
-        var parsed = marked || makeDocFromReply(userMsg, text);
+        if (!wantsDoc && /\[DOCUMENT\]/i.test(text))
+            text = cleanPartialDoc(text);
+        var marked = wantsDoc && parseDocBlock(text);
+        var parsed = marked || (wantsDoc && makeDocFromReply(originalRequest, text));
         var effText = parsed ? parsed.content : text;
         var finalText = (!marked && parsed)
             ? '[DOCUMENT]\ntype: ' + parsed.type + '\ntitle: ' + parsed.title + '\n[CONTENT]\n' + parsed.content + '\n[END DOCUMENT]'
@@ -4668,6 +4677,8 @@ function detectImageIntent(text) {
         return false;
     const t = text.toLowerCase().trim();
     if (t.length > 240)
+        return false;
+    if (/\bmusa[\s-]*render\b/.test(t))
         return false;
     /* Explanations / how-tos / coding are not image requests. */
     if (/\b(how (do|to|can|would)|explain|tutorial|what is|what's|why (is|does)|prompt for|api for|library for|algorithm|write (me )?(a )?(code|script|function|program|poem|essay|story)|in (python|javascript|js|typescript|html|css|react|node|java|c\+\+|sql))\b/.test(t))
@@ -8789,6 +8800,48 @@ function removeStreaming() {
    long-lived signed URL, so chats and the gallery stay lightweight.
    ════════════════════════════════════════ */
 function getGallery() { return getSetting('gallery', []) || []; }
+/* Keep the image's own layout and controls intact while its pixels decode. */
+function watchAppImage(img) {
+    const source = img.getAttribute('src') || '';
+    if (!source)
+        return;
+    img.classList.add('app-image-loading');
+    async function reveal() {
+        if (img.getAttribute('src') !== source)
+            return;
+        try {
+            if (img.decode)
+                await img.decode();
+        }
+        catch { }
+        if (img.getAttribute('src') === source)
+            img.classList.remove('app-image-loading');
+    }
+    if (img.complete)
+        void reveal();
+    else {
+        const settled = () => {
+            img.removeEventListener('load', settled);
+            img.removeEventListener('error', settled);
+            void reveal();
+        };
+        img.addEventListener('load', settled);
+        img.addEventListener('error', settled);
+    }
+}
+new MutationObserver(records => {
+    for (const record of records) {
+        if (record.type === 'attributes' && record.target instanceof HTMLImageElement)
+            watchAppImage(record.target);
+        for (const node of record.addedNodes) {
+            if (node instanceof HTMLImageElement)
+                watchAppImage(node);
+            else if (node instanceof Element)
+                node.querySelectorAll('img').forEach(watchAppImage);
+        }
+    }
+}).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['src'] });
+document.querySelectorAll('img').forEach(watchAppImage);
 function setGallery(list) { setSetting('gallery', list); }
 async function persistGeneratedImage(dataUrl) {
     const id = 'gen_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
@@ -9178,11 +9231,8 @@ function imageErrorIsRetryable(e) {
     return !/moderation|content.filter|prompt_required|insufficient|balance|access_denied|permission/.test(msg);
 }
 async function generateImage(prompt, opts = {}) {
-    if (window.__aiRunning) {
-        devLog('generateImage ignored — already generating', 'warn');
-        setBusy(false);
+    if (window.__aiRunning)
         return;
-    }
     window.__aiRunning = true;
     setBusy(true);
     _userScrolled = false;
@@ -9195,6 +9245,16 @@ async function generateImage(prompt, opts = {}) {
     pending.innerHTML = `<div class="msg-inner"><div class="ai-av"><svg viewBox="0 0 44 44"><path d="M22 2L38.17 11.5L38.17 30.5L22 40L5.83 30.5L5.83 11.5Z"/><path d="M14 29L14 17L22 25.5L30 17L30 29" stroke="var(--bg-0)" stroke-width="3" fill="none"/></svg></div><div class="msg-body"><div class="msg-meta"><span class="msg-name">Musa AI</span></div>${buildImageLoader()}</div></div>`;
     $('chat').appendChild(pending);
     scrollBot(true);
+    const controller = new AbortController();
+    abortRequested = false;
+    _stopSignal = () => {
+        controller.abort();
+        pending.remove();
+        window.__aiRunning = false;
+        _stopSignal = null;
+        setBusy(false);
+        toast('Image generation stopped');
+    };
     try {
         /* Try each supported model in turn. A retired/unavailable ID (or a
            transient upstream failure) advances to the next candidate; genuine
@@ -9205,7 +9265,7 @@ async function generateImage(prompt, opts = {}) {
             if (opts.inputImage) {
                 throw new Error('NVIDIA FLUX.1 Schnell supports text-to-image only here; image variations and upscaling still use Puter.');
             }
-            dataUrl = await generateNvidiaImage(prompt);
+            dataUrl = await generateNvidiaImage(prompt, controller.signal);
         }
         else {
             let imgEl = null, lastErr = null;
@@ -9219,6 +9279,8 @@ async function generateImage(prompt, opts = {}) {
                     break;
                 }
                 catch (e) {
+                    if (controller.signal.aborted)
+                        return;
                     lastErr = e;
                     if (!imageErrorIsRetryable(e))
                         throw e;
@@ -9229,6 +9291,8 @@ async function generateImage(prompt, opts = {}) {
                 throw lastErr || new Error('no image model available');
             dataUrl = imgEl?.src || '';
         }
+        if (controller.signal.aborted)
+            return;
         if (!dataUrl)
             throw new Error('no image was returned');
         /* Paint instantly from the in-memory data URL, then persist to cloud in
@@ -9271,10 +9335,15 @@ async function generateImage(prompt, opts = {}) {
     catch (e) {
         pending.remove();
         const msg = (e && e.message) || 'unknown error';
+        if (controller.signal.aborted)
+            return;
         devLog('Image generation failed: ' + msg, 'err');
         renderMsg('Image generation failed: ' + msg, 'ai', false);
     }
     finally {
+        if (controller.signal.aborted)
+            return;
+        _stopSignal = null;
         window.__aiRunning = false;
         setBusy(false);
         if (tempChat)
@@ -11007,7 +11076,7 @@ async function sendConfirmedDraft() {
     }
     /* Call the new streaming AI function. Web commands take priority even if
        Image Mode happens to be left on from an earlier request. */
-    if (!isWebCommand(val) && (imageMode || autoImage)) {
+    if (!/\bmusa[\s-]*render\b/i.test(val) && !isWebCommand(val) && !/^(?:please\s+)?(?:search|look up|research)\b/i.test(val) && (imageMode || autoImage)) {
         if (autoImage)
             toast('Looks like an image request — generating it', 'ok');
         generateImage(finalMsg, imgDataUrl ? { inputImage: imgDataUrl } : {});
@@ -12643,6 +12712,8 @@ function confirmAgentTool(name, args, signal) {
 }
 async function executeAgentTool(call, ctx) {
     const name = call.name;
+    if (name === 'write_document' && ctx?.allowDocument === false)
+        return { ok: false, error: 'Answer in chat. No document was requested.' };
     const spec = activeToolList().find(t => t.name === name);
     if (!spec)
         return { ok: false, error: 'Unknown tool: ' + name };

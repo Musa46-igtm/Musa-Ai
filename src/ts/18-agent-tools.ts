@@ -218,6 +218,7 @@ function confirmAgentTool(name, args, signal) {
 
 async function executeAgentTool(call, ctx) {
   const name = call.name;
+  if (name === 'write_document' && ctx?.allowDocument === false) return { ok: false, error: 'Answer in chat. No document was requested.' };
   const spec = activeToolList().find(t => t.name === name);
   if (!spec) return { ok: false, error: 'Unknown tool: ' + name };
   if (ctx && ctx.signal && ctx.signal.aborted) return { ok: false, error: 'Stopped.' };

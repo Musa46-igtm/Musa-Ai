@@ -57,6 +57,7 @@ function detectImageIntent(text) {
   if (!text) return false;
   const t = text.toLowerCase().trim();
   if (t.length > 240) return false;
+  if (/\bmusa[\s-]*render\b/.test(t)) return false;
   /* Explanations / how-tos / coding are not image requests. */
   if (/\b(how (do|to|can|would)|explain|tutorial|what is|what's|why (is|does)|prompt for|api for|library for|algorithm|write (me )?(a )?(code|script|function|program|poem|essay|story)|in (python|javascript|js|typescript|html|css|react|node|java|c\+\+|sql))\b/.test(t)) return false;
   /* Requests for software / written content are not image requests. */
