@@ -453,7 +453,7 @@ async function extractConceptsAI(text) {
 
 
 async function repairRenderReply(text: string, signal, report: ActivityReport) {
-  const matches = [...text.matchAll(/^```musa-render[^\S\n]*\n([\s\S]*?)^```[ \t]*(?=\n|$)/gm)];
+  const matches = [...text.matchAll(musaRenderBlocks())];
   const invalid = matches.filter(match => !parseMusaRender(match[0])).slice(0, 2);
   for (const match of invalid) {
     if (signal?.aborted || match[1].length > 6000) break;
@@ -506,14 +506,14 @@ function displayContinuedReply(prose, message, index) {
 }
 
 function visibleRenderProse(text: string) {
-  const clean = text.replace(/^```musa-render[^\S\n]*\n[\s\S]*?(?:^```[^\S\n]*(?=\n|$)|(?![\s\S]))/gm, '');
-  const last = clean.slice(clean.lastIndexOf('\n') + 1);
+  const clean = text.replace(musaRenderBlocks(), '');
+  const last = clean.slice(clean.lastIndexOf('\n') + 1).trimStart().toLowerCase();
   return last && '```musa-render'.startsWith(last) ? clean.slice(0, clean.lastIndexOf('\n') + 1) : clean;
 }
 
 function parseRenderReply(text: string) {
   const cards = [];
-  const markdown = text.replace(/^```musa-render[^\S\n]*\n[\s\S]*?(?:^```[^\S\n]*(?=\n|$)|(?![\s\S]))/gm, block => {
+  const markdown = text.replace(musaRenderBlocks(), block => {
     const card = parseMusaRender(block);
     if (card && cards.length < 8) cards.push(card);
     return '';
@@ -522,13 +522,34 @@ function parseRenderReply(text: string) {
   return { cards, markdown: markdown || (cards.length ? '' : 'This interactive card could not be displayed.') };
 }
 
+function musaRenderBlocks() {
+  return /^[ \t]{0,3}```musa-render[ \t]*\r?\n([\s\S]*?)(?:^[ \t]{0,3}```[ \t]*\r?(?=\n|$)|(?![\s\S]))/gim;
+}
+
 function parseMusaRender(text: string) {
-  const block = /(?:^|\n)```musa-render[ \t]*\r?\n([\s\S]*?)\r?\n```[ \t]*(?=\n|$)/.exec(text);
+  const block = musaRenderBlocks().exec(text);
   if (!block || block[1].length > 6000) return null;
   let data;
   try { data = JSON.parse(block[1]); } catch { return null; }
+  if (data?.card && typeof data.card === 'object') data = data.card;
   if (data && !Array.isArray(data) && typeof data === 'object') {
     if (data.version === '1' || data.version === undefined) data.version = 1;
+    if (typeof data.type === 'string') data.type = data.type.trim().toLowerCase();
+    if (data.type === 'quiz') data.items ??= data.questions;
+    if (Array.isArray(data.items) && data.type === 'quiz') {
+      for (const item of data.items) {
+        if (!item || typeof item !== 'object') continue;
+        item.label ??= item.question;
+        item.detail ??= item.explanation;
+        item.options ??= item.choices;
+        const correct = item.answer ?? item.correctAnswer;
+        if (item.answer === undefined && Number.isInteger(item.correctIndex)) item.answer = item.correctIndex;
+        else if (typeof correct === 'string' && Array.isArray(item.options)) {
+          const index = item.options.findIndex(option => typeof option === 'string' && option.trim().toLowerCase() === correct.trim().toLowerCase());
+          if (index >= 0) item.answer = index;
+        }
+      }
+    }
     if (Array.isArray(data.items) && ['worksheet', 'chart', 'progress'].includes(data.type)) {
       for (const item of data.items) {
         if (!item || typeof item !== 'object') continue;

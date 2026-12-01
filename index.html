@@ -49,7 +49,7 @@
   <link rel="stylesheet" href="./src/css/13-extras.css?v=0ba7d0db">
   <link rel="stylesheet" href="./src/css/14-mobile-overrides.css?v=d29d0f7b">
   <link rel="stylesheet" href="./src/css/15-motion.css?v=c9a8d7b4">
-  <link rel="stylesheet" href="./src/css/16-features.css?v=1af9c9eb">
+  <link rel="stylesheet" href="./src/css/16-features.css?v=3ba9a75e">
 <!-- /build:css -->
 </head>
 <!-- on-welcome controls which composer is available. -->
@@ -287,6 +287,10 @@
         </div>
       </div>
       <div class="mode-chip norm" id="modeChip" title="Everyday mode">EVERYDAY</div>
+      <div class="desktop-header-tools" role="group" aria-label="Workspace shortcuts">
+        <button type="button" class="hdr-btn" id="desktopCommandBtn"><span aria-hidden="true">⌕</span> Commands</button>
+        <button type="button" class="hdr-btn" id="desktopSettingsBtn">Settings</button>
+      </div>
       <span id="presenceIndicator" class="presence-dot" title="No remote activity" style="display:none"></span>
     </div>
     <div class="hdr-actions">
@@ -857,7 +861,7 @@
 </dialog>
 
 <!-- build:js -->
-  <script src="./src/js/app.bundle.js?v=d4ad2ae9"></script>
+  <script src="./src/js/app.bundle.js?v=5c12e307"></script>
 <!-- /build:js -->
 
 <script>

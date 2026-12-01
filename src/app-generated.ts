@@ -4466,7 +4466,7 @@ async function callAI(userMsg, imgDataUrl, isRegen, rawWebQuery, previousSources
             _modelRetryDepth = 0;
             return;
         }
-        if (fullText.includes('```musa-render'))
+        if (/^[ \t]{0,3}```musa-render(?:[ \t]*\r?$)/im.test(fullText))
             fullText = await repairRenderReply(fullText, _signal, activity.report);
         if (abortRequested)
             return;
@@ -7569,7 +7569,7 @@ async function extractConceptsAI(text) {
     }
 }
 async function repairRenderReply(text, signal, report) {
-    const matches = [...text.matchAll(/^```musa-render[^\S\n]*\n([\s\S]*?)^```[ \t]*(?=\n|$)/gm)];
+    const matches = [...text.matchAll(musaRenderBlocks())];
     const invalid = matches.filter(match => !parseMusaRender(match[0])).slice(0, 2);
     for (const match of invalid) {
         if (signal?.aborted || match[1].length > 6000)
@@ -7632,13 +7632,13 @@ function displayContinuedReply(prose, message, index) {
     addResponseOutline(prose);
 }
 function visibleRenderProse(text) {
-    const clean = text.replace(/^```musa-render[^\S\n]*\n[\s\S]*?(?:^```[^\S\n]*(?=\n|$)|(?![\s\S]))/gm, '');
-    const last = clean.slice(clean.lastIndexOf('\n') + 1);
+    const clean = text.replace(musaRenderBlocks(), '');
+    const last = clean.slice(clean.lastIndexOf('\n') + 1).trimStart().toLowerCase();
     return last && '```musa-render'.startsWith(last) ? clean.slice(0, clean.lastIndexOf('\n') + 1) : clean;
 }
 function parseRenderReply(text) {
     const cards = [];
-    const markdown = text.replace(/^```musa-render[^\S\n]*\n[\s\S]*?(?:^```[^\S\n]*(?=\n|$)|(?![\s\S]))/gm, block => {
+    const markdown = text.replace(musaRenderBlocks(), block => {
         const card = parseMusaRender(block);
         if (card && cards.length < 8)
             cards.push(card);
@@ -7648,8 +7648,11 @@ function parseRenderReply(text) {
         return null;
     return { cards, markdown: markdown || (cards.length ? '' : 'This interactive card could not be displayed.') };
 }
+function musaRenderBlocks() {
+    return /^[ \t]{0,3}```musa-render[ \t]*\r?\n([\s\S]*?)(?:^[ \t]{0,3}```[ \t]*\r?(?=\n|$)|(?![\s\S]))/gim;
+}
 function parseMusaRender(text) {
-    const block = /(?:^|\n)```musa-render[ \t]*\r?\n([\s\S]*?)\r?\n```[ \t]*(?=\n|$)/.exec(text);
+    const block = musaRenderBlocks().exec(text);
     if (!block || block[1].length > 6000)
         return null;
     let data;
@@ -7659,9 +7662,32 @@ function parseMusaRender(text) {
     catch {
         return null;
     }
+    if (data?.card && typeof data.card === 'object')
+        data = data.card;
     if (data && !Array.isArray(data) && typeof data === 'object') {
         if (data.version === '1' || data.version === undefined)
             data.version = 1;
+        if (typeof data.type === 'string')
+            data.type = data.type.trim().toLowerCase();
+        if (data.type === 'quiz')
+            data.items ??= data.questions;
+        if (Array.isArray(data.items) && data.type === 'quiz') {
+            for (const item of data.items) {
+                if (!item || typeof item !== 'object')
+                    continue;
+                item.label ??= item.question;
+                item.detail ??= item.explanation;
+                item.options ??= item.choices;
+                const correct = item.answer ?? item.correctAnswer;
+                if (item.answer === undefined && Number.isInteger(item.correctIndex))
+                    item.answer = item.correctIndex;
+                else if (typeof correct === 'string' && Array.isArray(item.options)) {
+                    const index = item.options.findIndex(option => typeof option === 'string' && option.trim().toLowerCase() === correct.trim().toLowerCase());
+                    if (index >= 0)
+                        item.answer = index;
+                }
+            }
+        }
         if (Array.isArray(data.items) && ['worksheet', 'chart', 'progress'].includes(data.type)) {
             for (const item of data.items) {
                 if (!item || typeof item !== 'object')
@@ -9876,6 +9902,7 @@ Today's date: ${new Date().toLocaleDateString('en-US', { weekday: 'long', year: 
     base += '\n[MUSA AI APP GUIDE] Help users navigate Musa AI using actual controls. More → Command search finds chats, models, tools and saved prompts. The sidebar opens saved conversations. Settings includes appearance, accent, Undo Send window and Connections. Enter adds a newline; the send arrow submits. Expand composer provides formatting and attachments. Regular text drafts recover on this device. Temporary chats stay out of history. Reply More → Side conversation opens a separate follow-up thread. Long replies have an In this response outline. Search replies can show Sources and Recheck. Users can answer Render quizzes, fill worksheets, select chart bars and send contextual follow-ups. Guide users through controls they operate. Only claim a change was performed when the runtime confirms it. You cannot see arbitrary screen contents or access private files.';
     base += '\nCurrent app context: ' + JSON.stringify({ mode: currentMode, temporaryChat: tempChat, theme: document.body.dataset.theme, tools: activeToolList().map(tool => tool.name) });
     base += '\nYou may combine up to eight independent musa-render fences after the explanation. For quizzes use type "quiz". Each item has label (question), options (2–6 distinct strings), answer (zero-based correct option index), and detail (short explanation).';
+    base += '\nQuiz example (use your own questions):\n```musa-render\n{"version":1,"type":"quiz","title":"Quick check","items":[{"label":"What is 2 + 2?","options":["3","4"],"answer":1,"detail":"Adding two to two gives four."}]}\n```';
     base += '\nFor interactive exercises or planning briefs use type "worksheet" with label (question) and detail (input hint). For known percentages use type "progress" with label and numeric value 0–100. These types support 1 to 8 items. Never invent progress for live tasks.';
     if (nick)
         base += `\n\n[USER] The user's name is ${nick}. Address them by name occasionally and naturally — do not overuse it.`;
@@ -11688,6 +11715,8 @@ function openCommandSearch() {
     update();
     input.focus();
 }
+$('desktopCommandBtn').onclick = openCommandSearch;
+$('desktopSettingsBtn').onclick = openProfile;
 function openCommandSettings(page) {
     openProfile();
     document.querySelector('#profNav [data-page="' + page + '"]')?.click();

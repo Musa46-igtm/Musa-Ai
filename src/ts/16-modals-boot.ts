@@ -409,6 +409,8 @@ function openCommandSearch() {
   update();
   input.focus();
 }
+$('desktopCommandBtn').onclick = openCommandSearch;
+$('desktopSettingsBtn').onclick = openProfile;
 
 function openCommandSettings(page: string) {
   openProfile();

@@ -681,7 +681,7 @@ async function callAI(userMsg, imgDataUrl, isRegen, rawWebQuery, previousSources
             _modelRetryDepth = 0;
             return;
         }
-        if (fullText.includes('```musa-render'))
+        if (/^[ \t]{0,3}```musa-render(?:[ \t]*\r?$)/im.test(fullText))
             fullText = await repairRenderReply(fullText, _signal, activity.report);
         if (abortRequested)
             return;

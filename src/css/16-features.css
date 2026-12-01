@@ -733,3 +733,9 @@ img.app-image-loading { object-position: -99999px -99999px !important; backgroun
   .lib-list { grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 12px; }
   .lib-empty { grid-column: 1 / -1; }
 }
+.desktop-header-tools { display: none; }
+@media (min-width: 1200px) {
+  .desktop-header-tools { display: flex; gap: 6px; align-items: center; padding-inline-start: 10px; border-inline-start: 1px solid var(--glass-border); }
+  .desktop-header-tools .hdr-btn { width: auto; padding-inline: 10px; gap: 6px; white-space: nowrap; }
+  .desktop-header-tools span { font-size: 17px; line-height: 1; }
+}

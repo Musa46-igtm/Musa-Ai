@@ -61,7 +61,7 @@ if (!jsdom) {
   test('card repair retries without strict schema and validates the result', async () => {
     const source = read('src/js/10-render-message.js');
     win.eval(source.slice(source.indexOf('async function repairRenderReply'), source.indexOf('function displayContinuedReply')));
-    win.eval(source.slice(source.indexOf('function parseMusaRender'), source.indexOf('const temporaryRenderDrafts')));
+    win.eval(source.slice(source.indexOf('function musaRenderBlocks'), source.indexOf('const temporaryRenderDrafts')));
     const fence = value => '```musa-render\n' + value + '\n```';
     const calls = [];
     const states = [];
@@ -80,6 +80,9 @@ if (!jsdom) {
     const progress = win.parseMusaRender(fence('{"type":"progress","title":"Progress","items":[{"label":"Draft","value":"50%"}]}'));
     assert.equal(progress.items[0].value, 50);
     assert.equal(win.parseMusaRender(fence('{"type":"progress","title":"Progress","items":[{"label":"Draft","value":"150%"}]}')), null);
+    const alternate = '  ```Musa-Render\r\n{"card":{"type":"Quiz","title":"Math","questions":[{"question":"2+2?","choices":["3","4"],"correctAnswer":"4","explanation":"Two plus two makes four."}]}}';
+    assert.equal(win.parseMusaRender(alternate).items[0].answer, 1);
+    assert.equal(win.parseMusaRender(alternate.replace('"correctAnswer":"4"', '"correctAnswer":"5"')), null);
   });
 
   test('the sidebar highlight follows Discover, Library and Home', () => {

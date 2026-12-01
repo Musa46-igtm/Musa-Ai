@@ -982,7 +982,7 @@ async function callAI(userMsg, imgDataUrl, isRegen, rawWebQuery?: string, previo
 
     }
 
-    if (fullText.includes('```musa-render')) fullText = await repairRenderReply(fullText, _signal, activity.report);
+    if (/^[ \t]{0,3}```musa-render(?:[ \t]*\r?$)/im.test(fullText)) fullText = await repairRenderReply(fullText, _signal, activity.report);
     if (abortRequested) return;
     renderFinal(fullText.trim(), currentTone, chatMsgs.length, !streamed);
 
