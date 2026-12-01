@@ -58,6 +58,47 @@ if (!jsdom) {
   const sanitize = html => win.sanitizeHtml(html);
   const markdown = text => win.renderMarkdown(text);
 
+  test('card repair retries without strict schema and validates the result', async () => {
+    const source = read('src/js/10-render-message.js');
+    win.eval(source.slice(source.indexOf('async function repairRenderReply'), source.indexOf('function displayContinuedReply')));
+    win.eval(source.slice(source.indexOf('function parseMusaRender'), source.indexOf('const temporaryRenderDrafts')));
+    const fence = value => '```musa-render\n' + value + '\n```';
+    const calls = [];
+    const states = [];
+    win.aiConfigured = () => true;
+    win.selectedModel = 'test-model';
+    win.aiChat = async (_request, options) => {
+      calls.push(options);
+      if (options.response_format) throw new Error('Unsupported response format');
+      return { message: { content: [{ text: '```json\n{"card":{"version":1,"title":"Plan","type":"worksheet","items":[{"label":"Goal"}]}}\n```' }] } };
+    };
+    const repaired = await win.repairRenderReply('Intro\n' + fence('{invalid') + '\nAfter', undefined, (_label, state) => states.push(state));
+    assert.equal(calls.length, 2);
+    assert.equal(win.parseMusaRender(repaired).items[0].label, 'Goal');
+    assert.deepEqual(states, ['retrying', 'done']);
+    assert.match(repaired, /^Intro[\s\S]*After$/);
+    const progress = win.parseMusaRender(fence('{"type":"progress","title":"Progress","items":[{"label":"Draft","value":"50%"}]}'));
+    assert.equal(progress.items[0].value, 50);
+    assert.equal(win.parseMusaRender(fence('{"type":"progress","title":"Progress","items":[{"label":"Draft","value":"150%"}]}')), null);
+  });
+
+  test('the sidebar highlight follows Discover, Library and Home', () => {
+    const navigation = new jsdom.JSDOM(read('index.html'), { runScripts: 'outside-only' });
+    const screen = navigation.window;
+    screen.$ = id => screen.document.getElementById(id);
+    const source = read('src/js/07-tone-branches-history.js');
+    screen.eval(source.slice(source.indexOf('const SCREENS'), source.indexOf('function showScreen')));
+    for (const [page, link] of [['discoverScreen', 'navDiscover'], ['libraryScreen', 'navLibrary'], ['welcome', 'navHome']]) {
+      screen.setWorkspacePage(page);
+      assert.equal(screen.document.querySelector('.sb-nav-on').id, link);
+      assert.equal(screen.document.querySelector('[aria-current="page"]').id, link);
+      for (const id of ['discoverScreen', 'libraryScreen']) {
+        assert.equal(screen.$(id).classList.contains('gone'), id !== page);
+      }
+    }
+    navigation.window.close();
+  });
+
   function fragment(html) {
     const box = win.document.createElement('div');
     box.innerHTML = html;

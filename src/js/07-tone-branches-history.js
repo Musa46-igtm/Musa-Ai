@@ -484,6 +484,7 @@ for (const input of [$('inp'), $('welcomeInput')]) {
     });
 }
 function showWelcome() {
+    setWorkspacePage('welcome');
     const sourcesPanel = document.querySelector('#sourcesPanel[open]');
     sourcesPanel?.close();
     const w = $('welcome'), c = $('chatWrap');
@@ -510,12 +511,21 @@ function showWelcome() {
    SCREEN NAVIGATION — Home / Discover / Library (reference ui-2, ui-4, ui-5)
    ═══════════════════════════════════════════════════════════════════ */
 const SCREENS = ['welcome', 'discoverScreen', 'libraryScreen'];
+function setWorkspacePage(id) {
+    for (const [name, page] of [['navHome', 'welcome'], ['navDiscover', 'discoverScreen'], ['navLibrary', 'libraryScreen']]) {
+        const link = $(name);
+        if (!link)
+            continue;
+        link.classList.toggle('sb-nav-on', id === page);
+        if (id === page)
+            link.setAttribute('aria-current', 'page');
+        else
+            link.removeAttribute('aria-current');
+    }
+    for (const page of SCREENS.slice(1))
+        $(page)?.classList.toggle('gone', page !== id);
+}
 function showScreen(id) {
-    SCREENS.forEach(s => {
-        const el = $(s);
-        if (el)
-            el.classList.add('gone');
-    });
     if (id === 'welcome') {
         if (busy)
             showChat(false);
@@ -523,7 +533,8 @@ function showScreen(id) {
             startNewChat();
         return;
     }
-    $(id)?.classList.remove('gone');
+    setWorkspacePage(id);
+    $('welcome')?.classList.add('gone');
     document.body.classList.remove('on-welcome');
 }
 /* ══════════════════════════════════════════════════
@@ -574,6 +585,9 @@ const DISCOVER_CARDS = [
     { art: 'code', title: 'Debug this code', desc: 'Find and fix issues in your snippet.', prompt: "I'll paste a code snippet — please review it for bugs, performance issues, and suggest improvements with explanations." },
     { art: 'research', title: 'Build a research brief', desc: 'Map a complex topic with sources and trade-offs.', prompt: 'Build a research brief on the state of solid-state batteries: key approaches, leading players, remaining technical barriers, and what to watch over the next three years.' },
     { art: 'image', title: 'Create an image', desc: 'Describe a scene and generate it in any style.', prompt: 'Create a serene landscape with mountains and a lake at sunset, photorealistic style.' },
+    { art: 'compare', title: 'Take an interactive quiz', desc: 'Pick an answer and see the explanation in the reply.', prompt: 'Use Musa Render to make a three-question quiz on simultaneous equations.' },
+    { art: 'write', title: 'Fill out a planning worksheet', desc: 'Write your answers in the card and send them back.', prompt: 'Use Musa Render to make a screenplay worksheet with fields for the protagonist, their goal, and the twist.' },
+    { art: 'research', title: 'Explore an interactive chart', desc: 'Select a bar and ask Musa about it.', prompt: 'Use Musa Render to show a bar chart comparing the orbital periods in Earth years of Earth, Mars and Jupiter.' },
 ];
 function renderDiscoverCards() {
     const host = $('discCards');
@@ -589,12 +603,17 @@ function renderDiscoverCards() {
 }
 /* Hand a prompt to the home composer and switch to it. */
 function startPrompt(prompt) {
-    const input = $('welcomeInput');
-    if (input) {
-        input.value = prompt;
-        input.oninput?.();
+    if (busy) {
+        toast('Wait for the current response to finish.');
+        return;
     }
     showScreen('welcome');
+    const input = $('welcomeInput');
+    if (input && prompt) {
+        input.value = prompt;
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+        input.focus();
+    }
     closeSb();
 }
 /* Switch to Deep Research and prime the composer. */
@@ -1008,6 +1027,7 @@ function animateChatSwitch() {
     chatSwitchAnimation = thread.animate([{ opacity: .65, transform: 'translateY(4px)' }, { opacity: 1, transform: 'none' }], { duration: 180, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
 }
 function showChat(anim = true) {
+    setWorkspacePage('welcome');
     const sourcesPanel = document.querySelector('#sourcesPanel[open]');
     sourcesPanel?.close();
     const w = $('welcome'), c = $('chatWrap');

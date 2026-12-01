@@ -718,3 +718,18 @@ body #sourcesPanel { box-shadow: var(--feature-elevation) !important; }
 img.app-image-loading { object-position: -99999px -99999px !important; background: linear-gradient(105deg,var(--bg-2) 30%,var(--glass-border) 48%,var(--bg-2) 66%); background-size: 220% 100%; animation: app-image-shimmer 1.4s linear infinite; }
 @keyframes app-image-shimmer { to { background-position: -220% 0; } }
 @media (prefers-reduced-motion: reduce) { img.app-image-loading { animation: none; } }
+.screen-intro { margin: 0 0 18px; color: var(--text-2); line-height: 1.5; }
+@media (min-width: 768px) {
+  #main > .screen { position: absolute; container-type: inline-size; }
+  #main > .screen > .screen-hdr { padding: 16px clamp(20px, 4vw, 52px); }
+  #main > .screen > .screen-body { width: min(100%, 1440px); margin-inline: auto; padding: 28px clamp(20px, 4vw, 52px); }
+  .screen-intro { font-size: 15px; margin-bottom: 24px; }
+  .disc-cards { grid-template-columns: repeat(auto-fit, minmax(min(100%, 225px), 1fr)); gap: 16px; }
+  .disc-img { height: 128px; }
+  .disc-img svg { height: 100%; }
+  .disc-title { font-size: 15px; }
+  .disc-desc { font-size: 13px; }
+  .lib-media { grid-template-columns: repeat(auto-fill, minmax(min(100%, 185px), 1fr)); gap: 14px; }
+  .lib-list { grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 12px; }
+  .lib-empty { grid-column: 1 / -1; }
+}
