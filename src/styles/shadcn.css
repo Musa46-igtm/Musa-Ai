@@ -1,0 +1,26 @@
+/* Load utilities without Preflight to preserve the legacy app's styles. */
+@layer theme, base, components, utilities;
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities) source(none);
+@source "../components/ui";
+@source "../lib/shadcn-bridge.tsx";
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+@theme inline {
+  --color-background: var(--bg-0);
+  --color-foreground: var(--text-0);
+  --color-card: var(--bg-1);
+  --color-card-foreground: var(--text-0);
+  --color-primary: var(--accent);
+  --color-primary-foreground: var(--accent-on);
+  --color-secondary: var(--glass-bg);
+  --color-secondary-foreground: var(--text-0);
+  --color-muted: var(--glass-bg);
+  --color-muted-foreground: var(--text-2);
+  --color-accent: var(--accent-soft);
+  --color-accent-foreground: var(--text-0);
+  --color-destructive: var(--red);
+  --color-border: var(--glass-border);
+  --color-input: var(--glass-border);
+  --color-ring: var(--accent);
+}

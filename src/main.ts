@@ -12,4 +12,5 @@
  * twice and every handler is bound exactly once.
  */
 
+import './lib/shadcn-bridge';
 import './app-generated';

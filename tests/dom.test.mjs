@@ -58,6 +58,46 @@ if (!jsdom) {
   const sanitize = html => win.sanitizeHtml(html);
   const markdown = text => win.renderMarkdown(text);
 
+  test('production shadcn bridge renders registry primitives inside Musa Render', async () => {
+    const { build } = await import('esbuild');
+    const bundle = await build({
+      absWorkingDir: root,
+      entryPoints: ['src/lib/shadcn-bridge.tsx'],
+      bundle: true,
+      write: false,
+      platform: 'browser',
+      format: 'iife',
+      alias: { '@': './src' },
+      loader: { '.css': 'empty' },
+      define: { 'process.env.NODE_ENV': '"production"' },
+      jsx: 'automatic',
+    });
+    const browser = new jsdom.JSDOM('<main></main>', { runScripts: 'outside-only', url: 'https://musa.test/' });
+    const page = browser.window;
+    // React's browser server renderer initializes a scheduler even for static markup.
+    page.MessageChannel = class {
+      port1 = { onmessage: null };
+      port2 = { postMessage: () => queueMicrotask(() => this.port1.onmessage?.({})) };
+    };
+    Object.assign(page, { TextEncoder, TextDecoder, ReadableStream });
+    page.eval(bundle.outputFiles[0].text);
+    for (const name of ['card', 'header', 'content', 'footer', 'title', 'badge', 'button', 'textarea', 'input', 'skeleton']) {
+      const element = page.musaUiElement(name, 'sample');
+      assert.ok(element.dataset.slot, name);
+      assert.ok(element.classList.contains('sample'), name);
+    }
+    const source = read('src/js/10-render-message.js');
+    page.eval(source.slice(source.indexOf('const temporaryRenderDrafts'), source.indexOf('const outlineUpdates')));
+    const host = page.document.querySelector('main');
+    page.renderMusaComponent(host, {
+      type: 'chart', title: 'Test chart', items: [{label: 'Alpha', value: 4}],
+    }, false, 'test-card');
+    assert.ok(host.querySelector('.musa-render[data-slot="card"]'));
+    assert.equal(host.querySelector('[data-slot="card-title"]').textContent, 'Test chart');
+    assert.ok(host.querySelector('[data-slot="card-content"] meter'));
+    browser.window.close();
+  });
+
   test('desktop sidebar toggles persist and leave the mobile drawer interactive', () => {
     const sidebarDom = new jsdom.JSDOM(read('index.html'), { runScripts: 'outside-only', url: 'https://musa.test/' });
     const page = sidebarDom.window;
@@ -307,11 +347,20 @@ if (!jsdom) {
     win.setStreamingProse(prose, 'plain **text**');
     assert.match(prose.innerHTML, /<strong>text<\/strong>/);
     const card = 'Intro\n```musa-render\n{"title":"Hidden payload"}\n```\nAfter';
+    let cardSkeleton;
     for (let end = 1; end <= card.length; end++) {
       win.setStreamingProse(prose, card.slice(0,end));
       assert.doesNotMatch(prose.textContent, /[{}`]|Hidden payload|musa-render/);
+      if (card.slice(0,end).includes('```musa-render\n')) {
+        const skeleton = prose.querySelector('.render-skeleton');
+        assert.ok(skeleton);
+        if (cardSkeleton) assert.equal(skeleton, cardSkeleton);
+        cardSkeleton = skeleton;
+      }
     }
     assert.match(prose.textContent, /After/);
+    win.setStreamingProse(prose, 'Done');
+    assert.equal(prose.querySelector('.render-skeleton'), null);
   });
 
   test('welcome send button enables on typing and calls doSend', () => {

@@ -838,6 +838,78 @@ img.app-image-loading { object-position: -99999px -99999px !important; backgroun
 .msg-prose .render-response { margin-top: 9px; padding-top: 9px; gap: 6px; }
 .msg-prose .render-response textarea { min-height: 44px; padding: 7px 9px; }
 
+/* Musa Render's shared surfaces, controls, and streaming placeholder. */
+.msg-prose :is(.musa-render, .render-skeleton) {
+  width: min(100%, 35rem);
+  box-sizing: border-box;
+  border: 1px solid var(--glass-border);
+  border-radius: 16px;
+  padding: 14px;
+  margin-block: 12px;
+  background: color-mix(in srgb, var(--bg-1) 75%, var(--bg-0));
+  box-shadow: none;
+}
+.msg-prose .musa-render { animation: musa-card-enter 220ms ease-out both; }
+.msg-prose .musa-render[data-slot="card"] { gap: 0; }
+.msg-prose .musa-render [data-slot="card-content"] { padding: 0; }
+.msg-prose .musa-render [data-slot="card-footer"] { display: grid; padding-inline: 0; }
+.msg-prose .musa-render [data-slot="badge"] { padding: 2px 7px; border-color: var(--glass-border); border-radius: 6px; }
+.msg-prose .musa-render input.render-check { width: 16px; height: 16px; padding: 0; accent-color: var(--accent); vertical-align: middle; }
+.msg-prose .musa-render .render-bar { height: auto; white-space: normal; }
+.msg-prose .musa-render .render-quiz-option { height: auto; white-space: normal; justify-content: start; }
+@keyframes musa-card-enter {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.msg-prose .render-card-header { padding-bottom: 10px; margin-bottom: 10px; }
+.render-card-kind { font-weight: 600; letter-spacing: .025em; }
+.msg-prose .musa-render-items { gap: 8px; }
+.msg-prose .musa-render-items > li { border-radius: 12px; padding: 10px; }
+.msg-prose .musa-render-items.cards > li { background: var(--glass-bg); }
+.msg-prose .musa-render-items.render-carousel {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: min(76%, 200px);
+  grid-template-columns: none;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  overscroll-behavior-inline: contain;
+  padding-bottom: 5px;
+  scrollbar-width: thin;
+}
+.render-carousel > li { scroll-snap-align: start; min-width: 0; }
+.render-carousel-controls { display: flex; align-items: center; gap: 5px; margin-top: 6px; }
+.render-carousel-controls > span { margin-inline-end: auto; font-size: 11px; color: var(--text-2); }
+.render-carousel-controls .msg-act { width: 34px; height: 34px; justify-content: center; font-size: 20px; border: 1px solid var(--glass-border); }
+.msg:has(.render-carousel), .msg.ai:has(.render-carousel) .msg-body { touch-action: pan-x pan-y pinch-zoom; }
+.msg-prose .musa-render-items.quiz > li { padding: 0; background: transparent; border: 0; }
+.render-quiz-count { color: var(--text-2); font-size: 11px; }
+.musa-render-items .render-quiz-progress { height: 4px; margin: 0 0 5px; }
+.msg-prose .musa-render-items.quiz button { border-radius: 12px; padding: 10px 12px; }
+.msg-prose .musa-render-items.quiz .render-quiz-feedback { padding: 10px; border-radius: 12px; background: var(--glass-bg); border: 1px solid var(--glass-border); }
+.render-quiz-feedback[data-correct="true"] { color: var(--text-0); border-inline-start: 3px solid var(--accent) !important; }
+.msg-prose .render-response textarea { border-radius: 12px; background: var(--bg-0); }
+.msg-prose .render-response .msg-act { border-radius: 12px; font-weight: 600; }
+@media (hover: hover) and (pointer: fine) {
+  .musa-render :is(button, details) { transition: background 150ms ease, border-color 150ms ease, color 150ms ease; }
+  .musa-render :is(button, details):not(:disabled):hover { border-color: var(--accent-line); background: var(--glass-bg-strong); }
+}
+.musa-render :is(button, textarea, input, summary, .render-carousel):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.render-skeleton { display: grid; gap: 10px; min-height: 174px; }
+.render-skeleton-label { font-size: 12px; color: var(--text-2); }
+.render-skeleton :is(.render-skeleton-title, .render-skeleton-row) {
+  display: block; border-radius: 8px;
+  background: linear-gradient(100deg, var(--glass-bg) 25%, var(--glass-bg-strong) 50%, var(--glass-bg) 75%);
+  background-size: 240% 100%; animation: musa-card-shimmer 1.6s ease-in-out infinite;
+}
+.render-skeleton-title { width: 58%; height: 17px; }
+.render-skeleton-row { height: 38px; }
+@keyframes musa-card-shimmer { to { background-position: -240% 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .msg-prose .musa-render, .render-skeleton :is(.render-skeleton-title, .render-skeleton-row) { animation: none; }
+  .musa-render :is(button, details) { transition: none; }
+}
+
 /* Conversation workspace: consistent reading rhythm and quiet control surfaces. */
 #chat { padding-block: 24px 16px; }
 #chat .msg { padding-block: 10px; }

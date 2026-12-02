@@ -22,6 +22,7 @@ declare const renderMathInElement: any;
 declare function clearPendingLearnFns(): void;
 
 interface Window {
+  musaUiElement?: (name: string, className: string) => HTMLElement;
   puter: any;
   marked: any;
   DOMPurify: any;

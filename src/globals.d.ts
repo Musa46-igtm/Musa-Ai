@@ -47,6 +47,7 @@ interface SpeechRecognitionConstructor {
 }
 
 interface Window {
+  musaUiElement?: (name: string, className: string) => HTMLElement;
   SpeechRecognition?: SpeechRecognitionConstructor;
   webkitSpeechRecognition?: SpeechRecognitionConstructor;
 }

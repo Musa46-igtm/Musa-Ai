@@ -466,9 +466,38 @@ function setStreamingProse(prose, text, docMode) {
     }
     else {
         const visible = visibleRenderProse(text);
-        prose.innerHTML = renderMarkdown(visible);
-        if (visible !== text && !visible.trim())
-            prose.textContent = 'Preparing interactive card…';
+        const cardPending = /^[ \t]{0,3}```musa-render[ \t]*\r?$/im.test(text);
+        const html = renderMarkdown(visible);
+        let skeleton = prose.querySelector('.render-skeleton');
+        if (!cardPending) {
+            prose.innerHTML = html;
+        }
+        else {
+            let copy = prose.querySelector('.render-stream-copy');
+            if (!copy) {
+                copy = document.createElement('div');
+                copy.className = 'render-stream-copy';
+                prose.replaceChildren(copy);
+            }
+            if (copy.innerHTML !== html)
+                copy.innerHTML = html;
+            if (!skeleton) {
+                skeleton = window.musaUiElement?.('card', 'render-skeleton') || document.createElement('div');
+                skeleton.classList.add('render-skeleton');
+                skeleton.setAttribute('role', 'status');
+                const label = document.createElement('span');
+                label.className = 'render-skeleton-label';
+                label.textContent = 'Preparing interactive card…';
+                skeleton.append(label);
+                for (const kind of ['title', 'row', 'row']) {
+                    const shape = window.musaUiElement?.('skeleton', 'render-skeleton-' + kind) || document.createElement('span');
+                    shape.classList.add('render-skeleton-' + kind);
+                    shape.setAttribute('aria-hidden', 'true');
+                    skeleton.append(shape);
+                }
+                prose.append(skeleton);
+            }
+        }
     }
 }
 /* ═══════════════════════════════════════

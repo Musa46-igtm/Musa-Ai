@@ -577,20 +577,33 @@ function parseMusaRender(text: string) {
 
 const temporaryRenderDrafts = new Map<string, string>();
 function renderMusaComponent(target: Element, component, interactive = true, messageId = null) {
-  const section = document.createElement('section');
-  section.className = 'musa-render';
+  function ui<K extends keyof HTMLElementTagNameMap>(primitive: string, tag: K, className: string): HTMLElementTagNameMap[K] {
+    if (window.musaUiElement) return window.musaUiElement(primitive, className) as HTMLElementTagNameMap[K];
+    const element = document.createElement(tag);
+    element.className = className;
+    return element;
+  }
+  const section = ui('card', 'section', 'musa-render');
+  section.setAttribute('role', 'region');
+  section.setAttribute('aria-label', component.title);
   section.dataset.type = component.type;
-  const heading = document.createElement('div');
-  heading.className = 'render-card-header';
-  const kind = document.createElement('span');
-  kind.className = 'render-card-kind';
+  const heading = ui('header', 'div', 'render-card-header');
+  const kind = ui('badge', 'span', 'render-card-kind');
   kind.textContent = component.type === 'cards' ? 'Overview' : component.type[0].toUpperCase() + component.type.slice(1);
   const title = document.createElement('h3');
   title.textContent = component.title;
-  heading.append(kind, title);
+  const titleBox = ui('title', 'div', 'render-card-title');
+  titleBox.append(title);
+  heading.append(kind, titleBox);
   section.append(heading);
   const list = document.createElement('ul');
   list.className = 'musa-render-items ' + component.type;
+  const carousel = component.type === 'cards' && component.items.length >= 3;
+  if (carousel) {
+    list.classList.add('render-carousel');
+    list.tabIndex = 0;
+    list.setAttribute('aria-label', 'Browse ' + component.title);
+  }
   const options = document.createElement('div');
   options.className = 'musa-render-options';
   const max = component.type === 'chart' ? Math.max(1, ...component.items.map(item => item.value)) : 1;
@@ -598,7 +611,7 @@ function renderMusaComponent(target: Element, component, interactive = true, mes
     const entry = document.createElement('li');
     const label = document.createElement('label');
     if (component.type === 'checklist') {
-      const check = document.createElement('input');
+      const check = ui('input', 'input', 'render-check');
       check.type = 'checkbox';
       label.append(check, ' ');
     }
@@ -613,7 +626,7 @@ function renderMusaComponent(target: Element, component, interactive = true, mes
       entry.append(details);
     } else entry.append(label);
     if (component.type === 'worksheet' && interactive) {
-      const field = document.createElement('textarea');
+      const field = ui('textarea', 'textarea', 'render-field');
       field.rows = 2;
       field.maxLength = 1500;
       field.placeholder = item.detail;
@@ -637,9 +650,8 @@ function renderMusaComponent(target: Element, component, interactive = true, mes
     }
     list.append(entry);
     if (component.type === 'comparison') {
-      const button = document.createElement('button');
+      const button = ui('button', 'button', 'msg-act');
       button.type = 'button';
-      button.className = 'msg-act';
       button.textContent = item.label;
       const select = (selected: boolean) => {
         button.setAttribute('aria-pressed', String(selected));
@@ -654,19 +666,38 @@ function renderMusaComponent(target: Element, component, interactive = true, mes
       options.append(button);
     }
   }
-  if (options.childElementCount) section.append(options);
-  section.append(list);
+  const content = ui('content', 'div', 'render-content');
+  if (options.childElementCount) content.append(options);
+  content.append(list);
+  section.append(content);
+  if (carousel) {
+    const controls = document.createElement('div');
+    controls.className = 'render-carousel-controls';
+    const position = document.createElement('span');
+    position.textContent = component.items.length + ' items';
+    controls.append(position);
+    for (const direction of [-1, 1]) {
+      const button = ui('button', 'button', 'msg-act');
+      button.type = 'button';
+      button.setAttribute('aria-label', direction < 0 ? 'Previous cards' : 'Next cards');
+      button.textContent = direction < 0 ? '‹' : '›';
+      button.onclick = () => {
+        const step = (list.firstElementChild?.getBoundingClientRect().width || 200) + 8;
+        list.scrollBy({ left: step * direction, behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
+      };
+      controls.append(button);
+    }
+    section.append(controls);
+  }
   if (interactive) {
-    const footer = document.createElement('div');
-    footer.className = 'render-response';
-    const note = document.createElement('textarea');
+    const footer = ui('footer', 'div', 'render-response');
+    const note = ui('textarea', 'textarea', 'render-note');
     note.rows = 2;
     note.maxLength = 3000;
     note.placeholder = 'Ask about ' + component.title;
     note.setAttribute('aria-label', 'Follow-up about ' + component.title);
-    const send = document.createElement('button');
+    const send = ui('button', 'button', 'msg-act');
     send.type = 'button';
-    send.className = 'msg-act';
     send.textContent = component.type === 'worksheet' ? 'Send answers ↗' : 'Send follow-up ↗';
     const key = 'musa_render_' + JSON.stringify([user, chatId, messageId, component.type, component.title]);
     const onDevice = !!user && !tempChat && !!chatId && messageId != null;
@@ -688,10 +719,18 @@ function renderMusaComponent(target: Element, component, interactive = true, mes
       list.replaceChildren();
       const row = document.createElement('li');
       const question = document.createElement('strong');
-      question.textContent = (page + 1) + ' / ' + component.items.length + ' · ' + q.label;
-      row.append(question);
+      question.textContent = q.label;
+      const progress = document.createElement('progress');
+      progress.className = 'render-quiz-progress';
+      progress.max = component.items.length;
+      progress.value = graded.filter(Boolean).length;
+      progress.setAttribute('aria-label', 'Questions answered');
+      const count = document.createElement('small');
+      count.className = 'render-quiz-count';
+      count.textContent = 'Question ' + (page + 1) + ' of ' + component.items.length;
+      row.append(count, progress, question);
       function control(label, run) {
-        const b = document.createElement('button');
+        const b = ui('button', 'button', 'render-quiz-option');
         b.type = 'button'; b.textContent = label; b.onclick = run; row.append(b); return b;
       }
       q.options.forEach((option,i) => {
@@ -701,6 +740,8 @@ function renderMusaComponent(target: Element, component, interactive = true, mes
       if (!graded[page]) control('Check answer', () => { graded[page] = true; drawQuiz(); save(); }).disabled = picks[page] < 0;
       else {
         const feedback = document.createElement('p'); feedback.setAttribute('role','status');
+        feedback.className = 'render-quiz-feedback';
+        feedback.dataset.correct = String(picks[page] === q.answer);
         feedback.textContent = (picks[page] === q.answer ? 'Correct. ' : 'Answer: ' + q.options[q.answer] + '. ') + q.detail; row.append(feedback);
       }
       if (page > 0) control('Previous', () => { page--; drawQuiz(); save(); });
@@ -723,9 +764,8 @@ function renderMusaComponent(target: Element, component, interactive = true, mes
     }
     if (component.type === 'chart') {
       [...list.children].forEach((entry, index) => {
-        const bar = document.createElement('button');
+        const bar = ui('button', 'button', 'render-bar');
         bar.type = 'button';
-        bar.className = 'render-bar';
         bar.setAttribute('aria-pressed', 'false');
         bar.setAttribute('aria-label', component.items[index].label + ', ' + component.items[index].value);
         bar.append(...Array.from(entry.childNodes));

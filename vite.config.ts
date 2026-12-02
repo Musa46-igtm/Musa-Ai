@@ -2,6 +2,7 @@ import { defineConfig, type Plugin } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
 import { cpSync, existsSync } from 'node:fs';
 import { resolve } from 'node:path';
+import tailwindcss from '@tailwindcss/vite';
 
 const root = __dirname;
 
@@ -66,6 +67,7 @@ function injectTypeScriptEntry(): Plugin {
 
 export default defineConfig({
   root,
+  resolve: { alias: { '@': resolve(root, 'src') } },
   publicDir: false,
   build: {
     outDir: 'dist',
@@ -84,6 +86,7 @@ export default defineConfig({
     },
   },
   plugins: [
+    tailwindcss(),
     copyLegacyAssets(),
     injectTypeScriptEntry(),
     VitePWA({
