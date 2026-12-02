@@ -251,6 +251,38 @@ function closeSb() { $('sidebar').classList.remove('open'); $('sbOverlay').class
 $('menuBtn').onclick = openSb;
 $('sbClose').onclick = closeSb;
 $('sbOverlay').onclick = closeSb;
+const desktopSidebarQuery = window.matchMedia('(min-width: 768px)');
+const desktopSidebarButtons = document.querySelectorAll('.desktop-sidebar-toggle');
+let desktopSidebarCollapsed = false;
+try {
+    desktopSidebarCollapsed = localStorage.getItem('musa_desktop_sidebar') === 'collapsed';
+}
+catch { }
+function syncDesktopSidebar() {
+    const collapsed = desktopSidebarQuery.matches && desktopSidebarCollapsed;
+    document.body.classList.toggle('desktop-sidebar-collapsed', collapsed);
+    $('sidebar').inert = collapsed;
+    for (const button of desktopSidebarButtons) {
+        button.setAttribute('aria-expanded', String(!collapsed));
+        button.title = collapsed ? 'Show sidebar' : 'Hide sidebar';
+        button.querySelector('.sr-only').textContent = button.title;
+    }
+}
+for (const button of desktopSidebarButtons) {
+    button.onclick = () => {
+        desktopSidebarCollapsed = !desktopSidebarCollapsed;
+        try {
+            localStorage.setItem('musa_desktop_sidebar', desktopSidebarCollapsed ? 'collapsed' : 'expanded');
+        }
+        catch { }
+        syncDesktopSidebar();
+    };
+}
+desktopSidebarQuery.addEventListener?.('change', () => {
+    closeSb();
+    syncDesktopSidebar();
+});
+syncDesktopSidebar();
 /* Mobile drawer: a live drag that tracks the finger instead of snapping at a
    fixed threshold. The panel follows the touch, the menu button morphs into a
    direction-aware arrow while you drag (flipping if you push back), and it

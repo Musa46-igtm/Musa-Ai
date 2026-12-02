@@ -58,6 +58,34 @@ if (!jsdom) {
   const sanitize = html => win.sanitizeHtml(html);
   const markdown = text => win.renderMarkdown(text);
 
+  test('desktop sidebar toggles persist and leave the mobile drawer interactive', () => {
+    const sidebarDom = new jsdom.JSDOM(read('index.html'), { runScripts: 'outside-only', url: 'https://musa.test/' });
+    const page = sidebarDom.window;
+    page.$ = id => page.document.getElementById(id);
+    page.closeSb = () => {};
+    const media = { matches: true, addEventListener: (_event, update) => { media.update = update; } };
+    page.matchMedia = () => media;
+    const source = read('src/js/05-auth-sidebar-mindmap.js');
+    const controls = source.slice(source.indexOf('const desktopSidebarQuery'), source.indexOf('/* Mobile drawer:'));
+    page.eval(controls);
+    const buttons = [...page.document.querySelectorAll('.desktop-sidebar-toggle')];
+    assert.equal(buttons.length, 3);
+    buttons[1].click();
+    assert.ok(page.document.body.classList.contains('desktop-sidebar-collapsed'));
+    assert.ok(page.$('sidebar').inert);
+    assert.ok(buttons.every(button => button.getAttribute('aria-expanded') === 'false'));
+    assert.equal(page.localStorage.getItem('musa_desktop_sidebar'), 'collapsed');
+    media.matches = false;
+    media.update();
+    assert.equal(page.$('sidebar').inert, false);
+    media.matches = true;
+    media.update();
+    buttons[2].click();
+    assert.equal(page.localStorage.getItem('musa_desktop_sidebar'), 'expanded');
+    assert.ok(buttons.every(button => button.getAttribute('aria-expanded') === 'true'));
+    page.close();
+  });
+
   test('card repair retries without strict schema and validates the result', async () => {
     const source = read('src/js/10-render-message.js');
     win.eval(source.slice(source.indexOf('async function repairRenderReply'), source.indexOf('function displayContinuedReply')));

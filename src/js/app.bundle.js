@@ -3465,6 +3465,38 @@ function closeSb() { $('sidebar').classList.remove('open'); $('sbOverlay').class
 $('menuBtn').onclick = openSb;
 $('sbClose').onclick = closeSb;
 $('sbOverlay').onclick = closeSb;
+const desktopSidebarQuery = window.matchMedia('(min-width: 768px)');
+const desktopSidebarButtons = document.querySelectorAll('.desktop-sidebar-toggle');
+let desktopSidebarCollapsed = false;
+try {
+    desktopSidebarCollapsed = localStorage.getItem('musa_desktop_sidebar') === 'collapsed';
+}
+catch { }
+function syncDesktopSidebar() {
+    const collapsed = desktopSidebarQuery.matches && desktopSidebarCollapsed;
+    document.body.classList.toggle('desktop-sidebar-collapsed', collapsed);
+    $('sidebar').inert = collapsed;
+    for (const button of desktopSidebarButtons) {
+        button.setAttribute('aria-expanded', String(!collapsed));
+        button.title = collapsed ? 'Show sidebar' : 'Hide sidebar';
+        button.querySelector('.sr-only').textContent = button.title;
+    }
+}
+for (const button of desktopSidebarButtons) {
+    button.onclick = () => {
+        desktopSidebarCollapsed = !desktopSidebarCollapsed;
+        try {
+            localStorage.setItem('musa_desktop_sidebar', desktopSidebarCollapsed ? 'collapsed' : 'expanded');
+        }
+        catch { }
+        syncDesktopSidebar();
+    };
+}
+desktopSidebarQuery.addEventListener?.('change', () => {
+    closeSb();
+    syncDesktopSidebar();
+});
+syncDesktopSidebar();
 /* Mobile drawer: a live drag that tracks the finger instead of snapping at a
    fixed threshold. The panel follows the touch, the menu button morphs into a
    direction-aware arrow while you drag (flipping if you push back), and it
@@ -5384,6 +5416,8 @@ function wireScreenNav() {
     const navLibrary = $('navLibrary');
     if (navLibrary)
         navLibrary.onclick = e => { e.preventDefault(); renderLibraryTab(libTab); showScreen('libraryScreen'); closeSb(); };
+    $('welcomeDiscoverBtn').onclick = () => navDiscover?.click();
+    $('welcomeLibraryBtn').onclick = () => navLibrary?.click();
     const discBack = $('discBack');
     if (discBack)
         discBack.onclick = e => { e.preventDefault(); showScreen('welcome'); closeSb(); };
@@ -7720,9 +7754,16 @@ const temporaryRenderDrafts = new Map();
 function renderMusaComponent(target, component, interactive = true, messageId = null) {
     const section = document.createElement('section');
     section.className = 'musa-render';
+    section.dataset.type = component.type;
+    const heading = document.createElement('div');
+    heading.className = 'render-card-header';
+    const kind = document.createElement('span');
+    kind.className = 'render-card-kind';
+    kind.textContent = component.type === 'cards' ? 'Overview' : component.type[0].toUpperCase() + component.type.slice(1);
     const title = document.createElement('h3');
     title.textContent = component.title;
-    section.append(title);
+    heading.append(kind, title);
+    section.append(heading);
     const list = document.createElement('ul');
     list.className = 'musa-render-items ' + component.type;
     const options = document.createElement('div');

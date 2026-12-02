@@ -688,9 +688,16 @@ const temporaryRenderDrafts = new Map();
 function renderMusaComponent(target, component, interactive = true, messageId = null) {
     const section = document.createElement('section');
     section.className = 'musa-render';
+    section.dataset.type = component.type;
+    const heading = document.createElement('div');
+    heading.className = 'render-card-header';
+    const kind = document.createElement('span');
+    kind.className = 'render-card-kind';
+    kind.textContent = component.type === 'cards' ? 'Overview' : component.type[0].toUpperCase() + component.type.slice(1);
     const title = document.createElement('h3');
     title.textContent = component.title;
-    section.append(title);
+    heading.append(kind, title);
+    section.append(heading);
     const list = document.createElement('ul');
     list.className = 'musa-render-items ' + component.type;
     const options = document.createElement('div');

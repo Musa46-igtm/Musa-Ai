@@ -727,6 +727,8 @@ function wireScreenNav() {
   if (navDiscover) navDiscover.onclick = e => { e.preventDefault(); renderDiscoverCards(); showScreen('discoverScreen'); closeSb(); };
   const navLibrary = $('navLibrary');
   if (navLibrary) navLibrary.onclick = e => { e.preventDefault(); renderLibraryTab(libTab); showScreen('libraryScreen'); closeSb(); };
+  $('welcomeDiscoverBtn').onclick = () => navDiscover?.click();
+  $('welcomeLibraryBtn').onclick = () => navLibrary?.click();
   const discBack = $('discBack');
   if (discBack) discBack.onclick = e => { e.preventDefault(); showScreen('welcome'); closeSb(); };
   const libBack = $('libBack');

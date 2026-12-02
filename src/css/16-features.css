@@ -734,6 +734,107 @@ img.app-image-loading { object-position: -99999px -99999px !important; backgroun
   .lib-empty { grid-column: 1 / -1; }
 }
 .desktop-header-tools { display: none; }
+
+/* Carry the welcome palette through the workspace in both themes. */
+:is(#welcome, #main > .screen) {
+  background:
+    radial-gradient(ellipse at 77% 0%, var(--accent-soft), transparent 57%),
+    var(--bg-0);
+}
+.welcome-hero { position: relative; isolation: isolate; }
+.welcome-hero::before {
+  content: ''; position: absolute; inset: 8% 15% 0; pointer-events: none; z-index: -1;
+  background: radial-gradient(ellipse at 50% 22%, var(--accent-glow), transparent 67%);
+}
+.welcome-mark {
+  background: linear-gradient(145deg, var(--accent-soft), var(--bg-1));
+  box-shadow: 0 8px 28px -12px var(--accent);
+}
+.welcome-work, .welcome-tools { min-width: 0; }
+.welcome-tool-links { display: none; }
+#main .welcome-suggestions .starter-icon {
+  background: color-mix(in oklab, var(--accent) 13%, var(--bg-1));
+  border: 1px solid var(--glass-border);
+}
+#main :is(.suggestion-chip, .welcome-recent, .disc-card, .lib-row, .lib-thumb) {
+  border-color: var(--glass-border);
+}
+#main :is(.suggestion-chip, .welcome-recent, .disc-card, .lib-row, .lib-thumb):is(:hover, :focus-visible) {
+  border-color: var(--accent);
+}
+#main :is(.disc-card, .lib-row, .lib-thumb) { border-radius: 15px; }
+.sb-nav-item.sb-nav-on { box-shadow: 0 6px 16px -12px var(--accent); }
+#modalBox, .prof-card { border-color: var(--glass-border); }
+
+@media (min-width: 768px) {
+  #welcome { container-type: inline-size; }
+  #welcome .welcome-center { width: min(100%, 720px); text-align: start; }
+  .welcome-hero {
+    display: flex; align-items: center; gap: 14px; margin-block-end: 18px;
+  }
+  .welcome-hero::before { inset: -36px 35% -22px -15%; }
+  .welcome-hero .welcome-headline { font-size: clamp(27px, 4cqw, 43px); margin: 0; }
+  .welcome-hero .welcome-mark { flex: none; width: 43px; height: 43px; margin: 0; padding: 7px; border-radius: 13px; }
+  #main .welcome-composer { background: var(--workspace-panel-strong); border-color: var(--accent-line); }
+  #welcome .welcome-temp-note { margin-inline: 0 auto; }
+  #main > header { border-radius: 16px; }
+  #main .welcome-suggestions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #main .welcome-suggestions .suggestion-chip { min-height: 64px; flex-direction: row; align-items: center; padding: 10px; }
+}
+@container (min-width: 850px) {
+  #welcome .welcome-center { width: min(100%, 1020px); display: grid; grid-template-columns: minmax(0, 1fr) minmax(190px, 230px); gap: 0 32px; }
+  .welcome-tools { align-self: start; padding-inline-start: 20px; margin-block-start: 3px; border-inline-start: 1px solid var(--glass-border); }
+  .welcome-tool-links { display: grid; gap: 5px; }
+  .welcome-tool-links h2 { font-size: 13px; color: var(--text-2); margin: 0 0 5px; }
+  .welcome-tool-links button { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 9px 10px; border: 1px solid transparent; border-radius: 10px; background: transparent; color: var(--text-0); font: inherit; text-align: start; cursor: pointer; }
+  .welcome-tool-links button:is(:hover, :focus-visible) { background: var(--workspace-panel); border-color: var(--glass-border); }
+  .welcome-tool-links strong, .welcome-tool-links small { display: block; }
+  .welcome-tool-links strong { font-size: 13px; }
+  .welcome-tool-links small { font-size: 11px; line-height: 1.35; color: var(--text-2); margin-top: 3px; }
+  .welcome-tool-links button > [aria-hidden] { color: var(--accent); }
+  #welcome .welcome-recent { margin-block-start: 10px; }
+  .welcome-disclaimer { grid-column: 1; }
+}
+.desktop-sidebar-toggle.hdr-btn, .desktop-sidebar-toggle.screen-back { display: none; }
+@media (min-width: 768px) {
+  #sidebar { overflow: hidden; transition: width var(--dur-normal) var(--ease-smooth), visibility var(--dur-normal); }
+  body.desktop-sidebar-collapsed #sidebar { width: 0; visibility: hidden; border: 0; }
+  .desktop-sidebar-toggle.hdr-btn, .desktop-sidebar-toggle.screen-back { display: grid; place-items: center; flex: none; position: relative; }
+  .desktop-sidebar-toggle > [aria-hidden] { font-size: 21px; line-height: 1; }
+  .desktop-sidebar-toggle[aria-expanded="false"] { color: var(--accent); }
+  .screen-hdr .desktop-sidebar-toggle { margin-inline: auto 8px; }
+  .screen-hdr .screen-title { margin-inline-start: 12px; }
+  #main > header { gap: 12px; }
+  body:not(.on-welcome) #main { background: radial-gradient(ellipse at 50% -16%, var(--accent-soft), transparent 55%), var(--bg-0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  #sidebar { transition: none; }
+}
+.msg-prose .musa-render {
+  box-sizing: border-box; width: min(100%, 35rem); padding: 12px;
+  border-radius: 14px; background: color-mix(in srgb, var(--bg-1) 91%, var(--accent));
+  box-shadow: 0 8px 24px -18px var(--accent-glow);
+  font-size: .9rem; line-height: 1.45; overflow-wrap: anywhere;
+}
+.msg-prose .render-card-header {
+  display: grid; justify-items: start; gap: 3px; height: auto; min-height: 0;
+  padding: 0 0 9px; margin: 0 0 9px; z-index: auto; background: none;
+  box-shadow: none; backdrop-filter: none; border-bottom: 1px solid var(--glass-border);
+}
+.msg-prose .render-card-header h3 { margin: 0; font-size: 1rem; line-height: 1.35; }
+.render-card-kind { color: var(--accent); font-size: .72rem; font-weight: 650; }
+.msg-prose .musa-render-items { margin: 0; gap: 6px; }
+.msg-prose .musa-render-items > li { margin: 0; padding: 8px 10px; background: var(--bg-1); }
+.msg-prose .musa-render-items > li p { margin: 4px 0 0; }
+.msg-prose .musa-render-items.accordion > li { padding: 0; border: 0; background: none; }
+.msg-prose .musa-render-items.timeline { padding-inline-start: 12px; }
+.msg-prose .musa-render-items.timeline > li::before { left: -17px; top: 12px; }
+.msg-prose .musa-render-items.quiz button { min-height: 40px; }
+.msg-prose .render-response { margin-top: 9px; padding-top: 9px; gap: 6px; }
+.msg-prose .render-response textarea { min-height: 44px; padding: 7px 9px; }
+@media (pointer: coarse) {
+  .msg-prose .musa-render-items.quiz button { min-height: 44px; }
+}
 @media (min-width: 1200px) {
   .desktop-header-tools { display: flex; gap: 6px; align-items: center; padding-inline-start: 10px; border-inline-start: 1px solid var(--glass-border); }
   .desktop-header-tools .hdr-btn { width: auto; padding-inline: 10px; gap: 6px; white-space: nowrap; }
