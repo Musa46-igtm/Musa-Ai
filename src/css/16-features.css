@@ -747,10 +747,11 @@ img.app-image-loading { object-position: -99999px -99999px !important; backgroun
   width: min(100%, 23rem); height: 12rem; translate: -50% -50%;
   pointer-events: none; z-index: -1;
   background: radial-gradient(ellipse closest-side, var(--accent-glow), transparent);
+  opacity: .2;
 }
 .welcome-mark {
   background: linear-gradient(145deg, var(--accent-soft), var(--bg-1));
-  box-shadow: 0 8px 28px -12px var(--accent);
+  box-shadow: 0 8px 28px -12px color-mix(in srgb, var(--accent) 20%, transparent);
 }
 .welcome-work, .welcome-tools { min-width: 0; }
 .welcome-tool-links { display: none; }
@@ -802,7 +803,9 @@ img.app-image-loading { object-position: -99999px -99999px !important; backgroun
   #sidebar { overflow: hidden; transition: width var(--dur-normal) var(--ease-smooth), visibility var(--dur-normal); }
   body.desktop-sidebar-collapsed #sidebar { width: 0; visibility: hidden; border: 0; }
   .desktop-sidebar-toggle.hdr-btn, .desktop-sidebar-toggle.screen-back { display: grid; place-items: center; flex: none; position: relative; }
-  .desktop-sidebar-toggle > [aria-hidden] { font-size: 21px; line-height: 1; }
+  .desktop-sidebar-toggle > svg { display: block; flex: none; }
+  .sidebar-collapse-arrow { transform-origin: 13.5px 12px; transition: transform var(--dur-fast); }
+  .desktop-sidebar-toggle[aria-expanded="false"] .sidebar-collapse-arrow { transform: scaleX(-1); }
   .desktop-sidebar-toggle[aria-expanded="false"] { color: var(--accent); }
   .screen-hdr .desktop-sidebar-toggle { margin-inline: auto 8px; }
   .screen-hdr .screen-title { margin-inline-start: 12px; }
