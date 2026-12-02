@@ -743,8 +743,10 @@ img.app-image-loading { object-position: -99999px -99999px !important; backgroun
 }
 .welcome-hero { position: relative; isolation: isolate; }
 .welcome-hero::before {
-  content: ''; position: absolute; inset: 8% 15% 0; pointer-events: none; z-index: -1;
-  background: radial-gradient(ellipse at 50% 22%, var(--accent-glow), transparent 67%);
+  content: ''; position: absolute; inset-block-start: 26px; inset-inline-start: 50%;
+  width: min(100%, 23rem); height: 12rem; translate: -50% -50%;
+  pointer-events: none; z-index: -1;
+  background: radial-gradient(ellipse closest-side, var(--accent-glow), transparent);
 }
 .welcome-mark {
   background: linear-gradient(145deg, var(--accent-soft), var(--bg-1));
@@ -772,7 +774,7 @@ img.app-image-loading { object-position: -99999px -99999px !important; backgroun
   .welcome-hero {
     display: flex; align-items: center; gap: 14px; margin-block-end: 18px;
   }
-  .welcome-hero::before { inset: -36px 35% -22px -15%; }
+  .welcome-hero::before { inset-block-start: 50%; inset-inline-start: 22px; width: min(100%, 15rem); }
   .welcome-hero .welcome-headline { font-size: clamp(27px, 4cqw, 43px); margin: 0; }
   .welcome-hero .welcome-mark { flex: none; width: 43px; height: 43px; margin: 0; padding: 7px; border-radius: 13px; }
   #main .welcome-composer { background: var(--workspace-panel-strong); border-color: var(--accent-line); }
