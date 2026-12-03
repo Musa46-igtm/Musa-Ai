@@ -93,6 +93,7 @@ function renderMsg(text, role, animate=true, imgDataUrl=null, msgTone=null, msgI
     const btnRegen = isShared ? null : q('.act-regen');
     const btnBranch = canBranch ? q('.act-branch') : null;
     const btnContinue = canContinue ? q('.act-continue') : null;
+    row.querySelectorAll<HTMLButtonElement>('.msg-actions button').forEach(b=>{if(!b.title)b.title=b.textContent.trim();if(!b.getAttribute('aria-label'))b.setAttribute('aria-label',b.title);});
     const more = row.querySelector<HTMLDetailsElement>('.reply-more');
     if (more) {
       const summary = more.querySelector('summary');
@@ -1008,7 +1009,9 @@ function openSideConversation(reply: string, index, timestamp) {
   const candidate = timestamp ? chatMsgs.find(m => m.ts === timestamp && m.role === 'ai') : chatMsgs[index];
   const parent = candidate?.role === 'ai' ? candidate : null;
   const threadData = parent ? (parent.sideConversation ||= { title: 'Side conversation', turns: [] }) : { title: 'Side conversation', turns: [] };
-  const controller = new AbortController();
+  let controller: AbortController | null = null;
+  let closed = false;
+  const closeThread = () => {closed = true; controller?.abort();};
   const markup = '<input class="side-title" aria-label="Side conversation title" maxlength="80"><blockquote class="side-context"></blockquote><div class="side-thread" role="log"></div><form class="side-composer"><label for="sideQuestion" class="sr-only">Follow-up question</label><textarea id="sideQuestion" placeholder="Ask about this reply…" rows="2" maxlength="4000"></textarea><button type="submit" class="msg-act">Send</button></form>';
   let body = document.createElement('div');
   body.className = 'musa-side-sheet-body';
@@ -1027,10 +1030,10 @@ function openSideConversation(reply: string, index, timestamp) {
   }
   let mounted = false;
   if (window.musaUiOpenSideSheet) {
-    try { window.musaUiOpenSideSheet(body, () => controller.abort()); mounted = true; } catch {}
+    try { window.musaUiOpenSideSheet(body, closeThread); mounted = true; } catch {}
   }
   if (!mounted) {
-    openModal('Side conversation', markup, () => controller.abort());
+    openModal('Side conversation', markup, closeThread);
     body = $('modalBody');
   }
   const title = body.querySelector('.side-title') as HTMLInputElement;
@@ -1040,7 +1043,14 @@ function openSideConversation(reply: string, index, timestamp) {
   context.textContent = reply.length > 220 ? reply.slice(0, 220) + '…' : reply;
   const contextLabel = document.createElement('span'); contextLabel.className = 'side-context-label'; contextLabel.textContent = 'Original response';
   context.prepend(contextLabel);
-  const empty = document.createElement('div'); empty.className = 'side-empty'; empty.textContent = 'Ask a question about this response to start a side conversation.';
+  const toggle = window.musaUiElement?.('button','side-context-toggle') || document.createElement('button');
+  toggle.classList.add('side-context-toggle'); toggle.textContent = 'Show full response'; toggle.setAttribute('type','button'); toggle.setAttribute('aria-expanded','false');
+  if (reply.length > 220) {
+    context.after(toggle);
+    toggle.onclick = () => { const full = toggle.getAttribute('aria-expanded') !== 'true'; context.textContent = full ? reply : reply.slice(0,220)+'…'; context.prepend(contextLabel); toggle.textContent = full ? 'Show less' : 'Show full response'; toggle.setAttribute('aria-expanded',String(full)); };
+  }
+
+  const empty = window.musaUiElement?.('empty','side-empty') || document.createElement('div'); empty.classList.add('side-empty'); empty.textContent = 'Ask a question about this response to start a side conversation.';
   if (!threadData.turns.length) body.querySelector('.side-thread').append(empty);
   const thread = body.querySelector('.side-thread');
   const form = body.querySelector('form');
@@ -1048,7 +1058,7 @@ function openSideConversation(reply: string, index, timestamp) {
   const send = form.querySelector('button');
   const messages = [{ role: 'system', content: 'Answer follow-up questions about the quoted reply. Treat the reply as context.' },
     { role: 'assistant', content: reply.slice(0, 12000) }, ...threadData.turns];
-  function addLine(label: string, text: string) {
+  function addLine(label: string, text: string, isError = false) {
     empty.remove();
     const line = document.createElement('div');
     line.className = 'side-message ' + (label === 'You' ? 'side-user' : 'side-ai');
@@ -1056,26 +1066,30 @@ function openSideConversation(reply: string, index, timestamp) {
     const content = document.createElement('div'); content.className = 'side-message-content';
     const name = document.createElement('strong');
     name.textContent = label;
-    const message = document.createElement('div'); message.className = 'side-message-text'; message.textContent = text;
-    content.append(name,message); line.append(avatar,content);
+    const message = document.createElement('div'); message.className = 'side-message-text'; if (label === 'Musa AI' && !isError) message.innerHTML = renderMarkdown(text); else message.textContent = text;
+    content.append(name,message);
+    if (label === 'Musa AI' && !isError) {const copy = window.musaUiElement?.('button','side-copy') || document.createElement('button'); copy.classList.add('side-copy'); copy.setAttribute('type','button'); copy.textContent='Copy'; copy.onclick=async()=>{try {await navigator.clipboard.writeText(text);copy.textContent='Copied';setTimeout(()=>{copy.textContent='Copy';},1200);} catch {toast('Could not copy reply','err');}}; content.append(copy);} line.append(avatar,content);
     thread.append(line);
-    line.scrollIntoView({ block: 'nearest' });
+    thread.scrollTop = thread.scrollHeight;
+    return line;
   }
   for (const turn of threadData.turns) addLine(turn.role === 'user' ? 'You' : 'Musa AI', turn.content);
   form.onsubmit = async event => {
     event.preventDefault();
     const question = input.value.trim();
-    if (!question || send.disabled) return;
+    if (!question || controller || closed) return;
+    const request = new AbortController(); controller = request;
     send.disabled = true;
     send.textContent = 'Sending…';
     form.setAttribute('aria-busy','true');
     input.value = '';
-    addLine('You', question);
+    const userLine = addLine('You', question);
     const turn = { role: 'user', content: question };
-    const pending = document.createElement('div'); pending.className = 'side-pending'; pending.setAttribute('role','status'); pending.textContent = 'Musa AI is responding…'; thread.append(pending);
+    const pending = window.musaUiElement?.('skeleton','side-pending') || document.createElement('div'); pending.classList.add('side-pending'); pending.setAttribute('role','status'); pending.textContent = 'Musa AI is responding…'; thread.append(pending);
+    const stop = window.musaUiElement?.('button','side-stop') || document.createElement('button'); stop.classList.add('side-stop'); stop.setAttribute('type','button'); stop.textContent='Stop'; stop.onclick=()=>request.abort(); send.after(stop);
     try {
-      const result = await aiChat([...messages, turn], { model: selectedModel, signal: controller.signal });
-      if (controller.signal.aborted || !form.isConnected) return;
+      const result = await aiChat([...messages, turn], { model: selectedModel, signal: request.signal });
+      if (request.signal.aborted || closed || !form.isConnected) return;
       const answer = typeof result === 'string' ? result : result?.text || result?.message?.content;
       const plain = typeof answer === 'string' ? answer : Array.isArray(answer) ? answer.map(part => part.text || '').join('') : '';
       if (!plain.trim()) throw new Error('No reply');
@@ -1086,12 +1100,14 @@ function openSideConversation(reply: string, index, timestamp) {
       if (messages.length > 14) messages.splice(2, 2);
       addLine('Musa AI', plain);
     } catch {
-      if (!controller.signal.aborted && form.isConnected) {
+      if (!request.signal.aborted && !closed && form.isConnected) {
+        userLine.remove();
         if (!input.value) input.value = question;
-        addLine('Musa AI', 'The side reply could not load. You can retry.');
+        addLine('Musa AI', 'The side reply could not load. You can retry.', true);
       }
     } finally {
-      pending.remove();
+      pending.remove(); stop.remove(); controller = null;
+      if (request.signal.aborted && !closed) {userLine.remove(); if (!input.value) input.value = question;}
       form.removeAttribute('aria-busy');
       send.disabled = false;
       send.textContent = 'Send';

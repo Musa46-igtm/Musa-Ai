@@ -593,13 +593,16 @@ function renderDiscoverCards() {
     const host = $('discCards');
     if (!host)
         return;
-    host.innerHTML = DISCOVER_CARDS.map((c, i) => `<button type="button" class="disc-card" data-i="${i}">` +
+    const query = ($('discSearch')?.value || '').trim().toLowerCase();
+    host.innerHTML = DISCOVER_CARDS.map((c, i) => ({ c, i })).filter(({ c }) => !query || (c.title + ' ' + c.desc + ' ' + c.prompt).toLowerCase().includes(query)).map(({ c, i }) => `<button type="button" class="disc-card" data-i="${i}">` +
         `<span class="disc-img" aria-hidden="true">${discArt(c.art, 'dg' + i)}</span>` +
         `<span class="disc-body"><span class="disc-title">${esc(c.title)}</span><span class="disc-desc">${esc(c.desc)}</span></span>` +
         `</button>`).join('');
-    host.querySelectorAll('.disc-card').forEach((el, i) => {
-        el.onclick = () => startPrompt(DISCOVER_CARDS[i].prompt);
+    host.querySelectorAll('.disc-card').forEach(el => {
+        el.onclick = () => startPrompt(DISCOVER_CARDS[Number(el.dataset.i)].prompt);
     });
+    if (!host.children.length)
+        host.innerHTML = libEmpty(LIB_ICON.doc, 'No matching prompts', 'Try another search.');
 }
 /* Hand a prompt to the home composer and switch to it. */
 function startPrompt(prompt) {
@@ -664,15 +667,29 @@ function libEmpty(icon, title, sub, starters = null) {
         : '';
     return `<div class="lib-empty">${icon}<div class="lib-empty-title">${esc(title)}</div><div class="lib-empty-sub">${esc(sub)}</div>${chips}</div>`;
 }
+let librarySort = 'newest';
+function sortLibrary(items, name) {
+    const sorted = [...items];
+    if (librarySort === 'oldest')
+        sorted.reverse();
+    else if (librarySort === 'name')
+        sorted.sort((a, b) => name(a).localeCompare(name(b)));
+    return sorted;
+}
 function renderLibImages(grid) {
-    const list = getGallery();
+    const query = ($('libSearch')?.value || '').trim().toLowerCase();
+    const list = getGallery().filter(g => !query || String(g.prompt || '').toLowerCase().includes(query));
     grid.className = 'lib-grid lib-media';
     grid.innerHTML = '';
     if (!list.length) {
+        if (query) {
+            grid.innerHTML = libEmpty(LIB_ICON.image, 'No matching images', 'Try another search.');
+            return;
+        }
         grid.innerHTML = libEmpty(LIB_ICON.image, 'No images yet', 'Turn on Image Mode and describe something to create — your images will collect here.');
         return;
     }
-    list.slice(0, 24).forEach(g => {
+    sortLibrary(list, (g) => String(g.prompt || '')).slice(0, 24).forEach(g => {
         const b = document.createElement('button');
         b.type = 'button';
         b.className = 'lib-thumb';
@@ -683,14 +700,19 @@ function renderLibImages(grid) {
     });
 }
 function renderLibPages(grid) {
-    const docs = collectDocs();
+    const query = ($('libSearch')?.value || '').trim().toLowerCase();
+    const docs = collectDocs().filter(d => !query || d.title.toLowerCase().includes(query));
     grid.className = 'lib-grid lib-list';
     grid.innerHTML = '';
     if (!docs.length) {
+        if (query) {
+            grid.innerHTML = libEmpty(LIB_ICON.doc, 'No matching pages', 'Try another search.');
+            return;
+        }
         grid.innerHTML = libEmpty(LIB_ICON.doc, 'No pages yet', 'Ask Musa to write a report, letter or guide — every document you create shows up here.');
         return;
     }
-    docs.slice(0, 40).forEach(doc => {
+    sortLibrary(docs, (doc) => String(doc.title || '')).slice(0, 40).forEach(doc => {
         const row = document.createElement('button');
         row.type = 'button';
         row.className = 'lib-row';
@@ -700,11 +722,12 @@ function renderLibPages(grid) {
     });
 }
 function renderLibResearch(grid) {
-    const chats = collectResearch();
+    const query = ($('libSearch')?.value || '').trim().toLowerCase();
+    const chats = collectResearch().filter(c => !query || String(c.title || 'Research').toLowerCase().includes(query));
     grid.className = 'lib-grid lib-list';
     grid.innerHTML = '';
     if (chats.length) {
-        chats.slice(0, 20).forEach(c => {
+        sortLibrary(chats, (c) => String(c.title || '')).slice(0, 20).forEach(c => {
             const row = document.createElement('button');
             row.type = 'button';
             row.className = 'lib-row';
@@ -712,6 +735,10 @@ function renderLibResearch(grid) {
             row.onclick = () => { showScreen('welcome'); openChatAtMessage(c.id, Math.max(0, (c.msgs || []).length - 1)); };
             grid.appendChild(row);
         });
+        return;
+    }
+    if (query) {
+        grid.innerHTML = libEmpty(LIB_ICON.research, 'No matching research', 'Try another search.');
         return;
     }
     grid.innerHTML = libEmpty(LIB_ICON.research, 'No research yet', 'Start a deep research task and the finished brief will appear here.', RESEARCH_STARTERS);
@@ -786,6 +813,23 @@ function wireScreenNav() {
     const discPlus = $('discPlus');
     if (discPlus)
         discPlus.onclick = () => startPrompt('');
+    for (const [id, action] of [['discSearch', renderDiscoverCards], ['libSearch', () => renderLibraryTab(libTab)]]) {
+        let input = $(id);
+        if (!input)
+            continue;
+        if (window.musaUiElement) {
+            const next = window.musaUiElement('input', 'workspace-search-input', { id, type: 'search', placeholder: input.placeholder, 'aria-label': input.getAttribute('aria-label') });
+            input.replaceWith(next);
+            input = next;
+        }
+        input.addEventListener('input', action);
+    }
+    const sortHost = $('libSortHost');
+    const setSort = value => { librarySort = value; renderLibraryTab(libTab); };
+    if (sortHost && window.musaUiMountLibrarySort)
+        window.musaUiMountLibrarySort(sortHost, setSort);
+    else if ($('libSort'))
+        $('libSort').onchange = e => setSort(e.target.value);
     /* Discover cards — rendered from the curated set */
     renderDiscoverCards();
     /* Library tabs */
@@ -1095,14 +1139,24 @@ function renderFolderBar() {
     const folders = getFolders();
     bar.innerHTML = '';
     const add = (label, id, del) => {
-        const chip = document.createElement('button');
-        chip.className = 'sb-folder-chip' + (activeFolder === id ? ' active' : '');
-        chip.innerHTML = `<span>${esc(label)}</span>` + (del ? '<svg class="fsd" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>' : '');
-        chip.onclick = e => { if (e.target.closest('.fsd'))
-            return; setActiveFolder(id); };
-        if (del)
-            chip.querySelector('.fsd').onclick = e => { e.stopPropagation(); deleteFolder(id); };
-        bar.appendChild(chip);
+        const wrap = document.createElement('span');
+        wrap.className = 'sb-folder-wrap';
+        const chip = window.musaUiElement?.('button', 'sb-folder-chip') || document.createElement('button');
+        chip.classList.add('sb-folder-chip');
+        chip.classList.toggle('active', activeFolder === id);
+        chip.setAttribute('aria-pressed', String(activeFolder === id));
+        chip.textContent = label;
+        chip.onclick = () => setActiveFolder(id);
+        wrap.append(chip);
+        if (del) {
+            const remove = window.musaUiElement?.('button', 'sb-folder-remove') || document.createElement('button');
+            remove.classList.add('sb-folder-remove');
+            remove.textContent = '×';
+            remove.setAttribute('aria-label', 'Delete folder ' + label);
+            remove.onclick = () => deleteFolder(id);
+            wrap.append(remove);
+        }
+        bar.append(wrap);
     };
     add('All', null, false);
     folders.forEach(f => add(f.name, f.id, true));

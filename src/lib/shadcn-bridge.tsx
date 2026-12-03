@@ -1,3 +1,5 @@
+import { Plus, Paperclip, Maximize2, Zap, ImagePlus } from "lucide-react";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Label } from "@/components/ui/label";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
@@ -35,7 +37,7 @@ import "../styles/shadcn.css";
 const primitives: Record<string, ElementType> = {
   label: Label, card: Card, header: CardHeader, content: CardContent, footer: CardFooter,
   title: CardTitle, badge: Badge, button: Button, buttonGroup: ButtonGroup, textarea: Textarea,
-  input: Input, inputGroup: InputGroup, inputGroupTextarea: InputGroupTextarea, skeleton: Skeleton, progress: Progress, alert: Alert,
+  input: Input, inputGroup: InputGroup, inputGroupTextarea: InputGroupTextarea, skeleton: Skeleton, empty: Empty, progress: Progress, alert: Alert,
 };
 
 /* Render the upstream components as DOM elements. The existing conversation
@@ -312,3 +314,21 @@ function SettingsToggleGroup({source}:{source:HTMLElement}) {
   }}>{buttons.map((b,i)=><ToggleGroupItem key={i} value={String(i)} disabled={b.disabled} size="sm">{b.textContent?.trim()}</ToggleGroupItem>)}</ToggleGroup>;
 }
 window.musaUiMountSettingsToggle=(host,source)=>mount(host,<SettingsToggleGroup source={source}/>);
+
+window.musaUiMountLibrarySort = (host,onChange) => mount(host,<NativeSelect aria-label="Sort library" defaultValue="newest" onChange={e=>onChange(e.target.value)}><NativeSelectOption value="newest">Newest first</NativeSelectOption><NativeSelectOption value="oldest">Oldest first</NativeSelectOption><NativeSelectOption value="name">Name A–Z</NativeSelectOption></NativeSelect>);
+
+function ComposerTools({source}:{source:HTMLElement}) {
+  const [open,setOpen]=useState(false);
+  const actions=[{id:"attachBtn",label:"Attach files",icon:Paperclip},{id:"expandComposerBtn",label:"Expand editor",icon:Maximize2},{id:"imageModeBtn",label:"Image generation",icon:ImagePlus},{id:"chaosToggleBtn",label:"Chaos mode",icon:Zap}];
+  return <DropdownMenu modal={false} open={open} onOpenChange={setOpen}>
+    <DropdownMenuTrigger asChild><button type="button" className="in-btn musa-composer-tools-trigger" aria-label="Composer tools"><Plus size={18}/></button></DropdownMenuTrigger>
+    <DropdownMenuContent side="top" align="start" sideOffset={10} className="musa-header-dropdown musa-composer-tools-menu">
+    {actions.map(({id,label,icon:Icon})=>{const button=source.querySelector<HTMLButtonElement>("#"+id);return button&&<DropdownMenuItem key={id} disabled={button.disabled} onSelect={()=>button.click()}><Icon size={16}/><span>{label}</span>{button.classList.contains("active")&&<span className="musa-tool-active">On</span>}</DropdownMenuItem>;})}
+    </DropdownMenuContent>
+  </DropdownMenu>;
+}
+const composerTools = document.querySelector<HTMLElement>(".input-left");
+if(composerTools){
+  const host=document.createElement("div");host.className="musa-composer-tools-host";composerTools.prepend(host);
+  try{mount(host,<ComposerTools source={composerTools}/>);composerTools.classList.add("musa-composer-tools-enhanced");}catch{host.remove();}
+}

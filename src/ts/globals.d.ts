@@ -31,6 +31,7 @@ interface Window {
   musaUiOpenSideSheet?: (body: HTMLElement, onClose: () => void) => () => void;
   musaUiMountCommand?: (host: HTMLElement, entries: { label: string; keys: string; kind: string; run: () => void }[], onSelect: (entry: { run: () => void }) => void) => () => void;
   musaUiMountAccordion?: (host: HTMLElement, items: { label: string; detail?: string }[]) => () => void;
+  musaUiMountLibrarySort?: (host: HTMLElement, onChange: (value:string)=>void) => () => void;
   musaUiMountLibraryTabs?: (host: HTMLElement, value: string, onChange: (value: string) => void) => () => void;
   musaUiMountFlow?: (host: HTMLElement, graph: {title:string;direction:string;nodes:{id:string;label:string;detail:string;kind:string}[];edges:{source:string;target:string;label:string}[]}) => Promise<boolean>;
   musaUiMountVisual?: (host: HTMLElement, type: string, items: { label: string; detail?: string; value?: number }[]) => Promise<void>;

@@ -58,6 +58,87 @@ if (!jsdom) {
   const sanitize = html => win.sanitizeHtml(html);
   const markdown = text => win.renderMarkdown(text);
 
+  test('artifact preview keeps sandbox, switches views and stops execution on close', () => {
+    const d=new jsdom.JSDOM(read('index.html'),{runScripts:'outside-only'});
+    const page=d.window;page.$=id=>page.document.getElementById(id);
+    const code=read('src/js/12-images-docs-artifacts.js');
+    page.eval(code.slice(code.indexOf("let _artifactDoc"),code.indexOf('let _mermaidLoading')));
+    page.openArtifact('<h1>Hello</h1>','html');
+    const frame=page.$('artifactFrame');
+    assert.equal(frame.srcdoc,'<h1>Hello</h1>');
+    assert.ok(!frame.getAttribute('sandbox').includes('allow-same-origin'));
+    page.setArtifactTab('source');
+    assert.equal(page.$('artifactStage').hidden,true);
+    assert.equal(page.$('artifactSource').textContent,'<h1>Hello</h1>');
+    page.setArtifactTab('preview');page.setArtifactViewport('mobile');
+    assert.equal(page.$('artifactStage').dataset.viewport,'mobile');
+    page.$('artifactOpen').click();assert.ok(page.$('artifactPanel').classList.contains('wide'));
+    page.$('artifactOpen').click();assert.ok(!page.$('artifactPanel').classList.contains('wide'));
+    page.closeArtifact();
+    assert.equal(frame.srcdoc,'');
+    assert.equal(page.$('artifactPanel').getAttribute('aria-hidden'),'true');
+    d.window.close();
+  });
+
+  test('code blocks collapse without losing source and library sorting is non-destructive', () => {
+    const d=new jsdom.JSDOM('<body><div id="code"><pre><code class="language-js">one\ntwo</code></pre></div></body>',{runScripts:'outside-only'});
+    const page=d.window;page.renderMermaid=()=>{};page.typesetMath=()=>{};page.esc=t=>t;
+    const js=read('src/js/12-images-docs-artifacts.js');
+    page.eval(js.slice(js.indexOf('function applyCode('),js.indexOf('function applyCode(')+js.slice(js.indexOf('function applyCode(')).indexOf('\n}\n')+3));
+    const host=page.document.getElementById('code');page.applyCode(host);
+    assert.match(host.querySelector('.code-hdr-lang').textContent,/2 lines/);
+    const toggle=host.querySelector('.cb-collapse');toggle.click();
+    assert.equal(host.querySelector('code').hidden,true);
+    toggle.click();assert.equal(host.querySelector('code').hidden,false);
+    assert.equal(host.querySelector('code').textContent,'one\ntwo');
+    const lib=read('src/js/07-tone-branches-history.js');
+    page.eval(lib.slice(lib.indexOf('let librarySort'),lib.indexOf('function renderLibImages'))+'\nlibrarySort="name";');
+    const data=['Z','A','B'];
+    assert.deepEqual(Array.from(page.sortLibrary(data,x=>x)),['A','B','Z']);
+    assert.deepEqual(data,['Z','A','B']);
+    d.window.close();
+  });
+
+  test('side conversation stop restores draft and next request can render Markdown', async () => {
+    const d=new jsdom.JSDOM('<body></body>',{runScripts:'outside-only'});
+    const page=d.window;
+    page.chatMsgs=[];page.selectedModel='test';page.renderMarkdown=text=>'<strong>'+text+'</strong>';
+    page.musaUiOpenSideSheet=body=>page.document.body.append(body);
+    const js=read('src/js/10-render-message.js');
+    page.eval(js.slice(js.indexOf('function openSideConversation')));
+    page.aiChat=(_,opts)=>new Promise((resolve,reject)=>opts.signal.addEventListener('abort',()=>reject(new Error('aborted'))));
+    page.openSideConversation('Original context',0,null);
+    const form=page.document.querySelector('form');const input=form.querySelector('textarea');
+    input.value='First';const request=form.onsubmit({preventDefault(){}});
+    form.querySelector('.side-stop').click();await request;
+    assert.equal(input.value,'First');
+    assert.equal(page.document.querySelector('.side-user'),null);
+    page.aiChat=async()=> 'Answer';
+    await form.onsubmit({preventDefault(){}});
+    assert.equal(page.document.querySelector('.side-ai .side-message-text strong').textContent,'Answer');
+    d.window.close();
+  });
+
+  test('mobile Settings scroll updates active navigation without changing vertical position', () => {
+    const d = new jsdom.JSDOM(read('index.html'), {runScripts:'outside-only'});
+    const page=d.window; page.$=id=>page.document.getElementById(id);
+    page.matchMedia=()=>({matches:true});
+    const code=read('src/js/03-temp-chat-onboarding.js');
+    page.eval(code.slice(code.indexOf('let settingsScrollFrame'),code.indexOf('/* Accent palettes')));
+    const modal=page.$('profileModal'); modal.classList.add('on');
+    Object.defineProperties(modal,{scrollHeight:{value:2000},clientHeight:{value:500}});
+    const nav=page.$('profNav'); nav.getBoundingClientRect=()=>({bottom:100});
+    let moved=false;nav.scrollTo=()=>{moved=true;};
+    const pages=[...modal.querySelectorAll('.prof-page')];
+    pages.forEach((p,i)=>p.getBoundingClientRect=()=>({top:i*300-650}));
+    modal.scrollTop=650;
+    page.syncSettingsScroll();
+    assert.equal(nav.querySelector('[aria-current="page"]').dataset.page,'data');
+    assert.equal(modal.scrollTop,650);
+    assert.equal(moved,true);
+    d.window.close();
+  });
+
   test('Dagre places React Flow nodes in both directions with cycles and isolated nodes', async () => {
     const {build} = await import('esbuild');
     const result = await build({absWorkingDir:root,entryPoints:['src/lib/flow-diagram.tsx'],bundle:true,write:false,platform:'node',format:'cjs',alias:{'@':'./src'},loader:{'.css':'empty'},jsx:'automatic'});

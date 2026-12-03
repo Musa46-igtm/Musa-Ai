@@ -442,11 +442,17 @@ function renderModelPicker(searchValue) {
   });
 
   var items = [];
-
+  const groups = new Map<string, any[]>();
+  for (const model of displayed) {const provider = model.provider || 'other'; if(!groups.has(provider))groups.set(provider,[]);groups.get(provider).push(model);}
+  displayed = Array.from(groups.values()).flat();
+  let previousProvider = '';
   for (var i = 0; i < displayed.length; i++) {
 
     var m = displayed[i];
-
+    if (m.provider !== previousProvider) {
+      previousProvider = m.provider;
+      items.push('<div class="model-provider-heading" role="presentation">'+esc(PROVIDER_LABEL[m.provider] || m.provider || 'Other')+'</div>');
+    }
     var sel = m.id === activeModel;
 
     var lim = isModelLimited(m.id);

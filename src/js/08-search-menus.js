@@ -353,7 +353,7 @@ function renderHistory(filter = '') {
     if (activeFolder !== null)
         sorted = sorted.filter(c => (c.folder || null) === activeFolder);
     if (filter)
-        sorted = sorted.filter(c => c.title.toLowerCase().includes(filter) ||
+        sorted = sorted.filter(c => String(c.title || 'Chat').toLowerCase().includes(filter) ||
             (c.msgs && c.msgs.some(m => m.text && m.text.toLowerCase().includes(filter))));
     if (!sorted.length && !tempEl) {
         list.innerHTML = filter

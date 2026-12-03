@@ -49,7 +49,7 @@
   <link rel="stylesheet" href="./src/css/13-extras.css?v=0ba7d0db">
   <link rel="stylesheet" href="./src/css/14-mobile-overrides.css?v=d29d0f7b">
   <link rel="stylesheet" href="./src/css/15-motion.css?v=c9a8d7b4">
-  <link rel="stylesheet" href="./src/css/16-features.css?v=96b81f3d">
+  <link rel="stylesheet" href="./src/css/16-features.css?v=f6f8880c">
 <!-- /build:css -->
 </head>
 <!-- on-welcome controls which composer is available. -->
@@ -416,7 +416,7 @@
     </header>
     <div class="screen-body">
       <p class="screen-intro">Pick a prompt to try research, creative work, or an interactive Musa Render card.</p>
-      <div class="disc-cards" id="discCards"></div>
+      <div class="workspace-search"><input id="discSearch" type="search" placeholder="Find a prompt or capability…" aria-label="Search Discover"></div><div class="disc-cards" id="discCards"></div>
     </div>
   </div>
 
@@ -439,7 +439,7 @@
         <button class="lib-tab" id="libTabPages" data-tab="pages" role="tab" aria-selected="false">Pages</button>
         <button class="lib-tab" id="libTabResearch" data-tab="research" role="tab" aria-selected="false">Research</button>
       </div>
-      <div id="libShadcnTabs"></div>
+      <div id="libShadcnTabs"></div><div class="library-filter-row"><div class="workspace-search"><input id="libSearch" type="search" placeholder="Search your library…" aria-label="Search Library"></div><div id="libSortHost"><select id="libSort" aria-label="Sort library"><option value="newest">Newest first</option><option value="oldest">Oldest first</option><option value="name">Name A–Z</option></select></div></div>
       <div class="lib-grid" id="libGrid" role="tabpanel"></div>
       <div class="lib-cta" id="libCta">
         <p id="libCtaText">Create and customize images in any style</p>
@@ -539,17 +539,17 @@
 </div>
 
 <!-- ARTIFACT PREVIEW PANEL -->
-<div id="artifactPanel">
+<div id="artifactPanel" role="dialog" aria-label="Code preview" aria-hidden="true" inert>
   <div class="artifact-hdr">
     <span class="artifact-title">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
-      Live Preview
+      <span>Live Preview <small id="artifactLanguage">HTML</small></span>
     </span>
     <div class="artifact-acts">
       <button id="artifactRefresh" title="Rerun">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
       </button>
-      <button id="artifactOpen" title="Open in new tab">
+      <button id="artifactOpen" title="Expand preview" aria-label="Expand preview" aria-pressed="false">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
       </button>
       <button id="artifactClose" title="Close">
@@ -557,7 +557,9 @@
       </button>
     </div>
   </div>
-  <iframe id="artifactFrame" class="artifact-frame" sandbox="allow-scripts allow-modals allow-forms allow-popups" title="Artifact preview"></iframe>
+  <div class="artifact-toolbar"><div id="artifactTabs"><button type="button" data-art-tab="preview">Preview</button><button type="button" data-art-tab="source">Source</button></div><div id="artifactDevices"><button type="button" data-viewport="responsive">Responsive</button><button type="button" data-viewport="mobile">Mobile</button><button type="button" data-viewport="tablet">Tablet</button></div><button type="button" id="artifactCopy">Copy</button><button type="button" id="artifactDownload">Download</button></div>
+  <div class="artifact-stage" id="artifactStage"><div class="artifact-loading" id="artifactLoading" role="status" hidden>Loading preview…</div><iframe id="artifactFrame" class="artifact-frame" sandbox="allow-scripts allow-modals allow-forms allow-popups" title="Artifact preview"></iframe></div><pre id="artifactSource" class="artifact-source" hidden><code></code></pre>
+  <div class="artifact-footer"><span id="artifactStatus" role="status">Sandboxed preview</span><span>Isolated from your chat data</span></div>
 </div>
 
 <!-- MODAL -->
@@ -877,7 +879,7 @@
 </dialog>
 
 <!-- build:js -->
-  <script src="./src/js/app.bundle.js?v=2a049f98"></script>
+  <script src="./src/js/app.bundle.js?v=62d2cf59"></script>
 <!-- /build:js -->
 
 <script>

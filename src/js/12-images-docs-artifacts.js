@@ -287,11 +287,14 @@ async function shareImage(url, prompt) {
     }
 }
 function openImageViewer(url, prompt, actionUrl, source) {
-    document.querySelectorAll('.img-viewer').forEach(el => el.remove());
+    document.querySelectorAll('.img-viewer').forEach(el => el.querySelector('[data-act=close]')?.click());
     const acts = actionUrl || url;
     const canEdit = !!source;
     const el = document.createElement('div');
     el.className = 'img-viewer';
+    el.setAttribute('role', 'dialog');
+    el.setAttribute('aria-modal', 'true');
+    el.setAttribute('aria-label', 'Image viewer');
     el.innerHTML = `
     <div class="img-viewer-bar">
       <span class="img-viewer-title">${esc((prompt || 'Generated image').slice(0, 90))}</span>
@@ -309,6 +312,7 @@ function openImageViewer(url, prompt, actionUrl, source) {
       <img class="iv-img" src="${esc(url)}" alt="${esc(prompt || 'Generated image')}" decoding="async" />
     </div>`;
     document.body.appendChild(el);
+    el.querySelectorAll('.img-viewer-acts button').forEach(b => { b.setAttribute('aria-label', b.title); });
     const stage = el.querySelector('.img-viewer-stage');
     const img = el.querySelector('.iv-img');
     const reveal = () => stage.classList.add('loaded');
@@ -320,7 +324,10 @@ function openImageViewer(url, prompt, actionUrl, source) {
         img.addEventListener('error', reveal, { once: true });
     }
     requestAnimationFrame(() => el.classList.add('on'));
-    const close = () => { el.classList.remove('on'); setTimeout(() => el.remove(), 180); document.removeEventListener('keydown', onKey); };
+    let closed = false;
+    const close = () => { if (closed)
+        return; closed = true; dialogClose(el); el.classList.remove('on'); setTimeout(() => el.remove(), 180); document.removeEventListener('keydown', onKey); };
+    dialogOpen(el);
     el.addEventListener('click', e => {
         if (e.target === el || e.target === stage)
             close();
@@ -831,7 +838,7 @@ function applyCode(container) {
         const lang = lm ? lm[1] : 'text';
         if (window.hljs)
             hljs.highlightElement(code);
-        const hdr = document.createElement('div');
+        const hdr = window.musaUiElement?.('header', 'code-hdr') || document.createElement('div');
         hdr.className = 'code-hdr';
         const runnable = ['javascript', 'js', 'html'].includes(lang.toLowerCase());
         const previewable = ['javascript', 'js', 'html', 'css'].includes(lang.toLowerCase());
@@ -843,11 +850,39 @@ function applyCode(container) {
         <button class="code-act cb-copy">Copy</button>
         <button class="code-act cb-dl"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg> Save</button>
       </div>`;
+        if (window.musaUiElement) {
+            const original = hdr.querySelector('.code-hdr-lang');
+            const badge = window.musaUiElement('badge', 'code-hdr-lang', { variant: 'outline' });
+            original.replaceWith(badge);
+            const actions = hdr.querySelector('.code-acts');
+            const group = window.musaUiElement('buttonGroup', 'code-acts');
+            for (const old of Array.from(actions.querySelectorAll('button'))) {
+                const b = window.musaUiElement('button', old.className, { type: 'button', variant: 'ghost' });
+                b.classList.add(...Array.from(old.classList));
+                b.append(...Array.from(old.childNodes));
+                group.append(b);
+            }
+            actions.replaceWith(group);
+        }
+        const count = raw.split(/\r?\n/).length;
+        hdr.querySelector('.code-hdr-lang').textContent = lang + ' · ' + count + ' lines';
+        const collapse = window.musaUiElement?.('button', 'code-act cb-collapse', { type: 'button' }) || document.createElement('button');
+        collapse.classList.add('code-act', 'cb-collapse');
+        collapse.textContent = 'Collapse';
+        collapse.setAttribute('aria-expanded', 'true');
+        collapse.onclick = () => { code.hidden = !code.hidden; pre.classList.toggle('code-collapsed', code.hidden); collapse.textContent = code.hidden ? 'Expand' : 'Collapse'; collapse.setAttribute('aria-expanded', String(!code.hidden)); };
+        hdr.querySelector('.code-acts').append(collapse);
         pre.insertBefore(hdr, pre.firstChild);
         const prevBtn = hdr.querySelector('.cb-preview');
         if (prevBtn)
             prevBtn.onclick = () => openArtifact(raw, lang);
-        hdr.querySelector('.cb-copy').onclick = async () => { await navigator.clipboard.writeText(raw).catch(() => { }); toast('Copied!', 'ok'); };
+        hdr.querySelector('.cb-copy').onclick = async () => { try {
+            await navigator.clipboard.writeText(raw);
+            toast('Copied!', 'ok');
+        }
+        catch {
+            toast('Could not copy code', 'err');
+        } };
         hdr.querySelector('.cb-dl').onclick = () => {
             const extMap = { javascript: 'js', js: 'js', html: 'html', python: 'py', css: 'css', typescript: 'ts', ts: 'ts', rust: 'rs', go: 'go', c: 'c', cpp: 'cpp', bash: 'sh', shell: 'sh' };
             const ext = extMap[lang.toLowerCase()] || 'txt';
@@ -891,31 +926,93 @@ function artifactDocument(code, lang) {
     const safe = String(code).replace(/<\/script>/gi, '<\\/script>');
     return `<!DOCTYPE html><html><head><meta charset="utf-8"><style>body{font-family:system-ui,-apple-system,sans-serif;padding:16px;color:#111}</style></head><body><div id="app"></div><script>${safe}<\/script></body></html>`;
 }
-function openArtifact(code, lang) {
-    _artifactDoc = artifactDocument(code, lang);
-    $('artifactFrame').srcdoc = _artifactDoc;
-    $('artifactPanel').classList.add('on');
+let _artifactCode = '', _artifactLang = 'html', _artifactTab = 'preview', _artifactViewport = 'responsive';
+let _artifactRevision = 0, _artifactLoadTimer;
+function setArtifactTab(tab) {
+    _artifactTab = tab === 'source' ? 'source' : 'preview';
+    $('artifactStage').hidden = _artifactTab !== 'preview';
+    $('artifactSource').hidden = _artifactTab !== 'source';
+    $('artifactTabs').querySelectorAll('[data-art-tab]').forEach(b => { const on = b.dataset.artTab === _artifactTab; b.classList.toggle('active', on); b.setAttribute('aria-pressed', String(on)); });
+    $('artifactDevices').hidden = _artifactTab === 'source';
 }
-function closeArtifact() { $('artifactPanel').classList.remove('on', 'wide'); }
-$('artifactClose').onclick = closeArtifact;
-$('artifactRefresh').onclick = () => {
-    const f = $('artifactFrame');
-    f.srcdoc = '';
-    requestAnimationFrame(() => { f.srcdoc = _artifactDoc; });
-};
-$('artifactOpen').onclick = () => {
-    if (!_artifactDoc)
+function setArtifactViewport(viewport) {
+    _artifactViewport = ['mobile', 'tablet'].includes(viewport) ? viewport : 'responsive';
+    $('artifactStage').dataset.viewport = _artifactViewport;
+    $('artifactDevices').querySelectorAll('[data-viewport]').forEach(b => { const on = b.dataset.viewport === _artifactViewport; b.classList.toggle('active', on); b.setAttribute('aria-pressed', String(on)); });
+}
+function reloadArtifact() {
+    if (!_artifactDoc || !$('artifactPanel').classList.contains('on'))
         return;
-    /* Expanded preview, still sandboxed — a blob in a new tab would expose the
-       app origin to whatever the model generated. */
+    const rev = ++_artifactRevision;
+    clearTimeout(_artifactLoadTimer);
+    $('artifactLoading').hidden = false;
+    $('artifactStatus').textContent = 'Loading preview…';
+    const frame = $('artifactFrame');
+    frame.onload = () => { if (rev !== _artifactRevision)
+        return; clearTimeout(_artifactLoadTimer); $('artifactLoading').hidden = true; $('artifactStatus').textContent = 'Sandboxed preview'; };
+    frame.srcdoc = _artifactDoc;
+    _artifactLoadTimer = setTimeout(() => { if (rev === _artifactRevision) {
+        $('artifactLoading').hidden = true;
+        $('artifactStatus').textContent = 'Preview may still be loading';
+    } }, 10000);
+}
+function openArtifact(code, lang) {
+    _artifactCode = String(code);
+    _artifactLang = String(lang || 'html').toLowerCase();
+    _artifactDoc = artifactDocument(code, lang);
     const panel = $('artifactPanel');
-    panel.classList.add('wide');
-    toast('Expanded sandboxed preview', 'ok');
-};
-document.addEventListener('keydown', e => {
-    if (e.key === 'Escape' && $('artifactPanel').classList.contains('on'))
-        closeArtifact();
-});
+    panel.classList.add('on');
+    panel.inert = false;
+    panel.setAttribute('aria-hidden', 'false');
+    $('artifactLanguage').textContent = _artifactLang.toUpperCase();
+    $('artifactSource').querySelector('code').textContent = _artifactCode;
+    setArtifactTab('preview');
+    setArtifactViewport('responsive');
+    reloadArtifact();
+    $('artifactClose').focus();
+}
+function closeArtifact() {
+    ++_artifactRevision;
+    clearTimeout(_artifactLoadTimer);
+    const panel = $('artifactPanel');
+    panel.classList.remove('on', 'wide');
+    panel.inert = true;
+    panel.setAttribute('aria-hidden', 'true');
+    $('artifactFrame').onload = null;
+    $('artifactFrame').srcdoc = '';
+    $('artifactLoading').hidden = true;
+    $('artifactOpen').setAttribute('aria-pressed', 'false');
+}
+function initArtifactControls() {
+    const panel = $('artifactPanel');
+    if (window.musaUiElement) {
+        panel.querySelectorAll('button').forEach(old => {
+            const attrs = { type: 'button', variant: 'ghost' };
+            for (const attr of Array.from(old.attributes))
+                if (attr.name !== 'class' && attr.name !== 'style')
+                    attrs[attr.name] = attr.value;
+            const next = window.musaUiElement('button', old.className, attrs);
+            next.append(...Array.from(old.childNodes));
+            old.replaceWith(next);
+        });
+    }
+    $('artifactClose').onclick = closeArtifact;
+    $('artifactRefresh').onclick = reloadArtifact;
+    $('artifactOpen').onclick = () => { const on = panel.classList.toggle('wide'); $('artifactOpen').setAttribute('aria-pressed', String(on)); $('artifactOpen').title = on ? 'Restore preview' : 'Expand preview'; $('artifactOpen').setAttribute('aria-label', $('artifactOpen').title); };
+    $('artifactTabs').querySelectorAll('[data-art-tab]').forEach(b => b.onclick = () => setArtifactTab(b.dataset.artTab));
+    $('artifactDevices').querySelectorAll('[data-viewport]').forEach(b => b.onclick = () => setArtifactViewport(b.dataset.viewport));
+    $('artifactCopy').onclick = async () => { try {
+        await navigator.clipboard.writeText(_artifactCode);
+        toast('Copied code', 'ok');
+    }
+    catch {
+        toast('Could not copy code', 'err');
+    } };
+    $('artifactDownload').onclick = () => { const ext = ({ html: 'html', css: 'css', javascript: 'js', js: 'js' })[_artifactLang] || 'txt'; const url = URL.createObjectURL(new Blob([_artifactCode], { type: 'text/plain' })); const a = document.createElement('a'); a.href = url; a.download = 'musa-artifact.' + ext; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000); };
+}
+initArtifactControls();
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('artifactPanel').classList.contains('on'))
+    closeArtifact(); });
 /* ════════════════════════════════════════
    MERMAID DIAGRAMS
    ```mermaid fenced blocks are swapped for rendered SVG. Diagrams are

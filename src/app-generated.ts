@@ -1521,13 +1521,44 @@ function setTempChat(on) {
     closeSb();
 }
 /* Switch settings sections on desktop and scroll to them on the mobile stack. */
-function openSettingsPage(key) {
-    const pnav = $('profNav');
-    if (pnav)
-        pnav.querySelectorAll('.prof-nav-btn').forEach(x => { const active = x.dataset.page === key; x.classList.toggle('on', active); if (active)
+let settingsScrollFrame = 0;
+function highlightSettingsSection(key) {
+    const nav = $('profNav');
+    if (!nav)
+        return;
+    nav.querySelectorAll('.prof-nav-btn').forEach(x => {
+        const active = x.dataset.page === key;
+        x.classList.toggle('on', active);
+        if (active) {
             x.setAttribute('aria-current', 'page');
+            if (window.matchMedia('(max-width: 767px)').matches) {
+                const left = x.offsetLeft - nav.offsetLeft - (nav.clientWidth - x.offsetWidth) / 2;
+                nav.scrollTo?.({ left: Math.max(0, left), behavior: typeof prefersReducedMotion === 'function' && prefersReducedMotion() ? 'auto' : 'smooth' });
+            }
+        }
         else
-            x.removeAttribute('aria-current'); });
+            x.removeAttribute('aria-current');
+    });
+}
+function syncSettingsScroll() {
+    const modal = $('profileModal');
+    if (!modal?.classList.contains('on') || !window.matchMedia('(max-width: 767px)').matches)
+        return;
+    const pages = Array.from(modal.querySelectorAll('.prof-page'));
+    const boundary = (modal.querySelector('.prof-nav')?.getBoundingClientRect().bottom || 0) + 24;
+    let active = pages[0];
+    for (const page of pages)
+        if (page.getBoundingClientRect().top <= boundary)
+            active = page;
+    if (modal.scrollHeight - modal.clientHeight - modal.scrollTop <= 3 && modal.scrollTop > 0)
+        active = pages[pages.length - 1];
+    if (active && $('profNav')?.querySelector('.prof-nav-btn.on')?.dataset.page !== active.id.slice(3)) {
+        highlightSettingsSection(active.id.slice(3));
+        pages.forEach(p => p.classList.toggle('on', p === active));
+    }
+}
+function openSettingsPage(key) {
+    highlightSettingsSection(key);
     document.querySelectorAll('.prof-page').forEach(p => p.classList.toggle('on', p.id === 'pg-' + key));
     const modal = $('profileModal');
     if (!modal)
@@ -1539,9 +1570,8 @@ function openSettingsPage(key) {
         const nav = modal.querySelector('.prof-nav');
         modal.scrollTo({ top: Math.max(0, top - (header?.getBoundingClientRect().height || 0) - (nav?.getBoundingClientRect().height || 0) - 12), behavior: typeof prefersReducedMotion === 'function' && prefersReducedMotion() ? 'auto' : 'smooth' });
     }
-    else {
+    else
         modal.scrollTop = 0;
-    }
 }
 /* Accent palettes: one attribute drives the whole app's highlight colour. */
 const ACCENTS = ['sand', 'ocean', 'violet', 'rose', 'emerald', 'amber'];
@@ -1565,6 +1595,8 @@ function openProfile() {
     refreshStorageUsage();
     m.classList.add('on');
     m.scrollTop = 0;
+    if (window.matchMedia('(max-width: 767px)').matches)
+        syncSettingsScroll();
     try {
         document.body.style.overflow = 'hidden';
     }
@@ -1832,6 +1864,8 @@ function initProfileModal() {
             }
         });
     }
+    m.addEventListener('scroll', () => { if (!settingsScrollFrame)
+        settingsScrollFrame = requestAnimationFrame(() => { settingsScrollFrame = 0; syncSettingsScroll(); }); }, { passive: true });
     $('profClose').onclick = closeProfile;
     document.addEventListener('keydown', e => {
         if (e.key !== 'Escape' || !m.classList.contains('on'))
@@ -4231,8 +4265,21 @@ function renderModelPicker(searchValue) {
         return !query || [m.name, m.id, m.provider].some(value => String(value || '').toLowerCase().includes(query));
     });
     var items = [];
+    const groups = new Map();
+    for (const model of displayed) {
+        const provider = model.provider || 'other';
+        if (!groups.has(provider))
+            groups.set(provider, []);
+        groups.get(provider).push(model);
+    }
+    displayed = Array.from(groups.values()).flat();
+    let previousProvider = '';
     for (var i = 0; i < displayed.length; i++) {
         var m = displayed[i];
+        if (m.provider !== previousProvider) {
+            previousProvider = m.provider;
+            items.push('<div class="model-provider-heading" role="presentation">' + esc(PROVIDER_LABEL[m.provider] || m.provider || 'Other') + '</div>');
+        }
         var sel = m.id === activeModel;
         var lim = isModelLimited(m.id);
         var sub = MODEL_BLURBS[m.id] || PROVIDER_LABEL[m.provider] || m.provider;
@@ -5394,13 +5441,16 @@ function renderDiscoverCards() {
     const host = $('discCards');
     if (!host)
         return;
-    host.innerHTML = DISCOVER_CARDS.map((c, i) => `<button type="button" class="disc-card" data-i="${i}">` +
+    const query = ($('discSearch')?.value || '').trim().toLowerCase();
+    host.innerHTML = DISCOVER_CARDS.map((c, i) => ({ c, i })).filter(({ c }) => !query || (c.title + ' ' + c.desc + ' ' + c.prompt).toLowerCase().includes(query)).map(({ c, i }) => `<button type="button" class="disc-card" data-i="${i}">` +
         `<span class="disc-img" aria-hidden="true">${discArt(c.art, 'dg' + i)}</span>` +
         `<span class="disc-body"><span class="disc-title">${esc(c.title)}</span><span class="disc-desc">${esc(c.desc)}</span></span>` +
         `</button>`).join('');
-    host.querySelectorAll('.disc-card').forEach((el, i) => {
-        el.onclick = () => startPrompt(DISCOVER_CARDS[i].prompt);
+    host.querySelectorAll('.disc-card').forEach(el => {
+        el.onclick = () => startPrompt(DISCOVER_CARDS[Number(el.dataset.i)].prompt);
     });
+    if (!host.children.length)
+        host.innerHTML = libEmpty(LIB_ICON.doc, 'No matching prompts', 'Try another search.');
 }
 /* Hand a prompt to the home composer and switch to it. */
 function startPrompt(prompt) {
@@ -5465,15 +5515,29 @@ function libEmpty(icon, title, sub, starters = null) {
         : '';
     return `<div class="lib-empty">${icon}<div class="lib-empty-title">${esc(title)}</div><div class="lib-empty-sub">${esc(sub)}</div>${chips}</div>`;
 }
+let librarySort = 'newest';
+function sortLibrary(items, name) {
+    const sorted = [...items];
+    if (librarySort === 'oldest')
+        sorted.reverse();
+    else if (librarySort === 'name')
+        sorted.sort((a, b) => name(a).localeCompare(name(b)));
+    return sorted;
+}
 function renderLibImages(grid) {
-    const list = getGallery();
+    const query = ($('libSearch')?.value || '').trim().toLowerCase();
+    const list = getGallery().filter(g => !query || String(g.prompt || '').toLowerCase().includes(query));
     grid.className = 'lib-grid lib-media';
     grid.innerHTML = '';
     if (!list.length) {
+        if (query) {
+            grid.innerHTML = libEmpty(LIB_ICON.image, 'No matching images', 'Try another search.');
+            return;
+        }
         grid.innerHTML = libEmpty(LIB_ICON.image, 'No images yet', 'Turn on Image Mode and describe something to create — your images will collect here.');
         return;
     }
-    list.slice(0, 24).forEach(g => {
+    sortLibrary(list, (g) => String(g.prompt || '')).slice(0, 24).forEach(g => {
         const b = document.createElement('button');
         b.type = 'button';
         b.className = 'lib-thumb';
@@ -5484,14 +5548,19 @@ function renderLibImages(grid) {
     });
 }
 function renderLibPages(grid) {
-    const docs = collectDocs();
+    const query = ($('libSearch')?.value || '').trim().toLowerCase();
+    const docs = collectDocs().filter(d => !query || d.title.toLowerCase().includes(query));
     grid.className = 'lib-grid lib-list';
     grid.innerHTML = '';
     if (!docs.length) {
+        if (query) {
+            grid.innerHTML = libEmpty(LIB_ICON.doc, 'No matching pages', 'Try another search.');
+            return;
+        }
         grid.innerHTML = libEmpty(LIB_ICON.doc, 'No pages yet', 'Ask Musa to write a report, letter or guide — every document you create shows up here.');
         return;
     }
-    docs.slice(0, 40).forEach(doc => {
+    sortLibrary(docs, (doc) => String(doc.title || '')).slice(0, 40).forEach(doc => {
         const row = document.createElement('button');
         row.type = 'button';
         row.className = 'lib-row';
@@ -5501,11 +5570,12 @@ function renderLibPages(grid) {
     });
 }
 function renderLibResearch(grid) {
-    const chats = collectResearch();
+    const query = ($('libSearch')?.value || '').trim().toLowerCase();
+    const chats = collectResearch().filter(c => !query || String(c.title || 'Research').toLowerCase().includes(query));
     grid.className = 'lib-grid lib-list';
     grid.innerHTML = '';
     if (chats.length) {
-        chats.slice(0, 20).forEach(c => {
+        sortLibrary(chats, (c) => String(c.title || '')).slice(0, 20).forEach(c => {
             const row = document.createElement('button');
             row.type = 'button';
             row.className = 'lib-row';
@@ -5513,6 +5583,10 @@ function renderLibResearch(grid) {
             row.onclick = () => { showScreen('welcome'); openChatAtMessage(c.id, Math.max(0, (c.msgs || []).length - 1)); };
             grid.appendChild(row);
         });
+        return;
+    }
+    if (query) {
+        grid.innerHTML = libEmpty(LIB_ICON.research, 'No matching research', 'Try another search.');
         return;
     }
     grid.innerHTML = libEmpty(LIB_ICON.research, 'No research yet', 'Start a deep research task and the finished brief will appear here.', RESEARCH_STARTERS);
@@ -5587,6 +5661,23 @@ function wireScreenNav() {
     const discPlus = $('discPlus');
     if (discPlus)
         discPlus.onclick = () => startPrompt('');
+    for (const [id, action] of [['discSearch', renderDiscoverCards], ['libSearch', () => renderLibraryTab(libTab)]]) {
+        let input = $(id);
+        if (!input)
+            continue;
+        if (window.musaUiElement) {
+            const next = window.musaUiElement('input', 'workspace-search-input', { id, type: 'search', placeholder: input.placeholder, 'aria-label': input.getAttribute('aria-label') });
+            input.replaceWith(next);
+            input = next;
+        }
+        input.addEventListener('input', action);
+    }
+    const sortHost = $('libSortHost');
+    const setSort = value => { librarySort = value; renderLibraryTab(libTab); };
+    if (sortHost && window.musaUiMountLibrarySort)
+        window.musaUiMountLibrarySort(sortHost, setSort);
+    else if ($('libSort'))
+        $('libSort').onchange = e => setSort(e.target.value);
     /* Discover cards — rendered from the curated set */
     renderDiscoverCards();
     /* Library tabs */
@@ -5896,14 +5987,24 @@ function renderFolderBar() {
     const folders = getFolders();
     bar.innerHTML = '';
     const add = (label, id, del) => {
-        const chip = document.createElement('button');
-        chip.className = 'sb-folder-chip' + (activeFolder === id ? ' active' : '');
-        chip.innerHTML = `<span>${esc(label)}</span>` + (del ? '<svg class="fsd" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>' : '');
-        chip.onclick = e => { if (e.target.closest('.fsd'))
-            return; setActiveFolder(id); };
-        if (del)
-            chip.querySelector('.fsd').onclick = e => { e.stopPropagation(); deleteFolder(id); };
-        bar.appendChild(chip);
+        const wrap = document.createElement('span');
+        wrap.className = 'sb-folder-wrap';
+        const chip = window.musaUiElement?.('button', 'sb-folder-chip') || document.createElement('button');
+        chip.classList.add('sb-folder-chip');
+        chip.classList.toggle('active', activeFolder === id);
+        chip.setAttribute('aria-pressed', String(activeFolder === id));
+        chip.textContent = label;
+        chip.onclick = () => setActiveFolder(id);
+        wrap.append(chip);
+        if (del) {
+            const remove = window.musaUiElement?.('button', 'sb-folder-remove') || document.createElement('button');
+            remove.classList.add('sb-folder-remove');
+            remove.textContent = '×';
+            remove.setAttribute('aria-label', 'Delete folder ' + label);
+            remove.onclick = () => deleteFolder(id);
+            wrap.append(remove);
+        }
+        bar.append(wrap);
     };
     add('All', null, false);
     folders.forEach(f => add(f.name, f.id, true));
@@ -6370,7 +6471,7 @@ function renderHistory(filter = '') {
     if (activeFolder !== null)
         sorted = sorted.filter(c => (c.folder || null) === activeFolder);
     if (filter)
-        sorted = sorted.filter(c => c.title.toLowerCase().includes(filter) ||
+        sorted = sorted.filter(c => String(c.title || 'Chat').toLowerCase().includes(filter) ||
             (c.msgs && c.msgs.some(m => m.text && m.text.toLowerCase().includes(filter))));
     if (!sorted.length && !tempEl) {
         list.innerHTML = filter
@@ -7349,6 +7450,9 @@ function renderMsg(text, role, animate = true, imgDataUrl = null, msgTone = null
         const btnRegen = isShared ? null : q('.act-regen');
         const btnBranch = canBranch ? q('.act-branch') : null;
         const btnContinue = canContinue ? q('.act-continue') : null;
+        row.querySelectorAll('.msg-actions button').forEach(b => { if (!b.title)
+            b.title = b.textContent.trim(); if (!b.getAttribute('aria-label'))
+            b.setAttribute('aria-label', b.title); });
         const more = row.querySelector('.reply-more');
         if (more) {
             const summary = more.querySelector('summary');
@@ -8429,7 +8533,9 @@ function openSideConversation(reply, index, timestamp) {
     const candidate = timestamp ? chatMsgs.find(m => m.ts === timestamp && m.role === 'ai') : chatMsgs[index];
     const parent = candidate?.role === 'ai' ? candidate : null;
     const threadData = parent ? (parent.sideConversation ||= { title: 'Side conversation', turns: [] }) : { title: 'Side conversation', turns: [] };
-    const controller = new AbortController();
+    let controller = null;
+    let closed = false;
+    const closeThread = () => { closed = true; controller?.abort(); };
     const markup = '<input class="side-title" aria-label="Side conversation title" maxlength="80"><blockquote class="side-context"></blockquote><div class="side-thread" role="log"></div><form class="side-composer"><label for="sideQuestion" class="sr-only">Follow-up question</label><textarea id="sideQuestion" placeholder="Ask about this reply…" rows="2" maxlength="4000"></textarea><button type="submit" class="msg-act">Send</button></form>';
     let body = document.createElement('div');
     body.className = 'musa-side-sheet-body';
@@ -8450,13 +8556,13 @@ function openSideConversation(reply, index, timestamp) {
     let mounted = false;
     if (window.musaUiOpenSideSheet) {
         try {
-            window.musaUiOpenSideSheet(body, () => controller.abort());
+            window.musaUiOpenSideSheet(body, closeThread);
             mounted = true;
         }
         catch { }
     }
     if (!mounted) {
-        openModal('Side conversation', markup, () => controller.abort());
+        openModal('Side conversation', markup, closeThread);
         body = $('modalBody');
     }
     const title = body.querySelector('.side-title');
@@ -8469,8 +8575,17 @@ function openSideConversation(reply, index, timestamp) {
     contextLabel.className = 'side-context-label';
     contextLabel.textContent = 'Original response';
     context.prepend(contextLabel);
-    const empty = document.createElement('div');
-    empty.className = 'side-empty';
+    const toggle = window.musaUiElement?.('button', 'side-context-toggle') || document.createElement('button');
+    toggle.classList.add('side-context-toggle');
+    toggle.textContent = 'Show full response';
+    toggle.setAttribute('type', 'button');
+    toggle.setAttribute('aria-expanded', 'false');
+    if (reply.length > 220) {
+        context.after(toggle);
+        toggle.onclick = () => { const full = toggle.getAttribute('aria-expanded') !== 'true'; context.textContent = full ? reply : reply.slice(0, 220) + '…'; context.prepend(contextLabel); toggle.textContent = full ? 'Show less' : 'Show full response'; toggle.setAttribute('aria-expanded', String(full)); };
+    }
+    const empty = window.musaUiElement?.('empty', 'side-empty') || document.createElement('div');
+    empty.classList.add('side-empty');
     empty.textContent = 'Ask a question about this response to start a side conversation.';
     if (!threadData.turns.length)
         body.querySelector('.side-thread').append(empty);
@@ -8480,7 +8595,7 @@ function openSideConversation(reply, index, timestamp) {
     const send = form.querySelector('button');
     const messages = [{ role: 'system', content: 'Answer follow-up questions about the quoted reply. Treat the reply as context.' },
         { role: 'assistant', content: reply.slice(0, 12000) }, ...threadData.turns];
-    function addLine(label, text) {
+    function addLine(label, text, isError = false) {
         empty.remove();
         const line = document.createElement('div');
         line.className = 'side-message ' + (label === 'You' ? 'side-user' : 'side-ai');
@@ -8493,33 +8608,60 @@ function openSideConversation(reply, index, timestamp) {
         name.textContent = label;
         const message = document.createElement('div');
         message.className = 'side-message-text';
-        message.textContent = text;
+        if (label === 'Musa AI' && !isError)
+            message.innerHTML = renderMarkdown(text);
+        else
+            message.textContent = text;
         content.append(name, message);
+        if (label === 'Musa AI' && !isError) {
+            const copy = window.musaUiElement?.('button', 'side-copy') || document.createElement('button');
+            copy.classList.add('side-copy');
+            copy.setAttribute('type', 'button');
+            copy.textContent = 'Copy';
+            copy.onclick = async () => { try {
+                await navigator.clipboard.writeText(text);
+                copy.textContent = 'Copied';
+                setTimeout(() => { copy.textContent = 'Copy'; }, 1200);
+            }
+            catch {
+                toast('Could not copy reply', 'err');
+            } };
+            content.append(copy);
+        }
         line.append(avatar, content);
         thread.append(line);
-        line.scrollIntoView({ block: 'nearest' });
+        thread.scrollTop = thread.scrollHeight;
+        return line;
     }
     for (const turn of threadData.turns)
         addLine(turn.role === 'user' ? 'You' : 'Musa AI', turn.content);
     form.onsubmit = async (event) => {
         event.preventDefault();
         const question = input.value.trim();
-        if (!question || send.disabled)
+        if (!question || controller || closed)
             return;
+        const request = new AbortController();
+        controller = request;
         send.disabled = true;
         send.textContent = 'Sending…';
         form.setAttribute('aria-busy', 'true');
         input.value = '';
-        addLine('You', question);
+        const userLine = addLine('You', question);
         const turn = { role: 'user', content: question };
-        const pending = document.createElement('div');
-        pending.className = 'side-pending';
+        const pending = window.musaUiElement?.('skeleton', 'side-pending') || document.createElement('div');
+        pending.classList.add('side-pending');
         pending.setAttribute('role', 'status');
         pending.textContent = 'Musa AI is responding…';
         thread.append(pending);
+        const stop = window.musaUiElement?.('button', 'side-stop') || document.createElement('button');
+        stop.classList.add('side-stop');
+        stop.setAttribute('type', 'button');
+        stop.textContent = 'Stop';
+        stop.onclick = () => request.abort();
+        send.after(stop);
         try {
-            const result = await aiChat([...messages, turn], { model: selectedModel, signal: controller.signal });
-            if (controller.signal.aborted || !form.isConnected)
+            const result = await aiChat([...messages, turn], { model: selectedModel, signal: request.signal });
+            if (request.signal.aborted || closed || !form.isConnected)
                 return;
             const answer = typeof result === 'string' ? result : result?.text || result?.message?.content;
             const plain = typeof answer === 'string' ? answer : Array.isArray(answer) ? answer.map(part => part.text || '').join('') : '';
@@ -8536,14 +8678,22 @@ function openSideConversation(reply, index, timestamp) {
             addLine('Musa AI', plain);
         }
         catch {
-            if (!controller.signal.aborted && form.isConnected) {
+            if (!request.signal.aborted && !closed && form.isConnected) {
+                userLine.remove();
                 if (!input.value)
                     input.value = question;
-                addLine('Musa AI', 'The side reply could not load. You can retry.');
+                addLine('Musa AI', 'The side reply could not load. You can retry.', true);
             }
         }
         finally {
             pending.remove();
+            stop.remove();
+            controller = null;
+            if (request.signal.aborted && !closed) {
+                userLine.remove();
+                if (!input.value)
+                    input.value = question;
+            }
             form.removeAttribute('aria-busy');
             send.disabled = false;
             send.textContent = 'Send';
@@ -9553,11 +9703,14 @@ async function shareImage(url, prompt) {
     }
 }
 function openImageViewer(url, prompt, actionUrl, source) {
-    document.querySelectorAll('.img-viewer').forEach(el => el.remove());
+    document.querySelectorAll('.img-viewer').forEach(el => el.querySelector('[data-act=close]')?.click());
     const acts = actionUrl || url;
     const canEdit = !!source;
     const el = document.createElement('div');
     el.className = 'img-viewer';
+    el.setAttribute('role', 'dialog');
+    el.setAttribute('aria-modal', 'true');
+    el.setAttribute('aria-label', 'Image viewer');
     el.innerHTML = `
     <div class="img-viewer-bar">
       <span class="img-viewer-title">${esc((prompt || 'Generated image').slice(0, 90))}</span>
@@ -9575,6 +9728,7 @@ function openImageViewer(url, prompt, actionUrl, source) {
       <img class="iv-img" src="${esc(url)}" alt="${esc(prompt || 'Generated image')}" decoding="async" />
     </div>`;
     document.body.appendChild(el);
+    el.querySelectorAll('.img-viewer-acts button').forEach(b => { b.setAttribute('aria-label', b.title); });
     const stage = el.querySelector('.img-viewer-stage');
     const img = el.querySelector('.iv-img');
     const reveal = () => stage.classList.add('loaded');
@@ -9586,7 +9740,10 @@ function openImageViewer(url, prompt, actionUrl, source) {
         img.addEventListener('error', reveal, { once: true });
     }
     requestAnimationFrame(() => el.classList.add('on'));
-    const close = () => { el.classList.remove('on'); setTimeout(() => el.remove(), 180); document.removeEventListener('keydown', onKey); };
+    let closed = false;
+    const close = () => { if (closed)
+        return; closed = true; dialogClose(el); el.classList.remove('on'); setTimeout(() => el.remove(), 180); document.removeEventListener('keydown', onKey); };
+    dialogOpen(el);
     el.addEventListener('click', e => {
         if (e.target === el || e.target === stage)
             close();
@@ -10097,7 +10254,7 @@ function applyCode(container) {
         const lang = lm ? lm[1] : 'text';
         if (window.hljs)
             hljs.highlightElement(code);
-        const hdr = document.createElement('div');
+        const hdr = window.musaUiElement?.('header', 'code-hdr') || document.createElement('div');
         hdr.className = 'code-hdr';
         const runnable = ['javascript', 'js', 'html'].includes(lang.toLowerCase());
         const previewable = ['javascript', 'js', 'html', 'css'].includes(lang.toLowerCase());
@@ -10109,11 +10266,39 @@ function applyCode(container) {
         <button class="code-act cb-copy">Copy</button>
         <button class="code-act cb-dl"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg> Save</button>
       </div>`;
+        if (window.musaUiElement) {
+            const original = hdr.querySelector('.code-hdr-lang');
+            const badge = window.musaUiElement('badge', 'code-hdr-lang', { variant: 'outline' });
+            original.replaceWith(badge);
+            const actions = hdr.querySelector('.code-acts');
+            const group = window.musaUiElement('buttonGroup', 'code-acts');
+            for (const old of Array.from(actions.querySelectorAll('button'))) {
+                const b = window.musaUiElement('button', old.className, { type: 'button', variant: 'ghost' });
+                b.classList.add(...Array.from(old.classList));
+                b.append(...Array.from(old.childNodes));
+                group.append(b);
+            }
+            actions.replaceWith(group);
+        }
+        const count = raw.split(/\r?\n/).length;
+        hdr.querySelector('.code-hdr-lang').textContent = lang + ' · ' + count + ' lines';
+        const collapse = window.musaUiElement?.('button', 'code-act cb-collapse', { type: 'button' }) || document.createElement('button');
+        collapse.classList.add('code-act', 'cb-collapse');
+        collapse.textContent = 'Collapse';
+        collapse.setAttribute('aria-expanded', 'true');
+        collapse.onclick = () => { code.hidden = !code.hidden; pre.classList.toggle('code-collapsed', code.hidden); collapse.textContent = code.hidden ? 'Expand' : 'Collapse'; collapse.setAttribute('aria-expanded', String(!code.hidden)); };
+        hdr.querySelector('.code-acts').append(collapse);
         pre.insertBefore(hdr, pre.firstChild);
         const prevBtn = hdr.querySelector('.cb-preview');
         if (prevBtn)
             prevBtn.onclick = () => openArtifact(raw, lang);
-        hdr.querySelector('.cb-copy').onclick = async () => { await navigator.clipboard.writeText(raw).catch(() => { }); toast('Copied!', 'ok'); };
+        hdr.querySelector('.cb-copy').onclick = async () => { try {
+            await navigator.clipboard.writeText(raw);
+            toast('Copied!', 'ok');
+        }
+        catch {
+            toast('Could not copy code', 'err');
+        } };
         hdr.querySelector('.cb-dl').onclick = () => {
             const extMap = { javascript: 'js', js: 'js', html: 'html', python: 'py', css: 'css', typescript: 'ts', ts: 'ts', rust: 'rs', go: 'go', c: 'c', cpp: 'cpp', bash: 'sh', shell: 'sh' };
             const ext = extMap[lang.toLowerCase()] || 'txt';
@@ -10157,31 +10342,93 @@ function artifactDocument(code, lang) {
     const safe = String(code).replace(/<\/script>/gi, '<\\/script>');
     return `<!DOCTYPE html><html><head><meta charset="utf-8"><style>body{font-family:system-ui,-apple-system,sans-serif;padding:16px;color:#111}</style></head><body><div id="app"></div><script>${safe}<\/script></body></html>`;
 }
-function openArtifact(code, lang) {
-    _artifactDoc = artifactDocument(code, lang);
-    $('artifactFrame').srcdoc = _artifactDoc;
-    $('artifactPanel').classList.add('on');
+let _artifactCode = '', _artifactLang = 'html', _artifactTab = 'preview', _artifactViewport = 'responsive';
+let _artifactRevision = 0, _artifactLoadTimer;
+function setArtifactTab(tab) {
+    _artifactTab = tab === 'source' ? 'source' : 'preview';
+    $('artifactStage').hidden = _artifactTab !== 'preview';
+    $('artifactSource').hidden = _artifactTab !== 'source';
+    $('artifactTabs').querySelectorAll('[data-art-tab]').forEach(b => { const on = b.dataset.artTab === _artifactTab; b.classList.toggle('active', on); b.setAttribute('aria-pressed', String(on)); });
+    $('artifactDevices').hidden = _artifactTab === 'source';
 }
-function closeArtifact() { $('artifactPanel').classList.remove('on', 'wide'); }
-$('artifactClose').onclick = closeArtifact;
-$('artifactRefresh').onclick = () => {
-    const f = $('artifactFrame');
-    f.srcdoc = '';
-    requestAnimationFrame(() => { f.srcdoc = _artifactDoc; });
-};
-$('artifactOpen').onclick = () => {
-    if (!_artifactDoc)
+function setArtifactViewport(viewport) {
+    _artifactViewport = ['mobile', 'tablet'].includes(viewport) ? viewport : 'responsive';
+    $('artifactStage').dataset.viewport = _artifactViewport;
+    $('artifactDevices').querySelectorAll('[data-viewport]').forEach(b => { const on = b.dataset.viewport === _artifactViewport; b.classList.toggle('active', on); b.setAttribute('aria-pressed', String(on)); });
+}
+function reloadArtifact() {
+    if (!_artifactDoc || !$('artifactPanel').classList.contains('on'))
         return;
-    /* Expanded preview, still sandboxed — a blob in a new tab would expose the
-       app origin to whatever the model generated. */
+    const rev = ++_artifactRevision;
+    clearTimeout(_artifactLoadTimer);
+    $('artifactLoading').hidden = false;
+    $('artifactStatus').textContent = 'Loading preview…';
+    const frame = $('artifactFrame');
+    frame.onload = () => { if (rev !== _artifactRevision)
+        return; clearTimeout(_artifactLoadTimer); $('artifactLoading').hidden = true; $('artifactStatus').textContent = 'Sandboxed preview'; };
+    frame.srcdoc = _artifactDoc;
+    _artifactLoadTimer = setTimeout(() => { if (rev === _artifactRevision) {
+        $('artifactLoading').hidden = true;
+        $('artifactStatus').textContent = 'Preview may still be loading';
+    } }, 10000);
+}
+function openArtifact(code, lang) {
+    _artifactCode = String(code);
+    _artifactLang = String(lang || 'html').toLowerCase();
+    _artifactDoc = artifactDocument(code, lang);
     const panel = $('artifactPanel');
-    panel.classList.add('wide');
-    toast('Expanded sandboxed preview', 'ok');
-};
-document.addEventListener('keydown', e => {
-    if (e.key === 'Escape' && $('artifactPanel').classList.contains('on'))
-        closeArtifact();
-});
+    panel.classList.add('on');
+    panel.inert = false;
+    panel.setAttribute('aria-hidden', 'false');
+    $('artifactLanguage').textContent = _artifactLang.toUpperCase();
+    $('artifactSource').querySelector('code').textContent = _artifactCode;
+    setArtifactTab('preview');
+    setArtifactViewport('responsive');
+    reloadArtifact();
+    $('artifactClose').focus();
+}
+function closeArtifact() {
+    ++_artifactRevision;
+    clearTimeout(_artifactLoadTimer);
+    const panel = $('artifactPanel');
+    panel.classList.remove('on', 'wide');
+    panel.inert = true;
+    panel.setAttribute('aria-hidden', 'true');
+    $('artifactFrame').onload = null;
+    $('artifactFrame').srcdoc = '';
+    $('artifactLoading').hidden = true;
+    $('artifactOpen').setAttribute('aria-pressed', 'false');
+}
+function initArtifactControls() {
+    const panel = $('artifactPanel');
+    if (window.musaUiElement) {
+        panel.querySelectorAll('button').forEach(old => {
+            const attrs = { type: 'button', variant: 'ghost' };
+            for (const attr of Array.from(old.attributes))
+                if (attr.name !== 'class' && attr.name !== 'style')
+                    attrs[attr.name] = attr.value;
+            const next = window.musaUiElement('button', old.className, attrs);
+            next.append(...Array.from(old.childNodes));
+            old.replaceWith(next);
+        });
+    }
+    $('artifactClose').onclick = closeArtifact;
+    $('artifactRefresh').onclick = reloadArtifact;
+    $('artifactOpen').onclick = () => { const on = panel.classList.toggle('wide'); $('artifactOpen').setAttribute('aria-pressed', String(on)); $('artifactOpen').title = on ? 'Restore preview' : 'Expand preview'; $('artifactOpen').setAttribute('aria-label', $('artifactOpen').title); };
+    $('artifactTabs').querySelectorAll('[data-art-tab]').forEach(b => b.onclick = () => setArtifactTab(b.dataset.artTab));
+    $('artifactDevices').querySelectorAll('[data-viewport]').forEach(b => b.onclick = () => setArtifactViewport(b.dataset.viewport));
+    $('artifactCopy').onclick = async () => { try {
+        await navigator.clipboard.writeText(_artifactCode);
+        toast('Copied code', 'ok');
+    }
+    catch {
+        toast('Could not copy code', 'err');
+    } };
+    $('artifactDownload').onclick = () => { const ext = ({ html: 'html', css: 'css', javascript: 'js', js: 'js' })[_artifactLang] || 'txt'; const url = URL.createObjectURL(new Blob([_artifactCode], { type: 'text/plain' })); const a = document.createElement('a'); a.href = url; a.download = 'musa-artifact.' + ext; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000); };
+}
+initArtifactControls();
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('artifactPanel').classList.contains('on'))
+    closeArtifact(); });
 /* ════════════════════════════════════════
    MERMAID DIAGRAMS
    ```mermaid fenced blocks are swapped for rendered SVG. Diagrams are

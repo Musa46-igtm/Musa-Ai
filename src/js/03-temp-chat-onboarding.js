@@ -37,13 +37,44 @@ function setTempChat(on) {
     closeSb();
 }
 /* Switch settings sections on desktop and scroll to them on the mobile stack. */
-function openSettingsPage(key) {
-    const pnav = $('profNav');
-    if (pnav)
-        pnav.querySelectorAll('.prof-nav-btn').forEach(x => { const active = x.dataset.page === key; x.classList.toggle('on', active); if (active)
+let settingsScrollFrame = 0;
+function highlightSettingsSection(key) {
+    const nav = $('profNav');
+    if (!nav)
+        return;
+    nav.querySelectorAll('.prof-nav-btn').forEach(x => {
+        const active = x.dataset.page === key;
+        x.classList.toggle('on', active);
+        if (active) {
             x.setAttribute('aria-current', 'page');
+            if (window.matchMedia('(max-width: 767px)').matches) {
+                const left = x.offsetLeft - nav.offsetLeft - (nav.clientWidth - x.offsetWidth) / 2;
+                nav.scrollTo?.({ left: Math.max(0, left), behavior: typeof prefersReducedMotion === 'function' && prefersReducedMotion() ? 'auto' : 'smooth' });
+            }
+        }
         else
-            x.removeAttribute('aria-current'); });
+            x.removeAttribute('aria-current');
+    });
+}
+function syncSettingsScroll() {
+    const modal = $('profileModal');
+    if (!modal?.classList.contains('on') || !window.matchMedia('(max-width: 767px)').matches)
+        return;
+    const pages = Array.from(modal.querySelectorAll('.prof-page'));
+    const boundary = (modal.querySelector('.prof-nav')?.getBoundingClientRect().bottom || 0) + 24;
+    let active = pages[0];
+    for (const page of pages)
+        if (page.getBoundingClientRect().top <= boundary)
+            active = page;
+    if (modal.scrollHeight - modal.clientHeight - modal.scrollTop <= 3 && modal.scrollTop > 0)
+        active = pages[pages.length - 1];
+    if (active && $('profNav')?.querySelector('.prof-nav-btn.on')?.dataset.page !== active.id.slice(3)) {
+        highlightSettingsSection(active.id.slice(3));
+        pages.forEach(p => p.classList.toggle('on', p === active));
+    }
+}
+function openSettingsPage(key) {
+    highlightSettingsSection(key);
     document.querySelectorAll('.prof-page').forEach(p => p.classList.toggle('on', p.id === 'pg-' + key));
     const modal = $('profileModal');
     if (!modal)
@@ -55,9 +86,8 @@ function openSettingsPage(key) {
         const nav = modal.querySelector('.prof-nav');
         modal.scrollTo({ top: Math.max(0, top - (header?.getBoundingClientRect().height || 0) - (nav?.getBoundingClientRect().height || 0) - 12), behavior: typeof prefersReducedMotion === 'function' && prefersReducedMotion() ? 'auto' : 'smooth' });
     }
-    else {
+    else
         modal.scrollTop = 0;
-    }
 }
 /* Accent palettes: one attribute drives the whole app's highlight colour. */
 const ACCENTS = ['sand', 'ocean', 'violet', 'rose', 'emerald', 'amber'];
@@ -81,6 +111,8 @@ function openProfile() {
     refreshStorageUsage();
     m.classList.add('on');
     m.scrollTop = 0;
+    if (window.matchMedia('(max-width: 767px)').matches)
+        syncSettingsScroll();
     try {
         document.body.style.overflow = 'hidden';
     }
@@ -348,6 +380,8 @@ function initProfileModal() {
             }
         });
     }
+    m.addEventListener('scroll', () => { if (!settingsScrollFrame)
+        settingsScrollFrame = requestAnimationFrame(() => { settingsScrollFrame = 0; syncSettingsScroll(); }); }, { passive: true });
     $('profClose').onclick = closeProfile;
     document.addEventListener('keydown', e => {
         if (e.key !== 'Escape' || !m.classList.contains('on'))
