@@ -58,6 +58,35 @@ if (!jsdom) {
   const sanitize = html => win.sanitizeHtml(html);
   const markdown = text => win.renderMarkdown(text);
 
+  test('Dagre places React Flow nodes in both directions with cycles and isolated nodes', async () => {
+    const {build} = await import('esbuild');
+    const result = await build({absWorkingDir:root,entryPoints:['src/lib/flow-diagram.tsx'],bundle:true,write:false,platform:'node',format:'cjs',alias:{'@':'./src'},loader:{'.css':'empty'},jsx:'automatic'});
+    const module = {exports:{}};
+    new Function('module','exports','require',result.outputFiles[0].text)(module,module.exports,createRequire(import.meta.url));
+    const graph = {title:'Test',direction:'TB',nodes:['a','b','c'].map(id=>({id,label:id,detail:'',kind:'step'})),edges:[{source:'a',target:'b',label:''},{source:'b',target:'a',label:''}]};
+    for(const direction of ['TB','LR']){
+      const nodes = module.exports.layoutGraph(graph,direction);
+      assert.equal(nodes.length,3);
+      assert.ok(nodes.every(n=>Number.isFinite(n.position.x)&&Number.isFinite(n.position.y)));
+      assert.equal(new Set(nodes.map(n=>n.position.x+','+n.position.y)).size,3);
+    }
+  });
+
+  test('React Flow graph schema rejects invalid endpoints and preserves readable fallback', () => {
+    const js = read('src/js/10-render-message.js');
+    win.eval(js.slice(js.indexOf('function musaRenderBlocks'), js.indexOf('const outlineUpdates')));
+    const graph = {version:1,type:'diagram',title:'Architecture',direction:'LR',nodes:[{id:'a',label:'Start',kind:'start'},{id:'b',label:'End',kind:'end',detail:'Done'}],edges:[{source:'a',target:'b',label:'Next'}]};
+    const parse = obj => win.parseMusaRender('```musa-render\n'+JSON.stringify(obj)+'\n```');
+    const parsed = parse(graph);
+    assert.equal(parsed.nodes.length,2);
+    assert.equal(parsed.direction,'LR');
+    assert.equal(parse({...graph,edges:[{source:'a',target:'missing'}]}),null);
+    assert.equal(parse({...graph,nodes:[graph.nodes[0],graph.nodes[0]]}),null);
+    const host = win.document.createElement('div');
+    win.renderMusaComponent(host, parsed, false);
+    assert.match(host.textContent,/Start → End/);
+  });
+
   test('diagram labels survive the SVG sanitizer and interactive controls preserve source', () => {
     const code = read('src/js/12-images-docs-artifacts.js');
     win.eval(code.slice(code.indexOf('let _mermaidLoading')));

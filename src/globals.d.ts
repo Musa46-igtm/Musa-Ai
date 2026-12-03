@@ -56,6 +56,7 @@ interface Window {
   musaUiMountCommand?: (host: HTMLElement, entries: { label: string; keys: string; kind: string; run: () => void }[], onSelect: (entry: { run: () => void }) => void) => () => void;
   musaUiMountAccordion?: (host: HTMLElement, items: { label: string; detail?: string }[]) => () => void;
   musaUiMountLibraryTabs?: (host: HTMLElement, value: string, onChange: (value: string) => void) => () => void;
+  musaUiMountFlow?: (host: HTMLElement, graph: {title:string;direction:string;nodes:{id:string;label:string;detail:string;kind:string}[];edges:{source:string;target:string;label:string}[]}) => Promise<boolean>;
   musaUiMountVisual?: (host: HTMLElement, type: string, items: { label: string; detail?: string; value?: number }[]) => Promise<void>;
   musaUiToast?: (message: string, type: string, duration: number, action?: { label: string; handler: () => void }) => void;
   SpeechRecognition?: SpeechRecognitionConstructor;

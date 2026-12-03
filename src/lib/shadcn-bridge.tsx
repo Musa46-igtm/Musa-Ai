@@ -281,3 +281,12 @@ window.musaUiOpenDiagram = (body, title, onClose) => {
     return close;
   } catch (error) {host.remove(); throw error;}
 };
+
+window.musaUiMountFlow = async (host, graph) => {
+  try {
+    const { FlowDiagram } = await import("./flow-diagram");
+    if (!host.isConnected) return false;
+    mount(host, <FlowDiagram graph={graph}/>);
+    return true;
+  } catch { return false; }
+};
