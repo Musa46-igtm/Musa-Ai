@@ -58,6 +58,31 @@ if (!jsdom) {
   const sanitize = html => win.sanitizeHtml(html);
   const markdown = text => win.renderMarkdown(text);
 
+  test('diagram labels survive the SVG sanitizer and interactive controls preserve source', () => {
+    const code = read('src/js/12-images-docs-artifacts.js');
+    win.eval(code.slice(code.indexOf('let _mermaidLoading')));
+    let config;
+    win.mermaid = { initialize: value => { config = value; } };
+    assert.equal(win.initMermaid(), true);
+    assert.equal(config.htmlLabels, false);
+    assert.equal(config.flowchart.htmlLabels, false);
+    assert.equal(config.securityLevel, 'strict');
+    assert.equal(win.diagramSource('%%{init: {"htmlLabels":true}}%%\nflowchart TD\nA --> B'), 'flowchart TD\nA --> B');
+    const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 200"><text x="10" y="20">Native label</text><foreignObject x="0" y="10" width="100" height="20"><div xmlns="http://www.w3.org/1999/xhtml">Start process<img src="x" onerror="alert(1)"/></div></foreignObject><script>alert(1)</script></svg>';
+    const card = win.makeDiagramCard('flowchart TD\nA --> B', svg);
+    win.document.body.append(card);
+    assert.deepEqual([...card.querySelectorAll('svg text')].map(t => t.textContent), ['Native label', 'Start process']);
+    assert.equal(card.querySelector('foreignObject,script,img,[onerror]'), null);
+    card.querySelector('[aria-label="Zoom in"]').click();
+    assert.equal(card.querySelector('.diagram-zoom').textContent, '125%');
+    assert.equal(card.querySelector('svg').style.width, '625px');
+    [...card.querySelectorAll('button')].find(b => b.textContent === 'Source').click();
+    assert.equal(card.querySelector('.diagram-source').hidden, false);
+    assert.match(card.querySelector('.diagram-source').textContent, /A --> B/);
+    card.remove();
+    delete win.mermaid;
+  });
+
   test('production shadcn bridge renders registry primitives inside Musa Render', async () => {
     const { build } = await import('esbuild');
     const bundle = await build({

@@ -4004,7 +4004,7 @@ new MutationObserver(function () {
     if (_mermaidThemeTimer)
         clearTimeout(_mermaidThemeTimer);
     _mermaidThemeTimer = setTimeout(function () { refreshMermaid(); }, 150);
-}).observe(document.body, { attributes: true, attributeFilter: ['data-theme'] });
+}).observe(document.body, { attributes: true, attributeFilter: ['data-theme', 'data-accent'] });
 /* ═══════════════════════════════════════
 
    MODEL SELECTOR
@@ -10036,12 +10036,26 @@ function initMermaid() {
     if (!window.mermaid)
         return false;
     const dark = document.body.getAttribute('data-theme') !== 'light';
+    const accent = ({ blue: '#668cfa', green: '#39b99a', purple: '#a78bfa', pink: '#df80ad', orange: '#e9a15b' })[document.body.dataset.accent] || '#54bca0';
     try {
         mermaid.initialize({
-            startOnLoad: false,
-            securityLevel: 'strict',
-            theme: dark ? 'dark' : 'default',
-            fontFamily: 'Inter, system-ui, sans-serif',
+            startOnLoad: false, securityLevel: 'strict', htmlLabels: false,
+            theme: 'base', fontFamily: 'Inter, system-ui, sans-serif',
+            themeVariables: {
+                darkMode: dark, background: dark ? '#141719' : '#ffffff',
+                primaryColor: dark ? '#253332' : '#edf8f5',
+                primaryTextColor: dark ? '#edf7f5' : '#182b29',
+                primaryBorderColor: accent, lineColor: dark ? '#9aaba9' : '#617471',
+                secondaryColor: dark ? '#292c3a' : '#edf1fc',
+                tertiaryColor: dark ? '#302d37' : '#f7f1fb',
+                textColor: dark ? '#edf7f5' : '#182b29',
+                edgeLabelBackground: dark ? '#141719' : '#ffffff',
+                fontSize: '15px',
+            },
+            flowchart: { htmlLabels: false, curve: 'basis', nodeSpacing: 42, rankSpacing: 56, padding: 15, useMaxWidth: false },
+            sequence: { useMaxWidth: false, wrap: true },
+            secure: ['secure', 'securityLevel', 'startOnLoad', 'maxTextSize', 'maxEdges', 'htmlLabels', 'flowchart', 'theme', 'themeVariables'],
+            maxTextSize: 24000, maxEdges: 150,
         });
         return true;
     }
@@ -10050,15 +10064,111 @@ function initMermaid() {
         return false;
     }
 }
+function diagramSource(src) {
+    // Model-authored configuration must not override renderer safety or labels.
+    return src.replace(/^\s*---\s*\n[\s\S]*?\n---\s*\n/, '').replace(/%%\{[\s\S]*?\}%%/g, '').trim();
+}
+function diagramElement(name, tag, className) {
+    const el = window.musaUiElement?.(name, className) || document.createElement(tag);
+    el.className = className;
+    return el;
+}
+function diagramSvg(svg) {
+    // Some diagram families still emit HTML labels. Convert only their plain
+    // text to native SVG before applying the existing SVG-only sanitizer.
+    const doc = new DOMParser().parseFromString(svg, 'image/svg+xml');
+    if (doc.querySelector('parsererror'))
+        throw new Error('Invalid diagram SVG');
+    const ns = 'http://www.w3.org/2000/svg';
+    for (const foreign of Array.from(doc.querySelectorAll('foreignObject'))) {
+        const label = foreign.textContent?.trim();
+        if (!label) {
+            foreign.remove();
+            continue;
+        }
+        const text = doc.createElementNS(ns, 'text');
+        const number = (key) => Number.parseFloat(foreign.getAttribute(key) || '0') || 0;
+        text.setAttribute('x', String(number('x') + number('width') / 2));
+        text.setAttribute('y', String(number('y') + number('height') / 2));
+        text.setAttribute('text-anchor', 'middle');
+        text.setAttribute('dominant-baseline', 'middle');
+        text.setAttribute('class', 'musa-diagram-native-label');
+        text.setAttribute('fill', document.body.dataset.theme === 'light' ? '#182b29' : '#edf7f5');
+        text.setAttribute('font-size', '14');
+        text.textContent = label;
+        foreign.replaceWith(text);
+    }
+    return sanitizeSvg(new XMLSerializer().serializeToString(doc.documentElement));
+}
+function makeDiagramCard(src, svg) {
+    const wrap = diagramElement('card', 'div', 'mermaid-diagram');
+    wrap.dataset.src = src;
+    const header = diagramElement('header', 'div', 'diagram-header');
+    const badge = diagramElement('badge', 'span', 'diagram-badge');
+    badge.textContent = 'Musa Render';
+    const title = document.createElement('strong');
+    title.textContent = 'Diagram';
+    const tools = diagramElement('buttonGroup', 'div', 'diagram-tools');
+    tools.setAttribute('aria-label', 'Diagram controls');
+    const canvas = diagramElement('content', 'div', 'diagram-canvas');
+    canvas.tabIndex = 0;
+    canvas.setAttribute('aria-label', 'Diagram canvas, scroll to explore');
+    canvas.innerHTML = diagramSvg(svg);
+    const source = document.createElement('pre');
+    source.className = 'diagram-source';
+    source.hidden = true;
+    source.textContent = src;
+    let zoom = 100;
+    let originalWidth = 0;
+    function updateZoom() {
+        const graphic = canvas.querySelector('svg');
+        if (!graphic)
+            return;
+        const view = graphic.getAttribute('viewBox')?.split(/\s+/).map(Number);
+        originalWidth = view?.[2] || originalWidth || 500;
+        graphic.style.width = Math.round(originalWidth * zoom / 100) + 'px';
+        graphic.style.maxWidth = zoom === 100 ? '100%' : 'none';
+        graphic.setAttribute('role', 'img');
+        graphic.setAttribute('aria-label', 'Generated diagram');
+        zoomLabel.textContent = zoom + '%';
+    }
+    function button(label, action) {
+        const b = diagramElement('button', 'button', 'diagram-action');
+        b.type = 'button';
+        b.textContent = label;
+        b.title = label;
+        b.onclick = action;
+        tools.append(b);
+        return b;
+    }
+    const zoomLabel = document.createElement('span');
+    zoomLabel.className = 'diagram-zoom';
+    button('−', () => { zoom = Math.max(50, zoom - 25); updateZoom(); }).setAttribute('aria-label', 'Zoom out');
+    tools.append(zoomLabel);
+    button('+', () => { zoom = Math.min(250, zoom + 25); updateZoom(); }).setAttribute('aria-label', 'Zoom in');
+    button('Fit', () => { zoom = 100; updateZoom(); });
+    const sourceButton = button('Source', () => { source.hidden = !source.hidden; sourceButton.setAttribute('aria-expanded', String(!source.hidden)); });
+    sourceButton.setAttribute('aria-expanded', 'false');
+    button('Save SVG', () => {
+        const graphic = canvas.querySelector('svg');
+        if (!graphic)
+            return;
+        const blob = new Blob([new XMLSerializer().serializeToString(graphic)], { type: 'image/svg+xml' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = 'musa-diagram.svg';
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+    });
+    header.append(badge, title, tools);
+    wrap.append(header, canvas, source);
+    updateZoom();
+    return wrap;
+}
 async function renderMermaid(container) {
     const codes = container.querySelectorAll('pre > code.language-mermaid, pre > code.lang-mermaid');
-    if (!codes.length)
-        return;
-    /* The 3.5 MB library is only fetched when a reply actually contains a
-       diagram. Until then the fenced block simply stays as highlighted code. */
-    if (!(await ensureMermaid()))
-        return;
-    if (!initMermaid())
+    if (!codes.length || !(await ensureMermaid()) || !initMermaid())
         return;
     for (const code of codes) {
         const pre = code.closest('pre');
@@ -10071,31 +10181,40 @@ async function renderMermaid(container) {
             continue;
         }
         try {
-            const { svg } = await mermaid.render('mmd_' + Math.random().toString(36).slice(2, 9), src);
-            const wrap = document.createElement('div');
-            wrap.className = 'mermaid-diagram';
-            wrap.dataset.src = src;
-            wrap.innerHTML = sanitizeSvg(svg); // external renderer output still gets a final sanitize pass
-            pre.replaceWith(wrap);
+            const { svg } = await mermaid.render('mmd_' + Math.random().toString(36).slice(2, 9), diagramSource(src));
+            if (pre.isConnected)
+                pre.replaceWith(makeDiagramCard(src, svg));
         }
         catch (e) {
             delete pre.dataset.mermaidBusy;
+            if (!pre.querySelector('.diagram-error')) {
+                const error = diagramElement('alert', 'div', 'diagram-error');
+                error.textContent = 'Diagram could not render. The original source is available below.';
+                pre.prepend(error);
+            }
             devLog('Mermaid render failed: ' + (e && e.message || e), 'warn');
         }
     }
 }
 async function refreshMermaid() {
     const wraps = document.querySelectorAll('.mermaid-diagram[data-src]');
-    if (!wraps.length)
-        return;
-    if (!(await ensureMermaid()))
-        return;
-    if (!initMermaid())
+    if (!wraps.length || !(await ensureMermaid()) || !initMermaid())
         return;
     for (const wrap of wraps) {
         try {
-            const { svg } = await mermaid.render('mmd_' + Math.random().toString(36).slice(2, 9), wrap.dataset.src);
-            wrap.innerHTML = sanitizeSvg(svg);
+            const { svg } = await mermaid.render('mmd_' + Math.random().toString(36).slice(2, 9), diagramSource(wrap.dataset.src));
+            const canvas = wrap.querySelector('.diagram-canvas');
+            if (canvas) {
+                const previous = canvas.querySelector('svg');
+                canvas.innerHTML = diagramSvg(svg);
+                const graphic = canvas.querySelector('svg');
+                if (graphic && previous) {
+                    graphic.style.width = previous.style.width;
+                    graphic.style.maxWidth = previous.style.maxWidth;
+                    graphic.setAttribute('role', 'img');
+                    graphic.setAttribute('aria-label', 'Generated diagram');
+                }
+            }
         }
         catch { /* leave the previous render in place */ }
     }
@@ -10111,7 +10230,7 @@ function buildSysPrompt() {
         ? customSP.trim()
         : `You are Musa AI, created by Musa — a 14 year old high school student who is a software developer, game developer, web developer, and ethical hacker. You help people think, write, build and get things done. Be accurate, clear and genuinely useful: answer the question that was asked, match the user's level of expertise, and never pad a reply with filler. Use markdown for structure when it helps, and keep short answers short.
 
-When writing code, always use fenced code blocks with the correct language label. When a diagram, flowchart, sequence, timeline or mind map would explain something more clearly than prose, include a \`\`\`mermaid fenced block with valid Mermaid syntax. When you are unsure, say so plainly rather than inventing facts or sources. If a request is outside what you can verify, explain the limits and offer the best next step.
+When writing code, always use fenced code blocks with the correct language label. When a diagram, flowchart, sequence, timeline or mind map would explain something more clearly than prose, include a \`\`\`mermaid fenced block with valid Mermaid syntax. Give every node a short descriptive label, every meaningful connection a label, group complex flows into subgraphs, and use readable titles. Prefer flowchart TD for narrow screens, avoid HTML labels and custom configuration directives, and keep diagrams focused (usually 4–12 nodes). When you are unsure, say so plainly rather than inventing facts or sources. If a request is outside what you can verify, explain the limits and offer the best next step.
 
 Today's date: ${new Date().toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}.`;
     base += '\n\n[MUSA RENDER] When a comparison, checklist, simple bar chart, cards, timeline, or accordion is useful, you may include one fenced musa-render JSON block after your readable Markdown explanation. Use version: 1, type, title, and items (2 to 8 entries). For comparison, cards, timeline, and accordion use an item label and detail. For checklist use label and optional detail. For chart use label and finite numeric value. Use short plain-text strings and valid JSON. Never put code, markup, or links in the component data.';

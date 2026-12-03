@@ -170,7 +170,7 @@ new MutationObserver(function () {
     if (_mermaidThemeTimer)
         clearTimeout(_mermaidThemeTimer);
     _mermaidThemeTimer = setTimeout(function () { refreshMermaid(); }, 150);
-}).observe(document.body, { attributes: true, attributeFilter: ['data-theme'] });
+}).observe(document.body, { attributes: true, attributeFilter: ['data-theme', 'data-accent'] });
 /* ═══════════════════════════════════════
 
    MODEL SELECTOR

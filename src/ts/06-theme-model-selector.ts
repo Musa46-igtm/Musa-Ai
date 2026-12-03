@@ -232,7 +232,7 @@ new MutationObserver(function() {
 
   _mermaidThemeTimer = setTimeout(function() { refreshMermaid(); }, 150);
 
-}).observe(document.body, { attributes: true, attributeFilter: ['data-theme'] });
+}).observe(document.body, { attributes: true, attributeFilter: ['data-theme', 'data-accent'] });
 
 /* ═══════════════════════════════════════
 

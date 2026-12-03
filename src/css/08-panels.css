@@ -238,3 +238,20 @@
 .gs-snippet { font-size:12.5px; line-height:1.55; color:var(--text-1); word-break:break-word; }
 .gs-snippet mark { background:var(--amber-soft); color:var(--text-0); border-radius:3px; padding:0 2px; }
 .gs-empty { padding:34px 10px; text-align:center; color:var(--text-3); font-size:13px; }
+
+/* Diagram workspace: actual shadcn card primitives, native SVG labels. */
+.mermaid-diagram { padding: 0; overflow: hidden; text-align: start; background: var(--bg-1); border-radius: 16px; backdrop-filter: none; }
+.diagram-header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 12px 14px; border-bottom: 1px solid var(--glass-border); }
+.diagram-badge { color: var(--accent); font-size: 10px; border: 1px solid var(--glass-border); border-radius: 6px; padding: 3px 6px; }
+.diagram-header strong { font-size: 13px; }
+.diagram-tools { margin-inline-start: auto; display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.diagram-action { border: 1px solid transparent; background: transparent; color: var(--text-1); padding: 6px 8px; border-radius: 8px; min-height: 30px; font-size: 12px; cursor: pointer; }
+.diagram-action:hover, .diagram-action:focus-visible { background: var(--glass-bg); color: var(--text-0); border-color: var(--glass-border); }
+.diagram-zoom { color: var(--text-2); font-size: 11px; font-variant-numeric: tabular-nums; min-width: 32px; text-align: center; }
+.diagram-canvas { padding: 24px 16px; overflow: auto; min-height: 130px; max-height: 65dvh; background-image: radial-gradient(var(--glass-border) 0.7px, transparent 0.7px); background-size: 18px 18px; }
+.diagram-canvas svg { display: block; margin: auto; height: auto; min-width: 0; }
+.diagram-canvas .musa-diagram-native-label { fill: var(--text-0); font-size: 14px; font-family: inherit; }
+.diagram-source { margin: 0; padding: 14px; border-top: 1px solid var(--glass-border); white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; }
+.diagram-source[hidden] { display: none !important; }
+.diagram-error { padding: 12px; color: var(--text-1); white-space: normal; border: 1px solid var(--glass-border); border-radius: 10px; }
+@media (max-width: 560px) { .diagram-tools { margin-inline-start: 0; width: 100%; } .diagram-canvas { padding: 16px 8px; } }

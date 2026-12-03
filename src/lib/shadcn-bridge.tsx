@@ -4,6 +4,7 @@ import { flushSync } from "react-dom";
 import { renderToStaticMarkup } from "react-dom/server";
 import { Card, CardHeader, CardContent, CardFooter, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { ButtonGroup } from "@/components/ui/button-group";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { InputGroup, InputGroupTextarea } from "@/components/ui/input-group";
@@ -29,7 +30,7 @@ import "../styles/shadcn.css";
 
 const primitives: Record<string, ElementType> = {
   card: Card, header: CardHeader, content: CardContent, footer: CardFooter,
-  title: CardTitle, badge: Badge, button: Button, textarea: Textarea,
+  title: CardTitle, badge: Badge, button: Button, buttonGroup: ButtonGroup, textarea: Textarea,
   input: Input, inputGroup: InputGroup, inputGroupTextarea: InputGroupTextarea, skeleton: Skeleton, progress: Progress, alert: Alert,
 };
 
