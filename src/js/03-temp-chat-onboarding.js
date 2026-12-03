@@ -40,7 +40,10 @@ function setTempChat(on) {
 function openSettingsPage(key) {
     const pnav = $('profNav');
     if (pnav)
-        pnav.querySelectorAll('.prof-nav-btn').forEach(x => x.classList.toggle('on', x.dataset.page === key));
+        pnav.querySelectorAll('.prof-nav-btn').forEach(x => { const active = x.dataset.page === key; x.classList.toggle('on', active); if (active)
+            x.setAttribute('aria-current', 'page');
+        else
+            x.removeAttribute('aria-current'); });
     document.querySelectorAll('.prof-page').forEach(p => p.classList.toggle('on', p.id === 'pg-' + key));
     const modal = $('profileModal');
     if (!modal)
@@ -48,7 +51,9 @@ function openSettingsPage(key) {
     const target = $('pg-' + key);
     if (window.matchMedia('(max-width: 767px)').matches && target) {
         const top = target.getBoundingClientRect().top - modal.getBoundingClientRect().top + modal.scrollTop;
-        modal.scrollTo({ top, behavior: 'smooth' });
+        const header = modal.querySelector('.prof-hdr');
+        const nav = modal.querySelector('.prof-nav');
+        modal.scrollTo({ top: Math.max(0, top - (header?.getBoundingClientRect().height || 0) - (nav?.getBoundingClientRect().height || 0) - 12), behavior: typeof prefersReducedMotion === 'function' && prefersReducedMotion() ? 'auto' : 'smooth' });
     }
     else {
         modal.scrollTop = 0;
@@ -258,6 +263,77 @@ function initProfileModal() {
     const m = $('profileModal');
     if (!m)
         return;
+    // Upgrade before existing handlers are attached, preserving IDs and values.
+    if (window.musaUiElement) {
+        m.querySelectorAll('.field-input,.field-area,button.prof-nav-btn,button.field-save,button.field-sub,button.pref-model-btn,button.prof-back').forEach(old => {
+            const primitive = old instanceof HTMLTextAreaElement ? 'textarea' : old instanceof HTMLInputElement ? 'input' : 'button';
+            const attrs = {};
+            for (const attr of Array.from(old.attributes)) {
+                if (attr.name === 'class' || attr.name === 'style')
+                    continue;
+                const key = ({ maxlength: 'maxLength', autocomplete: 'autoComplete', spellcheck: 'spellCheck', tabindex: 'tabIndex' })[attr.name] || attr.name;
+                attrs[key] = attr.value;
+            }
+            if (primitive === 'button') {
+                attrs.type = 'button';
+                attrs.variant = 'ghost';
+            }
+            try {
+                const next = window.musaUiElement(primitive, old.className, attrs);
+                next.classList.add(...Array.from(old.classList));
+                next.style.cssText = old.style.cssText;
+                if (old instanceof HTMLInputElement || old instanceof HTMLTextAreaElement)
+                    next.value = old.value;
+                else
+                    next.append(...Array.from(old.childNodes));
+                old.replaceWith(next);
+            }
+            catch { }
+        });
+    }
+    if (window.musaUiElement) {
+        m.querySelectorAll('.pref-row').forEach(row => {
+            const field = row.querySelector('input[id],textarea[id],select[id]');
+            const label = row.querySelector('.pref-label');
+            if (!field || !label || label.closest('label'))
+                return;
+            try {
+                const next = window.musaUiElement('label', 'pref-label', { htmlFor: field.id });
+                next.textContent = label.textContent;
+                label.replaceWith(next);
+            }
+            catch { }
+        });
+    }
+    if (window.musaUiMountSettingsToggle) {
+        for (const id of ['profMode', 'profDensity', 'profVoiceEngine', 'aiProvider', 'aiCors']) {
+            const source = $(id);
+            if (!source)
+                continue;
+            const host = document.createElement('div');
+            host.className = 'musa-settings-toggle-host';
+            source.before(host);
+            try {
+                window.musaUiMountSettingsToggle(host, source);
+                source.style.display = 'none';
+            }
+            catch {
+                host.remove();
+            }
+        }
+    }
+    const settingsNav = $('profNav');
+    settingsNav?.querySelector('.prof-nav-btn.on')?.setAttribute('aria-current', 'page');
+    m.querySelectorAll('.pref-click').forEach(row => {
+        if (row.querySelector('button,input,select,textarea'))
+            return;
+        row.tabIndex = 0;
+        row.setAttribute('role', 'button');
+        row.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            row.click();
+        } });
+    });
     if (window.musaUiMountSwitch) {
         m.querySelectorAll('button.sw').forEach(source => {
             const host = document.createElement('span');

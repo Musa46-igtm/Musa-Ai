@@ -49,7 +49,7 @@
   <link rel="stylesheet" href="./src/css/13-extras.css?v=0ba7d0db">
   <link rel="stylesheet" href="./src/css/14-mobile-overrides.css?v=d29d0f7b">
   <link rel="stylesheet" href="./src/css/15-motion.css?v=c9a8d7b4">
-  <link rel="stylesheet" href="./src/css/16-features.css?v=c60dce04">
+  <link rel="stylesheet" href="./src/css/16-features.css?v=96b81f3d">
 <!-- /build:css -->
 </head>
 <!-- on-welcome controls which composer is available. -->
@@ -573,13 +573,13 @@
 
 <!-- PROFILE & SETTINGS — full-window page, not a modal -->
 <div id="profileModal" role="dialog" aria-modal="true" aria-label="Profile and settings" aria-hidden="true" style="position:fixed;inset:0;z-index:2100;background:var(--bg-0);overflow-y:auto;">
-  <div class="prof-card">
+  <div class="prof-card settings-workspace">
     <div class="prof-hdr">
       <button class="prof-back" id="profClose" title="Back to chat">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
         <span>Settings</span>
       </button>
-      <div class="prof-actions">
+      <div class="prof-actions"><span class="settings-header-caption">Preferences &amp; account</span>
         <button class="hdr-btn" id="profThemeBtn" title="Toggle theme">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/></svg>
         </button>
@@ -877,7 +877,7 @@
 </dialog>
 
 <!-- build:js -->
-  <script src="./src/js/app.bundle.js?v=1e8f3056"></script>
+  <script src="./src/js/app.bundle.js?v=2a049f98"></script>
 <!-- /build:js -->
 
 <script>

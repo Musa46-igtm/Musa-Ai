@@ -1,3 +1,5 @@
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { Label } from "@/components/ui/label";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Kbd } from "@/components/ui/kbd";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
@@ -31,7 +33,7 @@ import { toast as notifyToast } from "sonner";
 import "../styles/shadcn.css";
 
 const primitives: Record<string, ElementType> = {
-  card: Card, header: CardHeader, content: CardContent, footer: CardFooter,
+  label: Label, card: Card, header: CardHeader, content: CardContent, footer: CardFooter,
   title: CardTitle, badge: Badge, button: Button, buttonGroup: ButtonGroup, textarea: Textarea,
   input: Input, inputGroup: InputGroup, inputGroupTextarea: InputGroupTextarea, skeleton: Skeleton, progress: Progress, alert: Alert,
 };
@@ -292,3 +294,21 @@ window.musaUiMountFlow = async (host, graph) => {
     return true;
   } catch { return false; }
 };
+
+function SettingsToggleGroup({source}:{source:HTMLElement}) {
+  const buttons = Array.from(source.querySelectorAll<HTMLButtonElement>(".seg-btn"));
+  const read = () => String(buttons.findIndex(b=>b.classList.contains("on")));
+  const [value,setValue] = useState(read);
+  const [,refresh] = useState(0);
+  useEffect(()=>{
+    const observer=new MutationObserver(()=>{setValue(read());refresh(n=>n+1);});
+    observer.observe(source,{attributes:true,attributeFilter:["class","disabled","aria-disabled"],subtree:true});
+    return ()=>observer.disconnect();
+  },[source]);
+  const label=source.closest(".pref-row")?.querySelector(".pref-label")?.textContent || "Choose setting";
+  return <ToggleGroup type="single" value={value} spacing={1} className="musa-settings-toggle" aria-label={label} onValueChange={next=>{
+    if(next==="")return;
+    buttons[Number(next)]?.click();setValue(read());
+  }}>{buttons.map((b,i)=><ToggleGroupItem key={i} value={String(i)} disabled={b.disabled} size="sm">{b.textContent?.trim()}</ToggleGroupItem>)}</ToggleGroup>;
+}
+window.musaUiMountSettingsToggle=(host,source)=>mount(host,<SettingsToggleGroup source={source}/>);
