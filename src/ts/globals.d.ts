@@ -22,7 +22,16 @@ declare const renderMathInElement: any;
 declare function clearPendingLearnFns(): void;
 
 interface Window {
-  musaUiElement?: (name: string, className: string) => HTMLElement;
+  musaUiElement?: (name: string, className: string, attributes?: Record<string, unknown>) => HTMLElement;
+  musaUiOpenContext?: (event: MouseEvent, items: {id: string; label: string}[], onSelect: (id: string) => void) => void;
+  musaUiMountHeader?: (host: HTMLElement, source: HTMLElement) => () => void;
+  musaUiMountSwitch?: (host: HTMLElement, source: HTMLButtonElement) => () => void;
+  musaUiOpenSideSheet?: (body: HTMLElement, onClose: () => void) => () => void;
+  musaUiMountCommand?: (host: HTMLElement, entries: { label: string; keys: string; kind: string; run: () => void }[], onSelect: (entry: { run: () => void }) => void) => () => void;
+  musaUiMountAccordion?: (host: HTMLElement, items: { label: string; detail?: string }[]) => () => void;
+  musaUiMountLibraryTabs?: (host: HTMLElement, value: string, onChange: (value: string) => void) => () => void;
+  musaUiMountVisual?: (host: HTMLElement, type: string, items: { label: string; detail?: string; value?: number }[]) => Promise<void>;
+  musaUiToast?: (message: string, type: string, duration: number, action?: { label: string; handler: () => void }) => void;
   puter: any;
   marked: any;
   DOMPurify: any;

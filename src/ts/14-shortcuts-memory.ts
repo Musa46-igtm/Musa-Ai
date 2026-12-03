@@ -4,6 +4,11 @@
 document.addEventListener('keydown', e => {
   /* Never act on the page behind a modal, Settings or the onboarding tour. */
   if (typeof isOverlayOpen === 'function' && isOverlayOpen()) return;
+  if ((e.metaKey || e.ctrlKey) && e.shiftKey && e.key.toLowerCase() === 'k') {
+    e.preventDefault();
+    openCommandSearch();
+    return;
+  }
   if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
     e.preventDefault();
     if (!busy) { _modeLocked = false; chatId = null; chatMsgs = []; $('chat').innerHTML = ''; showWelcome(); }
@@ -23,6 +28,7 @@ document.addEventListener('keydown', e => {
 /* Keyboard shortcuts help panel — opened via the header ? button or the
    "?" key (when not typing in the input). */
 const SHORTCUTS = [
+  { keys:'⌘/Ctrl + Shift + K', desc:'Open Command Search' },
   { keys:'⌘/Ctrl + K', desc:'Start a new chat' },
   { keys:'⌘/Ctrl + F', desc:'Search all chats' },
   { keys:'⌘/Ctrl + Shift + F', desc:'Toggle focus mode' },

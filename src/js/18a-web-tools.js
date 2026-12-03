@@ -468,7 +468,7 @@ function addSourcesButton(row, sources, queries, replyDate) {
     mergeWebSources(safeSources, sources);
     if (!safeSources.length)
         return;
-    const button = document.createElement('button');
+    const button = (window.musaUiElement?.('button', 'msg-act sources-button') || document.createElement('button'));
     button.type = 'button';
     button.className = 'msg-act sources-button';
     button.textContent = 'Sources · ' + safeSources.length;
@@ -535,7 +535,7 @@ function showSourcesList(list, sources) {
         link.href = source.url;
         link.target = '_blank';
         link.rel = 'noopener noreferrer';
-        const domain = document.createElement('span');
+        const domain = window.musaUiElement?.('badge', 'sources-domain') || document.createElement('span');
         domain.className = 'sources-domain';
         domain.textContent = new URL(source.url).hostname;
         const title = document.createElement('strong');

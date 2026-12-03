@@ -369,6 +369,15 @@ function openCommandSearch() {
                 setSetting('model', m.id);
             } })),
     ];
+    if (window.musaUiMountCommand) {
+        let dispose = () => { };
+        openModal('Command search', '<div id="musaCommandHost"></div>', () => dispose());
+        dispose = window.musaUiMountCommand($('musaCommandHost'), entries, entry => {
+            closeModal();
+            entry.run();
+        });
+        return;
+    }
     openModal('Command search', '<div class="gs-input-row"><input id="commandQuery" aria-label="Search chats, models, prompts, and tools" placeholder="Search chats, models, prompts, tools…" autocomplete="off"></div><div id="commandResults" class="command-results"></div>');
     const input = $('commandQuery'), results = $('commandResults');
     function update() {

@@ -208,6 +208,10 @@ function markToastLive(t, type) {
 
 function toast(msg, type='', dur=3000, _source='toast', action=null) {
   broadcastToast(msg, type); // mirror to same-browser tabs instantly
+  if (window.musaUiToast) {
+    window.musaUiToast(String(msg), type, dur, action?.label && action?.handler ? action : undefined);
+    return;
+  }
   if (action && action.label && action.handler) {
     document.querySelectorAll('.toast').forEach(t => { t.classList.remove('on'); t.remove(); });
     const t = document.createElement('div');

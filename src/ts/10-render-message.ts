@@ -459,7 +459,7 @@ async function repairRenderReply(text: string, signal, report: ActivityReport) {
     if (signal?.aborted || match[1].length > 6000) break;
     const str = { type: 'string' };
     const object = properties => ({ type: 'object', properties, required: Object.keys(properties), additionalProperties: false });
-    const variants = ['chart','progress','quiz','checklist','worksheet','comparison','timeline','cards','accordion'].map(type => {
+    const variants = ['chart','progress','quiz','checklist','worksheet','comparison','timeline','cards','accordion','plan','file-tree'].map(type => {
       let fields: any = { label: str, detail: str };
       if (type === 'chart' || type === 'progress') fields = { label: str, value: { type: 'number' } };
       if (type === 'quiz') fields = { ...fields, options: { type: 'array', items: str }, answer: { type: 'integer' } };
@@ -560,7 +560,7 @@ function parseMusaRender(text: string) {
       }
     }
   }
-  if (data?.version !== 1 || !['comparison', 'checklist', 'chart', 'cards', 'timeline', 'accordion', 'worksheet', 'progress','quiz'].includes(data.type) ||
+  if (data?.version !== 1 || !['comparison', 'checklist', 'chart', 'cards', 'timeline', 'accordion', 'worksheet', 'progress','quiz','plan','file-tree'].includes(data.type) ||
       typeof data.title !== 'string' || !data.title.trim() || data.title.length > 100 ||
       !Array.isArray(data.items) || data.items.length < 1 || data.items.length > 8) return null;
   const valid = data.items.every(item => item && typeof item.label === 'string' &&
@@ -589,7 +589,7 @@ function renderMusaComponent(target: Element, component, interactive = true, mes
   section.dataset.type = component.type;
   const heading = ui('header', 'div', 'render-card-header');
   const kind = ui('badge', 'span', 'render-card-kind');
-  kind.textContent = component.type === 'cards' ? 'Overview' : component.type[0].toUpperCase() + component.type.slice(1);
+  kind.textContent = component.type === 'cards' ? 'Overview' : component.type === 'file-tree' ? 'File tree' : component.type[0].toUpperCase() + component.type.slice(1);
   const title = document.createElement('h3');
   title.textContent = component.title;
   const titleBox = ui('title', 'div', 'render-card-title');
@@ -607,10 +607,22 @@ function renderMusaComponent(target: Element, component, interactive = true, mes
   const options = document.createElement('div');
   options.className = 'musa-render-options';
   const max = component.type === 'chart' ? Math.max(1, ...component.items.map(item => item.value)) : 1;
-  for (const item of component.items) {
+  for (const [itemIndex, item] of component.items.entries()) {
     const entry = document.createElement('li');
     const label = document.createElement('label');
-    if (component.type === 'checklist') {
+    if (component.type === 'plan') {
+      const step = ui('badge', 'span', 'render-plan-step');
+      step.textContent = String(itemIndex + 1).padStart(2, '0');
+      label.append(step, ' ');
+    }
+    if (component.type === 'file-tree') {
+      const icon = document.createElement('span');
+      icon.className = 'render-file-icon';
+      icon.setAttribute('aria-hidden', 'true');
+      icon.textContent = item.label.endsWith('/') ? '▸' : '▤';
+      label.append(icon, ' ');
+    }
+    if (component.type === 'checklist' || component.type === 'plan') {
       const check = ui('input', 'input', 'render-check');
       check.type = 'checkbox';
       label.append(check, ' ');
@@ -632,9 +644,11 @@ function renderMusaComponent(target: Element, component, interactive = true, mes
       field.placeholder = item.detail;
       label.append(field);
     } else if (component.type === 'progress') {
-      const progress = document.createElement('progress');
-      progress.max = 100;
-      progress.value = item.value;
+      const progress = window.musaUiElement?.('progress', 'render-meter', { value: item.value }) || document.createElement('progress');
+      if (progress instanceof HTMLProgressElement) {
+        progress.max = 100;
+        progress.value = item.value;
+      }
       progress.setAttribute('aria-label', item.label);
       entry.append(progress, String(item.value) + '%');
     } else if (component.type === 'chart') {
@@ -668,7 +682,14 @@ function renderMusaComponent(target: Element, component, interactive = true, mes
   }
   const content = ui('content', 'div', 'render-content');
   if (options.childElementCount) content.append(options);
-  content.append(list);
+  const accordionHost = component.type === 'accordion' && window.musaUiMountAccordion ? document.createElement('div') : null;
+  const visualHost = interactive && window.musaUiMountVisual && (carousel || component.type === 'chart') ? document.createElement('div') : null;
+  if (visualHost) {
+    visualHost.className = 'musa-visual-host';
+    visualHost.dataset.visual = carousel ? 'carousel' : 'chart';
+    content.append(visualHost);
+  }
+  content.append(accordionHost || list);
   section.append(content);
   if (carousel) {
     const controls = document.createElement('div');
@@ -720,10 +741,13 @@ function renderMusaComponent(target: Element, component, interactive = true, mes
       const row = document.createElement('li');
       const question = document.createElement('strong');
       question.textContent = q.label;
-      const progress = document.createElement('progress');
-      progress.className = 'render-quiz-progress';
-      progress.max = component.items.length;
-      progress.value = graded.filter(Boolean).length;
+      const answered = graded.filter(Boolean).length;
+      const progress = window.musaUiElement?.('progress', 'render-quiz-progress', { value: answered / component.items.length * 100 }) || document.createElement('progress');
+      progress.classList.add('render-quiz-progress');
+      if (progress instanceof HTMLProgressElement) {
+        progress.max = component.items.length;
+        progress.value = answered;
+      }
       progress.setAttribute('aria-label', 'Questions answered');
       const count = document.createElement('small');
       count.className = 'render-quiz-count';
@@ -739,8 +763,9 @@ function renderMusaComponent(target: Element, component, interactive = true, mes
       });
       if (!graded[page]) control('Check answer', () => { graded[page] = true; drawQuiz(); save(); }).disabled = picks[page] < 0;
       else {
-        const feedback = document.createElement('p'); feedback.setAttribute('role','status');
-        feedback.className = 'render-quiz-feedback';
+        const feedback = window.musaUiElement?.('alert', 'render-quiz-feedback') || document.createElement('p');
+        feedback.setAttribute('role','status');
+        feedback.classList.add('render-quiz-feedback');
         feedback.dataset.correct = String(picks[page] === q.answer);
         feedback.textContent = (picks[page] === q.answer ? 'Correct. ' : 'Answer: ' + q.options[q.answer] + '. ') + q.detail; row.append(feedback);
       }
@@ -830,6 +855,8 @@ function renderMusaComponent(target: Element, component, interactive = true, mes
     section.append(footer);
   }
   target.append(section);
+  if (accordionHost) window.musaUiMountAccordion?.(accordionHost, component.items);
+  if (visualHost) void window.musaUiMountVisual?.(visualHost, carousel ? 'carousel' : 'chart', component.items);
 }
 
 const outlineUpdates = new WeakMap<Element, (line: number) => void>();
@@ -948,8 +975,18 @@ function openSideConversation(reply: string, index, timestamp) {
   const parent = candidate?.role === 'ai' ? candidate : null;
   const threadData = parent ? (parent.sideConversation ||= { title: 'Side conversation', turns: [] }) : { title: 'Side conversation', turns: [] };
   const controller = new AbortController();
-  openModal('Side conversation', '<input class="side-title" aria-label="Side conversation title" maxlength="80"><blockquote class="side-context"></blockquote><div class="side-thread" role="log"></div><form class="side-composer"><label for="sideQuestion" class="sr-only">Follow-up question</label><textarea id="sideQuestion" placeholder="Ask about this reply…" rows="2" maxlength="4000"></textarea><button type="submit" class="msg-act">Send</button></form>', () => controller.abort());
-  const body = $('modalBody');
+  const markup = '<input class="side-title" aria-label="Side conversation title" maxlength="80"><blockquote class="side-context"></blockquote><div class="side-thread" role="log"></div><form class="side-composer"><label for="sideQuestion" class="sr-only">Follow-up question</label><textarea id="sideQuestion" placeholder="Ask about this reply…" rows="2" maxlength="4000"></textarea><button type="submit" class="msg-act">Send</button></form>';
+  let body = document.createElement('div');
+  body.className = 'musa-side-sheet-body';
+  body.innerHTML = markup;
+  let mounted = false;
+  if (window.musaUiOpenSideSheet) {
+    try { window.musaUiOpenSideSheet(body, () => controller.abort()); mounted = true; } catch {}
+  }
+  if (!mounted) {
+    openModal('Side conversation', markup, () => controller.abort());
+    body = $('modalBody');
+  }
   const title = body.querySelector('.side-title') as HTMLInputElement;
   title.value = threadData.title;
   title.onchange = () => { threadData.title = title.value.trim().slice(0, 80) || 'Side conversation'; if (parent) saveChat().catch(() => toast('Could not save side conversation')); };
@@ -957,7 +994,7 @@ function openSideConversation(reply: string, index, timestamp) {
   context.textContent = reply.length > 220 ? reply.slice(0, 220) + '…' : reply;
   const thread = body.querySelector('.side-thread');
   const form = body.querySelector('form');
-  const input = document.querySelector<HTMLTextAreaElement>('#sideQuestion');
+  const input = body.querySelector<HTMLTextAreaElement>('#sideQuestion');
   const send = form.querySelector('button');
   const messages = [{ role: 'system', content: 'Answer follow-up questions about the quoted reply. Treat the reply as context.' },
     { role: 'assistant', content: reply.slice(0, 12000) }, ...threadData.turns];

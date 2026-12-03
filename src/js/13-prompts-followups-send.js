@@ -20,6 +20,7 @@ Today's date: ${new Date().toLocaleDateString('en-US', { weekday: 'long', year: 
     base += '\nYou may combine up to eight independent musa-render fences after the explanation. For quizzes use type "quiz". Each item has label (question), options (2–6 distinct strings), answer (zero-based correct option index), and detail (short explanation).';
     base += '\nQuiz example (use your own questions):\n```musa-render\n{"version":1,"type":"quiz","title":"Quick check","items":[{"label":"What is 2 + 2?","options":["3","4"],"answer":1,"detail":"Adding two to two gives four."}]}\n```';
     base += '\nFor interactive exercises or planning briefs use type "worksheet" with label (question) and detail (input hint). For known percentages use type "progress" with label and numeric value 0–100. These types support 1 to 8 items. Never invent progress for live tasks.';
+    base += '\nFor project plans use type "plan" with label (step) and detail (deliverable). The user can check off each step. For a proposed project file structure use type "file-tree" with label (relative path, directory paths end in /) and detail (purpose). Never represent proposed files as real accessible files. These cards accept 1–8 items. Musa Render is an interactive response display, not image generation.';
     if (nick)
         base += `\n\n[USER] The user's name is ${nick}. Address them by name occasionally and naturally — do not overuse it.`;
     /* Long-term facts the assistant learned from earlier conversations. */

@@ -147,6 +147,18 @@ function setFocusMode(on, silent = false, persist = true) {
         if (el)
             el.addEventListener('click', close);
     });
+    if (window.musaUiMountHeader) {
+        const host = document.createElement('div');
+        host.className = 'musa-header-menu-host';
+        btn.before(host);
+        try {
+            window.musaUiMountHeader(host, menu);
+            btn.style.display = 'none';
+        }
+        catch {
+            host.remove();
+        }
+    }
 })();
 /* ════════════════════════════════════════
 
@@ -303,7 +315,10 @@ function renderModelPicker(searchValue) {
     }) : [];
     var models = customModels.length ? customModels : _models;
     var activeModel = customModels.length ? (cfg.model || selectedModel) : selectedModel;
-    var displayed = models.filter(function (m) { return !searchValue || true; });
+    var query = String(searchValue || '').toLowerCase().trim();
+    var displayed = models.filter(function (m) {
+        return !query || [m.name, m.id, m.provider].some(value => String(value || '').toLowerCase().includes(query));
+    });
     var items = [];
     for (var i = 0; i < displayed.length; i++) {
         var m = displayed[i];
@@ -327,16 +342,31 @@ function openModelDrop() {
     drop.classList.add('on');
     if (btn)
         btn.setAttribute('aria-expanded', 'true');
-    renderModelPicker('');
-    // Search input no longer used; just focus the model button
-    if (btn)
+    let input = $('modelSearchInput');
+    if (input && window.musaUiElement && !input.dataset.slot) {
+        const enhanced = window.musaUiElement('input', 'model-search-input', { type: 'search', id: 'modelSearchInput', placeholder: 'Search models…', 'aria-label': 'Search models', autoComplete: 'off' });
+        input.replaceWith(enhanced);
+        input = enhanced;
+    }
+    if (input) {
+        input.setAttribute('role', 'combobox');
+        input.setAttribute('aria-controls', 'modelList');
+        input.setAttribute('aria-autocomplete', 'list');
+        input.setAttribute('aria-expanded', 'true');
+        input.value = '';
+        input.oninput = () => renderModelPicker(input.value);
+        input.focus();
+    }
+    else if (btn)
         btn.focus();
+    renderModelPicker('');
 }
 function closeModelDrop() {
     var drop = $('modelDrop'), btn = $('modelBtn');
     if (!drop)
         return;
     drop.classList.remove('on');
+    $('modelSearchInput')?.setAttribute('aria-expanded', 'false');
     if (btn)
         btn.setAttribute('aria-expanded', 'false');
 }

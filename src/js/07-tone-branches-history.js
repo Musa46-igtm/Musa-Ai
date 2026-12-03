@@ -743,6 +743,11 @@ function updateLibCta(tab) {
 }
 function renderLibraryTab(tab) {
     libTab = tab || 'images';
+    const tabsHost = $('libShadcnTabs');
+    if (tabsHost && window.musaUiMountLibraryTabs) {
+        window.musaUiMountLibraryTabs(tabsHost, libTab, renderLibraryTab);
+        document.querySelector('.lib-tabs')?.classList.add('lib-tabs-enhanced');
+    }
     document.querySelectorAll('.lib-tab').forEach(t => {
         const on = t.dataset.tab === libTab;
         t.classList.toggle('on', on);

@@ -72,7 +72,7 @@ if (!jsdom) {
       define: { 'process.env.NODE_ENV': '"production"' },
       jsx: 'automatic',
     });
-    const browser = new jsdom.JSDOM('<main></main>', { runScripts: 'outside-only', url: 'https://musa.test/' });
+    const browser = new jsdom.JSDOM('<main></main><div class="input-row"><textarea id="inp" rows="1">Draft</textarea><button id="sendBtn">Send</button></div>', { runScripts: 'outside-only', url: 'https://musa.test/', pretendToBeVisual: true });
     const page = browser.window;
     // React's browser server renderer initializes a scheduler even for static markup.
     page.MessageChannel = class {
@@ -80,7 +80,13 @@ if (!jsdom) {
       port2 = { postMessage: () => queueMicrotask(() => this.port1.onmessage?.({})) };
     };
     Object.assign(page, { TextEncoder, TextDecoder, ReadableStream });
+    page.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} };
+    page.HTMLElement.prototype.scrollIntoView = () => {};
     page.eval(bundle.outputFiles[0].text);
+    assert.equal(page.document.querySelector('#inp').value, 'Draft');
+    assert.equal(page.document.querySelector('#inp').dataset.slot, 'input-group-control');
+    assert.ok(page.document.querySelector('[data-slot="input-group"]').contains(page.document.querySelector('#sendBtn')));
+
     for (const name of ['card', 'header', 'content', 'footer', 'title', 'badge', 'button', 'textarea', 'input', 'skeleton']) {
       const element = page.musaUiElement(name, 'sample');
       assert.ok(element.dataset.slot, name);
@@ -95,6 +101,70 @@ if (!jsdom) {
     assert.ok(host.querySelector('.musa-render[data-slot="card"]'));
     assert.equal(host.querySelector('[data-slot="card-title"]').textContent, 'Test chart');
     assert.ok(host.querySelector('[data-slot="card-content"] meter'));
+    const meter = page.musaUiElement('progress', 'sample', { value: 42 });
+    assert.equal(meter.getAttribute('aria-valuenow'), '42');
+    page.renderMusaComponent(host, {
+      type: 'accordion', title: 'Details', items: [{ label: 'Question', detail: 'Answer' }],
+    }, false, 'test-accordion');
+    const trigger = host.querySelector('[data-slot="accordion-trigger"]');
+    assert.equal(trigger.getAttribute('aria-expanded'), 'false');
+    trigger.click();
+    await new Promise(resolve => setTimeout(resolve, 30));
+    assert.equal(trigger.getAttribute('aria-expanded'), 'true');
+    assert.match(host.querySelector('[data-slot="accordion-content"]').textContent, /Answer/);
+    const commands = page.document.createElement('div');
+    host.append(commands);
+    let selected = false;
+    const dispose = page.musaUiMountCommand(commands, [
+      { label: 'Gallery', keys: 'images', kind: 'Action', run: () => { selected = true; } },
+      { label: 'New chat', keys: 'conversation', kind: 'Action', run: () => {} },
+    ], entry => entry.run());
+    const item = [...commands.querySelectorAll('[cmdk-item]')].find(node => node.textContent.includes('Gallery'));
+    assert.ok(item);
+    item.click();
+    await new Promise(resolve => setTimeout(resolve, 30));
+    assert.equal(selected, true);
+    dispose();
+    const tabs = page.document.createElement('div');
+    host.append(tabs);
+    let tab = 'images';
+    page.musaUiMountLibraryTabs(tabs, tab, next => { tab = next; });
+    const tabButton = tabs.querySelector('[data-slot="tabs-trigger"][value="pages"]') || [...tabs.querySelectorAll('[role="tab"]')].find(e => e.textContent === 'Pages');
+    tabButton.dispatchEvent(new page.MouseEvent('mousedown', {button:0, bubbles:true}));
+    await new Promise(resolve => setTimeout(resolve, 30));
+    assert.equal(tab, 'pages');
+    const sourceButton = page.document.createElement('button');
+    sourceButton.setAttribute('aria-label', 'Motion');
+    sourceButton.onclick = () => sourceButton.classList.toggle('on');
+    const switchHost = page.document.createElement('div');
+    host.append(sourceButton, switchHost);
+    page.musaUiMountSwitch(switchHost, sourceButton);
+    const toggle = switchHost.querySelector('[role="switch"]');
+    toggle.click();
+    await new Promise(resolve => setTimeout(resolve, 30));
+    assert.equal(toggle.getAttribute('aria-checked'), 'true');
+    sourceButton.classList.remove('on');
+    await new Promise(resolve => setTimeout(resolve, 30));
+    assert.equal(toggle.getAttribute('aria-checked'), 'false');
+    let action = '';
+    page.musaUiOpenContext(new page.MouseEvent('contextmenu', {clientX: 60, clientY: 80}), [{id:'ctxPin',label:'Pin chat'}], id => { action = id; });
+    await new Promise(resolve => setTimeout(resolve, 30));
+    const contextItem = page.document.querySelector('[data-slot="context-menu-item"]');
+    assert.ok(contextItem);
+    contextItem.click();
+    await new Promise(resolve => setTimeout(resolve, 30));
+    assert.equal(action, 'ctxPin');
+    const sheetBody = page.document.createElement('div');
+    sheetBody.textContent = 'Independent chat';
+    let closed = false;
+    const closeSheet = page.musaUiOpenSideSheet(sheetBody, () => { closed = true; });
+    assert.ok(page.document.querySelector('[data-slot="sheet-content"]').contains(sheetBody));
+    closeSheet();
+    await new Promise(resolve => setTimeout(resolve, 30));
+    assert.ok(closed);
+    assert.equal(sheetBody.isConnected, false);
+    host.replaceChildren();
+    await new Promise(resolve => setTimeout(resolve, 0));
     browser.window.close();
   });
 
@@ -147,6 +217,10 @@ if (!jsdom) {
     assert.match(repaired, /^Intro[\s\S]*After$/);
     const progress = win.parseMusaRender(fence('{"type":"progress","title":"Progress","items":[{"label":"Draft","value":"50%"}]}'));
     assert.equal(progress.items[0].value, 50);
+    for (const type of ['plan', 'file-tree']) {
+      assert.equal(win.parseMusaRender(fence(JSON.stringify({version:1,type,title:'Project',items:[{label:'src/',detail:'Application files'}]}))).type, type);
+    }
+
     assert.equal(win.parseMusaRender(fence('{"type":"progress","title":"Progress","items":[{"label":"Draft","value":"150%"}]}')), null);
     const alternate = '  ```Musa-Render\r\n{"card":{"type":"Quiz","title":"Math","questions":[{"question":"2+2?","choices":["3","4"],"correctAnswer":"4","explanation":"Two plus two makes four."}]}}';
     assert.equal(win.parseMusaRender(alternate).items[0].answer, 1);

@@ -1294,6 +1294,10 @@ function markToastLive(t, type) {
 }
 function toast(msg, type = '', dur = 3000, _source = 'toast', action = null) {
     broadcastToast(msg, type); // mirror to same-browser tabs instantly
+    if (window.musaUiToast) {
+        window.musaUiToast(String(msg), type, dur, action?.label && action?.handler ? action : undefined);
+        return;
+    }
     if (action && action.label && action.handler) {
         document.querySelectorAll('.toast').forEach(t => { t.classList.remove('on'); t.remove(); });
         const t = document.createElement('div');
@@ -1737,6 +1741,20 @@ function initProfileModal() {
     const m = $('profileModal');
     if (!m)
         return;
+    if (window.musaUiMountSwitch) {
+        m.querySelectorAll('button.sw').forEach(source => {
+            const host = document.createElement('span');
+            host.className = 'musa-switch-host';
+            source.before(host);
+            try {
+                window.musaUiMountSwitch(host, source);
+                source.style.display = 'none';
+            }
+            catch {
+                host.remove();
+            }
+        });
+    }
     $('profClose').onclick = closeProfile;
     document.addEventListener('keydown', e => {
         if (e.key !== 'Escape' || !m.classList.contains('on'))
@@ -3963,6 +3981,18 @@ function setFocusMode(on, silent = false, persist = true) {
         if (el)
             el.addEventListener('click', close);
     });
+    if (window.musaUiMountHeader) {
+        const host = document.createElement('div');
+        host.className = 'musa-header-menu-host';
+        btn.before(host);
+        try {
+            window.musaUiMountHeader(host, menu);
+            btn.style.display = 'none';
+        }
+        catch {
+            host.remove();
+        }
+    }
 })();
 /* ════════════════════════════════════════
 
@@ -4119,7 +4149,10 @@ function renderModelPicker(searchValue) {
     }) : [];
     var models = customModels.length ? customModels : _models;
     var activeModel = customModels.length ? (cfg.model || selectedModel) : selectedModel;
-    var displayed = models.filter(function (m) { return !searchValue || true; });
+    var query = String(searchValue || '').toLowerCase().trim();
+    var displayed = models.filter(function (m) {
+        return !query || [m.name, m.id, m.provider].some(value => String(value || '').toLowerCase().includes(query));
+    });
     var items = [];
     for (var i = 0; i < displayed.length; i++) {
         var m = displayed[i];
@@ -4143,16 +4176,31 @@ function openModelDrop() {
     drop.classList.add('on');
     if (btn)
         btn.setAttribute('aria-expanded', 'true');
-    renderModelPicker('');
-    // Search input no longer used; just focus the model button
-    if (btn)
+    let input = $('modelSearchInput');
+    if (input && window.musaUiElement && !input.dataset.slot) {
+        const enhanced = window.musaUiElement('input', 'model-search-input', { type: 'search', id: 'modelSearchInput', placeholder: 'Search models…', 'aria-label': 'Search models', autoComplete: 'off' });
+        input.replaceWith(enhanced);
+        input = enhanced;
+    }
+    if (input) {
+        input.setAttribute('role', 'combobox');
+        input.setAttribute('aria-controls', 'modelList');
+        input.setAttribute('aria-autocomplete', 'list');
+        input.setAttribute('aria-expanded', 'true');
+        input.value = '';
+        input.oninput = () => renderModelPicker(input.value);
+        input.focus();
+    }
+    else if (btn)
         btn.focus();
+    renderModelPicker('');
 }
 function closeModelDrop() {
     var drop = $('modelDrop'), btn = $('modelBtn');
     if (!drop)
         return;
     drop.classList.remove('on');
+    $('modelSearchInput')?.setAttribute('aria-expanded', 'false');
     if (btn)
         btn.setAttribute('aria-expanded', 'false');
 }
@@ -5419,6 +5467,11 @@ function updateLibCta(tab) {
 }
 function renderLibraryTab(tab) {
     libTab = tab || 'images';
+    const tabsHost = $('libShadcnTabs');
+    if (tabsHost && window.musaUiMountLibraryTabs) {
+        window.musaUiMountLibraryTabs(tabsHost, libTab, renderLibraryTab);
+        document.querySelector('.lib-tabs')?.classList.add('lib-tabs-enhanced');
+    }
     document.querySelectorAll('.lib-tab').forEach(t => {
         const on = t.dataset.tab === libTab;
         t.classList.toggle('on', on);
@@ -6288,6 +6341,20 @@ function renderHistory(filter = '') {
         <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg>
       </button>`;
         el.querySelector('.sb-dots').onclick = e => openCtx(e, c.id);
+        el.addEventListener('contextmenu', e => {
+            e.preventDefault();
+            e.stopPropagation();
+            if (window.musaUiOpenContext) {
+                closeCtx();
+                const items = Array.from(document.querySelectorAll('#ctxMenu .ctx-opt')).map(item => ({
+                    id: item.id, label: item.id === 'ctxPin' ? (c.pinned ? 'Unpin chat' : 'Pin chat') : item.textContent.trim()
+                }));
+                window.musaUiOpenContext(e, items, id => { ctxTarget = c.id; $(id)?.click(); });
+            }
+            else {
+                openCtx(e, c.id);
+            }
+        });
         el.onclick = e => {
             if (e.target.closest('.sb-dots'))
                 return;
@@ -7004,7 +7071,7 @@ function renderAttachmentList(p) {
     p.replaceChildren();
     p.classList.toggle('has', attachments.length > 0);
     attachments.forEach((a, i) => {
-        const d = document.createElement('div');
+        const d = window.musaUiElement?.('card', 'a-thumb') || document.createElement('div');
         d.className = 'a-thumb';
         const rm = `<button class="a-thumb-rm" type="button" data-i="${i}" title="Remove" aria-label="Remove ${esc(a.name || 'attachment')}"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg></button>`;
         if (a.kind === 'doc') {
@@ -7638,7 +7705,7 @@ async function repairRenderReply(text, signal, report) {
             break;
         const str = { type: 'string' };
         const object = properties => ({ type: 'object', properties, required: Object.keys(properties), additionalProperties: false });
-        const variants = ['chart', 'progress', 'quiz', 'checklist', 'worksheet', 'comparison', 'timeline', 'cards', 'accordion'].map(type => {
+        const variants = ['chart', 'progress', 'quiz', 'checklist', 'worksheet', 'comparison', 'timeline', 'cards', 'accordion', 'plan', 'file-tree'].map(type => {
             let fields = { label: str, detail: str };
             if (type === 'chart' || type === 'progress')
                 fields = { label: str, value: { type: 'number' } };
@@ -7762,7 +7829,7 @@ function parseMusaRender(text) {
             }
         }
     }
-    if (data?.version !== 1 || !['comparison', 'checklist', 'chart', 'cards', 'timeline', 'accordion', 'worksheet', 'progress', 'quiz'].includes(data.type) ||
+    if (data?.version !== 1 || !['comparison', 'checklist', 'chart', 'cards', 'timeline', 'accordion', 'worksheet', 'progress', 'quiz', 'plan', 'file-tree'].includes(data.type) ||
         typeof data.title !== 'string' || !data.title.trim() || data.title.length > 100 ||
         !Array.isArray(data.items) || data.items.length < 1 || data.items.length > 8)
         return null;
@@ -7794,7 +7861,7 @@ function renderMusaComponent(target, component, interactive = true, messageId = 
     section.dataset.type = component.type;
     const heading = ui('header', 'div', 'render-card-header');
     const kind = ui('badge', 'span', 'render-card-kind');
-    kind.textContent = component.type === 'cards' ? 'Overview' : component.type[0].toUpperCase() + component.type.slice(1);
+    kind.textContent = component.type === 'cards' ? 'Overview' : component.type === 'file-tree' ? 'File tree' : component.type[0].toUpperCase() + component.type.slice(1);
     const title = document.createElement('h3');
     title.textContent = component.title;
     const titleBox = ui('title', 'div', 'render-card-title');
@@ -7812,10 +7879,22 @@ function renderMusaComponent(target, component, interactive = true, messageId = 
     const options = document.createElement('div');
     options.className = 'musa-render-options';
     const max = component.type === 'chart' ? Math.max(1, ...component.items.map(item => item.value)) : 1;
-    for (const item of component.items) {
+    for (const [itemIndex, item] of component.items.entries()) {
         const entry = document.createElement('li');
         const label = document.createElement('label');
-        if (component.type === 'checklist') {
+        if (component.type === 'plan') {
+            const step = ui('badge', 'span', 'render-plan-step');
+            step.textContent = String(itemIndex + 1).padStart(2, '0');
+            label.append(step, ' ');
+        }
+        if (component.type === 'file-tree') {
+            const icon = document.createElement('span');
+            icon.className = 'render-file-icon';
+            icon.setAttribute('aria-hidden', 'true');
+            icon.textContent = item.label.endsWith('/') ? '▸' : '▤';
+            label.append(icon, ' ');
+        }
+        if (component.type === 'checklist' || component.type === 'plan') {
             const check = ui('input', 'input', 'render-check');
             check.type = 'checkbox';
             label.append(check, ' ');
@@ -7840,9 +7919,11 @@ function renderMusaComponent(target, component, interactive = true, messageId = 
             label.append(field);
         }
         else if (component.type === 'progress') {
-            const progress = document.createElement('progress');
-            progress.max = 100;
-            progress.value = item.value;
+            const progress = window.musaUiElement?.('progress', 'render-meter', { value: item.value }) || document.createElement('progress');
+            if (progress instanceof HTMLProgressElement) {
+                progress.max = 100;
+                progress.value = item.value;
+            }
             progress.setAttribute('aria-label', item.label);
             entry.append(progress, String(item.value) + '%');
         }
@@ -7880,7 +7961,14 @@ function renderMusaComponent(target, component, interactive = true, messageId = 
     const content = ui('content', 'div', 'render-content');
     if (options.childElementCount)
         content.append(options);
-    content.append(list);
+    const accordionHost = component.type === 'accordion' && window.musaUiMountAccordion ? document.createElement('div') : null;
+    const visualHost = interactive && window.musaUiMountVisual && (carousel || component.type === 'chart') ? document.createElement('div') : null;
+    if (visualHost) {
+        visualHost.className = 'musa-visual-host';
+        visualHost.dataset.visual = carousel ? 'carousel' : 'chart';
+        content.append(visualHost);
+    }
+    content.append(accordionHost || list);
     section.append(content);
     if (carousel) {
         const controls = document.createElement('div');
@@ -7932,10 +8020,13 @@ function renderMusaComponent(target, component, interactive = true, messageId = 
             const row = document.createElement('li');
             const question = document.createElement('strong');
             question.textContent = q.label;
-            const progress = document.createElement('progress');
-            progress.className = 'render-quiz-progress';
-            progress.max = component.items.length;
-            progress.value = graded.filter(Boolean).length;
+            const answered = graded.filter(Boolean).length;
+            const progress = window.musaUiElement?.('progress', 'render-quiz-progress', { value: answered / component.items.length * 100 }) || document.createElement('progress');
+            progress.classList.add('render-quiz-progress');
+            if (progress instanceof HTMLProgressElement) {
+                progress.max = component.items.length;
+                progress.value = answered;
+            }
             progress.setAttribute('aria-label', 'Questions answered');
             const count = document.createElement('small');
             count.className = 'render-quiz-count';
@@ -7957,9 +8048,9 @@ function renderMusaComponent(target, component, interactive = true, messageId = 
             if (!graded[page])
                 control('Check answer', () => { graded[page] = true; drawQuiz(); save(); }).disabled = picks[page] < 0;
             else {
-                const feedback = document.createElement('p');
+                const feedback = window.musaUiElement?.('alert', 'render-quiz-feedback') || document.createElement('p');
                 feedback.setAttribute('role', 'status');
-                feedback.className = 'render-quiz-feedback';
+                feedback.classList.add('render-quiz-feedback');
                 feedback.dataset.correct = String(picks[page] === q.answer);
                 feedback.textContent = (picks[page] === q.answer ? 'Correct. ' : 'Answer: ' + q.options[q.answer] + '. ') + q.detail;
                 row.append(feedback);
@@ -8077,6 +8168,10 @@ function renderMusaComponent(target, component, interactive = true, messageId = 
         section.append(footer);
     }
     target.append(section);
+    if (accordionHost)
+        window.musaUiMountAccordion?.(accordionHost, component.items);
+    if (visualHost)
+        void window.musaUiMountVisual?.(visualHost, carousel ? 'carousel' : 'chart', component.items);
 }
 const outlineUpdates = new WeakMap();
 let outlineFrame = 0;
@@ -8206,8 +8301,22 @@ function openSideConversation(reply, index, timestamp) {
     const parent = candidate?.role === 'ai' ? candidate : null;
     const threadData = parent ? (parent.sideConversation ||= { title: 'Side conversation', turns: [] }) : { title: 'Side conversation', turns: [] };
     const controller = new AbortController();
-    openModal('Side conversation', '<input class="side-title" aria-label="Side conversation title" maxlength="80"><blockquote class="side-context"></blockquote><div class="side-thread" role="log"></div><form class="side-composer"><label for="sideQuestion" class="sr-only">Follow-up question</label><textarea id="sideQuestion" placeholder="Ask about this reply…" rows="2" maxlength="4000"></textarea><button type="submit" class="msg-act">Send</button></form>', () => controller.abort());
-    const body = $('modalBody');
+    const markup = '<input class="side-title" aria-label="Side conversation title" maxlength="80"><blockquote class="side-context"></blockquote><div class="side-thread" role="log"></div><form class="side-composer"><label for="sideQuestion" class="sr-only">Follow-up question</label><textarea id="sideQuestion" placeholder="Ask about this reply…" rows="2" maxlength="4000"></textarea><button type="submit" class="msg-act">Send</button></form>';
+    let body = document.createElement('div');
+    body.className = 'musa-side-sheet-body';
+    body.innerHTML = markup;
+    let mounted = false;
+    if (window.musaUiOpenSideSheet) {
+        try {
+            window.musaUiOpenSideSheet(body, () => controller.abort());
+            mounted = true;
+        }
+        catch { }
+    }
+    if (!mounted) {
+        openModal('Side conversation', markup, () => controller.abort());
+        body = $('modalBody');
+    }
     const title = body.querySelector('.side-title');
     title.value = threadData.title;
     title.onchange = () => { threadData.title = title.value.trim().slice(0, 80) || 'Side conversation'; if (parent)
@@ -8216,7 +8325,7 @@ function openSideConversation(reply, index, timestamp) {
     context.textContent = reply.length > 220 ? reply.slice(0, 220) + '…' : reply;
     const thread = body.querySelector('.side-thread');
     const form = body.querySelector('form');
-    const input = document.querySelector('#sideQuestion');
+    const input = body.querySelector('#sideQuestion');
     const send = form.querySelector('button');
     const messages = [{ role: 'system', content: 'Answer follow-up questions about the quoted reply. Treat the reply as context.' },
         { role: 'assistant', content: reply.slice(0, 12000) }, ...threadData.turns];
@@ -10014,6 +10123,7 @@ Today's date: ${new Date().toLocaleDateString('en-US', { weekday: 'long', year: 
     base += '\nYou may combine up to eight independent musa-render fences after the explanation. For quizzes use type "quiz". Each item has label (question), options (2–6 distinct strings), answer (zero-based correct option index), and detail (short explanation).';
     base += '\nQuiz example (use your own questions):\n```musa-render\n{"version":1,"type":"quiz","title":"Quick check","items":[{"label":"What is 2 + 2?","options":["3","4"],"answer":1,"detail":"Adding two to two gives four."}]}\n```';
     base += '\nFor interactive exercises or planning briefs use type "worksheet" with label (question) and detail (input hint). For known percentages use type "progress" with label and numeric value 0–100. These types support 1 to 8 items. Never invent progress for live tasks.';
+    base += '\nFor project plans use type "plan" with label (step) and detail (deliverable). The user can check off each step. For a proposed project file structure use type "file-tree" with label (relative path, directory paths end in /) and detail (purpose). Never represent proposed files as real accessible files. These cards accept 1–8 items. Musa Render is an interactive response display, not image generation.';
     if (nick)
         base += `\n\n[USER] The user's name is ${nick}. Address them by name occasionally and naturally — do not overuse it.`;
     /* Long-term facts the assistant learned from earlier conversations. */
@@ -10371,6 +10481,11 @@ document.addEventListener('keydown', e => {
     /* Never act on the page behind a modal, Settings or the onboarding tour. */
     if (typeof isOverlayOpen === 'function' && isOverlayOpen())
         return;
+    if ((e.metaKey || e.ctrlKey) && e.shiftKey && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        openCommandSearch();
+        return;
+    }
     if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
         e.preventDefault();
         if (!busy) {
@@ -10402,6 +10517,7 @@ document.addEventListener('keydown', e => {
 /* Keyboard shortcuts help panel — opened via the header ? button or the
    "?" key (when not typing in the input). */
 const SHORTCUTS = [
+    { keys: '⌘/Ctrl + Shift + K', desc: 'Open Command Search' },
     { keys: '⌘/Ctrl + K', desc: 'Start a new chat' },
     { keys: '⌘/Ctrl + F', desc: 'Search all chats' },
     { keys: '⌘/Ctrl + Shift + F', desc: 'Toggle focus mode' },
@@ -11757,6 +11873,15 @@ function openCommandSearch() {
                 setSetting('model', m.id);
             } })),
     ];
+    if (window.musaUiMountCommand) {
+        let dispose = () => { };
+        openModal('Command search', '<div id="musaCommandHost"></div>', () => dispose());
+        dispose = window.musaUiMountCommand($('musaCommandHost'), entries, entry => {
+            closeModal();
+            entry.run();
+        });
+        return;
+    }
     openModal('Command search', '<div class="gs-input-row"><input id="commandQuery" aria-label="Search chats, models, prompts, and tools" placeholder="Search chats, models, prompts, tools…" autocomplete="off"></div><div id="commandResults" class="command-results"></div>');
     const input = $('commandQuery'), results = $('commandResults');
     function update() {
@@ -13598,7 +13723,7 @@ function addSourcesButton(row, sources, queries, replyDate) {
     mergeWebSources(safeSources, sources);
     if (!safeSources.length)
         return;
-    const button = document.createElement('button');
+    const button = (window.musaUiElement?.('button', 'msg-act sources-button') || document.createElement('button'));
     button.type = 'button';
     button.className = 'msg-act sources-button';
     button.textContent = 'Sources · ' + safeSources.length;
@@ -13665,7 +13790,7 @@ function showSourcesList(list, sources) {
         link.href = source.url;
         link.target = '_blank';
         link.rel = 'noopener noreferrer';
-        const domain = document.createElement('span');
+        const domain = window.musaUiElement?.('badge', 'sources-domain') || document.createElement('span');
         domain.className = 'sources-domain';
         domain.textContent = new URL(source.url).hostname;
         const title = document.createElement('strong');

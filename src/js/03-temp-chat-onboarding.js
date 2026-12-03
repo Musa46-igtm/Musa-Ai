@@ -258,6 +258,20 @@ function initProfileModal() {
     const m = $('profileModal');
     if (!m)
         return;
+    if (window.musaUiMountSwitch) {
+        m.querySelectorAll('button.sw').forEach(source => {
+            const host = document.createElement('span');
+            host.className = 'musa-switch-host';
+            source.before(host);
+            try {
+                window.musaUiMountSwitch(host, source);
+                source.style.display = 'none';
+            }
+            catch {
+                host.remove();
+            }
+        });
+    }
     $('profClose').onclick = closeProfile;
     document.addEventListener('keydown', e => {
         if (e.key !== 'Escape' || !m.classList.contains('on'))

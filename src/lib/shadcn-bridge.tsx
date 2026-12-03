@@ -1,29 +1,259 @@
-import { createElement, type ElementType } from "react";
+import { createElement, useMemo, useState, useEffect, type ElementType, type ReactNode } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { flushSync } from "react-dom";
 import { renderToStaticMarkup } from "react-dom/server";
 import { Card, CardHeader, CardContent, CardFooter, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import { InputGroup, InputGroupTextarea } from "@/components/ui/input-group";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Progress } from "@/components/ui/progress";
+import { Alert } from "@/components/ui/alert";
+import { Accordion, AccordionItem, AccordionTrigger, AccordionContent } from "@/components/ui/accordion";
+import { Command, CommandInput, CommandList, CommandEmpty, CommandGroup, CommandItem } from "@/components/ui/command";
+import { Empty, EmptyHeader, EmptyTitle, EmptyDescription } from "@/components/ui/empty";
+import { Separator } from "@/components/ui/separator";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { ContextMenu, ContextMenuTrigger, ContextMenuContent, ContextMenuItem, ContextMenuSeparator } from "@/components/ui/context-menu";
+import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
+import { Tooltip, TooltipProvider, TooltipTrigger, TooltipContent } from "@/components/ui/tooltip";
+import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { Switch } from "@/components/ui/switch";
+import { EllipsisVertical, Maximize, Command as CommandIcon, LayoutGrid, Keyboard, Image, Clock, Download } from "lucide-react";
+import { Toaster } from "@/components/ui/sonner";
+import { toast as notifyToast } from "sonner";
 import "../styles/shadcn.css";
 
 const primitives: Record<string, ElementType> = {
   card: Card, header: CardHeader, content: CardContent, footer: CardFooter,
   title: CardTitle, badge: Badge, button: Button, textarea: Textarea,
-  input: Input, skeleton: Skeleton,
+  input: Input, inputGroup: InputGroup, inputGroupTextarea: InputGroupTextarea, skeleton: Skeleton, progress: Progress, alert: Alert,
 };
 
 /* Render the upstream components as DOM elements. The existing conversation
    controller owns their event handlers and lifecycle in both build formats. */
-window.musaUiElement = (name, className) => {
+window.musaUiElement = (name, className, attributes = {}) => {
   const Component = primitives[name];
   if (!Component) throw new Error("Unknown UI component");
   const template = document.createElement("template");
   const props = name === "button" ? { className, variant: "ghost", type: "button" }
     : name === "badge" ? { className, variant: "outline" } : { className };
-  template.innerHTML = renderToStaticMarkup(createElement(Component, props));
+  template.innerHTML = renderToStaticMarkup(createElement(Component, { ...props, ...attributes }));
   const element = template.content.firstElementChild;
   if (!(element instanceof HTMLElement)) throw new Error("Invalid UI component");
   return element;
 };
+
+// Interactive registry components need a real React lifecycle. Legacy chat
+// history can replace whole message rows, so release disconnected roots.
+const mountedRoots = new Map<HTMLElement, Root>();
+const observer = new MutationObserver(() => {
+  for (const [host, root] of mountedRoots) {
+    if (!host.isConnected) {
+      mountedRoots.delete(host);
+      root.unmount();
+    }
+  }
+});
+observer.observe(document.body, { childList: true, subtree: true });
+
+function mount(host: HTMLElement, content: ReactNode) {
+  let root = mountedRoots.get(host);
+  if (!root) {
+    root = createRoot(host);
+    mountedRoots.set(host, root);
+  }
+  const ownedRoot = root;
+  flushSync(() => root.render(content));
+  return () => {
+    if (mountedRoots.get(host) === ownedRoot && mountedRoots.delete(host)) ownedRoot.unmount();
+  };
+}
+
+type CommandEntry = { label: string; keys: string; kind: string; run: () => void };
+
+function CommandPalette({ entries, onSelect }: { entries: CommandEntry[]; onSelect: (entry: CommandEntry) => void }) {
+  const [query, setQuery] = useState("");
+  const matches = useMemo(() => {
+    const terms = query.toLowerCase().trim().split(/\s+/).filter(Boolean);
+    return entries.map((entry, index) => {
+      let score = 0;
+      const name = entry.label.toLowerCase();
+      for (const term of terms) {
+        if (name.startsWith(term)) score += 12;
+        else if (name.includes(term)) score += 8;
+        else if (entry.keys.toLowerCase().includes(term)) score += 4;
+        else {
+          let matched = 0;
+          for (const char of name) if (char === term[matched]) matched++;
+          if (matched !== term.length) return { entry, index, score: -1 };
+          score++;
+        }
+      }
+      return { entry, index, score };
+    }).filter(item => item.score >= 0).sort((a, b) => b.score - a.score).slice(0, 40);
+  }, [entries, query]);
+  const groups = [...new Set(matches.map(item => item.entry.kind))];
+  return (
+    <Command className="musa-command-palette" label="Workspace commands" shouldFilter={false}>
+      <CommandInput autoFocus value={query} onValueChange={setQuery} placeholder="Search chats, models, prompts, tools…" />
+      <CommandList className="musa-command-list">
+        <CommandEmpty>
+          <Empty><EmptyHeader><EmptyTitle>No results</EmptyTitle><EmptyDescription>Try another search.</EmptyDescription></EmptyHeader></Empty>
+        </CommandEmpty>
+        {groups.map(kind => (
+          <CommandGroup key={kind} heading={kind}>
+            {matches.filter(item => item.entry.kind === kind).map(({ entry, index }) => (
+              <CommandItem key={index} value={String(index)} onSelect={() => queueMicrotask(() => onSelect(entry))}>
+                <span className="musa-command-label">{entry.label}</span>
+                <span className="musa-command-kind">{entry.kind}</span>
+              </CommandItem>
+            ))}
+          </CommandGroup>
+        ))}
+      </CommandList>
+      <Separator className="musa-command-divider" />
+      <div className="musa-command-hints"><span>↑ ↓ Navigate</span><span>Enter Open</span><span>Esc Close</span></div>
+    </Command>
+  );
+}
+
+window.musaUiMountCommand = (host, entries, onSelect) => mount(host, <CommandPalette entries={entries} onSelect={onSelect} />);
+
+window.musaUiMountAccordion = (host, items) => mount(host,
+  <Accordion type="multiple" className="musa-accordion">
+    {items.map((item, index) => (
+      <AccordionItem key={index} value={String(index)}>
+        <AccordionTrigger>{item.label}</AccordionTrigger>
+        <AccordionContent>{item.detail || ""}</AccordionContent>
+      </AccordionItem>
+    ))}
+  </Accordion>
+);
+
+window.musaUiMountLibraryTabs = (host, value, onChange) => mount(host,
+  <Tabs value={value} onValueChange={next => queueMicrotask(() => onChange(next))} className="musa-library-tabs">
+    <TabsList aria-label="Library sections">
+      <TabsTrigger value="images">Images</TabsTrigger>
+      <TabsTrigger value="pages">Pages</TabsTrigger>
+      <TabsTrigger value="research">Research</TabsTrigger>
+    </TabsList>
+  </Tabs>
+);
+
+window.musaUiMountVisual = async (host, type, items) => {
+  try {
+    const { RenderChart, RenderCarousel } = await import("./render-visuals");
+    if (!host.isConnected) return;
+    mount(host, type === "chart" ? <RenderChart items={items} /> : <RenderCarousel items={items} />);
+    host.dataset.ready = "true";
+  } catch {
+    host.remove();
+  }
+};
+
+let toastHost: HTMLElement | null = null;
+window.musaUiToast = (message, type, duration, action) => {
+  if (!toastHost) {
+    toastHost = document.createElement("div");
+    document.body.append(toastHost);
+  }
+  mount(toastHost, <Toaster theme={document.body.dataset.theme === "light" ? "light" : "dark"}
+    position="bottom-center" visibleToasts={3} closeButton={true} />);
+  const options = { duration, action: action ? { label: action.label, onClick: action.handler } : undefined };
+  if (type === "err" || type === "error") notifyToast.error(message, options);
+  else if (type === "warn") notifyToast.warning(message, options);
+  else if (type === "ok" || type === "success") notifyToast.success(message, options);
+  else notifyToast(message, options);
+};
+
+const menuIcons = [Maximize, CommandIcon, LayoutGrid, Keyboard, Image, Clock, Download];
+function HeaderMenu({ source }: { source: HTMLElement }) {
+  const [open, setOpen] = useState(false);
+  const items = Array.from(source.querySelectorAll<HTMLButtonElement>("button")).filter(b => b.style.display !== "none");
+  return <TooltipProvider delayDuration={500}><DropdownMenu modal={false} open={open} onOpenChange={setOpen}>
+    <Tooltip><TooltipTrigger asChild><DropdownMenuTrigger asChild>
+      <button type="button" className="hdr-btn" aria-label="More options"><EllipsisVertical size={18}/></button>
+    </DropdownMenuTrigger></TooltipTrigger><TooltipContent>More options</TooltipContent></Tooltip>
+    <DropdownMenuContent align="end" sideOffset={10} className="musa-header-dropdown">
+      {items.map((item, i) => {
+        const Icon = menuIcons[i];
+        const label = item.id === "moreFocusBtn" && document.body.classList.contains("focus-mode") ? "Exit focus mode" : item.textContent?.trim();
+        return <div key={item.id} role="none">{i === 4 && <DropdownMenuSeparator/>}<DropdownMenuItem onSelect={() => queueMicrotask(() => item.click())}><Icon size={16}/><span>{label}</span></DropdownMenuItem></div>;
+      })}
+    </DropdownMenuContent>
+  </DropdownMenu></TooltipProvider>;
+}
+window.musaUiMountHeader = (host, source) => mount(host, <HeaderMenu source={source}/>);
+
+function SettingSwitch({ source }: { source: HTMLButtonElement }) {
+  const [checked, setChecked] = useState(source.classList.contains("on"));
+  const [disabled, setDisabled] = useState(source.disabled);
+  useEffect(() => {
+    const watch = new MutationObserver(() => {setChecked(source.classList.contains("on")); setDisabled(source.disabled);});
+    watch.observe(source, {attributes:true, attributeFilter:["class", "disabled"]});
+    return () => watch.disconnect();
+  }, [source]);
+  return <Switch className="musa-setting-switch" checked={checked} disabled={disabled} aria-label={source.getAttribute("aria-label") || "Setting"} onCheckedChange={() => {source.click(); setChecked(source.classList.contains("on"));}}/>;
+}
+window.musaUiMountSwitch = (host, source) => mount(host, <SettingSwitch source={source}/>);
+
+window.musaUiOpenSideSheet = (body, onClose) => {
+  const host = document.createElement("div");
+  document.body.append(host);
+  const previousFocus = document.activeElement as HTMLElement | null;
+  let closed = false;
+  let dispose: (() => void) | undefined;
+  const close = () => {
+    if (closed) return;
+    closed = true;
+    onClose();
+    queueMicrotask(() => {dispose?.(); host.remove(); previousFocus?.focus();});
+  };
+  try {
+    dispose = mount(host, <Sheet open onOpenChange={open => {if (!open) close();}}>
+      <SheetContent className="musa-side-sheet" side="right">
+        <SheetHeader><SheetTitle>Side conversation</SheetTitle><SheetDescription>Explore this response without changing your main chat.</SheetDescription></SheetHeader>
+        <ScrollArea className="musa-sheet-scroll"><div ref={node => {if (node && body.parentElement !== node) node.append(body);}}/></ScrollArea>
+      </SheetContent>
+    </Sheet>);
+    return close;
+  } catch (error) {host.remove(); throw error;}
+};
+
+let contextHost: HTMLElement | null = null;
+window.musaUiOpenContext = (event, items, onSelect) => {
+  if (!contextHost) {
+    contextHost = document.createElement("div");
+    document.body.append(contextHost);
+  }
+  mount(contextHost, <ContextMenu modal={false}>
+    <ContextMenuTrigger asChild><span className="musa-context-anchor" aria-hidden="true"/></ContextMenuTrigger>
+    <ContextMenuContent className="musa-header-dropdown musa-chat-context">
+      {items.map((item, i) => <div key={item.id} role="none">{i === items.length - 1 && <ContextMenuSeparator/>}<ContextMenuItem variant={item.id === "ctxDelete" ? "destructive" : "default"} onSelect={() => queueMicrotask(() => onSelect(item.id))}>{item.label}</ContextMenuItem></div>)}
+    </ContextMenuContent>
+  </ContextMenu>);
+  contextHost.querySelector("[data-slot='context-menu-trigger']")?.dispatchEvent(new MouseEvent("contextmenu", {bubbles:true, cancelable:true, clientX:event.clientX, clientY:event.clientY, button:2}));
+};
+
+// Upgrade the original composers before the conversation controller binds its
+// events. IDs, content and send/stop behavior remain owned by the app.
+for (const id of ["inp", "welcomeInput"]) {
+  const original = document.getElementById(id) as HTMLTextAreaElement | null;
+  if (!original || !(original instanceof HTMLTextAreaElement)) continue;
+  const wrapper = original.parentElement;
+  if (!wrapper) continue;
+  const replacement = window.musaUiElement("inputGroupTextarea", original.className, {
+    id, rows: original.rows, placeholder: original.placeholder,
+    "aria-label": original.getAttribute("aria-label") || "Message Musa AI",
+    spellCheck: original.spellcheck,
+  }) as HTMLTextAreaElement;
+  replacement.value = original.value;
+  original.replaceWith(replacement);
+  const group = window.musaUiElement("inputGroup", wrapper.className + " musa-prompt-group", {"aria-label": "Message composer"});
+  group.append(...Array.from(wrapper.childNodes));
+  wrapper.replaceWith(group);
+}

@@ -49,7 +49,7 @@
   <link rel="stylesheet" href="./src/css/13-extras.css?v=0ba7d0db">
   <link rel="stylesheet" href="./src/css/14-mobile-overrides.css?v=d29d0f7b">
   <link rel="stylesheet" href="./src/css/15-motion.css?v=c9a8d7b4">
-  <link rel="stylesheet" href="./src/css/16-features.css?v=064bbd6a">
+  <link rel="stylesheet" href="./src/css/16-features.css?v=6180c0af">
 <!-- /build:css -->
 </head>
 <!-- on-welcome controls which composer is available. -->
@@ -280,6 +280,7 @@
           <svg class="model-chevron" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><polyline points="6 9 12 15 18 9"/></svg>
         </button>
         <div class="model-drop" id="modelDrop" role="dialog" aria-label="Choose a model">
+          <div class="model-search-field"><input type="search" id="modelSearchInput" placeholder="Search models…" aria-label="Search models" autocomplete="off"></div>
           <div class="model-list" id="modelList" role="listbox" aria-label="Models"><span class="loading-shape">Loading models…</span></div>
           <div class="model-foot">
             <span id="modelCount">Loading models…</span>
@@ -438,6 +439,7 @@
         <button class="lib-tab" id="libTabPages" data-tab="pages" role="tab" aria-selected="false">Pages</button>
         <button class="lib-tab" id="libTabResearch" data-tab="research" role="tab" aria-selected="false">Research</button>
       </div>
+      <div id="libShadcnTabs"></div>
       <div class="lib-grid" id="libGrid" role="tabpanel"></div>
       <div class="lib-cta" id="libCta">
         <p id="libCtaText">Create and customize images in any style</p>
@@ -875,7 +877,7 @@
 </dialog>
 
 <!-- build:js -->
-  <script src="./src/js/app.bundle.js?v=b3ee82c2"></script>
+  <script src="./src/js/app.bundle.js?v=c7205d41"></script>
 <!-- /build:js -->
 
 <script>

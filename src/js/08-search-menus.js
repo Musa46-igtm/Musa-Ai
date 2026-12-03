@@ -401,6 +401,20 @@ function renderHistory(filter = '') {
         <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg>
       </button>`;
         el.querySelector('.sb-dots').onclick = e => openCtx(e, c.id);
+        el.addEventListener('contextmenu', e => {
+            e.preventDefault();
+            e.stopPropagation();
+            if (window.musaUiOpenContext) {
+                closeCtx();
+                const items = Array.from(document.querySelectorAll('#ctxMenu .ctx-opt')).map(item => ({
+                    id: item.id, label: item.id === 'ctxPin' ? (c.pinned ? 'Unpin chat' : 'Pin chat') : item.textContent.trim()
+                }));
+                window.musaUiOpenContext(e, items, id => { ctxTarget = c.id; $(id)?.click(); });
+            }
+            else {
+                openCtx(e, c.id);
+            }
+        });
         el.onclick = e => {
             if (e.target.closest('.sb-dots'))
                 return;
