@@ -1,3 +1,4 @@
+import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { createElement, useMemo, useState, useEffect, type ElementType, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { flushSync } from "react-dom";
@@ -258,3 +259,25 @@ for (const id of ["inp", "welcomeInput"]) {
   group.append(...Array.from(wrapper.childNodes));
   wrapper.replaceWith(group);
 }
+
+window.musaUiOpenDiagram = (body, title, onClose) => {
+  const host = document.createElement("div");
+  document.body.append(host);
+  let disposed = false;
+  let cleanup: (() => void) | undefined;
+  const close = () => {
+    if (disposed) return;
+    disposed = true;
+    onClose();
+    queueMicrotask(() => {cleanup?.(); host.remove();});
+  };
+  try {
+    cleanup = mount(host, <Dialog open onOpenChange={open => {if (!open) close();}}>
+      <DialogContent className="musa-diagram-dialog">
+        <div className="diagram-dialog-heading"><DialogTitle>{title}</DialogTitle><DialogDescription>Zoom or drag to explore the vector diagram.</DialogDescription></div>
+        <div className="diagram-dialog-content" ref={node => {if (node && body.parentElement !== node) node.append(body);}}/>
+      </DialogContent>
+    </Dialog>);
+    return close;
+  } catch (error) {host.remove(); throw error;}
+};

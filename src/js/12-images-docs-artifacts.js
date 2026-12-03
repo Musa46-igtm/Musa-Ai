@@ -1004,6 +1004,19 @@ function diagramSvg(svg) {
     }
     return sanitizeSvg(new XMLSerializer().serializeToString(doc.documentElement));
 }
+function diagramDimensions(graphic) {
+    const view = graphic.getAttribute('viewBox')?.trim().split(/[\s,]+/).map(Number);
+    const width = view?.[2] || 500, height = view?.[3] || 300;
+    const labels = graphic.querySelectorAll('text').length;
+    return { width, height, labels, complex: width > 850 || height > 700 || labels > 14 };
+}
+function previewCanvasSize(graphic) {
+    const { width, height } = diagramDimensions(graphic);
+    graphic.style.width = Math.min(width, 600) + 'px';
+    graphic.style.height = 'auto';
+    graphic.style.maxWidth = '100%';
+    graphic.style.aspectRatio = width + ' / ' + height;
+}
 function makeDiagramCard(src, svg) {
     const wrap = diagramElement('card', 'div', 'mermaid-diagram');
     wrap.dataset.src = src;
@@ -1011,30 +1024,59 @@ function makeDiagramCard(src, svg) {
     const badge = diagramElement('badge', 'span', 'diagram-badge');
     badge.textContent = 'Musa Render';
     const title = document.createElement('strong');
-    title.textContent = 'Diagram';
-    const tools = diagramElement('buttonGroup', 'div', 'diagram-tools');
-    tools.setAttribute('aria-label', 'Diagram controls');
+    const kind = diagramSource(src).split(/\s+/)[0];
+    title.textContent = ({ flowchart: 'Flowchart', graph: 'Flowchart', sequenceDiagram: 'Sequence diagram', mindmap: 'Mind map', timeline: 'Timeline', classDiagram: 'Class diagram', erDiagram: 'Database diagram', stateDiagram: 'State diagram', gantt: 'Gantt chart' })[kind] || 'Diagram';
+    const preview = document.createElement('button');
+    preview.type = 'button';
+    preview.className = 'diagram-preview';
+    preview.setAttribute('aria-label', 'Open diagram viewer');
+    // The preview and viewer use the same sanitized, scalable vector content.
+    // Move the live SVG rather than cloning it (duplicate SVG IDs break markers).
     const canvas = diagramElement('content', 'div', 'diagram-canvas');
     canvas.tabIndex = 0;
     canvas.setAttribute('aria-label', 'Diagram canvas, scroll to explore');
     canvas.innerHTML = diagramSvg(svg);
+    const graphic = canvas.querySelector('svg');
+    if (!graphic)
+        throw new Error('Missing diagram SVG');
+    const dimensions = diagramDimensions(graphic);
+    previewCanvasSize(graphic);
+    wrap.dataset.complex = String(dimensions.complex);
+    graphic.setAttribute('aria-hidden', 'true');
+    const expandHint = document.createElement('span');
+    expandHint.className = 'diagram-expand-hint';
+    expandHint.textContent = '↗ Open diagram';
+    const meta = document.createElement('span');
+    meta.className = 'diagram-preview-meta';
+    meta.textContent = dimensions.complex ? 'Large diagram · Open to read at full size' : 'Interactive vector diagram';
+    const previewCanvas = document.createElement('span');
+    previewCanvas.className = 'diagram-preview-canvas';
+    previewCanvas.append(graphic);
+    preview.append(previewCanvas, expandHint);
     const source = document.createElement('pre');
     source.className = 'diagram-source';
     source.hidden = true;
     source.textContent = src;
-    let zoom = 100;
-    let originalWidth = 0;
+    const viewer = document.createElement('div');
+    viewer.className = 'diagram-viewer-body';
+    const tools = diagramElement('buttonGroup', 'div', 'diagram-tools');
+    tools.setAttribute('aria-label', 'Diagram controls');
+    const zoomLabel = document.createElement('span');
+    zoomLabel.className = 'diagram-zoom';
+    let zoom = 100, fit = false;
     function updateZoom() {
-        const graphic = canvas.querySelector('svg');
-        if (!graphic)
+        const current = canvas.querySelector('svg');
+        if (!current)
             return;
-        const view = graphic.getAttribute('viewBox')?.split(/\s+/).map(Number);
-        originalWidth = view?.[2] || originalWidth || 500;
-        graphic.style.width = Math.round(originalWidth * zoom / 100) + 'px';
-        graphic.style.maxWidth = zoom === 100 ? '100%' : 'none';
-        graphic.setAttribute('role', 'img');
-        graphic.setAttribute('aria-label', 'Generated diagram');
-        zoomLabel.textContent = zoom + '%';
+        const { width, height } = diagramDimensions(current);
+        const scale = fit ? Math.min(1, Math.max(1, canvas.clientWidth - 32) / width, Math.max(1, canvas.clientHeight - 32) / height) : zoom / 100;
+        current.style.width = Math.round(width * scale) + 'px';
+        current.style.maxWidth = 'none';
+        current.style.height = 'auto';
+        current.setAttribute('role', 'img');
+        current.removeAttribute('aria-hidden');
+        current.setAttribute('aria-label', 'Generated diagram');
+        zoomLabel.textContent = fit ? 'Fit' : zoom + '%';
     }
     function button(label, action) {
         const b = diagramElement('button', 'button', 'diagram-action');
@@ -1045,19 +1087,22 @@ function makeDiagramCard(src, svg) {
         tools.append(b);
         return b;
     }
-    const zoomLabel = document.createElement('span');
-    zoomLabel.className = 'diagram-zoom';
-    button('−', () => { zoom = Math.max(50, zoom - 25); updateZoom(); }).setAttribute('aria-label', 'Zoom out');
+    button('−', () => { fit = false; zoom = Math.max(25, zoom - 25); updateZoom(); }).setAttribute('aria-label', 'Zoom out');
     tools.append(zoomLabel);
-    button('+', () => { zoom = Math.min(250, zoom + 25); updateZoom(); }).setAttribute('aria-label', 'Zoom in');
-    button('Fit', () => { zoom = 100; updateZoom(); });
+    button('+', () => { fit = false; zoom = Math.min(400, zoom + 25); updateZoom(); }).setAttribute('aria-label', 'Zoom in');
+    button('Fit', () => { fit = true; updateZoom(); });
+    button('100%', () => { fit = false; zoom = 100; updateZoom(); });
     const sourceButton = button('Source', () => { source.hidden = !source.hidden; sourceButton.setAttribute('aria-expanded', String(!source.hidden)); });
     sourceButton.setAttribute('aria-expanded', 'false');
     button('Save SVG', () => {
-        const graphic = canvas.querySelector('svg');
-        if (!graphic)
+        const current = canvas.querySelector('svg') || previewCanvas.querySelector('svg');
+        if (!current)
             return;
-        const blob = new Blob([new XMLSerializer().serializeToString(graphic)], { type: 'image/svg+xml' });
+        const copy = current.cloneNode(true);
+        copy.style.removeProperty('width');
+        copy.style.removeProperty('max-width');
+        copy.style.removeProperty('height');
+        const blob = new Blob([new XMLSerializer().serializeToString(copy)], { type: 'image/svg+xml' });
         const url = URL.createObjectURL(blob);
         const link = document.createElement('a');
         link.href = url;
@@ -1065,9 +1110,80 @@ function makeDiagramCard(src, svg) {
         link.click();
         setTimeout(() => URL.revokeObjectURL(url), 1000);
     });
-    header.append(badge, title, tools);
-    wrap.append(header, canvas, source);
-    updateZoom();
+    viewer.append(tools, canvas, source);
+    let opened = false;
+    function closeViewer() {
+        if (!opened)
+            return;
+        opened = false;
+        const current = canvas.querySelector('svg');
+        if (current) {
+            previewCanvasSize(current);
+            current.setAttribute('aria-hidden', 'true');
+            previewCanvas.append(current);
+        }
+        queueMicrotask(() => preview.focus());
+    }
+    preview.onclick = () => {
+        if (opened)
+            return;
+        const current = previewCanvas.querySelector('svg');
+        if (!current)
+            return;
+        opened = true;
+        canvas.append(current);
+        zoom = 100;
+        fit = !dimensions.complex;
+        if (window.musaUiOpenDiagram) {
+            try {
+                window.musaUiOpenDiagram(viewer, title.textContent, closeViewer);
+            }
+            catch {
+                closeViewer();
+                return;
+            }
+        }
+        else {
+            // Static/offline build: retain an accessible native modal.
+            const dialog = document.createElement('dialog');
+            dialog.className = 'diagram-native-viewer';
+            dialog.setAttribute('aria-label', title.textContent);
+            const close = document.createElement('button');
+            close.type = 'button';
+            close.textContent = 'Close';
+            close.onclick = () => dialog.close();
+            dialog.append(close, viewer);
+            document.body.append(dialog);
+            dialog.addEventListener('close', () => { closeViewer(); dialog.remove(); }, { once: true });
+            if (typeof dialog.showModal === 'function')
+                dialog.showModal();
+            else {
+                dialog.setAttribute('open', '');
+                close.onclick = () => { closeViewer(); dialog.remove(); };
+            }
+        }
+        updateZoom();
+    };
+    // Mouse drag pans at native resolution; touchscreen users can scroll normally.
+    let drag = null;
+    canvas.addEventListener('pointerdown', e => {
+        if (e.pointerType !== 'mouse' || e.button !== 0)
+            return;
+        drag = { x: e.clientX, y: e.clientY, left: canvas.scrollLeft, top: canvas.scrollTop };
+        canvas.setPointerCapture?.(e.pointerId);
+        canvas.classList.add('panning');
+    });
+    canvas.addEventListener('pointermove', e => { if (drag) {
+        canvas.scrollLeft = drag.left - e.clientX + drag.x;
+        canvas.scrollTop = drag.top - e.clientY + drag.y;
+    } });
+    for (const event of ['pointerup', 'pointercancel', 'lostpointercapture'])
+        canvas.addEventListener(event, () => { drag = null; canvas.classList.remove('panning'); });
+    header.append(badge, title, meta);
+    wrap.append(header, preview);
+    // Keep the original source and active canvas available during theme refresh.
+    wrap.diagramCanvas = canvas;
+    wrap.diagramPreview = previewCanvas;
     return wrap;
 }
 async function renderMermaid(container) {
@@ -1107,7 +1223,7 @@ async function refreshMermaid() {
     for (const wrap of wraps) {
         try {
             const { svg } = await mermaid.render('mmd_' + Math.random().toString(36).slice(2, 9), diagramSource(wrap.dataset.src));
-            const canvas = wrap.querySelector('.diagram-canvas');
+            const canvas = (wrap.diagramCanvas?.querySelector('svg') ? wrap.diagramCanvas : wrap.diagramPreview);
             if (canvas) {
                 const previous = canvas.querySelector('svg');
                 canvas.innerHTML = diagramSvg(svg);
@@ -1117,6 +1233,10 @@ async function refreshMermaid() {
                     graphic.style.maxWidth = previous.style.maxWidth;
                     graphic.setAttribute('role', 'img');
                     graphic.setAttribute('aria-label', 'Generated diagram');
+                    if (canvas.classList.contains('diagram-preview-canvas')) {
+                        previewCanvasSize(graphic);
+                        graphic.setAttribute('aria-hidden', 'true');
+                    }
                 }
             }
         }
