@@ -1242,3 +1242,55 @@ img.app-image-loading { object-position: -99999px -99999px !important; backgroun
 .artifact-footer {display:flex;justify-content:space-between;gap:8px;padding:9px 12px;border-top:1px solid var(--glass-border);font-size:10px;color:var(--text-2)}
 #artifactPanel [hidden] {display:none!important}
 @media(max-width:560px){#artifactPanel{width:100vw}.artifact-stage{padding:6px}.artifact-toolbar{gap:5px;padding:7px 9px}.artifact-toolbar button{padding:5px 7px}.artifact-footer{flex-wrap:wrap}}
+
+/* Mobile settings: compact grouped surfaces, all navigation visible. */
+@media(max-width:767px){
+  #profileModal {overflow-x:hidden}
+  #profileModal .settings-workspace {padding-inline:12px;min-width:0;max-width:100%}
+  #profileModal .prof-hdr {margin-inline:-12px;padding:8px 12px}
+  #profileModal .prof-identity {padding:16px 4px 12px}
+  #profileModal .prof-nav {
+    display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));
+    width:calc(100% + 24px);margin-inline:-12px;padding:7px 12px;
+    gap:4px;overflow:visible;top:56px;box-sizing:border-box;
+    background:var(--bg-0);border-bottom:1px solid var(--glass-border);
+  }
+  #profileModal .prof-nav-btn {
+    width:100%;min-width:0;min-height:36px;justify-content:center;
+    text-align:center;white-space:normal;overflow-wrap:anywhere;
+    font-size:clamp(10px,2.8vw,12px);gap:4px;padding:6px 4px;
+    border-radius:9px;line-height:1.25;
+  }
+  #profileModal .prof-nav-btn svg {width:13px;height:13px;flex:none}
+  #profileModal .prof-page .prof-sec {
+    background:var(--bg-1);border:1px solid var(--glass-border);
+    border-radius:16px;padding:12px 12px 5px;margin:0 0 10px;
+    width:100%;max-width:100%;box-sizing:border-box;
+    box-shadow:none;
+  }
+  #profileModal .prof-page-head {border:0;padding:17px 3px 10px}
+  #profileModal .prof-sec-title {font-size:14px;padding-bottom:4px}
+  #profileModal .pref-row {padding:10px 0;min-width:0}
+  #profileModal .pref-row-h {width:100%;min-width:0;overflow-wrap:anywhere}
+  #profileModal .pref-label {font-size:13px;line-height:1.4}
+  #profileModal .pref-hint {font-size:11px;line-height:1.45}
+  #profileModal .pref-row:has(.sw),#profileModal .pref-row:has(.musa-switch-host),#profileModal .pref-row.pref-click {flex-direction:row;flex-wrap:nowrap;align-items:center}
+  #profileModal .pref-row:has(.sw) .pref-row-h,#profileModal .pref-row:has(.musa-switch-host) .pref-row-h,#profileModal .pref-row.pref-click .pref-row-h {flex:1;min-width:0;width:auto}
+  #profileModal .musa-switch-host {flex:none}
+  #profileModal .seg,#profileModal .musa-settings-toggle {width:100%;max-width:100%;display:flex;flex-wrap:wrap;gap:4px}
+  #profileModal .seg-btn,#profileModal .musa-settings-toggle [data-slot=toggle-group-item] {
+    flex:1 1 auto;min-width:0;max-width:100%;white-space:normal;
+    overflow-wrap:anywhere;text-align:center;font-size:11px;line-height:1.35;
+    padding:7px 6px;min-height:36px;
+  }
+  #profileModal .accent-swatches {display:flex;flex-wrap:wrap;max-width:100%;gap:6px}
+  #profileModal .accent-dot {width:26px;height:26px;flex:none}
+  #profileModal .field-input,#profileModal .field-area,#profileModal .field-select,#profileModal #sendDelay {width:100%;max-width:100%;min-width:0}
+  #profileModal .field-btn-row {flex-wrap:wrap}
+  #profileModal .field-save,#profileModal .field-sub {max-width:100%;min-width:0;white-space:normal;overflow-wrap:anywhere;line-height:1.4}
+  #profileModal .prof-note,#profileModal .prof-about,#profileModal .mem-item {overflow-wrap:anywhere;min-width:0}
+}
+@media(max-width:340px){
+  #profileModal .prof-nav-btn svg {display:none}
+  #profileModal .prof-page .prof-sec {padding-inline:10px}
+}

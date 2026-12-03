@@ -1531,10 +1531,6 @@ function highlightSettingsSection(key) {
         x.classList.toggle('on', active);
         if (active) {
             x.setAttribute('aria-current', 'page');
-            if (window.matchMedia('(max-width: 767px)').matches) {
-                const left = x.offsetLeft - nav.offsetLeft - (nav.clientWidth - x.offsetWidth) / 2;
-                nav.scrollTo?.({ left: Math.max(0, left), behavior: typeof prefersReducedMotion === 'function' && prefersReducedMotion() ? 'auto' : 'smooth' });
-            }
         }
         else
             x.removeAttribute('aria-current');

@@ -135,7 +135,7 @@ if (!jsdom) {
     page.syncSettingsScroll();
     assert.equal(nav.querySelector('[aria-current="page"]').dataset.page,'data');
     assert.equal(modal.scrollTop,650);
-    assert.equal(moved,true);
+    assert.equal(moved,false, 'wrapped navigation must never scroll sideways');
     d.window.close();
   });
 
