@@ -7893,7 +7893,8 @@ function renderMusaComponent(target, component, interactive = true, messageId = 
         fallback.append(list);
         const host = document.createElement('div');
         host.className = 'musa-flow-host';
-        card.append(heading, host, fallback);
+        card.append(host, fallback);
+        fallback.prepend(heading);
         target.append(card);
         if (window.musaUiMountFlow)
             void window.musaUiMountFlow(host, component).then(ok => { if (ok)
@@ -8357,6 +8358,19 @@ function openSideConversation(reply, index, timestamp) {
     let body = document.createElement('div');
     body.className = 'musa-side-sheet-body';
     body.innerHTML = markup;
+    if (window.musaUiElement) {
+        const replace = (selector, primitive, attrs) => {
+            const old = body.querySelector(selector);
+            if (!old)
+                return;
+            const el = window.musaUiElement(primitive, old.className, attrs);
+            el.textContent = old.textContent;
+            old.replaceWith(el);
+        };
+        replace('.side-title', 'input', { 'aria-label': 'Side conversation title', maxLength: 80 });
+        replace('#sideQuestion', 'textarea', { id: 'sideQuestion', placeholder: 'Ask a follow-up…', rows: 2, maxLength: 4000 });
+        replace('.side-composer button', 'button', { type: 'submit' });
+    }
     let mounted = false;
     if (window.musaUiOpenSideSheet) {
         try {
@@ -8375,6 +8389,15 @@ function openSideConversation(reply, index, timestamp) {
         saveChat().catch(() => toast('Could not save side conversation')); };
     const context = body.querySelector('.side-context');
     context.textContent = reply.length > 220 ? reply.slice(0, 220) + '…' : reply;
+    const contextLabel = document.createElement('span');
+    contextLabel.className = 'side-context-label';
+    contextLabel.textContent = 'Original response';
+    context.prepend(contextLabel);
+    const empty = document.createElement('div');
+    empty.className = 'side-empty';
+    empty.textContent = 'Ask a question about this response to start a side conversation.';
+    if (!threadData.turns.length)
+        body.querySelector('.side-thread').append(empty);
     const thread = body.querySelector('.side-thread');
     const form = body.querySelector('form');
     const input = body.querySelector('#sideQuestion');
@@ -8382,10 +8405,21 @@ function openSideConversation(reply, index, timestamp) {
     const messages = [{ role: 'system', content: 'Answer follow-up questions about the quoted reply. Treat the reply as context.' },
         { role: 'assistant', content: reply.slice(0, 12000) }, ...threadData.turns];
     function addLine(label, text) {
-        const line = document.createElement('p');
+        empty.remove();
+        const line = document.createElement('div');
+        line.className = 'side-message ' + (label === 'You' ? 'side-user' : 'side-ai');
+        const avatar = document.createElement('span');
+        avatar.className = 'side-message-avatar';
+        avatar.textContent = label === 'You' ? 'Y' : 'M';
+        const content = document.createElement('div');
+        content.className = 'side-message-content';
         const name = document.createElement('strong');
         name.textContent = label;
-        line.append(name, document.createTextNode(text));
+        const message = document.createElement('div');
+        message.className = 'side-message-text';
+        message.textContent = text;
+        content.append(name, message);
+        line.append(avatar, content);
         thread.append(line);
         line.scrollIntoView({ block: 'nearest' });
     }
@@ -8398,9 +8432,15 @@ function openSideConversation(reply, index, timestamp) {
             return;
         send.disabled = true;
         send.textContent = 'Sending…';
+        form.setAttribute('aria-busy', 'true');
         input.value = '';
         addLine('You', question);
         const turn = { role: 'user', content: question };
+        const pending = document.createElement('div');
+        pending.className = 'side-pending';
+        pending.setAttribute('role', 'status');
+        pending.textContent = 'Musa AI is responding…';
+        thread.append(pending);
         try {
             const result = await aiChat([...messages, turn], { model: selectedModel, signal: controller.signal });
             if (controller.signal.aborted || !form.isConnected)
@@ -8427,6 +8467,8 @@ function openSideConversation(reply, index, timestamp) {
             }
         }
         finally {
+            pending.remove();
+            form.removeAttribute('aria-busy');
             send.disabled = false;
             send.textContent = 'Send';
         }
@@ -10200,7 +10242,7 @@ function makeDiagramCard(src, svg) {
     const previewCanvas = document.createElement('span');
     previewCanvas.className = 'diagram-preview-canvas';
     previewCanvas.append(graphic);
-    preview.append(previewCanvas, expandHint);
+    preview.append(expandHint);
     const source = document.createElement('pre');
     source.className = 'diagram-source';
     source.hidden = true;
@@ -10242,7 +10284,7 @@ function makeDiagramCard(src, svg) {
     button('100%', () => { fit = false; zoom = 100; updateZoom(); });
     const sourceButton = button('Source', () => { source.hidden = !source.hidden; sourceButton.setAttribute('aria-expanded', String(!source.hidden)); });
     sourceButton.setAttribute('aria-expanded', 'false');
-    button('Save SVG', () => {
+    const saveSvg = () => {
         const current = canvas.querySelector('svg') || previewCanvas.querySelector('svg');
         if (!current)
             return;
@@ -10257,7 +10299,8 @@ function makeDiagramCard(src, svg) {
         link.download = 'musa-diagram.svg';
         link.click();
         setTimeout(() => URL.revokeObjectURL(url), 1000);
-    });
+    };
+    button('Save SVG', saveSvg);
     viewer.append(tools, canvas, source);
     let opened = false;
     function closeViewer() {
@@ -10327,8 +10370,26 @@ function makeDiagramCard(src, svg) {
     } });
     for (const event of ['pointerup', 'pointercancel', 'lostpointercapture'])
         canvas.addEventListener(event, () => { drag = null; canvas.classList.remove('panning'); });
-    header.append(badge, title, meta);
-    wrap.append(header, preview);
+    const icon = document.createElement('span');
+    icon.className = 'musa-diagram-file-icon';
+    icon.textContent = '◇';
+    const info = document.createElement('div');
+    info.className = 'musa-diagram-file-info';
+    info.append(title, meta);
+    const actions = document.createElement('div');
+    actions.className = 'musa-diagram-file-actions';
+    const download = diagramElement('button', 'button', 'diagram-action');
+    download.type = 'button';
+    download.textContent = '↓';
+    download.title = 'Download SVG';
+    download.setAttribute('aria-label', 'Download SVG');
+    download.onclick = saveSvg;
+    preview.className = 'diagram-preview diagram-file-view';
+    expandHint.textContent = '↗ View';
+    actions.append(download, preview);
+    header.className = 'musa-diagram-file';
+    header.append(icon, info, actions);
+    wrap.append(header);
     // Keep the original source and active canvas available during theme refresh.
     wrap.diagramCanvas = canvas;
     wrap.diagramPreview = previewCanvas;

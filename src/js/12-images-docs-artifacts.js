@@ -1052,7 +1052,7 @@ function makeDiagramCard(src, svg) {
     const previewCanvas = document.createElement('span');
     previewCanvas.className = 'diagram-preview-canvas';
     previewCanvas.append(graphic);
-    preview.append(previewCanvas, expandHint);
+    preview.append(expandHint);
     const source = document.createElement('pre');
     source.className = 'diagram-source';
     source.hidden = true;
@@ -1094,7 +1094,7 @@ function makeDiagramCard(src, svg) {
     button('100%', () => { fit = false; zoom = 100; updateZoom(); });
     const sourceButton = button('Source', () => { source.hidden = !source.hidden; sourceButton.setAttribute('aria-expanded', String(!source.hidden)); });
     sourceButton.setAttribute('aria-expanded', 'false');
-    button('Save SVG', () => {
+    const saveSvg = () => {
         const current = canvas.querySelector('svg') || previewCanvas.querySelector('svg');
         if (!current)
             return;
@@ -1109,7 +1109,8 @@ function makeDiagramCard(src, svg) {
         link.download = 'musa-diagram.svg';
         link.click();
         setTimeout(() => URL.revokeObjectURL(url), 1000);
-    });
+    };
+    button('Save SVG', saveSvg);
     viewer.append(tools, canvas, source);
     let opened = false;
     function closeViewer() {
@@ -1179,8 +1180,26 @@ function makeDiagramCard(src, svg) {
     } });
     for (const event of ['pointerup', 'pointercancel', 'lostpointercapture'])
         canvas.addEventListener(event, () => { drag = null; canvas.classList.remove('panning'); });
-    header.append(badge, title, meta);
-    wrap.append(header, preview);
+    const icon = document.createElement('span');
+    icon.className = 'musa-diagram-file-icon';
+    icon.textContent = '◇';
+    const info = document.createElement('div');
+    info.className = 'musa-diagram-file-info';
+    info.append(title, meta);
+    const actions = document.createElement('div');
+    actions.className = 'musa-diagram-file-actions';
+    const download = diagramElement('button', 'button', 'diagram-action');
+    download.type = 'button';
+    download.textContent = '↓';
+    download.title = 'Download SVG';
+    download.setAttribute('aria-label', 'Download SVG');
+    download.onclick = saveSvg;
+    preview.className = 'diagram-preview diagram-file-view';
+    expandHint.textContent = '↗ View';
+    actions.append(download, preview);
+    header.className = 'musa-diagram-file';
+    header.append(icon, info, actions);
+    wrap.append(header);
     // Keep the original source and active canvas available during theme refresh.
     wrap.diagramCanvas = canvas;
     wrap.diagramPreview = previewCanvas;

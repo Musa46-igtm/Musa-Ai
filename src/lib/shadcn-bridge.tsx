@@ -1,3 +1,5 @@
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Kbd } from "@/components/ui/kbd";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { createElement, useMemo, useState, useEffect, type ElementType, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -22,7 +24,6 @@ import { ContextMenu, ContextMenuTrigger, ContextMenuContent, ContextMenuItem, C
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { Tooltip, TooltipProvider, TooltipTrigger, TooltipContent } from "@/components/ui/tooltip";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
-import { ScrollArea } from "@/components/ui/scroll-area";
 import { Switch } from "@/components/ui/switch";
 import { EllipsisVertical, Maximize, Command as CommandIcon, LayoutGrid, Keyboard, Image, Clock, Download } from "lucide-react";
 import { Toaster } from "@/components/ui/sonner";
@@ -217,9 +218,10 @@ window.musaUiOpenSideSheet = (body, onClose) => {
   };
   try {
     dispose = mount(host, <Sheet open onOpenChange={open => {if (!open) close();}}>
-      <SheetContent className="musa-side-sheet" side="right">
-        <SheetHeader><SheetTitle>Side conversation</SheetTitle><SheetDescription>Explore this response without changing your main chat.</SheetDescription></SheetHeader>
-        <ScrollArea className="musa-sheet-scroll"><div ref={node => {if (node && body.parentElement !== node) node.append(body);}}/></ScrollArea>
+      <SheetContent className="musa-side-sheet" side="right" showCloseButton={false}>
+        <SheetHeader className="musa-side-header"><Avatar><AvatarFallback>M</AvatarFallback></Avatar><div><SheetTitle>Side conversation</SheetTitle><SheetDescription>Keep exploring, without leaving this chat.</SheetDescription></div><Button variant="ghost" size="icon" className="musa-side-close" aria-label="Close side conversation" onClick={close}>✕</Button></SheetHeader>
+        <div className="musa-side-sheet-content" ref={node => {if (node && body.parentElement !== node) node.append(body);}}/>
+        <div className="musa-side-footer"><Kbd>Esc</Kbd> Close side conversation</div>
       </SheetContent>
     </Sheet>);
     return close;

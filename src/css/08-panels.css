@@ -276,3 +276,18 @@
 .diagram-viewer-body .diagram-canvas svg { margin: 0 auto; flex-shrink: 0; }
 .diagram-viewer-body .diagram-source { max-height: 28dvh; overflow: auto; }
 @media(max-width:560px) { .musa-diagram-dialog[data-slot="dialog-content"], .diagram-native-viewer { width: 100%; height: 100dvh; border-radius: 0; } .diagram-preview-canvas { padding: 16px 10px; } .diagram-preview-meta { width: 100%; margin: 0; } }
+/* Compact document-style diagram attachments shared by both engines. */
+.mermaid-diagram {background:transparent;border:0;box-shadow:none}
+.musa-diagram-file {display:flex;align-items:center;gap:12px;padding:12px;border:1px solid var(--glass-border);border-radius:14px;background:var(--bg-1);min-width:0}
+.musa-diagram-file-icon {display:flex;align-items:center;justify-content:center;width:42px;height:42px;flex:none;border-radius:11px;color:var(--accent);background:var(--accent-soft);font-size:23px}
+.musa-diagram-file-info {display:flex;flex:1;min-width:0;flex-direction:column;gap:3px}
+.musa-diagram-file-info strong {font-size:14px;overflow-wrap:anywhere;line-height:1.3;color:var(--text-0)}
+.musa-diagram-file-info span {font-size:11px;color:var(--text-2);margin:0;width:auto}
+.musa-diagram-file-actions {display:flex;flex:none;align-items:center;gap:5px}
+.musa-diagram-file-actions button {display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:34px;padding:6px 9px;border:1px solid var(--glass-border);border-radius:9px;color:var(--text-0);background:var(--glass-bg);font-size:12px;cursor:pointer}
+.musa-diagram-file-actions button:hover {color:var(--accent);border-color:var(--accent)}
+.diagram-file-view {width:auto;overflow:visible}
+.diagram-file-view .diagram-expand-hint {position:static;padding:0;border:0;box-shadow:none;background:transparent;color:inherit}
+.musa-viewer-close,[data-slot=dialog-content].musa-diagram-dialog>[data-slot=dialog-close] {display:flex;align-items:center;justify-content:center;flex:none;width:38px;height:38px;border:1px solid var(--glass-border);border-radius:11px;background:var(--glass-bg);color:var(--text-0);opacity:1;cursor:pointer}
+.musa-viewer-close:hover,[data-slot=dialog-content].musa-diagram-dialog>[data-slot=dialog-close]:hover {background:var(--accent-soft);color:var(--accent)}
+@media(max-width:400px){.musa-diagram-file{gap:8px;padding:10px}.musa-diagram-file-icon{width:36px;height:36px}.musa-diagram-file-actions button{padding:5px 7px}}

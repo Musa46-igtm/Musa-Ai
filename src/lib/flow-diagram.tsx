@@ -3,6 +3,10 @@ import { ReactFlow, ReactFlowProvider, Background, Controls, MiniMap, Handle, Po
 import dagre from "@dagrejs/dagre";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { Download, Workflow, X, Search, RotateCcw, ArrowUpRight, LayoutGrid, Maximize2 } from "lucide-react";
+import { Input } from "@/components/ui/input";
+import { ButtonGroup } from "@/components/ui/button-group";
+import { Tooltip, TooltipTrigger, TooltipContent, TooltipProvider } from "@/components/ui/tooltip";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import "@xyflow/react/dist/style.css";
@@ -33,6 +37,10 @@ function FlowCard({data,selected}:NodeProps<FlowNode>) {
   </Card>;
 }
 const nodeTypes={musa:FlowCard};
+function downloadGraph(graph:FlowGraph,positions?:{id:string;x:number;y:number}[]){
+  const blob=new Blob([JSON.stringify({...graph,...(positions?{positions}:{})},null,2)],{type:"application/json"});
+  const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download=(graph.title.replace(/[^a-z0-9]+/gi,"-").slice(0,60)||"diagram")+".json";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
 function Workspace({graph}:{graph:FlowGraph}) {
   const [direction,setDirection]=useState(graph.direction);
   const [nodes,setNodes,onNodesChange]=useNodesState(useMemo(()=>layoutGraph(graph,graph.direction),[graph]));
@@ -44,12 +52,20 @@ function Workspace({graph}:{graph:FlowGraph}) {
   const selected=graph.nodes.find(n=>n.id===active);
   const matches=graph.nodes.filter(n=> (n.label+" "+n.detail).toLowerCase().includes(query.toLowerCase()));
   function exportGraph(){
-    const blob=new Blob([JSON.stringify({...graph,direction,positions:nodes.map(n=>({id:n.id,...n.position}))},null,2)],{type:"application/json"});
-    const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download="musa-diagram.json";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+    downloadGraph({...graph,direction},nodes.map(n=>({id:n.id,...n.position})));
   }
   function focus(id:string){const n=nodes.find(n=>n.id===id);if(n){setActive(id);void setCenter(n.position.x+W/2,n.position.y+H/2,{zoom:1,duration:200});}}
   return <div className="musa-flow-workspace">
-    <div className="musa-flow-tools"><Button variant="outline" size="sm" onClick={()=>relayout(direction==="TB"?"LR":"TB")}>Layout: {direction==="TB"?"Vertical":"Horizontal"}</Button><Button variant="ghost" size="sm" onClick={()=>relayout(direction)}>Reset layout</Button><Button variant="ghost" size="sm" onClick={exportGraph}>Export graph</Button><input aria-label="Find node" placeholder="Find a node…" value={query} onChange={e=>setQuery(e.target.value)}/>{query&&<select aria-label="Matching nodes" value={active||""} onChange={e=>focus(e.target.value)}><option value="">Choose result ({matches.length})</option>{matches.map(n=><option key={n.id} value={n.id}>{n.label}</option>)}</select>}</div>
+    <div className="musa-flow-tools"><TooltipProvider delayDuration={300}>
+      <ButtonGroup className="musa-flow-button-group">
+        <Button variant="outline" size="sm" onClick={()=>relayout(direction==="TB"?"LR":"TB")}><LayoutGrid size={15}/> {direction==="TB"?"Vertical":"Horizontal"}</Button>
+        <Tooltip><TooltipTrigger asChild><Button variant="outline" size="icon-sm" aria-label="Reset layout" onClick={()=>relayout(direction)}><RotateCcw size={15}/></Button></TooltipTrigger><TooltipContent>Reset layout</TooltipContent></Tooltip>
+        <Tooltip><TooltipTrigger asChild><Button variant="outline" size="icon-sm" aria-label="Fit diagram" onClick={()=>void fitView({padding:.2,duration:200})}><Maximize2 size={15}/></Button></TooltipTrigger><TooltipContent>Fit diagram</TooltipContent></Tooltip>
+      </ButtonGroup>
+      <div className="musa-flow-search"><Search size={15}/><Input aria-label="Find node" placeholder="Find a node…" value={query} onChange={e=>setQuery(e.target.value)}/></div>
+      {query&&<select aria-label="Matching nodes" value={active||""} onChange={e=>focus(e.target.value)}><option value="">Choose result ({matches.length})</option>{matches.map(n=><option key={n.id} value={n.id}>{n.label}</option>)}</select>}
+      <Button variant="outline" size="sm" onClick={exportGraph}><Download size={15}/> Export</Button>
+    </TooltipProvider></div>
     <div className="musa-flow-canvas"><ReactFlow<FlowNode,Edge> nodes={nodes} edges={edges} nodeTypes={nodeTypes} onNodesChange={onNodesChange} onNodeClick={(_,n)=>setActive(n.id)} onPaneClick={()=>setActive(null)} nodesConnectable={false} nodesDraggable elementsSelectable deleteKeyCode={null} fitView fitViewOptions={{padding:.2,minZoom:.35}} minZoom={.05} maxZoom={4} onlyRenderVisibleElements>
       <Background gap={20} size={1}/><Controls showInteractive={false}/><MiniMap pannable zoomable nodeColor={()=>"#729b8b"}/>
     </ReactFlow></div>
@@ -58,11 +74,8 @@ function Workspace({graph}:{graph:FlowGraph}) {
 }
 export function FlowDiagram({graph}:{graph:FlowGraph}) {
   const [open,setOpen]=useState(false);
-  return <FlowErrorBoundary fallback={<div role="status">Interactive diagram unavailable. <ul>{graph.nodes.map(n=><li key={n.id}>{n.label}: {n.detail}</li>)}</ul><ul>{graph.edges.map((e,i)=><li key={i}>{graph.nodes.find(n=>n.id===e.source)?.label} → {graph.nodes.find(n=>n.id===e.target)?.label} {e.label}</li>)}</ul></div>}><div className="musa-flow-preview"><div className="musa-flow-preview-graphic" inert><ReactFlowProvider><Preview graph={graph}/></ReactFlowProvider></div><button type="button" className="musa-flow-preview-footer" onClick={()=>setOpen(true)} aria-label="Open interactive diagram">{graph.nodes.length} nodes · {graph.edges.length} connections <strong>↗ Open diagram</strong></button></div>
-  <Dialog open={open} onOpenChange={setOpen}><DialogContent className="musa-diagram-dialog"><div className="diagram-dialog-heading"><DialogTitle>{graph.title}</DialogTitle><DialogDescription>Drag nodes, zoom, search and explore connections.</DialogDescription></div><ReactFlowProvider><Workspace graph={graph}/></ReactFlowProvider></DialogContent></Dialog></FlowErrorBoundary>;
-}
-function Preview({graph}:{graph:FlowGraph}) {
-  const nodes=useMemo(()=>layoutGraph(graph,graph.direction),[graph]);
-  const edges=useMemo(()=>graph.edges.map((e,i)=>({...e,id:"preview-"+i,label:e.label||undefined,type:"smoothstep",markerEnd:{type:MarkerType.ArrowClosed}})),[graph]);
-  return <ReactFlow<FlowNode,Edge> nodes={nodes} edges={edges} nodeTypes={nodeTypes} fitView fitViewOptions={{padding:.15}} minZoom={.05} nodesDraggable={false} nodesConnectable={false} elementsSelectable={false} panOnDrag={false} zoomOnScroll={false} zoomOnPinch={false} zoomOnDoubleClick={false} preventScrolling={false}><Background gap={20} size={1}/></ReactFlow>;
+  return <FlowErrorBoundary fallback={<div role="status">Interactive diagram unavailable. <ul>{graph.nodes.map(n=><li key={n.id}>{n.label}: {n.detail}</li>)}</ul><ul>{graph.edges.map((e,i)=><li key={i}>{graph.nodes.find(n=>n.id===e.source)?.label} → {graph.nodes.find(n=>n.id===e.target)?.label} {e.label}</li>)}</ul></div>}>
+    <div className="musa-diagram-file"><span className="musa-diagram-file-icon"><Workflow size={22}/></span><div className="musa-diagram-file-info"><strong>{graph.title}</strong><span>Interactive diagram · {graph.nodes.length} nodes</span></div><div className="musa-diagram-file-actions"><Button variant="ghost" size="icon-sm" aria-label="Download diagram JSON" title="Download diagram JSON" onClick={()=>downloadGraph(graph)}><Download size={17}/></Button><Button variant="outline" size="sm" onClick={()=>setOpen(true)}><ArrowUpRight size={15}/> View</Button></div></div>
+    <Dialog open={open} onOpenChange={setOpen}><DialogContent className="musa-diagram-dialog musa-flow-dialog" showCloseButton={false}><div className="diagram-dialog-heading musa-flow-heading"><span className="musa-diagram-file-icon"><Workflow size={20}/></span><div><DialogTitle>{graph.title}</DialogTitle><DialogDescription>{graph.nodes.length} nodes · {graph.edges.length} connections</DialogDescription></div><Button className="musa-viewer-close" variant="ghost" size="icon" aria-label="Close diagram" onClick={()=>setOpen(false)}><X size={21}/></Button></div><ReactFlowProvider><Workspace graph={graph}/></ReactFlowProvider></DialogContent></Dialog>
+  </FlowErrorBoundary>;
 }

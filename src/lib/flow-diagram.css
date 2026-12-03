@@ -22,3 +22,18 @@
 @media(max-width:560px){.musa-flow-preview-graphic{height:200px}.musa-flow-canvas .react-flow__minimap{width:100px;height:72px}}
 .musa-flow-preview-footer {width:100%;background:transparent;border:0;cursor:pointer;text-align:left}
 .musa-flow-canvas .react-flow,.musa-flow-preview-graphic .react-flow {--xy-edge-stroke:var(--text-2);--xy-edge-stroke-width:1.6;--xy-edge-label-color:var(--text-0);--xy-edge-label-background-color:var(--bg-1);--xy-background-color:var(--bg-0);--xy-background-pattern-dots-color:var(--glass-border)}
+.musa-flow-card {padding:0;border:0;background:transparent;box-shadow:none}
+.musa-flow-heading {display:flex;gap:12px;align-items:center;padding:14px 16px}
+.musa-flow-heading>div {flex:1;min-width:0}
+.musa-flow-heading [data-slot=dialog-title] {overflow-wrap:anywhere;font-size:16px}
+.musa-flow-tools {background:var(--bg-1);gap:8px}
+.musa-flow-tools [data-slot=button] {border:1px solid var(--glass-border);border-radius:9px;min-height:34px;padding:6px 10px;color:var(--text-0);font-size:12px;background:var(--glass-bg)}
+.musa-flow-tools [data-slot=button]:hover {background:var(--accent-soft);color:var(--accent)}
+.musa-flow-button-group {display:flex;gap:5px}
+.musa-flow-search {display:flex;align-items:center;gap:6px;flex:1;min-width:120px;color:var(--text-2);border:1px solid var(--glass-border);padding:0 10px;border-radius:9px}
+.musa-flow-search input {border:0;background:transparent;box-shadow:none;padding:6px 0;width:100%}
+.musa-flow-canvas .react-flow__controls {border:1px solid var(--glass-border);border-radius:12px;overflow:hidden;box-shadow:0 4px 14px #0002}
+.musa-flow-canvas .react-flow__controls-button {width:34px;height:34px;background:var(--bg-1);color:var(--text-0);border-color:var(--glass-border)}
+.musa-flow-canvas .react-flow__minimap {border:1px solid var(--glass-border);border-radius:10px;overflow:hidden}
+.musa-flow-node {overflow:visible;box-shadow:0 3px 16px #0002;border-radius:14px}
+.musa-flow-node .react-flow__handle {width:8px;height:8px;background:var(--accent);border:2px solid var(--bg-1)}

@@ -1058,3 +1058,32 @@ img.app-image-loading { object-position: -99999px -99999px !important; backgroun
 .musa-chat-context [data-slot="context-menu-item"] { min-height: 36px; padding: 7px 12px; border-radius: 8px; cursor: pointer; }
 .musa-prompt-group[data-slot="input-group"] { border: 0; border-radius: 0; background: transparent; box-shadow: none; height: auto; }
 .musa-prompt-group [data-slot="input-group-control"] { border: 0; box-shadow: none; background: transparent; outline: none; resize: none; }
+
+/* Side conversations: anchored composer, independent scrolling, compact header. */
+.musa-side-sheet[data-slot=sheet-content] {padding:0;gap:0;width:min(100%,490px);height:100dvh;max-height:100dvh;overflow:hidden}
+.musa-side-sheet .musa-side-header {display:flex;flex-direction:row;align-items:center;gap:10px;padding:16px;border-bottom:1px solid var(--glass-border)}
+.musa-side-header>div:not([data-slot=avatar]){flex:1;min-width:0}
+.musa-side-header [data-slot=avatar]{width:36px;height:36px;color:var(--accent);background:var(--accent-soft)}
+.musa-side-header [data-slot=sheet-title]{font-size:15px}
+.musa-side-header [data-slot=sheet-description]{font-size:11px;color:var(--text-2)}
+.musa-side-close {width:36px;height:36px;flex:none;border:1px solid var(--glass-border);border-radius:10px;background:var(--glass-bg);color:var(--text-0)}
+.musa-side-sheet-content {flex:1;min-height:0;display:flex;overflow:hidden}
+.musa-side-sheet-body {display:flex;flex:1;min-height:0;min-width:0;padding:12px 16px;gap:12px;overflow:hidden}
+.musa-side-sheet-body .side-title {font-size:13px;min-height:38px}
+.musa-side-sheet-body .side-context {border:1px solid var(--glass-border);border-left:2px solid var(--accent);background:var(--glass-bg);border-radius:10px;padding:10px 12px;font-size:12px;line-height:1.5;margin:0;max-height:140px;overflow:auto}
+.side-context-label {display:block;font-size:10px;color:var(--accent);font-weight:650;margin-bottom:4px}
+.musa-side-sheet-body .side-thread {display:flex;flex-direction:column;flex:1;min-height:0;max-height:none;overflow:auto;gap:14px;padding:8px 0}
+.side-empty {margin:auto;text-align:center;padding:24px;color:var(--text-2);font-size:13px;max-width:260px}
+.side-message {display:flex;gap:8px;align-items:flex-start;min-width:0}
+.side-message-avatar {width:27px;height:27px;border-radius:9px;background:var(--accent-soft);color:var(--accent);display:grid;place-items:center;flex:none;font-size:11px;font-weight:700}
+.side-message-content {min-width:0;flex:1;font-size:13px;line-height:1.55}
+.side-message-content strong {font-size:11px;margin-bottom:3px;color:var(--text-2)}
+.side-message-text {white-space:pre-wrap;overflow-wrap:anywhere}
+.side-user .side-message-content {background:var(--glass-bg);border:1px solid var(--glass-border);border-radius:12px;padding:9px 11px}
+.side-ai .side-message-content {padding:3px 0}
+.side-pending {font-size:12px;color:var(--text-2);padding:8px 0}
+.musa-side-sheet-body .side-composer {display:flex;align-items:end;gap:8px;border:1px solid var(--glass-border);border-radius:16px;padding:8px;background:var(--bg-0)}
+.musa-side-sheet-body .side-composer textarea {flex:1;min-width:0;border:0;box-shadow:none;background:transparent;resize:vertical;max-height:120px;min-height:42px;padding:6px;font-size:13px}
+.musa-side-sheet-body .side-composer button {border-radius:10px;background:var(--accent);color:var(--accent-on);padding:8px 12px;min-height:36px}
+.musa-side-sheet-body .side-composer button:disabled {opacity:.5}
+.musa-side-footer {padding:6px 16px 12px;color:var(--text-2);font-size:10px;display:flex;align-items:center;gap:5px}
