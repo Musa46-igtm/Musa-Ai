@@ -759,13 +759,25 @@ function wireScreenNav() {
   if (discPlus) discPlus.onclick = () => startPrompt('');
 
   for (const [id, action] of [['discSearch',renderDiscoverCards],['libSearch',()=>renderLibraryTab(libTab)] ] as const) {
-    let input = $(id);
-    if (!input) continue;
-    if (window.musaUiElement) {
-      const next = window.musaUiElement('input','workspace-search-input',{id,type:'search',placeholder:input.placeholder,'aria-label':input.getAttribute('aria-label')});
-      input.replaceWith(next); input=next;
+    const source = document.getElementById(id) as HTMLInputElement | null;
+    let group = source?.closest<HTMLElement>('.workspace-search');
+    if (!source || !group) continue;
+    if (window.musaUiSearch) {
+      const enhanced = window.musaUiSearch(source);
+      group.replaceWith(enhanced);
+      group = enhanced;
     }
-    input.addEventListener('input',action);
+    const input = group.querySelector('input')!;
+    const clear = group.querySelector<HTMLButtonElement>('.search-clear')!;
+    input.addEventListener('input', () => {
+      clear.hidden = !input.value;
+      action();
+    });
+    clear.onclick = () => {
+      input.value = '';
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      input.focus();
+    };
   }
   const sortHost = $('libSortHost');
   const setSort = value => {librarySort = value; renderLibraryTab(libTab);};

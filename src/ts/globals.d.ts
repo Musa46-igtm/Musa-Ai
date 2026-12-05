@@ -22,6 +22,7 @@ declare const renderMathInElement: any;
 declare function clearPendingLearnFns(): void;
 
 interface Window {
+  musaUiSearch?: (source: HTMLInputElement) => HTMLElement;
   musaUiElement?: (name: string, className: string, attributes?: Record<string, unknown>) => HTMLElement;
   musaUiOpenContext?: (event: MouseEvent, items: {id: string; label: string}[], onSelect: (id: string) => void) => void;
   musaUiMountHeader?: (host: HTMLElement, source: HTMLElement) => () => void;

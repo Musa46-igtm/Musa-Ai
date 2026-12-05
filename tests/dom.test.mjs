@@ -136,6 +136,14 @@ if (!jsdom) {
     assert.equal(nav.querySelector('[aria-current="page"]').dataset.page,'data');
     assert.equal(modal.scrollTop,650);
     assert.equal(moved,false, 'wrapped navigation must never scroll sideways');
+    modal.scrollTo = () => {};
+    page.openSettingsPage('personal');
+    page.syncSettingsScroll();
+    assert.equal(nav.querySelector('[aria-current="page"]').dataset.page,'personal',
+      'intermediate scroll events must retain the tapped destination');
+    page.finishSettingsJump();
+    assert.equal(nav.querySelector('[aria-current="page"]').dataset.page,'data',
+      'manual scroll tracking resumes once the jump settles');
     d.window.close();
   });
 

@@ -1522,6 +1522,17 @@ function setTempChat(on) {
 }
 /* Switch settings sections on desktop and scroll to them on the mobile stack. */
 let settingsScrollFrame = 0;
+let settingsJumpPending = false;
+let settingsSettleTimer = 0;
+function finishSettingsJump() {
+    window.clearTimeout(settingsSettleTimer);
+    settingsJumpPending = false;
+    syncSettingsScroll();
+}
+function waitForSettingsScroll() {
+    window.clearTimeout(settingsSettleTimer);
+    settingsSettleTimer = window.setTimeout(finishSettingsJump, 180);
+}
 function highlightSettingsSection(key) {
     const nav = $('profNav');
     if (!nav)
@@ -1537,6 +1548,10 @@ function highlightSettingsSection(key) {
     });
 }
 function syncSettingsScroll() {
+    if (settingsJumpPending) {
+        waitForSettingsScroll();
+        return;
+    }
     const modal = $('profileModal');
     if (!modal?.classList.contains('on') || !window.matchMedia('(max-width: 767px)').matches)
         return;
@@ -1564,6 +1579,8 @@ function openSettingsPage(key) {
         const top = target.getBoundingClientRect().top - modal.getBoundingClientRect().top + modal.scrollTop;
         const header = modal.querySelector('.prof-hdr');
         const nav = modal.querySelector('.prof-nav');
+        settingsJumpPending = true;
+        waitForSettingsScroll();
         modal.scrollTo({ top: Math.max(0, top - (header?.getBoundingClientRect().height || 0) - (nav?.getBoundingClientRect().height || 0) - 12), behavior: typeof prefersReducedMotion === 'function' && prefersReducedMotion() ? 'auto' : 'smooth' });
     }
     else
@@ -1859,6 +1876,10 @@ function initProfileModal() {
                 host.remove();
             }
         });
+    }
+    for (const event of ['wheel', 'touchstart', 'keydown']) {
+        m.addEventListener(event, () => { if (settingsJumpPending)
+            finishSettingsJump(); }, { passive: true });
     }
     m.addEventListener('scroll', () => { if (!settingsScrollFrame)
         settingsScrollFrame = requestAnimationFrame(() => { settingsScrollFrame = 0; syncSettingsScroll(); }); }, { passive: true });
@@ -5658,15 +5679,26 @@ function wireScreenNav() {
     if (discPlus)
         discPlus.onclick = () => startPrompt('');
     for (const [id, action] of [['discSearch', renderDiscoverCards], ['libSearch', () => renderLibraryTab(libTab)]]) {
-        let input = $(id);
-        if (!input)
+        const source = document.getElementById(id);
+        let group = source?.closest('.workspace-search');
+        if (!source || !group)
             continue;
-        if (window.musaUiElement) {
-            const next = window.musaUiElement('input', 'workspace-search-input', { id, type: 'search', placeholder: input.placeholder, 'aria-label': input.getAttribute('aria-label') });
-            input.replaceWith(next);
-            input = next;
+        if (window.musaUiSearch) {
+            const enhanced = window.musaUiSearch(source);
+            group.replaceWith(enhanced);
+            group = enhanced;
         }
-        input.addEventListener('input', action);
+        const input = group.querySelector('input');
+        const clear = group.querySelector('.search-clear');
+        input.addEventListener('input', () => {
+            clear.hidden = !input.value;
+            action();
+        });
+        clear.onclick = () => {
+            input.value = '';
+            input.dispatchEvent(new Event('input', { bubbles: true }));
+            input.focus();
+        };
     }
     const sortHost = $('libSortHost');
     const setSort = value => { librarySort = value; renderLibraryTab(libTab); };
@@ -8591,7 +8623,7 @@ function openSideConversation(reply, index, timestamp) {
     const send = form.querySelector('button');
     const messages = [{ role: 'system', content: 'Answer follow-up questions about the quoted reply. Treat the reply as context.' },
         { role: 'assistant', content: reply.slice(0, 12000) }, ...threadData.turns];
-    function addLine(label, text, isError = false) {
+    function makeLine(label, text, isError = false) {
         empty.remove();
         const line = document.createElement('div');
         line.className = 'side-message ' + (label === 'You' ? 'side-user' : 'side-ai');
@@ -8625,12 +8657,24 @@ function openSideConversation(reply, index, timestamp) {
             content.append(copy);
         }
         line.append(avatar, content);
+        return line;
+    }
+    function addLine(label, text, isError = false) {
+        const line = makeLine(label, text, isError);
         thread.append(line);
         thread.scrollTop = thread.scrollHeight;
         return line;
     }
-    for (const turn of threadData.turns)
-        addLine(turn.role === 'user' ? 'You' : 'Musa AI', turn.content);
+    // Insert saved turns together. Reading scrollHeight for every turn used
+    // to force the browser to lay out the mounted sheet repeatedly on open.
+    if (threadData.turns.length) {
+        const history = document.createDocumentFragment();
+        for (const turn of threadData.turns) {
+            history.append(makeLine(turn.role === 'user' ? 'You' : 'Musa AI', turn.content));
+        }
+        thread.append(history);
+        thread.scrollTop = thread.scrollHeight;
+    }
     form.onsubmit = async (event) => {
         event.preventDefault();
         const question = input.value.trim();
@@ -8695,7 +8739,9 @@ function openSideConversation(reply, index, timestamp) {
             send.textContent = 'Send';
         }
     };
-    input.focus();
+    if (!mounted && !window.matchMedia?.('(pointer: coarse)').matches) {
+        input.focus();
+    }
 }
 
 /* ════════════════════════════════════════

@@ -1255,7 +1255,7 @@ function openSideConversation(reply, index, timestamp) {
     const send = form.querySelector('button');
     const messages = [{ role: 'system', content: 'Answer follow-up questions about the quoted reply. Treat the reply as context.' },
         { role: 'assistant', content: reply.slice(0, 12000) }, ...threadData.turns];
-    function addLine(label, text, isError = false) {
+    function makeLine(label, text, isError = false) {
         empty.remove();
         const line = document.createElement('div');
         line.className = 'side-message ' + (label === 'You' ? 'side-user' : 'side-ai');
@@ -1289,12 +1289,24 @@ function openSideConversation(reply, index, timestamp) {
             content.append(copy);
         }
         line.append(avatar, content);
+        return line;
+    }
+    function addLine(label, text, isError = false) {
+        const line = makeLine(label, text, isError);
         thread.append(line);
         thread.scrollTop = thread.scrollHeight;
         return line;
     }
-    for (const turn of threadData.turns)
-        addLine(turn.role === 'user' ? 'You' : 'Musa AI', turn.content);
+    // Insert saved turns together. Reading scrollHeight for every turn used
+    // to force the browser to lay out the mounted sheet repeatedly on open.
+    if (threadData.turns.length) {
+        const history = document.createDocumentFragment();
+        for (const turn of threadData.turns) {
+            history.append(makeLine(turn.role === 'user' ? 'You' : 'Musa AI', turn.content));
+        }
+        thread.append(history);
+        thread.scrollTop = thread.scrollHeight;
+    }
     form.onsubmit = async (event) => {
         event.preventDefault();
         const question = input.value.trim();
@@ -1359,5 +1371,7 @@ function openSideConversation(reply, index, timestamp) {
             send.textContent = 'Send';
         }
     };
-    input.focus();
+    if (!mounted && !window.matchMedia?.('(pointer: coarse)').matches) {
+        input.focus();
+    }
 }

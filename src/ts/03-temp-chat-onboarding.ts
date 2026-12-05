@@ -25,6 +25,17 @@ function setTempChat(on) {
 
 /* Switch settings sections on desktop and scroll to them on the mobile stack. */
 let settingsScrollFrame = 0;
+let settingsJumpPending = false;
+let settingsSettleTimer = 0;
+function finishSettingsJump() {
+  window.clearTimeout(settingsSettleTimer);
+  settingsJumpPending = false;
+  syncSettingsScroll();
+}
+function waitForSettingsScroll() {
+  window.clearTimeout(settingsSettleTimer);
+  settingsSettleTimer = window.setTimeout(finishSettingsJump, 180);
+}
 function highlightSettingsSection(key: string) {
   const nav = $('profNav'); if (!nav) return;
   nav.querySelectorAll('.prof-nav-btn').forEach(x => {
@@ -36,6 +47,7 @@ function highlightSettingsSection(key: string) {
   });
 }
 function syncSettingsScroll() {
+  if (settingsJumpPending) { waitForSettingsScroll(); return; }
   const modal = $('profileModal'); if (!modal?.classList.contains('on') || !window.matchMedia('(max-width: 767px)').matches) return;
   const pages = Array.from(modal.querySelectorAll('.prof-page')) as HTMLElement[];
   const boundary = (modal.querySelector('.prof-nav')?.getBoundingClientRect().bottom || 0) + 24;
@@ -57,6 +69,8 @@ function openSettingsPage(key) {
     const top = target.getBoundingClientRect().top - modal.getBoundingClientRect().top + modal.scrollTop;
     const header = modal.querySelector('.prof-hdr');
     const nav = modal.querySelector('.prof-nav');
+    settingsJumpPending = true;
+    waitForSettingsScroll();
     modal.scrollTo({ top: Math.max(0, top - (header?.getBoundingClientRect().height || 0) - (nav?.getBoundingClientRect().height || 0) - 12), behavior: typeof prefersReducedMotion === 'function' && prefersReducedMotion() ? 'auto' : 'smooth' });
   } else modal.scrollTop = 0;
 }
@@ -282,6 +296,9 @@ function initProfileModal() {
       try { window.musaUiMountSwitch(host, source); source.style.display = 'none'; }
       catch { host.remove(); }
     });
+  }
+  for (const event of ['wheel', 'touchstart', 'keydown']) {
+    m.addEventListener(event, () => { if (settingsJumpPending) finishSettingsJump(); }, {passive: true});
   }
   m.addEventListener('scroll', () => { if (!settingsScrollFrame) settingsScrollFrame = requestAnimationFrame(() => {settingsScrollFrame = 0; syncSettingsScroll();}); }, {passive:true});
   $('profClose').onclick = closeProfile;

@@ -50,6 +50,7 @@
   <link rel="stylesheet" href="./src/css/14-mobile-overrides.css?v=d29d0f7b">
   <link rel="stylesheet" href="./src/css/15-motion.css?v=c9a8d7b4">
   <link rel="stylesheet" href="./src/css/16-features.css?v=422a0a15">
+  <link rel="stylesheet" href="./src/css/17-workspace.css?v=57f4a988">
 <!-- /build:css -->
 </head>
 <!-- on-welcome controls which composer is available. -->
@@ -416,7 +417,7 @@
     </header>
     <div class="screen-body">
       <p class="screen-intro">Pick a prompt to try research, creative work, or an interactive Musa Render card.</p>
-      <div class="workspace-search"><input id="discSearch" type="search" placeholder="Find a prompt or capability…" aria-label="Search Discover"></div><div class="disc-cards" id="discCards"></div>
+      <div class="workspace-search" role="search" aria-label="Search Discover"><input id="discSearch" type="search" placeholder="Find a prompt or capability…" aria-label="Search Discover"><button type="button" class="search-clear" aria-label="Clear search" hidden>×</button></div><div class="disc-cards" id="discCards"></div>
     </div>
   </div>
 
@@ -439,7 +440,7 @@
         <button class="lib-tab" id="libTabPages" data-tab="pages" role="tab" aria-selected="false">Pages</button>
         <button class="lib-tab" id="libTabResearch" data-tab="research" role="tab" aria-selected="false">Research</button>
       </div>
-      <div id="libShadcnTabs"></div><div class="library-filter-row"><div class="workspace-search"><input id="libSearch" type="search" placeholder="Search your library…" aria-label="Search Library"></div><div id="libSortHost"><select id="libSort" aria-label="Sort library"><option value="newest">Newest first</option><option value="oldest">Oldest first</option><option value="name">Name A–Z</option></select></div></div>
+      <div id="libShadcnTabs"></div><div class="library-filter-row"><div class="workspace-search" role="search" aria-label="Search Library"><input id="libSearch" type="search" placeholder="Search your library…" aria-label="Search Library"><button type="button" class="search-clear" aria-label="Clear search" hidden>×</button></div><div id="libSortHost"><select id="libSort" aria-label="Sort library"><option value="newest">Newest first</option><option value="oldest">Oldest first</option><option value="name">Name A–Z</option></select></div></div>
       <div class="lib-grid" id="libGrid" role="tabpanel"></div>
       <div class="lib-cta" id="libCta">
         <p id="libCtaText">Create and customize images in any style</p>
@@ -564,12 +565,12 @@
 
 <!-- MODAL -->
 <div id="modalOverlay" role="dialog" aria-modal="true" aria-labelledby="modalTitle" aria-hidden="true" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.74);z-index:2000;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);align-items:center;justify-content:center;padding:20px;">
-  <div id="modalBox" style="background:var(--bg-1);border:1px solid var(--glass-border-strong);border-radius:var(--r-lg);width:100%;max-width:500px;max-height:80vh;display:flex;flex-direction:column;overflow:hidden;box-shadow:var(--glass-shadow-strong);">
-    <div style="display:flex;align-items:center;justify-content:space-between;padding:16px 20px;border-bottom:1px solid var(--border);flex-shrink:0;">
-      <span id="modalTitle" style="font-size:15px;font-weight:700;letter-spacing:-0.02em;"></span>
-      <button id="modalClose" style="background:transparent;border:none;color:var(--text-2);font-size:20px;cursor:pointer;line-height:1;padding:2px 6px;border-radius:var(--r-xs);transition:background var(--dur);" onmouseover="this.style.background='var(--bg-hover-strong)'" onmouseout="this.style.background='transparent'">×</button>
+  <div id="modalBox">
+    <div class="modal-heading">
+      <h2 id="modalTitle"></h2>
+      <button type="button" id="modalClose" aria-label="Close dialog">×</button>
     </div>
-    <div id="modalBody" style="padding:20px;overflow-y:auto;flex:1;scroll-behavior:smooth;"></div>
+    <div id="modalBody"></div>
   </div>
 </div>
 
@@ -879,7 +880,7 @@
 </dialog>
 
 <!-- build:js -->
-  <script src="./src/js/app.bundle.js?v=e756aeab"></script>
+  <script src="./src/js/app.bundle.js?v=fa75ec6d"></script>
 <!-- /build:js -->
 
 <script>

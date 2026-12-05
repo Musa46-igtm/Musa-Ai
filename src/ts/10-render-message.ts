@@ -1058,7 +1058,7 @@ function openSideConversation(reply: string, index, timestamp) {
   const send = form.querySelector('button');
   const messages = [{ role: 'system', content: 'Answer follow-up questions about the quoted reply. Treat the reply as context.' },
     { role: 'assistant', content: reply.slice(0, 12000) }, ...threadData.turns];
-  function addLine(label: string, text: string, isError = false) {
+  function makeLine(label: string, text: string, isError = false) {
     empty.remove();
     const line = document.createElement('div');
     line.className = 'side-message ' + (label === 'You' ? 'side-user' : 'side-ai');
@@ -1069,11 +1069,24 @@ function openSideConversation(reply: string, index, timestamp) {
     const message = document.createElement('div'); message.className = 'side-message-text'; if (label === 'Musa AI' && !isError) message.innerHTML = renderMarkdown(text); else message.textContent = text;
     content.append(name,message);
     if (label === 'Musa AI' && !isError) {const copy = window.musaUiElement?.('button','side-copy') || document.createElement('button'); copy.classList.add('side-copy'); copy.setAttribute('type','button'); copy.textContent='Copy'; copy.onclick=async()=>{try {await navigator.clipboard.writeText(text);copy.textContent='Copied';setTimeout(()=>{copy.textContent='Copy';},1200);} catch {toast('Could not copy reply','err');}}; content.append(copy);} line.append(avatar,content);
+    return line;
+  }
+  function addLine(label: string, text: string, isError = false) {
+    const line = makeLine(label, text, isError);
     thread.append(line);
     thread.scrollTop = thread.scrollHeight;
     return line;
   }
-  for (const turn of threadData.turns) addLine(turn.role === 'user' ? 'You' : 'Musa AI', turn.content);
+  // Insert saved turns together. Reading scrollHeight for every turn used
+  // to force the browser to lay out the mounted sheet repeatedly on open.
+  if (threadData.turns.length) {
+    const history = document.createDocumentFragment();
+    for (const turn of threadData.turns) {
+      history.append(makeLine(turn.role === 'user' ? 'You' : 'Musa AI', turn.content));
+    }
+    thread.append(history);
+    thread.scrollTop = thread.scrollHeight;
+  }
   form.onsubmit = async event => {
     event.preventDefault();
     const question = input.value.trim();
@@ -1113,5 +1126,7 @@ function openSideConversation(reply: string, index, timestamp) {
       send.textContent = 'Send';
     }
   };
-  input.focus();
+  if (!mounted && !window.matchMedia?.('(pointer: coarse)').matches) {
+    input.focus();
+  }
 }

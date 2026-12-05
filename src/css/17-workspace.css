@@ -1,0 +1,211 @@
+/* Shared surfaces take their tint from the currently selected Musa palette.
+   Define the mixes on body, where both the theme and accent are resolved. */
+body {
+  --musa-paper: color-mix(in oklab, var(--bg-1) 95%, var(--accent));
+  --musa-well: color-mix(in oklab, var(--bg-0) 96%, var(--accent));
+  --musa-edge: color-mix(in oklab, var(--text-2) 27%, transparent);
+  --musa-focus: color-mix(in oklab, var(--accent) 70%, var(--text-0));
+  --musa-pad: clamp(12px, 2vw, 20px);
+}
+body :where(button, a, input, select, textarea, summary, [role=button]):focus-visible {
+  outline: 2px solid var(--musa-focus);
+  outline-offset: 2px;
+}
+
+/* Arrival and first-run tour */
+#authScreen .auth-brand { margin-bottom: clamp(22px, 5vh, 38px); }
+#authScreen .auth-h-accent { color: color-mix(in oklab, var(--accent) 55%, var(--text-0)); }
+#authScreen .auth-points { row-gap: 7px; }
+#authScreen .auth-err { line-height: 1.5; overflow-wrap: anywhere; }
+#onboardOverlay .ob-card {
+  max-height: calc(100dvh - 2rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-color: var(--musa-edge);
+  background: var(--musa-paper);
+}
+#onboardOverlay .ob-icon { background: var(--accent-soft); color: var(--accent); box-shadow: none; }
+#onboardOverlay .ob-text { max-width: 48ch; text-wrap: pretty; }
+#onboardOverlay .ob-dot.on { box-shadow: none; }
+
+/* Home, sidebar and persistent workspace controls */
+#welcome .welcome-headline { text-wrap: balance; }
+#main .welcome-suggestions .suggestion-chip { align-items: center; text-align: start; border-radius: var(--r-md); }
+#main :is(.welcome-composer, .input-box) {
+  box-shadow: inset 0 1px 0 var(--glass-border), 0 5px 18px -14px var(--text-3) !important;
+}
+#main :is(.welcome-composer, .input-box):focus-within {
+  outline: 2px solid var(--musa-focus);
+  outline-offset: 2px;
+}
+#sidebar .sb-nav-item.sb-nav-on {
+  background: var(--accent-soft);
+  color: var(--text-0);
+  box-shadow: inset 3px 0 var(--accent);
+}
+[dir=rtl] #sidebar .sb-nav-item.sb-nav-on { box-shadow: inset -3px 0 var(--accent); }
+#sidebar .sb-section { color: var(--text-2); }
+#sidebar :is(.sb-item, .sb-profile-row, .sb-nav-item) { border-radius: var(--r-sm); }
+#main .model-btn { min-width: 0; }
+.model-drop .model-opt { border-radius: var(--r-sm); }
+#main :is(.model-drop, .tone-drop, .hdr-menu),
+.musa-header-dropdown[data-slot], .musa-chat-context[data-slot] { border-color: var(--musa-edge); }
+
+/* Discover's art forms a thumbnail index on phones and a gallery on desktop. */
+#main .screen-body { min-width: 0; }
+#main .screen-intro { max-width: 62ch; line-height: 1.55; color: var(--text-1); }
+#main .disc-card {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  background: var(--musa-paper);
+  border-color: var(--musa-edge);
+  box-shadow: none;
+}
+#main .disc-img { height: clamp(95px, 10vw, 135px); }
+#main .disc-img svg { width: 100%; height: 100%; }
+#main .disc-body { padding: 13px 15px 15px; min-width: 0; }
+#main .disc-title { font-size: .95rem; line-height: 1.35; }
+#main .disc-desc { font-size: .8125rem; line-height: 1.5; margin-top: 4px; }
+#main .lib-empty {
+  min-width: 0;
+  padding: clamp(24px, 5vw, 48px) var(--musa-pad);
+  border: 1px solid var(--musa-edge);
+  border-radius: var(--r-lg);
+  background: var(--musa-paper);
+}
+#main .lib-row { background: var(--musa-paper); padding: 12px; }
+#main .lib-cta { background: var(--accent-soft); box-shadow: none; }
+#main .lib-cta p { font-size: .9375rem; line-height: 1.45; }
+#main .lib-gen { min-height: 44px; box-shadow: none; }
+#main .lib-thumb img { aspect-ratio: 4 / 3; object-fit: cover; }
+#main .workspace-search {
+  display: flex;
+  align-items: center;
+  height: auto;
+  min-height: 44px;
+  gap: 6px;
+  padding-inline: 10px 4px;
+  border: 1px solid var(--musa-edge);
+  border-radius: var(--r-md);
+  background: var(--musa-paper);
+  color: var(--text-1);
+}
+#main .workspace-search:focus-within { outline: 2px solid var(--musa-focus); outline-offset: 2px; }
+#main .workspace-search input {
+  min-width: 0;
+  flex: 1;
+  height: 42px;
+  padding: 6px 2px;
+  color: var(--text-0);
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  outline: none;
+}
+.workspace-search [data-slot=input-group-addon] { padding: 0; pointer-events: none; }
+.workspace-search input::-webkit-search-cancel-button { -webkit-appearance: none; }
+.workspace-search .search-clear {
+  flex: none;
+  width: 42px;
+  height: 42px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--text-1);
+  cursor: pointer;
+}
+.workspace-search .search-clear[hidden] { display: none; }
+
+/* Conversations, tool activity and generated attachments */
+#chat .msg.ai .msg-prose > p { text-wrap: pretty; }
+#chat .msg.user .msg-prose { background: var(--musa-paper); border-color: var(--musa-edge); }
+#chat :is(.agent-trail, .doc-card, .musa-render, .musa-diagram-file, pre) {
+  min-width: 0;
+  border-color: var(--musa-edge);
+  border-radius: var(--r-md);
+}
+#chat :is(.doc-card, .musa-render, .agent-trail) { background: var(--musa-paper); }
+#chat .doc-meta, #chat .render-card-header { overflow-wrap: anywhere; }
+#chat .code-hdr { background: var(--musa-paper); }
+#chat .doc-sub, #chat .activity-status { line-height: 1.5; }
+#chat .doc-preview-body { background: var(--musa-well); }
+#pendingSend { border-color: var(--musa-edge); }
+#main .input-foot { color: var(--text-2); }
+.musa-side-sheet .musa-side-header, #artifactPanel .artifact-hdr,
+.musa-flow-dialog .musa-flow-heading, .diagram-dialog-heading, .sources-header {
+  background: var(--musa-paper);
+  border-color: var(--musa-edge);
+}
+.musa-side-sheet-body .side-user .side-message-content { background: var(--musa-paper); }
+.musa-side-sheet-body .side-context { line-height: 1.55; }
+.musa-side-sheet-body .side-composer:focus-within { outline: 2px solid var(--musa-focus); }
+.musa-side-sheet .musa-side-footer { padding-bottom: max(10px, var(--safe-bottom)); }
+#sourcesPanel .sources-list a { border-radius: var(--r-md); background: var(--musa-paper); }
+#artifactPanel .artifact-stage { background: var(--musa-well); }
+.img-viewer .img-viewer-acts button:focus-visible { outline: 2px solid white; }
+.dev-panel .dev-log { line-height: 1.55; }
+
+/* The same dialog heading works for commands, tools and the expanded editor. */
+#modalBox {
+  display: flex;
+  flex-direction: column;
+  width: min(100%, 500px);
+  max-height: min(82dvh, 760px);
+  overflow: hidden;
+  border: 1px solid var(--musa-edge);
+  border-radius: var(--r-lg);
+  background: var(--bg-1);
+  box-shadow: var(--glass-shadow);
+}
+.modal-heading {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 8px 6px var(--musa-pad);
+  border-bottom: 1px solid var(--musa-edge);
+  background: var(--musa-paper);
+}
+#modalTitle { margin: 0; font-size: 1rem; line-height: 1.4; font-weight: 650; }
+#modalClose { width: 44px; height: 44px; flex: none; font: inherit; font-size: 22px; color: var(--text-1); border: 0; border-radius: var(--r-sm); background: transparent; cursor: pointer; }
+#modalBody { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: var(--musa-pad); }
+.musa-command-palette [cmdk-item] { min-height: 42px; }
+#profileModal { overflow-anchor: none; }
+#profileModal .prof-page-sub { max-width: 62ch; }
+@media (hover: hover) and (pointer: fine) {
+  #modalClose:hover, .workspace-search .search-clear:hover { background: var(--accent-soft); color: var(--text-0); }
+}
+@media (max-width: 767px) {
+  #main .disc-cards { grid-template-columns: 1fr; gap: 8px; }
+  #main button.disc-card { display: grid; grid-template-columns: clamp(66px, 17vw, 94px) minmax(0, 1fr); align-items: center; padding: 8px; }
+  #main .disc-img { height: auto; aspect-ratio: 1; border-radius: var(--r-sm); }
+  #main .disc-body { padding: 4px 10px; }
+  #main .workspace-search input, .musa-side-sheet-body .side-composer textarea { font-size: 16px; }
+  #main .lib-cta { padding: 14px; }
+  #main :is(.lib-starter, .screen-plus, .screen-back), .side-context-toggle, .side-copy,
+  .musa-side-close, #artifactPanel .artifact-acts button, .img-viewer .img-viewer-acts button,
+  .diagram-viewer-body .diagram-action, #sourcesPanel .sources-close { min-height: 44px; min-width: 44px; }
+  #main .library-filter-row { align-items: stretch; }
+  #profileModal .prof-page .prof-sec { background: var(--musa-paper); border-color: var(--musa-edge); }
+}
+@media (min-width: 768px) {
+  #main .disc-card { display: flex; flex-direction: column; align-items: stretch; }
+  #main .lib-cta { flex-direction: row; justify-content: space-between; text-align: start; padding: 16px var(--musa-pad); }
+  #chat .msg.ai .msg-prose > p { max-width: 74ch; }
+}
+
+/* Short travel keeps the content readable from the first mobile frame. */
+@media (pointer: coarse), (max-width: 767px) {
+  .musa-side-sheet[data-slot=sheet-content][data-state=open] {
+    animation: musa-side-enter 140ms ease-out both;
+    transition: none;
+  }
+}
+@keyframes musa-side-enter {
+  from { transform: translateX(12px); }
+  to { transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .musa-side-sheet[data-slot=sheet-content][data-state=open] { animation: none; }
+}

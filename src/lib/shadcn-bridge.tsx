@@ -1,4 +1,4 @@
-import { Plus, Paperclip, Maximize2, Zap, ImagePlus } from "lucide-react";
+import { Search, X, Plus, Paperclip, Maximize2, Zap, ImagePlus } from "lucide-react";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Label } from "@/components/ui/label";
@@ -14,7 +14,7 @@ import { Badge } from "@/components/ui/badge";
 import { ButtonGroup } from "@/components/ui/button-group";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { InputGroup, InputGroupTextarea } from "@/components/ui/input-group";
+import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput, InputGroupTextarea } from "@/components/ui/input-group";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Progress } from "@/components/ui/progress";
@@ -52,6 +52,23 @@ window.musaUiElement = (name, className, attributes = {}) => {
   const element = template.content.firstElementChild;
   if (!(element instanceof HTMLElement)) throw new Error("Invalid UI component");
   return element;
+};
+
+// Return ordinary DOM so the same search controller serves both app builds.
+window.musaUiSearch = (source) => {
+  const label = source.getAttribute("aria-label") || "Search";
+  const template = document.createElement("template");
+  template.innerHTML = renderToStaticMarkup(
+    <InputGroup className="workspace-search" role="search" aria-label={label}>
+      <InputGroupAddon aria-hidden="true"><Search size={16}/></InputGroupAddon>
+      <InputGroupInput id={source.id} type="search" defaultValue={source.value}
+        placeholder={source.placeholder} aria-label={label}/>
+      <InputGroupButton className="search-clear" size="icon-sm" aria-label="Clear search" hidden={!source.value}>
+        <X size={16}/>
+      </InputGroupButton>
+    </InputGroup>
+  );
+  return template.content.firstElementChild as HTMLElement;
 };
 
 // Interactive registry components need a real React lifecycle. Legacy chat
@@ -218,11 +235,20 @@ window.musaUiOpenSideSheet = (body, onClose) => {
     if (closed) return;
     closed = true;
     onClose();
-    queueMicrotask(() => {dispose?.(); host.remove(); previousFocus?.focus();});
+    queueMicrotask(() => {dispose?.(); host.remove(); previousFocus?.focus({preventScroll:true});});
   };
   try {
     dispose = mount(host, <Sheet open onOpenChange={open => {if (!open) close();}}>
-      <SheetContent className="musa-side-sheet" side="right" showCloseButton={false}>
+      <SheetContent className="musa-side-sheet" side="right" showCloseButton={false}
+        onOpenAutoFocus={event => {
+          const sheet = event.currentTarget as HTMLElement;
+          const selector = window.matchMedia?.("(pointer: coarse)").matches ? ".musa-side-close" : "#sideQuestion";
+          const target = sheet.querySelector<HTMLElement>(selector);
+          if (target) {
+            event.preventDefault();
+            target.focus({preventScroll: true});
+          }
+        }}>
         <SheetHeader className="musa-side-header"><Avatar><AvatarFallback>M</AvatarFallback></Avatar><div><SheetTitle>Side conversation</SheetTitle><SheetDescription>Keep exploring, without leaving this chat.</SheetDescription></div><Button variant="ghost" size="icon" className="musa-side-close" aria-label="Close side conversation" onClick={close}>✕</Button></SheetHeader>
         <div className="musa-side-sheet-content" ref={node => {if (node && body.parentElement !== node) node.append(body);}}/>
         <div className="musa-side-footer"><Kbd>Esc</Kbd> Close side conversation</div>
