@@ -168,7 +168,8 @@ function renderMsg(text, role, animate=true, imgDataUrl=null, msgTone=null, msgI
       /* Keep the user message so the regenerated reply still has the
          original question (and image) as context. */
       chatMsgs = chatMsgs.slice(0, lastUserIdx + 1);
-      callAI(lastUser.text, lastUser.img, true, lastUser.text);
+      if (!navigator.onLine || isLocalModel(selectedModel)) callLocalAI(lastUser.text);
+      else callAI(lastUser.text, lastUser.img, true, lastUser.text);
     };
     if (btnBranch) btnBranch.onclick = () => {
       /* msgIndex is this AI message's index in chatMsgs (main thread) */

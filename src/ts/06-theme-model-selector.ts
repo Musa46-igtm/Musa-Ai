@@ -582,7 +582,6 @@ function syncConnectivityModel() {
 window.addEventListener('online', syncConnectivityModel);
 window.addEventListener('offline', syncConnectivityModel);
 window.addEventListener('musa-local-cache-change', function() { if ($('modelDrop')?.classList.contains('on')) renderModelPicker(''); });
-document.querySelector('#offlineStatusAction')?.addEventListener('click', openModelDrop);
 syncConnectivityModel();
 
 
@@ -775,18 +774,19 @@ async function callLocalAI(userMsg) {
   window.__aiRunning = true;
   showTyping();
   try {
-    const context = [{
-      role: 'system',
-      content: 'You are Musa AI running offline on the user device. Use the entire conversation history, answer the latest user message directly, and do not repeat an earlier greeting unless the user asks for it.'
-    }];
-    chatMsgs.forEach(m => {
+    const context = [];
+    const parent = activeBranch && chatId ? store().chats.find(c => c.id === chatId) : null;
+    const branch = parent?.branches?.find(b => b.id === activeBranch);
+    const history = branch ? [...parent.msgs.slice(0, branch.forkIndex + 1), ...chatMsgs] : chatMsgs;
+    history.forEach(m => {
       if (!m || !String(m.text || '').trim()) return;
       const role = m.role === 'ai' || m.role === 'assistant' ? 'assistant' : 'user';
       context.push({ role, content: String(m.text) });
     });
     const latest = String(userMsg || '').trim();
     const last = context[context.length - 1];
-    if (latest && (!last || last.role !== 'user' || last.content !== latest)) {
+    if (latest && last?.role === 'user') last.content = latest;
+    else if (latest) {
       context.push({ role: 'user', content: latest });
     }
     const text = await window.musaLocalGenerate(context, selectedModel);

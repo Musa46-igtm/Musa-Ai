@@ -570,3 +570,28 @@ test('low-balance errors stop Puter KV polling instead of popping forever', () =
   assert.match(sync, /cloudSuspended\(\) \? '' : 'none'/,
     'Settings must reveal the recovery row only while paused');
 });
+
+test('offline handoffs carry the writing task across stalled replies', async () => {
+  const { offlineMessages } = await import('../src/local/context.js');
+  const messages = [
+    { role: 'user', content: 'Help me write a chemistry note.' },
+    { role: 'assistant', content: 'What topic would you like?' },
+    { role: 'user', content: 'Surprise me' },
+    { role: 'assistant', content: "Okay, I'm ready!" },
+    { role: 'user', content: 'I am testing you on the note, surprise me' },
+  ];
+  const result = await offlineMessages(messages, text => text.split(' '));
+  assert.match(result.at(-1).content, /chemistry note/);
+  assert.match(result.at(-1).content, /Choose a topic yourself/);
+  assert.ok(!result.some(m => m.content.includes("I'm ready")));
+});
+
+test('a full offline context drops old exchanges and retains the latest request', async () => {
+  const { offlineMessages } = await import('../src/local/context.js');
+  const turns = [
+    { role: 'user', content: 'old' }, { role: 'assistant', content: 'x'.repeat(1800) },
+    { role: 'user', content: 'new topic' }, { role: 'assistant', content: 'recent reply' },
+    { role: 'user', content: 'explain the last point' },
+  ];
+  assert.deepEqual(await offlineMessages(turns, text => text), turns.slice(2));
+});

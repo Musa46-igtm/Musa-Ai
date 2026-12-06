@@ -51,7 +51,7 @@
   <link rel="stylesheet" href="./src/css/15-motion.css?v=67c56dd3">
   <link rel="stylesheet" href="./src/css/16-features.css?v=5a430402">
   <link rel="stylesheet" href="./src/css/17-workspace.css?v=fab88d26">
-  <link rel="stylesheet" href="./src/css/18-local.css?v=42a2f367">
+  <link rel="stylesheet" href="./src/css/18-local.css?v=5b1723fe">
 <!-- /build:css -->
 </head>
 <!-- on-welcome controls which composer is available. -->
@@ -121,6 +121,17 @@
   <form id="localForm"><textarea id="localInput" rows="2" maxlength="3000" aria-label="Message Gemma" placeholder="Message Gemma"></textarea><button id="localSend" disabled>Send</button></form>
 </dialog>
 <script type="module" src="./src/local/chat.js"></script>
+
+<aside id="offlineStatusRail" hidden aria-label="Offline model status">
+  <button id="offlineStatusToggle" type="button" aria-label="Offline model status" aria-expanded="false" aria-controls="offlineStatusPanel">
+    <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="4" width="19" height="14" rx="3"/><path d="M8 21h8m-4-3v3m0-13v7m-3-3 3 3 3-3"/></svg>
+  </button>
+  <section id="offlineStatusPanel" hidden aria-labelledby="offlineStatusTitle">
+    <div class="offline-status-heading"><strong id="offlineStatusTitle">Offline mode</strong><span id="offlineModelCacheBadge">Checking</span></div>
+    <p id="offlineStatusDetail">Checking the cache for offline models…</p>
+    <div id="offlineStatusProgressWrap" hidden><div id="offlineStatusProgress" role="progressbar" aria-label="Model download" aria-valuemin="0" aria-valuemax="100"></div></div>
+  </section>
+</aside>
 
 <!-- CONTEXT MENU -->
 <div id="ctxMenu">
@@ -351,17 +362,7 @@
       </div>
     </div>
 	  </header>
-	  <aside id="offlineStatusRail" class="offline-status-rail" hidden aria-live="polite" aria-label="Offline model status">
-	    <div class="offline-status-icon" aria-hidden="true">
-	      <svg class="offline-status-icon-cloud" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M17.5 19H9a7 7 0 1 1 6.7-9h.3a5 5 0 0 1 1.5 9Z"/><path d="m9 15 3-3 3 3M12 12v6"/></svg>
-	    </div>
-	    <div class="offline-status-copy">
-	      <div class="offline-status-heading"><strong id="offlineStatusTitle">Offline mode</strong><span id="offlineModelCacheBadge" class="offline-status-badge">Checking</span></div>
-	      <span id="offlineStatusDetail">Checking the cache for offline models…</span>
-	      <div class="offline-status-progress" id="offlineStatusProgressWrap" hidden><div id="offlineStatusProgress" role="progressbar" aria-label="Offline model download progress" aria-valuemin="0" aria-valuemax="100"></div></div>
-	    </div>
-	    <button type="button" id="offlineStatusAction" class="offline-status-action" hidden>Open models</button>
-	  </aside>
+
 
 	  <div class="root-banner" id="rootBanner">
     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
@@ -903,7 +904,7 @@
 </dialog>
 
 <!-- build:js -->
-  <script src="./src/js/app.bundle.js?v=9c64e7f6"></script>
+  <script src="./src/js/app.bundle.js?v=ab3c6af9"></script>
 <!-- /build:js -->
 
 <script>

@@ -54,26 +54,40 @@
 #localForm { border-top: 1px solid var(--border-md); }
 #localInput { min-width: 0; flex: 1; resize: none; background: transparent; border: 0; color: inherit; padding: .35rem; font-size: 1rem; }
 
-/* Offline model status uses the same compact surfaces as the shadcn bridge. */
-.offline-status-rail {
-  position: fixed; z-index: 90; top: 68px; right: 18px;
-  width: min(360px, calc(100vw - 36px)); display: grid;
-  grid-template-columns: 30px minmax(0, 1fr) auto; align-items: start;
-  gap: 10px; padding: 12px; border: 1px solid var(--glass-border-strong);
-  border-radius: 12px; background: color-mix(in srgb, var(--bg-1) 94%, var(--accent) 6%);
-  box-shadow: 0 14px 34px rgba(0,0,0,.24); color: var(--text-0);
+/* The dock lives outside the scrolling workspace and respects phone safe areas. */
+#offlineStatusRail {
+  position: fixed; z-index: 2147483646;
+  left: max(12px, env(safe-area-inset-left)); bottom: max(12px, env(safe-area-inset-bottom));
+  font-family: var(--font); color: var(--text-0);
 }
-.offline-status-rail[hidden] { display: none; }
-.offline-status-icon { width: 30px; height: 30px; display: grid; place-items: center; border-radius: 9px; color: var(--accent); background: var(--accent-soft); }
-.offline-status-icon-cloud { width: 17px; height: 17px; }
-.offline-status-copy { min-width: 0; display: grid; gap: 4px; font-size: 12px; }
-.offline-status-heading { display: flex; align-items: center; gap: 7px; min-width: 0; }
-.offline-status-heading strong { font-size: 12.5px; }
-.offline-status-copy > span { color: var(--text-2); line-height: 1.35; }
-.offline-status-badge { padding: 2px 6px; border: 1px solid var(--glass-border); border-radius: 999px; color: var(--accent); font-size: 10px; font-weight: 650; }
-.offline-status-progress { height: 4px; margin-top: 3px; overflow: hidden; border-radius: 999px; background: var(--bg-3); }
-.offline-status-progress > div { width: 0; height: 100%; border-radius: inherit; background: var(--accent); transition: width .2s ease; }
-.offline-status-action { align-self: center; border: 0; border-radius: 7px; padding: 6px 8px; background: var(--accent-soft); color: var(--accent); font: inherit; font-size: 11px; cursor: pointer; }
-.offline-status-action:hover { background: var(--accent); color: var(--bg-0); }
-body[data-theme="light"] .offline-status-rail { box-shadow: 0 12px 28px rgba(15,23,42,.14); }
-@media (max-width: 620px) { .offline-status-rail { top: 58px; right: 10px; width: calc(100vw - 20px); } }
+#offlineStatusRail[hidden], #offlineStatusRail [hidden] { display: none; }
+#offlineStatusToggle, #offlineStatusPanel {
+  background: var(--bg-1); color: inherit; border: 1px solid var(--glass-border-strong);
+  box-shadow: 0 4px 18px rgb(0 0 0 / .18);
+}
+#offlineStatusToggle {
+  position: relative; display: grid; place-items: center; width: 44px; height: 44px;
+  border-radius: 50%; padding: 0; cursor: pointer;
+}
+#offlineStatusToggle::after {
+  content: ''; position: absolute; bottom: 4px; right: 4px; width: 8px; height: 8px;
+  border-radius: 50%; border: 2px solid var(--bg-1); background: var(--accent);
+}
+#offlineStatusRail[data-state="ready"] button::after { background: var(--green); }
+#offlineStatusRail[data-state="attention"] button::after { background: var(--amber); }
+#offlineStatusRail[data-state="busy"] button::before {
+  content: ''; position: absolute; inset: 1px; border: 2px solid transparent;
+  border-top-color: var(--accent); border-radius: inherit; animation: offline-orbit 1.25s linear infinite;
+}
+@keyframes offline-orbit { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { #offlineStatusRail button::before { animation: none !important; } }
+#offlineStatusPanel {
+  position: absolute; left: 0; bottom: calc(100% + 8px); box-sizing: border-box;
+  width: min(24rem, calc(100vw - max(12px, env(safe-area-inset-left)) - max(12px, env(safe-area-inset-right))));
+  border-radius: 16px; padding: 15px 16px;
+}
+.offline-status-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: .9rem; }
+#offlineModelCacheBadge { border-radius: 99px; padding: 3px 8px; font-size: .72rem; background: var(--accent-soft); color: var(--accent); }
+#offlineStatusDetail { margin: 7px 0 0; color: var(--text-2); font-size: .82rem; line-height: 1.5; overflow-wrap: anywhere; }
+#offlineStatusProgressWrap { height: 4px; border-radius: 8px; overflow: hidden; margin-top: 11px; background: var(--bg-3); }
+#offlineStatusProgress { height: 100%; background: var(--accent); }

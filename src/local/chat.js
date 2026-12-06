@@ -1,5 +1,7 @@
 import { Wllama } from '../../vendor/wllama/runtime.js';
 
+import { offlineMessages } from './context.js';
+
 const LOCAL_MODELS = [
   { id: 'gemma-3-270m-it-q4', name: 'Gemma 3 · 270M IT', shortName: 'Gemma 3 · 270M', url: 'https://huggingface.co/unsloth/gemma-3-270m-it-GGUF/resolve/c90975dbd40c0c7b275fefaae758c3415c906238/gemma-3-270m-it-Q4_K_M.gguf', bytes: 253115424, autoDownload: true },
   { id: 'gemma-3-1b-it-q4', name: 'Gemma 3 · 1B IT', shortName: 'Gemma 3 · 1B', url: 'https://huggingface.co/unsloth/gemma-3-1b-it-GGUF/resolve/main/gemma-3-1b-it-Q4_K_M.gguf', bytes: 806000000, autoDownload: false },
@@ -22,10 +24,27 @@ let selectedLocalModel = LOCAL_MODELS[0];
 function isOffline() { return !navigator.onLine; }
 function modelFor(id) { return LOCAL_MODELS.find(entry => entry.id === id) || LOCAL_MODELS[0]; }
 function bytesLabel(bytes) { return bytes >= 1e9 ? (bytes / 1e9).toFixed(1) + ' GB' : Math.round(bytes / 1e6) + ' MB'; }
+const dock = document.querySelector('#offlineStatusRail');
+const toggle = document.querySelector('#offlineStatusToggle');
+const panel = document.querySelector('#offlineStatusPanel');
+function expandStatus(open) {
+  panel.hidden = !open;
+  toggle.setAttribute('aria-expanded', String(open));
+}
+toggle.addEventListener('click', () => expandStatus(panel.hidden));
+document.addEventListener('pointerdown', event => {
+  if (!panel.hidden && !event.composedPath().includes(dock)) expandStatus(false);
+}, true);
+document.addEventListener('keydown', event => {
+  if (!panel.hidden && event.key === 'Escape') {
+    expandStatus(false);
+    toggle.focus();
+  }
+});
 function updateStatusRail(message, summary, percent = null) {
-  const rail = document.querySelector('#offlineStatusRail');
-  if (!rail) return;
-  rail.hidden = false;
+  dock.hidden = false;
+  dock.dataset.state = /ready/i.test(summary) ? 'ready' : /needed|retry/i.test(summary) ? 'attention' : 'busy';
+  toggle.setAttribute('aria-label', 'Offline model status · ' + summary);
   const title = document.querySelector('#offlineStatusTitle');
   const detail = document.querySelector('#offlineStatusDetail');
   const badge = document.querySelector('#offlineModelCacheBadge');
@@ -144,18 +163,34 @@ async function generate(messages, modelId, onToken) {
   const ready = await ensureModel(modelId);
   if (!ready || !engine) throw Error('The offline model is not ready yet.');
   if (!engine.isModelLoaded()) await engine.loadModel(ready.handle, { n_ctx: 2048, n_threads: 1, n_gpu_layers: 0 });
-  const trimmed = Array.isArray(messages) ? messages.slice(-16).map(message => ({
-    role: ['system', 'assistant', 'user'].includes(message.role) ? message.role : 'user',
-    content: String(message.content || '')
-  })).filter(message => message.content.trim()) : [];
-  const tokens = (await engine.tokenize(trimmed.map(m => m.content).join('\n'))).length;
-  if (tokens > 1700) throw Error('Please shorten this message so it fits the offline model context.');
+  const trimmed = await offlineMessages(messages, text => engine.tokenize(text));
   report(selectedLocalModel.shortName + ' is replying…', 'Ready');
-  const stream = await engine.createChatCompletion({ messages: trimmed, stream: true, max_tokens: 256, temperature: 0.65 });
+  // A structured draft gives small Gemma variants a concrete writing task.
+  const note = /\b(?:write|draft|prepare|make|create)\b[^.!?\n]{0,100}\bnotes?\b/i.test(trimmed.at(-1).content);
   let text = '';
-  for await (const chunk of stream) {
-    const part = chunk.choices[0]?.delta?.content;
-    if (part) { text += part; onToken?.(part, text); }
+  const studyNote = note && /\b(?:study|class|lecture|lesson|revision|chemistry|physics|biology|mathematics|history|geography|science)\b/i.test(trimmed.at(-1).content);
+  if (studyNote) {
+    const response = await engine.createChatCompletion({
+      messages: trimmed, max_tokens: 384, temperature: 0.4,
+      response_format: { type: 'json_schema', json_schema: { name: 'study_note', schema: {
+        type: 'object', properties: { title: { type: 'string' }, explanation: { type: 'string' }, example: { type: 'string' } },
+        required: ['title', 'explanation', 'example'], additionalProperties: false
+      } } }
+    });
+    try {
+      const draft = JSON.parse(response.choices[0].message.content);
+      if ([draft.title, draft.explanation, draft.example].every(value => typeof value === 'string' && value.trim())) {
+        text = '## ' + draft.title + '\n\n' + draft.explanation + '\n\n**Example** · ' + draft.example;
+        onToken?.(text, text);
+      }
+    } catch { /* A draft cut off at the token limit can still be answered as prose. */ }
+  }
+  if (!text) {
+    const stream = await engine.createChatCompletion({ messages: trimmed, stream: true, max_tokens: 384, temperature: 0.4 });
+    for await (const chunk of stream) {
+      const part = chunk.choices[0]?.delta?.content;
+      if (part) { text += part; onToken?.(part, text); }
+    }
   }
   if (!text.trim()) throw Error('The offline model returned an empty reply.');
   report('Ready for offline chat', 'Ready');
@@ -184,7 +219,9 @@ if (isOffline()) {
   inspectCache();
 } else if (selectedLocalModel.autoDownload) {
   report('Preparing automatic offline model download…', 'Preparing');
-  ensureModel(selectedLocalModel.id).then(inspectCache).catch(() => {});
+  ensureModel(selectedLocalModel.id).then(inspectCache).catch(() => {
+    report('Download interrupted. Check your connection and available storage.', 'Setup needed');
+  });
 } else {
   inspectCache();
 }
