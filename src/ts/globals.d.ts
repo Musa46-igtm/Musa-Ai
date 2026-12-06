@@ -56,7 +56,10 @@ interface Window {
   learnFromPastChats?: (...args: any[]) => any;
   forgetAllAutoMemories?: (...args: any[]) => any;
   _updateTcPreview?: () => void;
-  deleteCapsule?: (index: number) => void;
+	  deleteCapsule?: (index: number) => void;
+	  musaLocalModelStatus?: Record<string, { cached: boolean; size: number }>;
+	  musaLocalPrepareModel?: (id: string) => Promise<unknown>;
+	  musaLocalGetCacheStatus?: () => Promise<Record<string, { cached: boolean; size: number }>>;
 }
 
 interface EventTarget {

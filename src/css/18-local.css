@@ -53,3 +53,27 @@
 #localThread .local-user { width: fit-content; max-width: 88%; margin-left: auto; background: var(--bg-3); border-radius: .8rem; padding: .45rem .75rem; }
 #localForm { border-top: 1px solid var(--border-md); }
 #localInput { min-width: 0; flex: 1; resize: none; background: transparent; border: 0; color: inherit; padding: .35rem; font-size: 1rem; }
+
+/* Offline model status uses the same compact surfaces as the shadcn bridge. */
+.offline-status-rail {
+  position: fixed; z-index: 90; top: 68px; right: 18px;
+  width: min(360px, calc(100vw - 36px)); display: grid;
+  grid-template-columns: 30px minmax(0, 1fr) auto; align-items: start;
+  gap: 10px; padding: 12px; border: 1px solid var(--glass-border-strong);
+  border-radius: 12px; background: color-mix(in srgb, var(--bg-1) 94%, var(--accent) 6%);
+  box-shadow: 0 14px 34px rgba(0,0,0,.24); color: var(--text-0);
+}
+.offline-status-rail[hidden] { display: none; }
+.offline-status-icon { width: 30px; height: 30px; display: grid; place-items: center; border-radius: 9px; color: var(--accent); background: var(--accent-soft); }
+.offline-status-icon-cloud { width: 17px; height: 17px; }
+.offline-status-copy { min-width: 0; display: grid; gap: 4px; font-size: 12px; }
+.offline-status-heading { display: flex; align-items: center; gap: 7px; min-width: 0; }
+.offline-status-heading strong { font-size: 12.5px; }
+.offline-status-copy > span { color: var(--text-2); line-height: 1.35; }
+.offline-status-badge { padding: 2px 6px; border: 1px solid var(--glass-border); border-radius: 999px; color: var(--accent); font-size: 10px; font-weight: 650; }
+.offline-status-progress { height: 4px; margin-top: 3px; overflow: hidden; border-radius: 999px; background: var(--bg-3); }
+.offline-status-progress > div { width: 0; height: 100%; border-radius: inherit; background: var(--accent); transition: width .2s ease; }
+.offline-status-action { align-self: center; border: 0; border-radius: 7px; padding: 6px 8px; background: var(--accent-soft); color: var(--accent); font: inherit; font-size: 11px; cursor: pointer; }
+.offline-status-action:hover { background: var(--accent); color: var(--bg-0); }
+body[data-theme="light"] .offline-status-rail { box-shadow: 0 12px 28px rgba(15,23,42,.14); }
+@media (max-width: 620px) { .offline-status-rail { top: 58px; right: 10px; width: calc(100vw - 20px); } }

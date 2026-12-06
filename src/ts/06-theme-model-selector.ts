@@ -262,7 +262,8 @@ function applyModelUI(model) {
 
   const e = modelEntry(model) || { name: model, provider: 'other' };
 
-  if ($('modelLabel')) $('modelLabel').textContent = e.name;
+	  if ($('modelLabel')) $('modelLabel').textContent = !navigator.onLine ? 'Offline models' : e.name;
+	  $('modelBtn')?.setAttribute('data-connectivity', navigator.onLine ? 'online' : 'offline');
 
   if ($('modelDot')) {
 
@@ -351,7 +352,7 @@ function modelEntry(id) {
     if (providerModel) return { ...providerModel, provider: cfg.provider };
   }
 
-  var m = _models.find(function(x) { return x.id === id; }) || MODEL_FALLBACK.find(function(x) { return x.id === id; });
+	  var m = LOCAL_MODEL_CATALOG.find(function(x) { return x.id === id; }) || _models.find(function(x) { return x.id === id; }) || MODEL_FALLBACK.find(function(x) { return x.id === id; });
 
   if (m) return m;
 
@@ -434,11 +435,13 @@ function renderModelPicker(searchValue) {
   var customModels = aiConfigured() ? aiProviderModels(cfg.provider).map(function(m) {
     return { ...m, provider: cfg.provider };
   }) : [];
-  var models = customModels.length ? customModels : _models;
+	  var offline = !navigator.onLine;
+	  var models = customModels.length ? customModels : _models;
+	  if (offline) models = LOCAL_MODEL_CATALOG;
   var activeModel = customModels.length ? (cfg.model || selectedModel) : selectedModel;
   var query = String(searchValue || '').toLowerCase().trim();
   var displayed = models.filter(function(m) {
-    return !query || [m.name, m.id, m.provider].some(value => String(value || '').toLowerCase().includes(query));
+	    return !query || [m.name, m.id, m.provider, m.blurb].some(value => String(value || '').toLowerCase().includes(query));
   });
 
   var items = [];
@@ -457,9 +460,10 @@ function renderModelPicker(searchValue) {
 
     var lim = isModelLimited(m.id);
 
-    var sub = MODEL_BLURBS[m.id] || PROVIDER_LABEL[m.provider] || m.provider;
+	    var localState = window.musaLocalModelStatus?.[m.id];
+	    var sub = localState?.cached ? 'Downloaded · ready offline' : (m.blurb || MODEL_BLURBS[m.id] || PROVIDER_LABEL[m.provider] || m.provider);
 
-    items.push('<button type="button" class="model-opt' + (sel ? ' selected' : '') + (lim ? ' limited' : '') + '" data-model="' + esc(m.id) + '" role="option" aria-selected="' + (sel ? 'true' : 'false') + '" tabindex="0">' + '<span class="model-dot ' + esc(m.provider) + '" style="background: ' + providerDotColor(m.provider) + '"></span>' + '<span class="model-opt-main">' + '<span class="model-opt-name">' + esc(m.name) + '</span>' + '<span class="model-opt-sub">' + esc(sub) + (m.context ? ' · ' + contextLabel(m.context) : '') + '</span>' + '</span>' + (sel ? '<span class="model-opt-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span>' : '') + '</button>');
+	    items.push('<button type="button" class="model-opt' + (sel ? ' selected' : '') + (lim ? ' limited' : '') + (localState?.cached ? ' local-ready' : '') + '" data-model="' + esc(m.id) + '" role="option" aria-selected="' + (sel ? 'true' : 'false') + '" tabindex="0">' + '<span class="model-dot ' + esc(m.provider) + '" style="background: ' + providerDotColor(m.provider) + '"></span>' + '<span class="model-opt-main">' + '<span class="model-opt-name">' + esc(m.name) + '</span>' + '<span class="model-opt-sub">' + esc(sub) + (m.context ? ' · ' + contextLabel(m.context) : '') + '</span>' + '</span>' + (sel ? '<span class="model-opt-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span>' : '') + '</button>');
 
   }
 
@@ -471,7 +475,7 @@ function renderModelPicker(searchValue) {
 
   var cnt = $('modelCount');
 
-  if (cnt) cnt.textContent = displayed.length + ' models available';
+	  if (cnt) cnt.textContent = offline ? displayed.length + ' offline models · cache-aware' : displayed.length + ' models available';
 
 }
 
@@ -540,19 +544,42 @@ var modelListEl = $('modelList');
 if (modelListEl) {
   modelListEl.addEventListener('click', function(e) {
     var opt = e.target.closest('.model-opt');
-    if (opt && opt.dataset.model) {
-      var modelId = opt.dataset.model;
-      if (aiConfigured()) {
+	    if (opt && opt.dataset.model) {
+	      var modelId = opt.dataset.model;
+	      var localEntry = LOCAL_MODEL_CATALOG.find(function(m) { return m.id === modelId; });
+	      if (localEntry) {
+	        applyModelUI(modelId);
+	        setSetting('model', modelId);
+	        closeModelDrop();
+	        window.musaLocalPrepareModel?.(modelId).catch(function() {});
+	        return;
+	      }
+	      if (aiConfigured()) {
         const cfg = getAIConfig();
         const picked = modelId;
         setAIConfig({ ...cfg, model: picked });
       }
       applyModelUI(modelId);
       setSetting('model', modelId);
-      closeModelDrop();
-    }
-  });
+	      closeModelDrop();
+	    }
+	  });
 }
+
+function syncConnectivityModel() {
+  var localSelected = LOCAL_MODEL_CATALOG.some(function(m) { return m.id === selectedModel; });
+  if (!navigator.onLine && !localSelected) { applyModelUI(LOCAL_MODEL_CATALOG[0].id); setSetting('model', selectedModel); }
+  else if (navigator.onLine && localSelected && _models[0]) { applyModelUI(_models[0].id); setSetting('model', selectedModel); }
+  if ($('modelLabel')) $('modelLabel').textContent = navigator.onLine ? modelLabel(selectedModel) : 'Offline models';
+  $('modelBtn')?.setAttribute('data-connectivity', navigator.onLine ? 'online' : 'offline');
+  if ($('modelDrop')?.classList.contains('on')) renderModelPicker('');
+  if (!navigator.onLine) window.musaLocalGetCacheStatus?.();
+}
+window.addEventListener('online', syncConnectivityModel);
+window.addEventListener('offline', syncConnectivityModel);
+window.addEventListener('musa-local-cache-change', function() { if ($('modelDrop')?.classList.contains('on')) renderModelPicker(''); });
+document.querySelector('#offlineStatusAction')?.addEventListener('click', openModelDrop);
+syncConnectivityModel();
 
 
 /* ═══════════════════════════════════════

@@ -22,9 +22,31 @@ let selectedLocalModel = LOCAL_MODELS[0];
 function isOffline() { return !navigator.onLine; }
 function modelFor(id) { return LOCAL_MODELS.find(entry => entry.id === id) || LOCAL_MODELS[0]; }
 function bytesLabel(bytes) { return bytes >= 1e9 ? (bytes / 1e9).toFixed(1) + ' GB' : Math.round(bytes / 1e6) + ' MB'; }
+function updateStatusRail(message, summary, percent = null) {
+  const rail = document.querySelector('#offlineStatusRail');
+  if (!rail) return;
+  rail.hidden = false;
+  const title = document.querySelector('#offlineStatusTitle');
+  const detail = document.querySelector('#offlineStatusDetail');
+  const badge = document.querySelector('#offlineModelCacheBadge');
+  const progressWrap = document.querySelector('#offlineStatusProgressWrap');
+  const progressBar = document.querySelector('#offlineStatusProgress');
+  if (title) title.textContent = isOffline() ? 'Offline mode' : 'Offline model setup';
+  if (detail) detail.textContent = message;
+  if (badge) badge.textContent = summary || 'Checking';
+  if (progressWrap) progressWrap.hidden = percent === null;
+  if (progressBar && percent !== null) {
+    const value = Math.max(0, Math.min(100, percent));
+    progressBar.style.width = value + '%';
+    progressBar.setAttribute('aria-valuenow', String(value));
+  }
+}
 function report(message, summary) {
   if (status) status.textContent = message;
   document.querySelectorAll('[data-local-summary]').forEach(label => { label.textContent = summary; });
+  const match = String(message).match(/· (\d+)%/);
+  updateStatusRail(message, summary, match ? Number(match[1]) : null);
+  window.dispatchEvent(new CustomEvent('musa-local-status', { detail: { message, summary, percent: match ? Number(match[1]) : null } }));
 }
 function runtime(url, compat) {
   const result = new Wllama({ default: url });
@@ -97,6 +119,26 @@ async function prepare() {
     if (retry) retry.hidden = false;
   }
 }
+async function inspectCache() {
+  try {
+    const probe = runtime('./vendor/wllama/v4.wasm', './vendor/wllama/v4-compat.wasm');
+    const cached = await probe.modelManager.getModels({ includeInvalid: true });
+    const state = LOCAL_MODELS.reduce((result, entry) => {
+      const model = cached.find(candidate => candidate.url === entry.url);
+      result[entry.id] = { cached: !!model, size: model?.size || 0 };
+      return result;
+    }, {});
+    window.musaLocalModelStatus = state;
+    window.dispatchEvent(new CustomEvent('musa-local-cache-change', { detail: state }));
+    const ready = Object.values(state).filter(item => item.cached).length;
+    if (isOffline()) updateStatusRail(ready ? `${ready} offline model${ready === 1 ? '' : 's'} ready on this device.` : 'No offline model is cached yet.', ready ? `${ready} ready` : 'Setup needed');
+    return state;
+  } catch {
+    window.dispatchEvent(new CustomEvent('musa-local-cache-change', { detail: {} }));
+    updateStatusRail('Could not inspect offline model storage yet.', 'Retrying');
+    return {};
+  }
+}
 async function generate(messages, modelId, onToken) {
   if (!isOffline()) throw Error('Offline models are available only while disconnected.');
   const ready = await ensureModel(modelId);
@@ -119,6 +161,7 @@ async function generate(messages, modelId, onToken) {
 
 window.musaLocalModels = LOCAL_MODELS.map(({ id, name, shortName, bytes, autoDownload }) => ({ id, name, shortName, bytes, autoDownload }));
 window.musaLocalIsModel = id => LOCAL_MODELS.some(entry => entry.id === id);
+window.musaLocalGetCacheStatus = inspectCache;
 window.musaLocalGenerate = generate;
 window.musaLocalPrepareModel = async id => { setSelectedModel(id); if (dialog && !dialog.open) dialog.showModal(); await prepare(); };
 window.musaLocalSelectModel = window.musaLocalPrepareModel;
@@ -127,8 +170,18 @@ if (retry) retry.onclick = prepare;
 if (dialog) dialog.addEventListener('close', () => { if (input) input.value = ''; });
 document.querySelector('#localClose')?.addEventListener('click', () => dialog?.close());
 
-window.addEventListener('online', () => { if (dialog?.open) dialog.close(); });
-window.addEventListener('offline', () => report('Offline models are available in the model selector.', 'Offline models'));
+window.addEventListener('online', () => { if (dialog?.open) dialog.close(); inspectCache(); });
+window.addEventListener('offline', () => {
+  report('Checking the cache for offline models…', 'Checking');
+  inspectCache();
+});
 setSelectedModel(LOCAL_MODELS[0].id);
-if (isOffline()) report('Offline models are available in the model selector.', 'Offline models');
-else if (selectedLocalModel.autoDownload) ensureModel(selectedLocalModel.id).catch(() => {});
+if (isOffline()) {
+  report('Checking the cache for offline models…', 'Checking');
+  inspectCache();
+} else if (selectedLocalModel.autoDownload) {
+  report('Preparing automatic offline model download…', 'Preparing');
+  ensureModel(selectedLocalModel.id).then(inspectCache).catch(() => {});
+} else {
+  inspectCache();
+}

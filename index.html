@@ -36,7 +36,7 @@
   <link rel="stylesheet" href="./src/css/00-base.css?v=3c9dd17b">
   <link rel="stylesheet" href="./src/css/01-auth.css?v=a8e4382b">
   <link rel="stylesheet" href="./src/css/02-layout-sidebar.css?v=fe8a2c53">
-  <link rel="stylesheet" href="./src/css/03-header.css?v=fd6485e1">
+  <link rel="stylesheet" href="./src/css/03-header.css?v=5778c6a7">
   <link rel="stylesheet" href="./src/css/04-chat-input.css?v=07f4c1c5">
   <link rel="stylesheet" href="./src/css/05-chat-extras.css?v=5e9e9ac0">
   <link rel="stylesheet" href="./src/css/06-interactions.css?v=e4dcdc8f">
@@ -51,7 +51,7 @@
   <link rel="stylesheet" href="./src/css/15-motion.css?v=67c56dd3">
   <link rel="stylesheet" href="./src/css/16-features.css?v=5a430402">
   <link rel="stylesheet" href="./src/css/17-workspace.css?v=fab88d26">
-  <link rel="stylesheet" href="./src/css/18-local.css?v=fe0076e1">
+  <link rel="stylesheet" href="./src/css/18-local.css?v=42a2f367">
 <!-- /build:css -->
 </head>
 <!-- on-welcome controls which composer is available. -->
@@ -350,9 +350,20 @@
         </button>
       </div>
     </div>
-  </header>
+	  </header>
+	  <aside id="offlineStatusRail" class="offline-status-rail" hidden aria-live="polite" aria-label="Offline model status">
+	    <div class="offline-status-icon" aria-hidden="true">
+	      <svg class="offline-status-icon-cloud" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M17.5 19H9a7 7 0 1 1 6.7-9h.3a5 5 0 0 1 1.5 9Z"/><path d="m9 15 3-3 3 3M12 12v6"/></svg>
+	    </div>
+	    <div class="offline-status-copy">
+	      <div class="offline-status-heading"><strong id="offlineStatusTitle">Offline mode</strong><span id="offlineModelCacheBadge" class="offline-status-badge">Checking</span></div>
+	      <span id="offlineStatusDetail">Checking the cache for offline models…</span>
+	      <div class="offline-status-progress" id="offlineStatusProgressWrap" hidden><div id="offlineStatusProgress" role="progressbar" aria-label="Offline model download progress" aria-valuemin="0" aria-valuemax="100"></div></div>
+	    </div>
+	    <button type="button" id="offlineStatusAction" class="offline-status-action" hidden>Open models</button>
+	  </aside>
 
-  <div class="root-banner" id="rootBanner">
+	  <div class="root-banner" id="rootBanner">
     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
     Deep Research active — longer, structured analysis. Verify important claims.
   </div>
@@ -892,7 +903,7 @@
 </dialog>
 
 <!-- build:js -->
-  <script src="./src/js/app.bundle.js?v=60888235"></script>
+  <script src="./src/js/app.bundle.js?v=6bb93d84"></script>
 <!-- /build:js -->
 
 <script>
