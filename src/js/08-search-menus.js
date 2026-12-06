@@ -234,8 +234,11 @@ function openChatAtMessage(cid, idx) {
     $('chat').innerHTML = '';
     c.msgs.forEach((m, i) => renderMsg(m.text, m.role, false, m.img, m.tone, i, false, m.ts || null, m.model || null, m.image || null, m.sources, m.searchQueries));
     showChat(false);
-    if ($('sbSearchInput'))
+    if ($('sbSearchInput')) {
         $('sbSearchInput').value = '';
+        if (clearSidebarSearch)
+            clearSidebarSearch.hidden = true;
+    }
     renderHistory();
     loadBranchesFromStore();
     closeSb();
@@ -320,6 +323,13 @@ function refreshHistory() {
     const box = $('sbSearchInput');
     renderHistory(box ? box.value.trim().toLowerCase() : '');
 }
+function showEmptyHistory(list, message) {
+    const empty = window.musaUiElement?.('empty', 'sb-empty') || document.createElement('div');
+    empty.classList.add('sb-empty');
+    empty.setAttribute('role', 'status');
+    empty.textContent = message;
+    list.replaceChildren(empty);
+}
 function renderHistory(filter = '') {
     renderWelcomeRecent();
     const list = $('histList');
@@ -339,7 +349,7 @@ function renderHistory(filter = '') {
     }
     const d = store();
     if (!d.chats.length && !tempEl) {
-        list.innerHTML = '<div class="sb-empty">No conversations yet.<br>Start a new chat above.</div>';
+        showEmptyHistory(list, 'Your conversations will appear here.');
         return;
     }
     let sorted = [...d.chats].sort((a, b) => {
@@ -356,9 +366,7 @@ function renderHistory(filter = '') {
         sorted = sorted.filter(c => String(c.title || 'Chat').toLowerCase().includes(filter) ||
             (c.msgs && c.msgs.some(m => m.text && m.text.toLowerCase().includes(filter))));
     if (!sorted.length && !tempEl) {
-        list.innerHTML = filter
-            ? '<div class="sb-empty">No results found.</div>'
-            : '<div class="sb-empty">Nothing in this folder yet.</div>';
+        showEmptyHistory(list, filter ? 'No matching conversations.' : 'This folder is empty.');
         return;
     }
     list.innerHTML = '';

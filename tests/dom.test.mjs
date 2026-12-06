@@ -361,11 +361,11 @@ if (!jsdom) {
     const sidebarDom = new jsdom.JSDOM(read('index.html'), { runScripts: 'outside-only', url: 'https://musa.test/' });
     const page = sidebarDom.window;
     page.$ = id => page.document.getElementById(id);
-    page.closeSb = () => {};
+    page.tempChat = false;
     const media = { matches: true, addEventListener: (_event, update) => { media.update = update; } };
     page.matchMedia = () => media;
     const source = read('src/js/05-auth-sidebar-mindmap.js');
-    const controls = source.slice(source.indexOf('const desktopSidebarQuery'), source.indexOf('/* Mobile drawer:'));
+    const controls = source.slice(source.indexOf('function setMenuIcon'), source.indexOf('/* Mobile drawer:'));
     page.eval(controls);
     const buttons = [...page.document.querySelectorAll('.desktop-sidebar-toggle')];
     assert.equal(buttons.length, 3);
@@ -376,7 +376,13 @@ if (!jsdom) {
     assert.equal(page.localStorage.getItem('musa_desktop_sidebar'), 'collapsed');
     media.matches = false;
     media.update();
+    assert.equal(page.$('sidebar').inert, true);
+    page.$('menuBtn').click();
     assert.equal(page.$('sidebar').inert, false);
+    assert.equal(page.$('menuBtn').getAttribute('aria-expanded'), 'true');
+    page.$('sbOverlay').click();
+    assert.equal(page.$('sidebar').inert, true);
+    assert.equal(page.$('menuBtn').getAttribute('aria-expanded'), 'false');
     media.matches = true;
     media.update();
     buttons[2].click();

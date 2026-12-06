@@ -35,20 +35,20 @@
 <!-- build:css -->
   <link rel="stylesheet" href="./src/css/00-base.css?v=3c9dd17b">
   <link rel="stylesheet" href="./src/css/01-auth.css?v=a8e4382b">
-  <link rel="stylesheet" href="./src/css/02-layout-sidebar.css?v=1f54747d">
-  <link rel="stylesheet" href="./src/css/03-header.css?v=6f832d2a">
+  <link rel="stylesheet" href="./src/css/02-layout-sidebar.css?v=fe8a2c53">
+  <link rel="stylesheet" href="./src/css/03-header.css?v=18264a40">
   <link rel="stylesheet" href="./src/css/04-chat-input.css?v=07f4c1c5">
   <link rel="stylesheet" href="./src/css/05-chat-extras.css?v=5e9e9ac0">
   <link rel="stylesheet" href="./src/css/06-interactions.css?v=e4dcdc8f">
   <link rel="stylesheet" href="./src/css/07-images.css?v=f44f66cd">
   <link rel="stylesheet" href="./src/css/08-panels.css?v=f6e93b31">
-  <link rel="stylesheet" href="./src/css/09-mobile-toasts.css?v=faa5a778">
+  <link rel="stylesheet" href="./src/css/09-mobile-toasts.css?v=7daa4fa4">
   <link rel="stylesheet" href="./src/css/10-docs-settings.css?v=2e6a987c">
   <link rel="stylesheet" href="./src/css/11-typography-motion.css?v=30ecc510">
   <link rel="stylesheet" href="./src/css/12-onboarding.css?v=90250e8d">
   <link rel="stylesheet" href="./src/css/13-extras.css?v=0ba7d0db">
   <link rel="stylesheet" href="./src/css/14-mobile-overrides.css?v=d29d0f7b">
-  <link rel="stylesheet" href="./src/css/15-motion.css?v=c9a8d7b4">
+  <link rel="stylesheet" href="./src/css/15-motion.css?v=67c56dd3">
   <link rel="stylesheet" href="./src/css/16-features.css?v=422a0a15">
   <link rel="stylesheet" href="./src/css/17-workspace.css?v=57f4a988">
 <!-- /build:css -->
@@ -144,7 +144,7 @@
 
 <div id="sbOverlay"></div>
 
-<aside id="sidebar">
+<aside id="sidebar" aria-label="Conversations">
   <div class="sb-top">
     <div class="sb-brand-wrap">
       <div class="sb-logo">
@@ -174,13 +174,13 @@
 
   <div class="sb-search">
     <svg class="sb-search-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-    <input type="text" id="sbSearchInput" placeholder="Search conversations…">
+    <input type="search" id="sbSearchInput" aria-label="Search conversations" placeholder="Search conversations…">
   </div>
 
   <div class="sb-folderbar" id="folderBar"></div>
 
   <div class="sb-section" id="histSectionLabel">Recents</div>
-  <div class="sb-list" id="histList"><div class="sb-empty">No conversations yet.<br>Start a new chat above.</div></div>
+  <div class="sb-list" id="histList"><div class="sb-empty">Your conversations will appear here.</div></div>
 
   <!-- Guest sign-in nudge (only shown for guest users) -->
 
@@ -880,7 +880,7 @@
 </dialog>
 
 <!-- build:js -->
-  <script src="./src/js/app.bundle.js?v=fa75ec6d"></script>
+  <script src="./src/js/app.bundle.js?v=417ad496"></script>
 <!-- /build:js -->
 
 <script>

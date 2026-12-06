@@ -201,20 +201,51 @@ function setMenuIcon(state, dir) {
   }
   if (dir && b.dataset.dir !== dir) b.dataset.dir = dir;
 }
-function openSb() {
-// @ts-ignore legacy classic-script port
-  $('sidebar').classList.add('open'); $('sbOverlay').classList.add('on'); setMenuIcon('close');
-  /* The temporary row is rebuilt from the live session, never from storage —
-     refresh it the moment you look, so its title and count are honest. */
-  if (tempChat) refreshHistory();
-}
-// @ts-ignore legacy classic-script port
-function closeSb() { $('sidebar').classList.remove('open'); $('sbOverlay').classList.remove('on'); setMenuIcon('menu'); }
-$('menuBtn').onclick = openSb;
-$('sbClose').onclick = closeSb;
-$('sbOverlay').onclick = closeSb;
-
 const desktopSidebarQuery = window.matchMedia('(min-width: 768px)');
+const sidebar = $('sidebar');
+const sidebarTrigger = $('menuBtn');
+const originalSidebarClose = $('sbClose');
+const sidebarClose = window.musaUiElement?.('button', 'sb-close', {
+  id: 'sbClose', 'aria-label': 'Close sidebar'
+}) || originalSidebarClose;
+if (sidebarClose !== originalSidebarClose) {
+  sidebarClose.append(...originalSidebarClose.childNodes);
+  originalSidebarClose.replaceWith(sidebarClose);
+}
+
+function openSb() {
+  if (desktopSidebarQuery.matches || sidebar.classList.contains('open')) return;
+  sidebar.classList.add('open');
+  $('sbOverlay').classList.add('on');
+  sidebar.inert = false;
+  setMenuIcon('close', undefined);
+  if (tempChat) {
+    const row = $('histList').querySelector('.sb-item.temp');
+    row?.replaceWith(tempHistoryRow(tempSessionTitle()));
+  }
+  sidebarClose.focus({ preventScroll: true });
+}
+
+function closeSb() {
+  const wasOpen = sidebar.classList.contains('open');
+  sidebar.classList.remove('open');
+  $('sbOverlay').classList.remove('on');
+  setMenuIcon('menu', undefined);
+  if (wasOpen && sidebar.contains(document.activeElement) && !desktopSidebarQuery.matches) {
+    sidebarTrigger.focus({ preventScroll: true });
+  }
+  sidebar.inert = desktopSidebarQuery.matches ? desktopSidebarCollapsed : true;
+}
+
+sidebarTrigger.onclick = () => sidebar.classList.contains('open') ? closeSb() : openSb();
+sidebarClose.onclick = closeSb;
+$('sbOverlay').onclick = closeSb;
+sidebar.addEventListener('keydown', event => {
+  if (event.key !== 'Escape' || event.defaultPrevented || !sidebar.classList.contains('open')) return;
+  event.preventDefault();
+  closeSb();
+});
+
 const desktopSidebarButtons = document.querySelectorAll<HTMLButtonElement>('.desktop-sidebar-toggle');
 let desktopSidebarCollapsed = false;
 try { desktopSidebarCollapsed = localStorage.getItem('musa_desktop_sidebar') === 'collapsed'; } catch {}
@@ -222,7 +253,7 @@ try { desktopSidebarCollapsed = localStorage.getItem('musa_desktop_sidebar') ===
 function syncDesktopSidebar() {
   const collapsed = desktopSidebarQuery.matches && desktopSidebarCollapsed;
   document.body.classList.toggle('desktop-sidebar-collapsed', collapsed);
-  $('sidebar').inert = collapsed;
+  sidebar.inert = desktopSidebarQuery.matches ? collapsed : !sidebar.classList.contains('open');
   for (const button of desktopSidebarButtons) {
     button.setAttribute('aria-expanded', String(!collapsed));
     button.title = collapsed ? 'Show sidebar' : 'Hide sidebar';
@@ -252,7 +283,6 @@ syncDesktopSidebar();
 (function sidebarSwipe() {
   const sb = $('sidebar'), ov = $('sbOverlay');
   if (!sb || !ov) return;
-  const isMobile = () => window.matchMedia('(max-width: 767px)').matches;
   const inHScroll = node => {
     for (let n = node; n && n !== document.body; n = n.parentElement) {
       const o = getComputedStyle(n).overflowX;
@@ -267,11 +297,11 @@ syncDesktopSidebar();
   let startOpen = false, w = 264, prog = 0;
   let dir = 'right', dirX = 0, lastX = 0, lastT = 0, vel = 0;
 
-  function paint(p) {
-    prog = band(p);
-    sb.style.transition = 'none';
+  let frame = 0;
+
+  function paint() {
+    frame = 0;
     sb.style.transform = 'translateX(' + ((prog - 1) * 100).toFixed(3) + '%)';
-    ov.style.transition = 'none';
     ov.style.opacity = prog.toFixed(3);
     /* Fully extended reads as "close"; otherwise the arrow tracks direction. */
 // @ts-ignore legacy classic-script port
@@ -280,13 +310,13 @@ syncDesktopSidebar();
   }
   /* Drop the inline styles so the CSS classes animate the rest of the way. */
   function settle(open) {
-    sb.style.transition = ''; sb.style.transform = '';
-    ov.style.transition = ''; ov.style.opacity = '';
+    sb.style.transform = '';
+    ov.style.opacity = '';
     if (open) openSb(); else closeSb();
   }
 
   document.addEventListener('touchstart', e => {
-    if (!isMobile() || e.touches.length !== 1) return;
+    if (desktopSidebarQuery.matches || e.touches.length !== 1) return;
     const t = e.touches[0];
     const open = sb.classList.contains('open');
     /* Gestures that begin inside an open mind map belong to the map. */
@@ -294,7 +324,7 @@ syncDesktopSidebar();
     if (!open && inHScroll(e.target)) return;
     active = true; horizontal = false;
     sx = t.clientX; sy = t.clientY;
-    startOpen = open; w = sb.offsetWidth || 264;
+    startOpen = open;
     dir = 'right'; dirX = t.clientX; lastX = t.clientX;
     lastT = performance.now(); vel = 0; prog = open ? 1 : 0;
   }, { passive: true });
@@ -307,30 +337,38 @@ syncDesktopSidebar();
       if (Math.abs(dx) < 12 && Math.abs(dy) < 12) return;
       if (Math.abs(dy) > Math.abs(dx)) { active = false; return; }  /* vertical scroll wins */
       horizontal = true;
+      w = sb.offsetWidth || 264;
       document.body.classList.add('sb-dragging');
-      ov.classList.add('on');
-      /* Stop the chat behind the drawer from scrolling under the finger. */
-      try { e.preventDefault(); } catch (_) {}
     }
+    if (e.cancelable) e.preventDefault();
     const now = performance.now();
     const dt = Math.max(1, now - lastT);
     vel = vel * 0.75 + ((t.clientX - lastX) / dt) * 0.25;
     lastX = t.clientX; lastT = now;
     /* Only flip the arrow on real travel, so sensor jitter can't flicker it. */
     if (Math.abs(t.clientX - dirX) > 2) { dir = t.clientX > dirX ? 'right' : 'left'; dirX = t.clientX; }
-    paint(startOpen ? 1 + dx / w : dx / w);
+    prog = band(startOpen ? 1 + dx / w : dx / w);
+    if (!frame) frame = requestAnimationFrame(paint);
   }, { passive: false });
 
-  function end() {
+  function end(cancelled: boolean) {
     const wasDrag = horizontal;
     active = false; horizontal = false;
-    document.body.classList.remove('sb-dragging');
     if (!wasDrag) return;
-    /* A fling commits on its own direction, otherwise it's just past halfway. */
-    settle(vel > 0.45 ? true : vel < -0.45 ? false : prog > 0.5);
+    if (frame) cancelAnimationFrame(frame);
+    frame = 0;
+    document.body.classList.remove('sb-dragging');
+    if (desktopSidebarQuery.matches) {
+      settle(false);
+      return;
+    }
+    const moving = performance.now() - lastT < 90;
+    const open = moving && Math.abs(vel) > 0.45 ? vel > 0 : prog > 0.5;
+    settle(cancelled ? startOpen : open);
   }
-  document.addEventListener('touchend', end, { passive: true });
-  document.addEventListener('touchcancel', end, { passive: true });
+  document.addEventListener('touchend', () => end(false), { passive: true });
+  document.addEventListener('touchcancel', () => end(true), { passive: true });
+  desktopSidebarQuery.addEventListener?.('change', () => end(true));
 })();
 
 /* ════════════════════════════════════════
@@ -487,10 +525,32 @@ document.querySelectorAll('#toolsSection .pm-item').forEach(it => {
 });
 
 /* Sidebar search — filters the list live; Enter opens the full message search. */
-$('sbSearchInput').addEventListener('input', function() {
-  renderHistory(this.value.trim().toLowerCase());
+const originalSidebarSearch = $('sbSearchInput') as HTMLInputElement;
+const sidebarSearchGroup = window.musaUiSearch?.(originalSidebarSearch);
+if (sidebarSearchGroup) {
+  sidebarSearchGroup.classList.add('sb-search-group');
+  originalSidebarSearch.closest('.sb-search').replaceChildren(sidebarSearchGroup);
+}
+const sidebarSearch = $('sbSearchInput') as HTMLInputElement;
+const clearSidebarSearch = sidebarSearch.closest('.sb-search').querySelector<HTMLButtonElement>('.search-clear');
+function updateSidebarSearch() {
+  if (clearSidebarSearch) clearSidebarSearch.hidden = !sidebarSearch.value;
+  refreshHistory();
+}
+sidebarSearch.addEventListener('input', updateSidebarSearch);
+sidebarSearch.addEventListener('keydown', event => {
+  if (event.key === 'Enter') {
+    event.preventDefault();
+    openGlobalSearch(sidebarSearch.value.trim());
+  }
+  if (event.key === 'Escape' && sidebarSearch.value) {
+    event.preventDefault();
+    sidebarSearch.value = '';
+    updateSidebarSearch();
+  }
 });
-$('sbSearchInput').addEventListener('keydown', function(e) {
-  if (e.key === 'Enter') { e.preventDefault(); openGlobalSearch(this.value.trim()); }
-  if (e.key === 'Escape') { this.value = ''; renderHistory(); this.blur(); }
-});
+if (clearSidebarSearch) clearSidebarSearch.onclick = () => {
+  sidebarSearch.value = '';
+  updateSidebarSearch();
+  sidebarSearch.focus();
+};

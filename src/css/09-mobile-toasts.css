@@ -14,12 +14,24 @@
 
   #sidebar {
     width: min(86vw, 320px);
-    padding-top: env(safe-area-inset-top, 0px);
+    padding-block: env(safe-area-inset-top, 0px) env(safe-area-inset-bottom, 0px);
     border-radius: 0 18px 18px 0;
-    box-shadow: 24px 0 60px rgba(0,0,0,0.5);
+    background: var(--bg-1);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
   }
   .sb-new { padding: 13px 14px; }
-  .sb-item { padding-top: 11px; padding-bottom: 11px; }
+  #sidebar .sb-top { padding: 12px 12px 8px; }
+  #sbClose {
+    display: grid; place-items: center; width: 44px; height: 44px;
+    border: 1px solid var(--glass-border); border-radius: var(--r-sm);
+    background: var(--bg-2); color: var(--text-1);
+  }
+  #sidebar .sb-search input { font-size: 16px; backdrop-filter: none; }
+  #sidebar .sb-list { overscroll-behavior-y: contain; }
+  #sidebar .sb-item { min-height: 48px; padding-block: 4px; animation: none; }
+  #sidebar .sb-item.out { animation: slideOut var(--dur-fast) var(--ease-smooth) forwards; }
+  #sidebar .sb-dots { opacity: 1; min-width: 44px; min-height: 44px; justify-content: center; }
 
   #chatWrap { padding-top: 2px; }
   #chat {

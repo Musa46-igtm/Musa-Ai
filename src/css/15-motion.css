@@ -93,9 +93,16 @@ header {
 
 /* ── 5. Sidebar drawer ────────────────────────────────────────── */
 @media (max-width: 767px) {
-  #sidebar { transition: transform 0.22s var(--motion-out); }
-  #sidebar.open { box-shadow: 26px 0 70px -24px rgba(0, 0, 0, 0.65); }
-  #sbOverlay.on { animation: vtFadeIn 0.16s var(--ease) both; }
+  #sidebar {
+    visibility: hidden;
+    transition: transform 220ms var(--motion-out), visibility 0s 220ms;
+  }
+  #sidebar.open, body.sb-dragging #sidebar { visibility: visible; transition-delay: 0s; }
+  body.sb-dragging #sidebar, body.sb-dragging #sbOverlay { transition: none; }
+  body.sb-dragging #sbOverlay { pointer-events: auto; }
+}
+@media (max-width: 767px) and (prefers-reduced-motion: reduce) {
+  #sidebar, #sbOverlay { transition: none; }
 }
 
 /* ── 6. Settings page swaps ───────────────────────────────────── */

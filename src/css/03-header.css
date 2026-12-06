@@ -46,8 +46,7 @@ body[data-theme="light"] header {
   body.sb-dragging .hdr-actions {
     opacity:0; visibility:hidden; pointer-events:none;
   }
-  body.sb-dragging .sb-top { padding-left:54px; transition:padding-left var(--dur-fast) var(--ease-smooth); }
-  body.sb-dragging #sbClose { display:none; }
+  body.sb-dragging #sbClose { visibility:hidden; }
 }
 
 /* Mode chip — modern pill with glow */
