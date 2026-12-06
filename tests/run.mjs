@@ -582,7 +582,7 @@ test('offline handoffs carry the writing task across stalled replies', async () 
   ];
   const result = await offlineMessages(messages, text => text.split(' '));
   assert.match(result.at(-1).content, /chemistry note/);
-  assert.match(result.at(-1).content, /Choose a topic yourself/);
+  assert.match(result.at(-1).content, /Keep the subject/);
   assert.ok(!result.some(m => m.content.includes("I'm ready")));
 });
 
@@ -594,4 +594,24 @@ test('a full offline context drops old exchanges and retains the latest request'
     { role: 'user', content: 'explain the last point' },
   ];
   assert.deepEqual(await offlineMessages(turns, text => text), turns.slice(2));
+});
+
+test('offline diagram follow-ups reference the note preceding the diagram request', async () => {
+  const { diagramRequest, renderOfflineGraph } = await import('../src/local/context.js');
+  const turns = ['Write a chemistry note', 'Valence electrons influence chemical bonding.',
+    'Make a diagram about it', 'Which shapes would you like?', 'Surprise me'
+  ].map((content, i) => ({role: i % 2 ? 'assistant' : 'user', content}));
+  for (const chat of [turns.slice(0, 3), turns]) {
+    const task = diagramRequest(chat);
+    assert.match(task.source, /chemical bonding/);
+    assert.doesNotMatch(task.source, /Which shapes/);
+  }
+  assert.equal(diagramRequest([{role:'user',content:'What is a diagram?'}]), null);
+  const reply = renderOfflineGraph({title:'Chemistry', links:[
+    {from:'Electrons',relationship:'influence',to:'Bonding'},
+    {from:'Bonding',relationship:'affects',to:'Reactivity'}
+  ]});
+  const graph = JSON.parse(reply.split('\n')[1]);
+  assert.equal(graph.nodes.length, 3);
+  assert.equal(graph.edges[0].target, graph.edges[1].source);
 });

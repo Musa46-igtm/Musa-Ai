@@ -1,3 +1,4 @@
+import { FlowDiagram } from "./flow-diagram";
 import { Search, X, Plus, Paperclip, Maximize2, Zap, ImagePlus } from "lucide-react";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
@@ -316,7 +317,6 @@ window.musaUiOpenDiagram = (body, title, onClose) => {
 
 window.musaUiMountFlow = async (host, graph) => {
   try {
-    const { FlowDiagram } = await import("./flow-diagram");
     if (!host.isConnected) return false;
     mount(host, <FlowDiagram graph={graph}/>);
     return true;

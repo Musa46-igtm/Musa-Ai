@@ -1,6 +1,6 @@
 import { Wllama } from '../../vendor/wllama/runtime.js';
 
-import { offlineMessages } from './context.js';
+import { offlineMessages, diagramRequest, renderOfflineGraph } from './context.js';
 
 const LOCAL_MODELS = [
   { id: 'gemma-3-270m-it-q4', name: 'Gemma 3 · 270M IT', shortName: 'Gemma 3 · 270M', url: 'https://huggingface.co/unsloth/gemma-3-270m-it-GGUF/resolve/c90975dbd40c0c7b275fefaae758c3415c906238/gemma-3-270m-it-Q4_K_M.gguf', bytes: 253115424, autoDownload: true },
@@ -158,11 +158,38 @@ async function inspectCache() {
     return {};
   }
 }
+async function generateDiagram({ request, source, direction }) {
+  const strings = { type: 'string' };
+  const schema = {
+    type: 'object', properties: { title: strings, links: { type: 'array', minItems: 2, maxItems: 4, items: {
+      type: 'object', properties: { from: strings, relationship: strings, to: strings },
+      required: ['from', 'relationship', 'to'], additionalProperties: false
+    } } }, required: ['title', 'links'], additionalProperties: false
+  };
+  let prompt = 'Draw a small concept map. Each connection is a short fact: concept, relationship, concept. Reuse concept names to connect the graph.\n' +
+    (source ? 'Extract connections from this passage. Use scientific or descriptive terms from the passage as node labels.\n' + source : request.slice(0, 900)) +
+    (direction ? '\nAdditional direction: ' + direction.slice(0, 180) : '');
+  const tokens = await engine.tokenize(prompt);
+  if (tokens.length > 1380) prompt = await engine.detokenize(tokens.slice(0, 1380));
+  const result = await engine.createChatCompletion({
+    messages: [{ role: 'user', content: prompt }], temperature: 0.2, max_tokens: 560,
+    response_format: { type: 'json_schema', json_schema: { name: 'diagram_links', schema } }
+  });
+  if (result.choices[0]?.finish_reason === 'length') throw Error('The diagram exceeded the offline model limit. Try a smaller diagram.');
+  return renderOfflineGraph(JSON.parse(result.choices[0].message.content));
+}
+
 async function generate(messages, modelId, onToken) {
   if (!isOffline()) throw Error('Offline models are available only while disconnected.');
   const ready = await ensureModel(modelId);
   if (!ready || !engine) throw Error('The offline model is not ready yet.');
   if (!engine.isModelLoaded()) await engine.loadModel(ready.handle, { n_ctx: 2048, n_threads: 1, n_gpu_layers: 0 });
+  const diagram = diagramRequest(messages);
+  if (diagram) {
+    report('Drawing the diagram…', 'Ready');
+    try { return await generateDiagram(diagram); }
+    finally { report('Ready for offline chat', 'Ready'); }
+  }
   const trimmed = await offlineMessages(messages, text => engine.tokenize(text));
   report(selectedLocalModel.shortName + ' is replying…', 'Ready');
   // A structured draft gives small Gemma variants a concrete writing task.
@@ -187,9 +214,38 @@ async function generate(messages, modelId, onToken) {
   }
   if (!text) {
     const stream = await engine.createChatCompletion({ messages: trimmed, stream: true, max_tokens: 384, temperature: 0.4 });
+    let capped = false;
     for await (const chunk of stream) {
+      if (chunk.choices[0]?.finish_reason === 'length') capped = true;
       const part = chunk.choices[0]?.delta?.content;
       if (part) { text += part; onToken?.(part, text); }
+    }
+    if (capped && text.trim()) {
+      let suffix = '';
+      let needsMore = true;
+      try {
+        // Keep the unfinished response even when the original prompt used
+        // almost all of the context window.
+        const request = await engine.tokenize(trimmed.at(-1).content);
+        const followup = [
+          { role: 'user', content: await engine.detokenize(request.slice(0, 800)) },
+          { role: 'assistant', content: text },
+          { role: 'user', content: 'Continue from your last words. Finish the answer briefly, without repeating the introduction.' }
+        ];
+        const continuation = await engine.createChatCompletion({
+          messages: followup, max_tokens: 320, temperature: 0.3
+        });
+        const ending = continuation.choices[0];
+        if (ending?.message.content?.trim()) {
+          suffix = ' ' + ending.message.content.trim();
+          needsMore = ending.finish_reason === 'length';
+        }
+      } catch (err) {
+        console.warn('Offline continuation unavailable', err);
+      }
+      if (needsMore) suffix += '\n\n*Offline reply limit reached. Send “continue” for more.*';
+      text += suffix;
+      onToken?.(suffix, text);
     }
   }
   if (!text.trim()) throw Error('The offline model returned an empty reply.');
