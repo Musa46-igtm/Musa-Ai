@@ -1,4 +1,3 @@
-"use strict";
 /* ═══════════════════════════════════════
 
    THEME
@@ -177,6 +176,9 @@ new MutationObserver(function () {
    MODEL SELECTOR
 
    ════════════════════════════════════════ */
+function isLocalModel(id) {
+    return LOCAL_MODEL_CATALOG.some(m => m.id === id) || window.musaLocalIsModel?.(id) === true;
+}
 /* Single source of truth for the model UI. Call this whenever selectedModel
 
    changes so the button label, dot and dropdown highlight never drift from

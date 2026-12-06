@@ -200,7 +200,6 @@ function isLegacyStore(remote) {
     return !!(remote && !remote.v && Array.isArray(remote.chats));
 }
 
-"use strict";
 /* ════════════════════════════════════════
    USAGE TRACKING
    ════════════════════════════════════════ */
@@ -3236,21 +3235,21 @@ function stopLiveSync() {
 /* Reconnect is an explicit sync boundary: pull the current cloud index first,
    merge by updatedAt, then retry local-only bodies and tombstones. */
 if (typeof window.addEventListener === 'function')
-window.addEventListener('online', () => {
-    if (!user)
-        return;
-    setTimeout(async () => {
-        try {
-            await cloudSyncUser(true);
-            const rev = await cloudRev();
-            if (rev !== null)
-                _localRev = rev;
-            startLiveSync();
-            renderHistory();
-        }
-        catch { }
-    }, 250);
-});
+    window.addEventListener('online', () => {
+        if (!user)
+            return;
+        setTimeout(async () => {
+            try {
+                await cloudSyncUser(true);
+                const rev = await cloudRev();
+                if (rev !== null)
+                    _localRev = rev;
+                startLiveSync();
+                renderHistory();
+            }
+            catch { }
+        }, 250);
+    });
 /* When this tab saves, tell other tabs on the SAME browser to pull now. */
 function broadcastChange() {
     if (_bc) {
@@ -4030,7 +4029,6 @@ if (clearSidebarSearch)
         sidebarSearch.focus();
     };
 
-"use strict";
 /* ═══════════════════════════════════════
 
    THEME
@@ -4209,6 +4207,9 @@ new MutationObserver(function () {
    MODEL SELECTOR
 
    ════════════════════════════════════════ */
+function isLocalModel(id) {
+    return LOCAL_MODEL_CATALOG.some(m => m.id === id) || window.musaLocalIsModel?.(id) === true;
+}
 /* Single source of truth for the model UI. Call this whenever selectedModel
 
    changes so the button label, dot and dropdown highlight never drift from

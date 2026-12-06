@@ -887,21 +887,21 @@ function stopLiveSync() {
 /* Reconnect is an explicit sync boundary: pull the current cloud index first,
    merge by updatedAt, then retry local-only bodies and tombstones. */
 if (typeof window.addEventListener === 'function')
-window.addEventListener('online', () => {
-    if (!user)
-        return;
-    setTimeout(async () => {
-        try {
-            await cloudSyncUser(true);
-            const rev = await cloudRev();
-            if (rev !== null)
-                _localRev = rev;
-            startLiveSync();
-            renderHistory();
-        }
-        catch { }
-    }, 250);
-});
+    window.addEventListener('online', () => {
+        if (!user)
+            return;
+        setTimeout(async () => {
+            try {
+                await cloudSyncUser(true);
+                const rev = await cloudRev();
+                if (rev !== null)
+                    _localRev = rev;
+                startLiveSync();
+                renderHistory();
+            }
+            catch { }
+        }, 250);
+    });
 /* When this tab saves, tell other tabs on the SAME browser to pull now. */
 function broadcastChange() {
     if (_bc) {

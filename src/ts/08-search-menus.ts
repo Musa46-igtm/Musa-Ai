@@ -376,6 +376,9 @@ function renderHistory(filter='') {
     const modeTag = chatMode === 'norm'
       ? ''
       : `<span class="sb-mode-tag ${chatMode}">${esc(chatMode === 'dev' ? 'Developer' : 'Research')}</span>`;
+    const localTag = (c.msgs || []).some(m => m && (m.local || (m.model && isLocalModel(m.model))))
+      ? '<span class="sb-mode-tag local">Offline</span>'
+      : '';
     el.innerHTML = `
       <span class="sb-item-icon">${c.pinned
         ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>'
@@ -383,7 +386,7 @@ function renderHistory(filter='') {
       }</span>
       <div class="sb-titles">
         <div class="sb-title">${esc(titleText(c.title))}</div>
-        <div class="sb-meta"><span>${relativeTime(c.ts)}</span>${msgCount ? '<span>' + msgCount + ' msgs</span>' : ''}${modeTag}</div>
+        <div class="sb-meta"><span>${relativeTime(c.ts)}</span>${msgCount ? '<span>' + msgCount + ' msgs</span>' : ''}${modeTag}${localTag}</div>
       </div>
       <button class="sb-dots" title="Options">
         <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg>
@@ -665,4 +668,3 @@ $('importFile').onchange = async e => {
     toast(err && err.message ? err.message : 'Import failed', 'err');
   }
 };
-

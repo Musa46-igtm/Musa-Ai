@@ -282,6 +282,7 @@ function renderAttachmentList(p: HTMLElement) {
    STORAGE
    ════════════════════════════════════════ */
 async function genTitle(msg) {
+  if (!navigator.onLine) return cleanTitle('', msg);
   try {
     const res = await aiChat([
       { role:'system', content:'Generate a concise chat title (3-5 words). Return ONLY the title, no punctuation at end, no quotes.' },
@@ -339,4 +340,3 @@ async function saveChat() {
     save(d); renderHistory();
   }
 }
-

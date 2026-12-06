@@ -60,6 +60,8 @@ interface Window {
 	  musaLocalModelStatus?: Record<string, { cached: boolean; size: number }>;
 	  musaLocalPrepareModel?: (id: string) => Promise<unknown>;
 	  musaLocalGetCacheStatus?: () => Promise<Record<string, { cached: boolean; size: number }>>;
+	  musaLocalIsModel?: (id: string) => boolean;
+	  musaLocalGenerate?: (context: { role: string; content: string }[], modelId?: string) => Promise<string>;
 }
 
 interface EventTarget {
