@@ -581,6 +581,37 @@ function setStreamingProse(prose, text, docMode) {
         }
     }
 }
+/* Local Gemma turns use the same composer, chat id, Recent list, and saveChat()
+   path as cloud turns. The selected model is stamped on the assistant message
+   so a conversation can switch between offline and online models. */
+async function callLocalAI(userMsg) {
+    if (typeof window.musaLocalGenerate !== 'function') {
+        renderMsg('The offline model runtime is still loading. Try again in a moment.', 'ai', true);
+        setBusy(false);
+        return;
+    }
+    window.__aiRunning = true;
+    showTyping();
+    try {
+        const context = chatMsgs.map(m => ({ role: m.role === 'ai' ? 'assistant' : 'user', content: m.text }));
+        const text = await window.musaLocalGenerate(context, selectedModel);
+        removeTyping();
+        const ts = new Date().toISOString();
+        chatMsgs.push({ role: 'ai', text, tone: currentTone, ts, model: selectedModel, local: true });
+        renderMsg(text, 'ai', true, null, currentTone, chatMsgs.length - 1, false, ts, selectedModel);
+        await saveChat();
+        renderHistory();
+    }
+    catch (err) {
+        removeTyping();
+        devLog('Offline model error: ' + ((err && err.message) || err), 'err');
+        renderMsg((err && err.message) || 'The offline model could not reply on this device.', 'ai', true);
+    }
+    finally {
+        window.__aiRunning = false;
+        setBusy(false);
+    }
+}
 /* ═══════════════════════════════════════
 
    AI CALL LOGIC
