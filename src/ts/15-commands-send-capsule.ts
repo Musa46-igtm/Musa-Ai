@@ -370,7 +370,7 @@ async function sendConfirmedDraft() {
     generateImage(finalMsg, imgDataUrl ? { inputImage: imgDataUrl } : {});
   }
   else {
-    if (isLocalModel(selectedModel) && !imageMode && !autoImage && !isWebCommand(val))
+    if ((!navigator.onLine || isLocalModel(selectedModel)) && !imageMode && !autoImage && !isWebCommand(val))
       callLocalAI(aiPrompt);
     else
       callAI(aiPrompt, imgDataUrl, false, val);

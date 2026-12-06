@@ -185,7 +185,7 @@ function isLocalModel(id) {
 
    the model actually used for generation. */
 function applyModelUI(model) {
-    if (aiConfigured()) {
+    if (aiConfigured() && !isLocalModel(model)) {
         const cfg = getAIConfig();
         const providerModels = aiProviderModels(cfg.provider);
         if (providerModels.length && !providerModels.some(function (m) { return m.id === model; })) {
