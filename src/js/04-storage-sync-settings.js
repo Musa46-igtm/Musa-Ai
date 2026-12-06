@@ -57,7 +57,7 @@ function save(d) {
     /* Order matters: publish the index and chat bodies BEFORE the rev marker.
        A device that sees a new rev must never pull a stale index. */
     broadcastChange(); // instant same-browser notification
-    if (window.puter && typeof puter.kv?.set === 'function') {
+    if ((typeof navigator === 'undefined' || navigator.onLine !== false) && window.puter && typeof puter.kv?.set === 'function') {
         const jobs = [cloudPushIndex(d)];
         (d.chats || []).forEach(c => jobs.push(queueChatPush(c)));
         Promise.all(jobs).then(() => bumpCloudVersion());
@@ -884,6 +884,24 @@ function stopLiveSync() {
         _bc = null;
     }
 }
+/* Reconnect is an explicit sync boundary: pull the current cloud index first,
+   merge by updatedAt, then retry local-only bodies and tombstones. */
+if (typeof window.addEventListener === 'function')
+window.addEventListener('online', () => {
+    if (!user)
+        return;
+    setTimeout(async () => {
+        try {
+            await cloudSyncUser(true);
+            const rev = await cloudRev();
+            if (rev !== null)
+                _localRev = rev;
+            startLiveSync();
+            renderHistory();
+        }
+        catch { }
+    }, 250);
+});
 /* When this tab saves, tell other tabs on the SAME browser to pull now. */
 function broadcastChange() {
     if (_bc) {

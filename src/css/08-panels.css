@@ -184,6 +184,7 @@
 }
 .sb-mode-tag.dev  { background:var(--cyan-soft); color:var(--cyan); border-color:var(--cyan-glow); }
 .sb-mode-tag.root { background:var(--red-soft); color:var(--red); border-color:var(--red-glow); }
+.sb-mode-tag.local { background:var(--accent-soft); color:var(--accent); border-color:var(--accent-soft); }
 
 /* Temporary session — intentionally quiet. It reads like any other sidebar
    section/row; the small hourglass label is the only visible tell. */

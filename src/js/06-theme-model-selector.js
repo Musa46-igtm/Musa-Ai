@@ -260,7 +260,7 @@ function modelEntry(id) {
         if (providerModel)
             return { ...providerModel, provider: cfg.provider };
     }
-    var m = _models.find(function (x) { return x.id === id; }) || MODEL_FALLBACK.find(function (x) { return x.id === id; });
+    var m = LOCAL_MODEL_CATALOG.find(function (x) { return x.id === id; }) || _models.find(function (x) { return x.id === id; }) || MODEL_FALLBACK.find(function (x) { return x.id === id; });
     if (m)
         return m;
     if (MODELS[id])
@@ -268,6 +268,9 @@ function modelEntry(id) {
     return null;
 }
 function modelLabel(id) { var e = modelEntry(id); return e ? e.name : (id || 'AI'); }
+function isLocalModel(id) {
+    return !!(id && ((typeof window.musaLocalIsModel === 'function' && window.musaLocalIsModel(id)) || LOCAL_MODEL_CATALOG.some(function (m) { return m.id === id; })));
+}
 function normalizeModels(list) {
     var seen = new Set(), out = [];
     var ary = Array.isArray(list) ? list : [];
@@ -313,11 +316,13 @@ function renderModelPicker(searchValue) {
     var customModels = aiConfigured() ? aiProviderModels(cfg.provider).map(function (m) {
         return { ...m, provider: cfg.provider };
     }) : [];
-    var models = customModels.length ? customModels : _models;
+    var offline = !navigator.onLine;
+    var cloudModels = customModels.length ? customModels : _models;
+    var models = offline ? LOCAL_MODEL_CATALOG.concat(cloudModels.map(function (m) { return { ...m, unavailableOffline: true }; })) : cloudModels;
     var activeModel = customModels.length ? (cfg.model || selectedModel) : selectedModel;
     var query = String(searchValue || '').toLowerCase().trim();
     var displayed = models.filter(function (m) {
-        return !query || [m.name, m.id, m.provider].some(value => String(value || '').toLowerCase().includes(query));
+        return !query || [m.name, m.id, m.provider, m.blurb].some(value => String(value || '').toLowerCase().includes(query));
     });
     var items = [];
     const groups = new Map();
@@ -338,7 +343,8 @@ function renderModelPicker(searchValue) {
         var sel = m.id === activeModel;
         var lim = isModelLimited(m.id);
         var sub = MODEL_BLURBS[m.id] || PROVIDER_LABEL[m.provider] || m.provider;
-        items.push('<button type="button" class="model-opt' + (sel ? ' selected' : '') + (lim ? ' limited' : '') + '" data-model="' + esc(m.id) + '" role="option" aria-selected="' + (sel ? 'true' : 'false') + '" tabindex="0">' + '<span class="model-dot ' + esc(m.provider) + '" style="background: ' + providerDotColor(m.provider) + '"></span>' + '<span class="model-opt-main">' + '<span class="model-opt-name">' + esc(m.name) + '</span>' + '<span class="model-opt-sub">' + esc(sub) + (m.context ? ' · ' + contextLabel(m.context) : '') + '</span>' + '</span>' + (sel ? '<span class="model-opt-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span>' : '') + '</button>');
+        var unavailable = offline && !m.local;
+        items.push('<button type="button" class="model-opt' + (sel ? ' selected' : '') + (lim ? ' limited' : '') + (unavailable ? ' unavailable-offline' : '') + '" data-model="' + esc(m.id) + '" role="option" aria-selected="' + (sel ? 'true' : 'false') + '" tabindex="' + (unavailable ? '-1' : '0') + '"' + (unavailable ? ' disabled aria-disabled="true"' : '') + '>' + '<span class="model-dot ' + esc(m.provider) + '" style="background: ' + providerDotColor(m.provider) + '"></span>' + '<span class="model-opt-main">' + '<span class="model-opt-name">' + esc(m.name) + '</span>' + '<span class="model-opt-sub">' + esc(sub) + (m.context ? ' · ' + contextLabel(m.context) : '') + '</span>' + '</span>' + (sel ? '<span class="model-opt-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span>' : '') + '</button>');
     }
     var html = items.join('');
     var listEl = $('modelList');
@@ -346,7 +352,7 @@ function renderModelPicker(searchValue) {
         listEl.innerHTML = html || '<div class="model-empty">No models available.</div>';
     var cnt = $('modelCount');
     if (cnt)
-        cnt.textContent = displayed.length + ' models available';
+        cnt.textContent = offline ? LOCAL_MODEL_CATALOG.length + ' offline models · cloud models unavailable' : displayed.length + ' models available';
 }
 function openModelDrop() {
     var drop = $('modelDrop'), btn = $('modelBtn');
@@ -391,6 +397,15 @@ document.addEventListener('click', function (e) {
     if (!$('modelDrop').contains(e.target) && !$('modelBtn').contains(e.target))
         closeModelDrop();
 }, true);
+function syncConnectivityModel() {
+    var localSelected = LOCAL_MODEL_CATALOG.some(function (m) { return m.id === selectedModel; });
+    if (!navigator.onLine && !localSelected) { applyModelUI(LOCAL_MODEL_CATALOG[0].id); setSetting('model', selectedModel); }
+    else if (navigator.onLine && localSelected && _models[0]) { applyModelUI(_models[0].id); setSetting('model', selectedModel); }
+    if ($('modelDrop')?.classList.contains('on')) renderModelPicker('');
+}
+window.addEventListener('online', syncConnectivityModel);
+window.addEventListener('offline', syncConnectivityModel);
+syncConnectivityModel();
 document.addEventListener('keydown', e => {
     const drop = $('modelDrop');
     if (e.key !== 'Escape' || !drop.classList.contains('on'))
@@ -405,8 +420,16 @@ var modelListEl = $('modelList');
 if (modelListEl) {
     modelListEl.addEventListener('click', function (e) {
         var opt = e.target.closest('.model-opt');
-        if (opt && opt.dataset.model) {
+        if (opt && opt.dataset.model && !opt.disabled) {
             var modelId = opt.dataset.model;
+            var localEntry = LOCAL_MODEL_CATALOG.find(function (m) { return m.id === modelId; });
+            if (localEntry) {
+                applyModelUI(modelId);
+                setSetting('model', modelId);
+                closeModelDrop();
+                if (window.musaLocalPrepareModel) window.musaLocalPrepareModel(modelId).catch(function () { });
+                return;
+            }
             if (aiConfigured()) {
                 const cfg = getAIConfig();
                 const picked = modelId;
@@ -543,11 +566,41 @@ function setStreamingProse(prose, text, docMode) {
         }
     }
 }
+/* Local Gemma turns use the same composer, chat id, Recent list, and saveChat()
+   path as cloud turns. The selected model is stamped on the assistant message,
+   so one conversation can switch between offline and online models. */
+async function callLocalAI(userMsg) {
+    if (typeof window.musaLocalGenerate !== 'function') {
+        renderMsg('The offline model runtime is still loading. Try again in a moment.', 'ai', true);
+        setBusy(false);
+        return;
+    }
+    window.__aiRunning = true;
+    showTyping();
+    try {
+        var context = chatMsgs.map(function (m) { return { role: m.role === 'ai' ? 'assistant' : 'user', content: m.text }; });
+        var text = await window.musaLocalGenerate(context, selectedModel);
+        removeTyping();
+        var ts = new Date().toISOString();
+        chatMsgs.push({ role: 'ai', text: text, tone: currentTone, ts: ts, model: selectedModel, local: true });
+        renderMsg(text, 'ai', true, null, currentTone, chatMsgs.length - 1, false, ts, selectedModel);
+        await saveChat();
+        renderHistory();
+    }
+    catch (err) {
+        removeTyping();
+        devLog('Offline model error: ' + (err && err.message || err), 'err');
+        renderMsg((err && err.message) || 'The offline model could not reply on this device.', 'ai', true);
+    }
+    finally {
+        window.__aiRunning = false;
+        setBusy(false);
+    }
+}
 /* ═══════════════════════════════════════
-
    AI CALL LOGIC
-
-   ═══════════════════════════════════════ */
+   ═══════════════════════════════════════
+*/
 async function callAI(userMsg, imgDataUrl, isRegen, rawWebQuery, previousSources = [], searchQueries = []) {
     if (window.__aiRunning) {
         devLog('callAI ignored — already generating', 'warn');

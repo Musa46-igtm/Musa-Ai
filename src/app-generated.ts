@@ -511,6 +511,13 @@ const MODEL_FALLBACK = [
     { id: 'gemini-3.5-flash-lite', name: 'Gemini 3.5 Flash Lite', provider: 'gemini', context: 1000000 },
     { id: 'deepseek-chat', name: 'DeepSeek Chat', provider: 'deepseek', context: 66000 },
 ];
+/* Musa Local is intentionally a selector-only offline capability. The first
+   model is the only one allowed to auto-download; the rest stay manual. */
+const LOCAL_MODEL_CATALOG = [
+    { id: 'gemma-3-270m-it-q4', name: 'Gemma 3 · 270M IT', provider: 'gemma', context: 2048, local: true, autoDownload: true, blurb: 'On-device · auto-downloads once' },
+    { id: 'gemma-3-1b-it-q4', name: 'Gemma 3 · 1B IT', provider: 'gemma', context: 4096, local: true, autoDownload: false, blurb: 'On-device · manual download' },
+    { id: 'gemma-3-4b-it-q4', name: 'Gemma 3 · 4B IT', provider: 'gemma', context: 8192, local: true, autoDownload: false, blurb: 'On-device · manual download' },
+];
 const RECOMMENDED_IDS = ['gpt-5.4-nano', 'gpt-5.5', 'gpt-5.6-luna', 'claude-sonnet-5', 'gemini-3.5-flash-lite', 'claude-opus-4-8'];
 const MODEL_BLURBS = {
     'gpt-5.4-nano': 'Fast · everyday tasks',
@@ -536,7 +543,7 @@ const PROVIDER_DOT = {
     claude: '#d97757', anthropic: '#d97757',
     gemini: '#4285f4', google: '#4285f4', deepseek: '#4d6bfe',
     meta: '#0866ff', llama: '#0866ff', mistral: '#ff7000', xai: '#c9c9c9',
-    openrouter: '#4d6bfe', infron: '#8b5cf6', reka: '#ec4899', alibaba: '#ff6a00',
+    openrouter: '#4d6bfe', gemma: '#8b5cf6', infron: '#8b5cf6', reka: '#ec4899', alibaba: '#ff6a00',
     qwen: '#615ced', perplexity: '#20b8c4', other: 'var(--text-3)',
 };
 let _dotColor = {};
@@ -2401,7 +2408,7 @@ function save(d) {
     /* Order matters: publish the index and chat bodies BEFORE the rev marker.
        A device that sees a new rev must never pull a stale index. */
     broadcastChange(); // instant same-browser notification
-    if (window.puter && typeof puter.kv?.set === 'function') {
+    if ((typeof navigator === 'undefined' || navigator.onLine !== false) && window.puter && typeof puter.kv?.set === 'function') {
         const jobs = [cloudPushIndex(d)];
         (d.chats || []).forEach(c => jobs.push(queueChatPush(c)));
         Promise.all(jobs).then(() => bumpCloudVersion());
@@ -3228,6 +3235,24 @@ function stopLiveSync() {
         _bc = null;
     }
 }
+/* Reconnect is an explicit sync boundary: pull the current cloud index first,
+   merge by updatedAt, then retry local-only bodies and tombstones. */
+if (typeof window.addEventListener === 'function')
+window.addEventListener('online', () => {
+    if (!user)
+        return;
+    setTimeout(async () => {
+        try {
+            await cloudSyncUser(true);
+            const rev = await cloudRev();
+            if (rev !== null)
+                _localRev = rev;
+            startLiveSync();
+            renderHistory();
+        }
+        catch { }
+    }, 250);
+});
 /* When this tab saves, tell other tabs on the SAME browser to pull now. */
 function broadcastChange() {
     if (_bc) {
@@ -4269,7 +4294,7 @@ function modelEntry(id) {
         if (providerModel)
             return { ...providerModel, provider: cfg.provider };
     }
-    var m = _models.find(function (x) { return x.id === id; }) || MODEL_FALLBACK.find(function (x) { return x.id === id; });
+    var m = LOCAL_MODEL_CATALOG.find(function (x) { return x.id === id; }) || _models.find(function (x) { return x.id === id; }) || MODEL_FALLBACK.find(function (x) { return x.id === id; });
     if (m)
         return m;
     if (MODELS[id])
@@ -4277,6 +4302,9 @@ function modelEntry(id) {
     return null;
 }
 function modelLabel(id) { var e = modelEntry(id); return e ? e.name : (id || 'AI'); }
+function isLocalModel(id) {
+    return !!(id && ((typeof window.musaLocalIsModel === 'function' && window.musaLocalIsModel(id)) || LOCAL_MODEL_CATALOG.some(function (m) { return m.id === id; })));
+}
 function normalizeModels(list) {
     var seen = new Set(), out = [];
     var ary = Array.isArray(list) ? list : [];
@@ -4322,11 +4350,13 @@ function renderModelPicker(searchValue) {
     var customModels = aiConfigured() ? aiProviderModels(cfg.provider).map(function (m) {
         return { ...m, provider: cfg.provider };
     }) : [];
-    var models = customModels.length ? customModels : _models;
+    var offline = !navigator.onLine;
+    var cloudModels = customModels.length ? customModels : _models;
+    var models = offline ? LOCAL_MODEL_CATALOG.concat(cloudModels.map(function (m) { return { ...m, unavailableOffline: true }; })) : cloudModels;
     var activeModel = customModels.length ? (cfg.model || selectedModel) : selectedModel;
     var query = String(searchValue || '').toLowerCase().trim();
     var displayed = models.filter(function (m) {
-        return !query || [m.name, m.id, m.provider].some(value => String(value || '').toLowerCase().includes(query));
+        return !query || [m.name, m.id, m.provider, m.blurb].some(value => String(value || '').toLowerCase().includes(query));
     });
     var items = [];
     const groups = new Map();
@@ -4347,7 +4377,8 @@ function renderModelPicker(searchValue) {
         var sel = m.id === activeModel;
         var lim = isModelLimited(m.id);
         var sub = MODEL_BLURBS[m.id] || PROVIDER_LABEL[m.provider] || m.provider;
-        items.push('<button type="button" class="model-opt' + (sel ? ' selected' : '') + (lim ? ' limited' : '') + '" data-model="' + esc(m.id) + '" role="option" aria-selected="' + (sel ? 'true' : 'false') + '" tabindex="0">' + '<span class="model-dot ' + esc(m.provider) + '" style="background: ' + providerDotColor(m.provider) + '"></span>' + '<span class="model-opt-main">' + '<span class="model-opt-name">' + esc(m.name) + '</span>' + '<span class="model-opt-sub">' + esc(sub) + (m.context ? ' · ' + contextLabel(m.context) : '') + '</span>' + '</span>' + (sel ? '<span class="model-opt-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span>' : '') + '</button>');
+        var unavailable = offline && !m.local;
+        items.push('<button type="button" class="model-opt' + (sel ? ' selected' : '') + (lim ? ' limited' : '') + (unavailable ? ' unavailable-offline' : '') + '" data-model="' + esc(m.id) + '" role="option" aria-selected="' + (sel ? 'true' : 'false') + '" tabindex="' + (unavailable ? '-1' : '0') + '"' + (unavailable ? ' disabled aria-disabled="true"' : '') + '>' + '<span class="model-dot ' + esc(m.provider) + '" style="background: ' + providerDotColor(m.provider) + '"></span>' + '<span class="model-opt-main">' + '<span class="model-opt-name">' + esc(m.name) + '</span>' + '<span class="model-opt-sub">' + esc(sub) + (m.context ? ' · ' + contextLabel(m.context) : '') + '</span>' + '</span>' + (sel ? '<span class="model-opt-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span>' : '') + '</button>');
     }
     var html = items.join('');
     var listEl = $('modelList');
@@ -4355,7 +4386,7 @@ function renderModelPicker(searchValue) {
         listEl.innerHTML = html || '<div class="model-empty">No models available.</div>';
     var cnt = $('modelCount');
     if (cnt)
-        cnt.textContent = displayed.length + ' models available';
+        cnt.textContent = offline ? LOCAL_MODEL_CATALOG.length + ' offline models · cloud models unavailable' : displayed.length + ' models available';
 }
 function openModelDrop() {
     var drop = $('modelDrop'), btn = $('modelBtn');
@@ -4400,6 +4431,15 @@ document.addEventListener('click', function (e) {
     if (!$('modelDrop').contains(e.target) && !$('modelBtn').contains(e.target))
         closeModelDrop();
 }, true);
+function syncConnectivityModel() {
+    var localSelected = LOCAL_MODEL_CATALOG.some(function (m) { return m.id === selectedModel; });
+    if (!navigator.onLine && !localSelected) { applyModelUI(LOCAL_MODEL_CATALOG[0].id); setSetting('model', selectedModel); }
+    else if (navigator.onLine && localSelected && _models[0]) { applyModelUI(_models[0].id); setSetting('model', selectedModel); }
+    if ($('modelDrop')?.classList.contains('on')) renderModelPicker('');
+}
+window.addEventListener('online', syncConnectivityModel);
+window.addEventListener('offline', syncConnectivityModel);
+syncConnectivityModel();
 document.addEventListener('keydown', e => {
     const drop = $('modelDrop');
     if (e.key !== 'Escape' || !drop.classList.contains('on'))
@@ -4414,8 +4454,16 @@ var modelListEl = $('modelList');
 if (modelListEl) {
     modelListEl.addEventListener('click', function (e) {
         var opt = e.target.closest('.model-opt');
-        if (opt && opt.dataset.model) {
+        if (opt && opt.dataset.model && !opt.disabled) {
             var modelId = opt.dataset.model;
+            var localEntry = LOCAL_MODEL_CATALOG.find(function (m) { return m.id === modelId; });
+            if (localEntry) {
+                applyModelUI(modelId);
+                setSetting('model', modelId);
+                closeModelDrop();
+                if (window.musaLocalPrepareModel) window.musaLocalPrepareModel(modelId).catch(function () { });
+                return;
+            }
             if (aiConfigured()) {
                 const cfg = getAIConfig();
                 const picked = modelId;
@@ -4552,11 +4600,41 @@ function setStreamingProse(prose, text, docMode) {
         }
     }
 }
+/* Local Gemma turns use the same composer, chat id, Recent list, and saveChat()
+   path as cloud turns. The selected model is stamped on the assistant message,
+   so one conversation can switch between offline and online models. */
+async function callLocalAI(userMsg) {
+    if (typeof window.musaLocalGenerate !== 'function') {
+        renderMsg('The offline model runtime is still loading. Try again in a moment.', 'ai', true);
+        setBusy(false);
+        return;
+    }
+    window.__aiRunning = true;
+    showTyping();
+    try {
+        var context = chatMsgs.map(function (m) { return { role: m.role === 'ai' ? 'assistant' : 'user', content: m.text }; });
+        var text = await window.musaLocalGenerate(context, selectedModel);
+        removeTyping();
+        var ts = new Date().toISOString();
+        chatMsgs.push({ role: 'ai', text: text, tone: currentTone, ts: ts, model: selectedModel, local: true });
+        renderMsg(text, 'ai', true, null, currentTone, chatMsgs.length - 1, false, ts, selectedModel);
+        await saveChat();
+        renderHistory();
+    }
+    catch (err) {
+        removeTyping();
+        devLog('Offline model error: ' + (err && err.message || err), 'err');
+        renderMsg((err && err.message) || 'The offline model could not reply on this device.', 'ai', true);
+    }
+    finally {
+        window.__aiRunning = false;
+        setBusy(false);
+    }
+}
 /* ═══════════════════════════════════════
-
    AI CALL LOGIC
-
-   ═══════════════════════════════════════ */
+   ═══════════════════════════════════════
+*/
 async function callAI(userMsg, imgDataUrl, isRegen, rawWebQuery, previousSources = [], searchQueries = []) {
     if (window.__aiRunning) {
         devLog('callAI ignored — already generating', 'warn');
@@ -6615,13 +6693,16 @@ function renderHistory(filter = '') {
         const modeTag = chatMode === 'norm'
             ? ''
             : `<span class="sb-mode-tag ${chatMode}">${esc(chatMode === 'dev' ? 'Developer' : 'Research')}</span>`;
+        const localTag = (c.msgs || []).some(m => m && (m.local || (m.model && isLocalModel(m.model))))
+            ? '<span class="sb-mode-tag local">Offline</span>'
+            : '';
         el.innerHTML = `
       <span class="sb-item-icon">${c.pinned
             ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>'
             : '<span class="sb-item-av">' + esc(titleText(c.title).charAt(0).toUpperCase()) + '</span>'}</span>
       <div class="sb-titles">
         <div class="sb-title">${esc(titleText(c.title))}</div>
-        <div class="sb-meta"><span>${relativeTime(c.ts)}</span>${msgCount ? '<span>' + msgCount + ' msgs</span>' : ''}${modeTag}</div>
+        <div class="sb-meta"><span>${relativeTime(c.ts)}</span>${msgCount ? '<span>' + msgCount + ' msgs</span>' : ''}${modeTag}${localTag}</div>
       </div>
       <button class="sb-dots" title="Options">
         <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg>
@@ -7378,6 +7459,8 @@ function renderAttachmentList(p) {
    STORAGE
    ════════════════════════════════════════ */
 async function genTitle(msg) {
+    if (!navigator.onLine)
+        return cleanTitle('', msg);
     try {
         const res = await aiChat([
             { role: 'system', content: 'Generate a concise chat title (3-5 words). Return ONLY the title, no punctuation at end, no quotes.' },
@@ -12188,7 +12271,10 @@ async function sendConfirmedDraft() {
         generateImage(finalMsg, imgDataUrl ? { inputImage: imgDataUrl } : {});
     }
     else {
-        callAI(aiPrompt, imgDataUrl, false, val);
+        if (isLocalModel(selectedModel) && !imageMode && !autoImage && !isWebCommand(val))
+            callLocalAI(aiPrompt);
+        else
+            callAI(aiPrompt, imgDataUrl, false, val);
     }
 }
 /* ════════════════════════════════════════

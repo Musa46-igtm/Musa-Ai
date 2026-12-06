@@ -2,9 +2,8 @@
    offline-capable app shell. Only same-origin assets are cached; Puter and
    every API call always go straight to the network. Every rendering library
    and font is same-origin (./vendor). Text, markdown, code and maths work
-   offline from a fresh install; Mermaid and PDF.js are cached the first time
-   they are used. */
-const CACHE = 'musa-ai-d963af9cc1';
+   offline from a fresh install; model weights remain opt-in downloads. */
+const CACHE = 'musa-ai-e4c9b49f38';
 const SHELL = [
   './',
   './index.html',
@@ -20,12 +19,12 @@ const SHELL = [
   './src/css/00-base.css?v=3c9dd17b',
   './src/css/01-auth.css?v=a8e4382b',
   './src/css/02-layout-sidebar.css?v=fe8a2c53',
-  './src/css/03-header.css?v=18264a40',
+  './src/css/03-header.css?v=fd6485e1',
   './src/css/04-chat-input.css?v=07f4c1c5',
   './src/css/05-chat-extras.css?v=5e9e9ac0',
   './src/css/06-interactions.css?v=e4dcdc8f',
   './src/css/07-images.css?v=f44f66cd',
-  './src/css/08-panels.css?v=5642ad6b',
+  './src/css/08-panels.css?v=ce97c320',
   './src/css/09-mobile-toasts.css?v=7daa4fa4',
   './src/css/10-docs-settings.css?v=2e6a987c',
   './src/css/11-typography-motion.css?v=30ecc510',
@@ -36,7 +35,7 @@ const SHELL = [
   './src/css/16-features.css?v=5a430402',
   './src/css/17-workspace.css?v=fab88d26',
   './src/css/18-local.css?v=fe0076e1',
-  './src/js/app.bundle.js?v=38838e3a',
+  './src/js/app.bundle.js?v=60888235',
   /* /build:src */
   /* Vendored rendering libraries — pinned in-repo, so precaching them is
      safe and keeps the text/code/maths experience complete offline. */
@@ -45,10 +44,17 @@ const SHELL = [
   './vendor/highlight/highlight.min.js',
   './vendor/dompurify/purify.min.js',
   './vendor/fonts/fonts.css',
-  /* Mermaid, PDF.js and KaTeX are intentionally NOT precached: they are
-     lazy-loaded on first use and cached by the runtime handler below. */
-  /* Font files are referenced by fonts.css and cached on first use (keeps
-     install small). */
+  './vendor/mermaid/mermaid.min.js',
+  './vendor/pdfjs/pdf.min.js',
+  './vendor/pdfjs/pdf.worker.min.js',
+  './vendor/katex/katex.min.js',
+  './vendor/katex/katex.min.css',
+  './vendor/katex/auto-render.min.js',
+  './vendor/wllama/v4.wasm',
+  './vendor/wllama/v4-compat.wasm',
+  './vendor/fonts/files/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa0ZL7SUc.woff2',
+  './vendor/fonts/files/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa1ZL7.woff2',
+  './vendor/fonts/files/tDbv2o-flEEny0FZhsfKu5WU4zr3E_BX0PnT8RD8yKwBNntkaToggR7BYRbKPx3cwhsk.woff2',
 ];
 
 self.addEventListener('install', e => {
@@ -74,7 +80,7 @@ self.addEventListener('fetch', e => {
   const req = e.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
-  if (url.origin !== self.location.origin || url.pathname.endsWith('.wasm')) return;
+  if (url.origin !== self.location.origin) return;
 
   /* App navigation: network-first so updates land immediately, cached
      shell as the offline fallback. */

@@ -1,32 +1,47 @@
 import { Wllama } from '../../vendor/wllama/runtime.js';
 
-const modelUrl = 'https://huggingface.co/unsloth/gemma-3-270m-it-GGUF/resolve/c90975dbd40c0c7b275fefaae758c3415c906238/gemma-3-270m-it-Q4_K_M.gguf';
-const modelBytes = 253115424;
+const LOCAL_MODELS = [
+  { id: 'gemma-3-270m-it-q4', name: 'Gemma 3 · 270M IT', shortName: 'Gemma 3 · 270M', url: 'https://huggingface.co/unsloth/gemma-3-270m-it-GGUF/resolve/c90975dbd40c0c7b275fefaae758c3415c906238/gemma-3-270m-it-Q4_K_M.gguf', bytes: 253115424, autoDownload: true },
+  { id: 'gemma-3-1b-it-q4', name: 'Gemma 3 · 1B IT', shortName: 'Gemma 3 · 1B', url: 'https://huggingface.co/unsloth/gemma-3-1b-it-GGUF/resolve/main/gemma-3-1b-it-Q4_K_M.gguf', bytes: 806000000, autoDownload: false },
+  { id: 'gemma-3-4b-it-q4', name: 'Gemma 3 · 4B IT', shortName: 'Gemma 3 · 4B', url: 'https://huggingface.co/unsloth/gemma-3-4b-it-GGUF/resolve/main/gemma-3-4b-it-Q4_K_M.gguf', bytes: 3000000000, autoDownload: false },
+];
+
 const dialog = document.querySelector('#localChat');
 const status = document.querySelector('#localStatus');
 const progress = document.querySelector('#localProgress');
 const retry = document.querySelector('#localRetry');
 const input = document.querySelector('#localInput');
 const send = document.querySelector('#localSend');
-const thread = document.querySelector('#localThread');
-const turns = [];
-let engine, model, preparing, generating;
+const title = document.querySelector('#localTitle');
+const subtitle = document.querySelector('#localSubtitle');
+let engine = null;
+let preparing = null;
+let activeModel = null;
+let selectedLocalModel = LOCAL_MODELS[0];
 
+function isOffline() { return !navigator.onLine; }
+function modelFor(id) { return LOCAL_MODELS.find(entry => entry.id === id) || LOCAL_MODELS[0]; }
+function bytesLabel(bytes) { return bytes >= 1e9 ? (bytes / 1e9).toFixed(1) + ' GB' : Math.round(bytes / 1e6) + ' MB'; }
 function report(message, summary) {
-  status.textContent = message;
-  for (const label of document.querySelectorAll('[data-local-summary]')) label.textContent = summary;
+  if (status) status.textContent = message;
+  document.querySelectorAll('[data-local-summary]').forEach(label => { label.textContent = summary; });
 }
-
 function runtime(url, compat) {
   const result = new Wllama({ default: url });
   result.setCompat({ wasm: compat });
   return result;
 }
-
-async function download() {
-  if (!window.isSecureContext || !window.caches || !navigator.storage) {
-    throw Error('Open Musa AI over HTTPS in a browser with offline storage.');
-  }
+function setSelectedModel(id) {
+  selectedLocalModel = modelFor(id);
+  if (title) title.textContent = 'Offline model setup';
+  if (subtitle) subtitle.textContent = selectedLocalModel.name;
+  if (input) input.placeholder = 'Offline setup only';
+  report(selectedLocalModel.autoDownload ? 'Preparing offline files…' : selectedLocalModel.name + ' needs a manual download.', selectedLocalModel.autoDownload ? 'Preparing' : 'Manual download');
+}
+async function download(id = selectedLocalModel.id) {
+  selectedLocalModel = modelFor(id);
+  if (!window.isSecureContext) throw Error('Open Musa AI over HTTPS in a browser with offline storage.');
+  if (!window.caches || !navigator.storage) throw Error('This browser does not support offline model storage.');
   const base = './vendor/wllama/';
   const probe = runtime(base + 'v4.wasm', base + 'v4-compat.wasm');
   const wasmUrl = probe.getWorkerResources().wasmPath;
@@ -37,120 +52,83 @@ async function download() {
     await cache.add(wasmUrl);
     wasm = await cache.match(wasmUrl);
   }
-  const ready = await probe.modelManager.getModelOrDownload({ url: modelUrl }, {
+  const ready = await probe.modelManager.getModelOrDownload({ url: selectedLocalModel.url }, {
     progressCallback({ loaded }) {
-      const percent = Math.min(100, Math.floor(loaded * 100 / modelBytes));
-      if (!progress.hidden && progress.value === percent) return;
-      progress.hidden = false;
-      progress.value = percent;
-      report('Downloading Gemma 3 · ' + percent + '% of 253 MB', percent + '%');
+      const percent = Math.min(100, Math.floor(loaded * 100 / selectedLocalModel.bytes));
+      if (progress && (!progress.hidden || progress.value !== percent)) {
+        progress.hidden = false;
+        progress.value = percent;
+      }
+      report('Downloading ' + selectedLocalModel.name + ' · ' + percent + '% of ' + bytesLabel(selectedLocalModel.bytes), percent + '%');
     }
   });
-  if (ready.size !== modelBytes) {
+  if (ready.size !== selectedLocalModel.bytes && selectedLocalModel.autoDownload) {
     await ready.remove();
     throw Error('The download was incomplete. Retry to finish setup.');
   }
   const wasmBlob = URL.createObjectURL(await wasm.blob());
   engine = runtime(wasmBlob, wasmBlob);
-  model = ready;
+  activeModel = { id: selectedLocalModel.id, handle: ready };
+  report('Ready for offline chat', 'Ready');
+  return activeModel;
 }
-
+async function ensureModel(id) {
+  const entry = modelFor(id);
+  if (activeModel?.id === entry.id && engine) return activeModel;
+  setSelectedModel(entry.id);
+  if (preparing) return preparing;
+  preparing = (async () => {
+    try {
+      report('Checking offline files…', 'Preparing');
+      const result = await (navigator.locks ? navigator.locks.request('musa-local-setup', () => download(entry.id)) : download(entry.id));
+      return result;
+    } finally {
+      preparing = null;
+      if (progress) progress.hidden = true;
+    }
+  })();
+  return preparing;
+}
 async function prepare() {
-  if (preparing || model) return;
-  preparing = true;
-  retry.hidden = true;
-  try {
-    report('Checking offline files…', 'Preparing');
-    if (navigator.locks) await navigator.locks.request('musa-local-setup', download);
-    else await download();
-    report('Ready for offline chat', 'Ready');
-    send.disabled = !input.value.trim();
-  } catch (err) {
+  try { await ensureModel(selectedLocalModel.id); }
+  catch (err) {
     console.warn('Musa Local setup', err);
-    report(!navigator.onLine ? 'Connect once to finish downloading Gemma 3.' :
-      err.name === 'QuotaExceededError' ? 'Free some browser storage, then retry setup.' :
-      'Setup could not finish. Check your connection and available browser storage.', 'Setup needed');
-    retry.hidden = false;
-  } finally {
-    progress.hidden = true;
-    preparing = false;
+    report(!navigator.onLine ? 'Connect once to download ' + selectedLocalModel.name + '.' : 'Setup could not finish. Check storage and retry.', 'Setup needed');
+    if (retry) retry.hidden = false;
   }
 }
-
-for (const entry of document.querySelectorAll('[data-open-local]')) {
-  entry.addEventListener('click', () => {
-    dialog.showModal();
-    input.focus();
-    prepare();
-  });
-}
-document.querySelector('#localClose').onclick = () => dialog.close();
-retry.onclick = prepare;
-input.oninput = () => { send.disabled = !model || generating || !input.value.trim(); };
-input.onkeydown = event => {
-  if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
-    event.preventDefault();
-    if (!send.disabled) document.querySelector('#localForm').requestSubmit();
+async function generate(messages, modelId, onToken) {
+  if (!isOffline()) throw Error('Offline models are available only while disconnected.');
+  const ready = await ensureModel(modelId);
+  if (!ready || !engine) throw Error('The offline model is not ready yet.');
+  if (!engine.isModelLoaded()) await engine.loadModel(ready.handle, { n_ctx: 2048, n_threads: 1, n_gpu_layers: 0 });
+  const trimmed = Array.isArray(messages) ? messages.slice(-12).map(message => ({ role: message.role === 'assistant' ? 'assistant' : 'user', content: String(message.content || '') })) : [];
+  const tokens = (await engine.tokenize(trimmed.map(m => m.content).join('\n'))).length;
+  if (tokens > 1700) throw Error('Please shorten this message so it fits the offline model context.');
+  report(selectedLocalModel.shortName + ' is replying…', 'Ready');
+  const stream = await engine.createChatCompletion({ messages: trimmed, stream: true, max_tokens: 256, temperature: 0.65 });
+  let text = '';
+  for await (const chunk of stream) {
+    const part = chunk.choices[0]?.delta?.content;
+    if (part) { text += part; onToken?.(part, text); }
   }
-};
-
-function bubble(text, role) {
-  const node = document.createElement('p');
-  node.className = 'local-' + role;
-  node.setAttribute('aria-label', role === 'user' ? 'You' : 'Gemma');
-  node.textContent = text;
-  thread.append(node);
-  thread.scrollTop = thread.scrollHeight;
-  return node;
+  if (!text.trim()) throw Error('The offline model returned an empty reply.');
+  report('Ready for offline chat', 'Ready');
+  return text;
 }
 
-document.querySelector('#localForm').onsubmit = async event => {
-  event.preventDefault();
-  const content = input.value.trim();
-  if (!content || generating || !model) return;
-  generating = true;
-  send.disabled = true;
-  input.value = '';
-  document.querySelector('#localHint')?.remove();
-  const question = bubble(content, 'user');
-  const reply = bubble('', 'assistant');
-  try {
-    report('Loading Gemma into memory…', 'Ready');
-    if (!engine.isModelLoaded()) await engine.loadModel(model, { n_ctx: 2048, n_threads: 1, n_gpu_layers: 0 });
-    const tokens = (await engine.tokenize(content)).length + 16;
-    if (tokens > 1700) throw Error('Please shorten this message so it fits Gemma’s context.');
-    let budget = 1700 - tokens;
-    const messages = [{ role: 'user', content }];
-    for (let i = turns.length - 1; i >= 0; i--) {
-      budget -= turns[i].tokens;
-      if (budget < 0) break;
-      messages.unshift(...turns[i].messages);
-    }
-    report('Gemma is replying…', 'Ready');
-    const stream = await engine.createChatCompletion({ messages, stream: true, max_tokens: 256, temperature: 0.65 });
-    for await (const chunk of stream) {
-      const part = chunk.choices[0]?.delta?.content;
-      if (part) {
-        reply.textContent += part;
-        thread.scrollTop = thread.scrollHeight;
-      }
-    }
-    if (!reply.textContent.trim()) throw Error('Gemma returned an empty reply. Try rephrasing your message.');
-    turns.push({ messages: [{ role: 'user', content }, { role: 'assistant', content: reply.textContent }],
-      tokens: tokens + (await engine.tokenize(reply.textContent)).length + 16 });
-    report('Ready for offline chat', 'Ready');
-  } catch (err) {
-    console.warn('Musa Local chat', err);
-    if (!input.value) input.value = content;
-    if (!reply.textContent) { question.remove(); reply.remove(); }
-    report(/shorten|empty reply/.test(err.message) ? err.message : 'Gemma could not reply on this device. Close other tabs and try again.', 'Ready');
-  } finally {
-    generating = false;
-    input.oninput();
-  }
-};
+window.musaLocalModels = LOCAL_MODELS.map(({ id, name, shortName, bytes, autoDownload }) => ({ id, name, shortName, bytes, autoDownload }));
+window.musaLocalIsModel = id => LOCAL_MODELS.some(entry => entry.id === id);
+window.musaLocalGenerate = generate;
+window.musaLocalPrepareModel = async id => { setSelectedModel(id); if (dialog && !dialog.open) dialog.showModal(); await prepare(); };
+window.musaLocalSelectModel = window.musaLocalPrepareModel;
 
-if (!navigator.onLine) dialog.showModal();
-window.addEventListener('online', prepare);
-if (!navigator.connection?.saveData || !navigator.onLine) prepare();
-else report('Open Musa Local to download Gemma 3 (253 MB).', '253 MB');
+if (retry) retry.onclick = prepare;
+if (dialog) dialog.addEventListener('close', () => { if (input) input.value = ''; });
+document.querySelector('#localClose')?.addEventListener('click', () => dialog?.close());
+
+window.addEventListener('online', () => { if (dialog?.open) dialog.close(); });
+window.addEventListener('offline', () => report('Offline models are available in the model selector.', 'Offline models'));
+setSelectedModel(LOCAL_MODELS[0].id);
+if (isOffline()) report('Offline models are available in the model selector.', 'Offline models');
+else if (selectedLocalModel.autoDownload) ensureModel(selectedLocalModel.id).catch(() => {});

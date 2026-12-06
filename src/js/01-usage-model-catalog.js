@@ -308,6 +308,13 @@ const MODEL_FALLBACK = [
     { id: 'gemini-3.5-flash-lite', name: 'Gemini 3.5 Flash Lite', provider: 'gemini', context: 1000000 },
     { id: 'deepseek-chat', name: 'DeepSeek Chat', provider: 'deepseek', context: 66000 },
 ];
+/* Musa Local is intentionally a selector-only offline capability. The first
+   model is the only one allowed to auto-download; the rest stay manual. */
+const LOCAL_MODEL_CATALOG = [
+    { id: 'gemma-3-270m-it-q4', name: 'Gemma 3 · 270M IT', provider: 'gemma', context: 2048, local: true, autoDownload: true, blurb: 'On-device · auto-downloads once' },
+    { id: 'gemma-3-1b-it-q4', name: 'Gemma 3 · 1B IT', provider: 'gemma', context: 4096, local: true, autoDownload: false, blurb: 'On-device · manual download' },
+    { id: 'gemma-3-4b-it-q4', name: 'Gemma 3 · 4B IT', provider: 'gemma', context: 8192, local: true, autoDownload: false, blurb: 'On-device · manual download' },
+];
 const RECOMMENDED_IDS = ['gpt-5.4-nano', 'gpt-5.5', 'gpt-5.6-luna', 'claude-sonnet-5', 'gemini-3.5-flash-lite', 'claude-opus-4-8'];
 const MODEL_BLURBS = {
     'gpt-5.4-nano': 'Fast · everyday tasks',
@@ -333,7 +340,7 @@ const PROVIDER_DOT = {
     claude: '#d97757', anthropic: '#d97757',
     gemini: '#4285f4', google: '#4285f4', deepseek: '#4d6bfe',
     meta: '#0866ff', llama: '#0866ff', mistral: '#ff7000', xai: '#c9c9c9',
-    openrouter: '#4d6bfe', infron: '#8b5cf6', reka: '#ec4899', alibaba: '#ff6a00',
+    openrouter: '#4d6bfe', gemma: '#8b5cf6', infron: '#8b5cf6', reka: '#ec4899', alibaba: '#ff6a00',
     qwen: '#615ced', perplexity: '#20b8c4', other: 'var(--text-3)',
 };
 let _dotColor = {};
