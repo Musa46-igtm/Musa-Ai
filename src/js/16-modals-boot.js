@@ -446,8 +446,6 @@ function openCommandSearch() {
     update();
     input.focus();
 }
-$('desktopCommandBtn').onclick = openCommandSearch;
-$('desktopSettingsBtn').onclick = openProfile;
 function openCommandSettings(page) {
     openProfile();
     document.querySelector('#profNav [data-page="' + page + '"]')?.click();

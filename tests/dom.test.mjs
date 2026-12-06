@@ -422,16 +422,16 @@ if (!jsdom) {
     assert.equal(win.parseMusaRender(alternate.replace('"correctAnswer":"4"', '"correctAnswer":"5"')), null);
   });
 
-  test('the sidebar highlight follows Discover, Library and Home', () => {
+  test('the sidebar highlights Discover and Library only on their pages', () => {
     const navigation = new jsdom.JSDOM(read('index.html'), { runScripts: 'outside-only' });
     const screen = navigation.window;
     screen.$ = id => screen.document.getElementById(id);
     const source = read('src/js/07-tone-branches-history.js');
     screen.eval(source.slice(source.indexOf('const SCREENS'), source.indexOf('function showScreen')));
-    for (const [page, link] of [['discoverScreen', 'navDiscover'], ['libraryScreen', 'navLibrary'], ['welcome', 'navHome']]) {
+    for (const [page, link] of [['discoverScreen', 'navDiscover'], ['libraryScreen', 'navLibrary'], ['welcome', undefined]]) {
       screen.setWorkspacePage(page);
-      assert.equal(screen.document.querySelector('.sb-nav-on').id, link);
-      assert.equal(screen.document.querySelector('[aria-current="page"]').id, link);
+      assert.equal(screen.document.querySelector('.sb-nav-on')?.id, link);
+      assert.equal(screen.document.querySelector('[aria-current="page"]')?.id, link);
       for (const id of ['discoverScreen', 'libraryScreen']) {
         assert.equal(screen.$(id).classList.contains('gone'), id !== page);
       }

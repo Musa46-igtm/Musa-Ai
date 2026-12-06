@@ -278,14 +278,6 @@ body {
     var(--bg-0);
 }
 
-body.on-welcome {
-  background:
-    radial-gradient(ellipse at 58% 0%, var(--accent-glow), transparent 68%),
-    var(--bg-0);
-}
-
-#welcome { background: transparent; }
-
 body #sidebar {
   background: var(--workspace-panel-strong);
   border-right-color: var(--glass-border);
@@ -312,22 +304,6 @@ body #sidebar {
   outline-offset: 2px;
 }
 
-#main .welcome-suggestions .suggestion-chip,
-#main .welcome-recent,
-#main .welcome-temp-note {
-  background: var(--workspace-panel);
-  border-color: var(--glass-border);
-}
-
-@media (hover: hover) and (pointer: fine) {
-
-#main .welcome-suggestions .suggestion-chip:hover,
-#main .welcome-recent:hover {
-  background: var(--accent-soft);
-  border-color: var(--accent);
-}
-}
-
 #main .msg.user .msg-prose {
   background: var(--glass-bg);
   border: 1px solid var(--glass-border);
@@ -339,7 +315,6 @@ body #sidebar {
 /* Wider screens retain the sidebar layout and the centered reading column. */
 @media (min-width: 768px) {
   #main > header { margin-inline: var(--chat-gutter); }
-  .welcome-center { width: min(100%, var(--chat-column-width)); }
 }
 
 @media (prefers-reduced-transparency: no-preference) {
@@ -733,71 +708,12 @@ img.app-image-loading { object-position: -99999px -99999px !important; backgroun
   .lib-list { grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 12px; }
   .lib-empty { grid-column: 1 / -1; }
 }
-.desktop-header-tools { display: none; }
-
-/* Carry the welcome palette through the workspace in both themes. */
-:is(#welcome, #main > .screen) {
-  background:
-    radial-gradient(ellipse at 77% 0%, var(--accent-soft), transparent 57%),
-    var(--bg-0);
-}
-.welcome-hero { position: relative; isolation: isolate; }
-.welcome-hero::before {
-  content: ''; position: absolute; inset-block-start: 26px; inset-inline-start: 50%;
-  width: min(100%, 23rem); height: 12rem; translate: -50% -50%;
-  pointer-events: none; z-index: -1;
-  background: radial-gradient(ellipse closest-side, var(--accent-glow), transparent);
-  opacity: .2;
-}
-.welcome-mark {
-  background: linear-gradient(145deg, var(--accent-soft), var(--bg-1));
-  box-shadow: 0 8px 28px -12px color-mix(in srgb, var(--accent) 20%, transparent);
-}
-.welcome-work, .welcome-tools { min-width: 0; }
-.welcome-tool-links { display: none; }
-#main .welcome-suggestions .starter-icon {
-  background: color-mix(in oklab, var(--accent) 13%, var(--bg-1));
-  border: 1px solid var(--glass-border);
-}
-#main :is(.suggestion-chip, .welcome-recent, .disc-card, .lib-row, .lib-thumb) {
-  border-color: var(--glass-border);
-}
-#main :is(.suggestion-chip, .welcome-recent, .disc-card, .lib-row, .lib-thumb):is(:hover, :focus-visible) {
-  border-color: var(--accent);
-}
-#main :is(.disc-card, .lib-row, .lib-thumb) { border-radius: 15px; }
+#main > .screen { background: var(--bg-0); }
+#main :is(.disc-card, .lib-row, .lib-thumb) { border-radius: var(--r-md); }
 .sb-nav-item.sb-nav-on { box-shadow: 0 6px 16px -12px var(--accent); }
 #modalBox, .prof-card { border-color: var(--glass-border); }
 
-@media (min-width: 768px) {
-  #welcome { container-type: inline-size; }
-  #welcome .welcome-center { width: min(100%, 720px); text-align: start; }
-  .welcome-hero {
-    display: flex; align-items: center; gap: 14px; margin-block-end: 18px;
-  }
-  .welcome-hero::before { inset-block-start: 50%; inset-inline-start: 22px; width: min(100%, 15rem); }
-  .welcome-hero .welcome-headline { font-size: clamp(27px, 4cqw, 43px); margin: 0; }
-  .welcome-hero .welcome-mark { flex: none; width: 43px; height: 43px; margin: 0; padding: 7px; border-radius: 13px; }
-  #main .welcome-composer { background: var(--workspace-panel-strong); border-color: var(--accent-line); }
-  #welcome .welcome-temp-note { margin-inline: 0 auto; }
-  #main > header { border-radius: 16px; }
-  #main .welcome-suggestions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  #main .welcome-suggestions .suggestion-chip { min-height: 64px; flex-direction: row; align-items: center; padding: 10px; }
-}
-@container (min-width: 850px) {
-  #welcome .welcome-center { width: min(100%, 1020px); display: grid; grid-template-columns: minmax(0, 1fr) minmax(190px, 230px); gap: 0 32px; }
-  .welcome-tools { align-self: start; padding-inline-start: 20px; margin-block-start: 3px; border-inline-start: 1px solid var(--glass-border); }
-  .welcome-tool-links { display: grid; gap: 5px; }
-  .welcome-tool-links h2 { font-size: 13px; color: var(--text-2); margin: 0 0 5px; }
-  .welcome-tool-links button { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 9px 10px; border: 1px solid transparent; border-radius: 10px; background: transparent; color: var(--text-0); font: inherit; text-align: start; cursor: pointer; }
-  .welcome-tool-links button:is(:hover, :focus-visible) { background: var(--workspace-panel); border-color: var(--glass-border); }
-  .welcome-tool-links strong, .welcome-tool-links small { display: block; }
-  .welcome-tool-links strong { font-size: 13px; }
-  .welcome-tool-links small { font-size: 11px; line-height: 1.35; color: var(--text-2); margin-top: 3px; }
-  .welcome-tool-links button > [aria-hidden] { color: var(--accent); }
-  #welcome .welcome-recent { margin-block-start: 10px; }
-  .welcome-disclaimer { grid-column: 1; }
-}
+
 .desktop-sidebar-toggle.hdr-btn, .desktop-sidebar-toggle.screen-back { display: none; }
 @media (min-width: 768px) {
   #sidebar { overflow: hidden; transition: width var(--dur-normal) var(--ease-smooth), visibility var(--dur-normal); }
@@ -1051,11 +967,7 @@ body [data-sonner-toaster] { z-index: 10001; font-family: var(--font); }
 @media (pointer: coarse) {
   .msg-prose .musa-render-items.quiz button { min-height: 44px; }
 }
-@media (min-width: 1200px) {
-  .desktop-header-tools { display: flex; gap: 6px; align-items: center; padding-inline-start: 10px; border-inline-start: 1px solid var(--glass-border); }
-  .desktop-header-tools .hdr-btn { width: auto; padding-inline: 10px; gap: 6px; white-space: nowrap; }
-  .desktop-header-tools span { font-size: 17px; line-height: 1; }
-}
+
 
 /* Real shadcn workspace controls, themed by Musa design tokens. */
 .musa-header-menu-host { display: flex; align-items: center; }
@@ -1258,7 +1170,7 @@ body [data-sonner-toaster] { z-index: 10001; font-family: var(--font); }
 #libSortHost select {min-height:39px;max-width:100%;background:var(--bg-1);color:var(--text-0);border:1px solid var(--glass-border);border-radius:10px;font-size:12px;padding:7px 10px}
 #libSortHost [data-slot=native-select] {padding-right:32px}
 .musa-composer-tools-host{display:flex;flex:none}
-.musa-composer-tools-enhanced #attachBtn,.musa-composer-tools-enhanced #expandComposerBtn,.musa-composer-tools-enhanced #imageModeBtn,.musa-composer-tools-enhanced #chaosToggleBtn{display:none!important}
+.musa-composer-tools-enhanced :is(#attachBtn, #expandComposerBtn, #imageModeBtn, #chaosToggleBtn, #welcomeAttachBtn, #welcomeExpandBtn) { display: none !important; }
 .musa-composer-tools-menu{min-width:210px}
 .musa-tool-active{margin-inline-start:auto;color:var(--accent);font-size:10px}
 .sb-folder-wrap{display:inline-flex;align-items:center;flex:none;gap:1px;max-width:160px}

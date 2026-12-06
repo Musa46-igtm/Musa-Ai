@@ -405,25 +405,6 @@ function setGreeting() {
     const name = (user || '').split('@')[0].split('.')[0];
     $('wGreet').textContent = name ? 'What are you working on, ' + name + '?' : 'What are you working on?';
 }
-function renderWelcomeRecent() {
-    const button = $('welcomeRecent');
-    if (!button)
-        return;
-    const recent = user && !tempChat && [...store().chats]
-        .filter(chat => chat.msgs?.length)
-        .sort((a, b) => (b.updatedAt || Date.parse(b.ts) || 0) - (a.updatedAt || Date.parse(a.ts) || 0))[0];
-    button.hidden = !recent;
-    $('welcomeRecentTitle').textContent = recent ? titleText(recent.title) : '';
-    button.onclick = recent ? () => {
-        const input = $('welcomeInput');
-        if (input.value.trim() || attachments.length) {
-            toast('Send or clear your draft before resuming a chat.');
-            input.focus();
-            return;
-        }
-        openSavedChat(recent.id);
-    } : null;
-}
 /* Small home-screen marker for temporary mode. Kept in one place so every
    route back to the welcome screen stays in sync with the sidebar label. */
 function syncWelcomeTempNote() {
@@ -512,7 +493,7 @@ function showWelcome() {
    ═══════════════════════════════════════════════════════════════════ */
 const SCREENS = ['welcome', 'discoverScreen', 'libraryScreen'];
 function setWorkspacePage(id) {
-    for (const [name, page] of [['navHome', 'welcome'], ['navDiscover', 'discoverScreen'], ['navLibrary', 'libraryScreen']]) {
+    for (const [name, page] of [['navDiscover', 'discoverScreen'], ['navLibrary', 'libraryScreen']]) {
         const link = $(name);
         if (!link)
             continue;
@@ -792,17 +773,12 @@ function renderLibraryTab(tab) {
     updateLibCta(libTab);
 }
 function wireScreenNav() {
-    const nav = (id, btn) => { if (btn)
-        btn.onclick = e => { e.preventDefault(); showScreen(id); closeSb(); }; };
-    nav('welcome', $('navHome'));
     const navDiscover = $('navDiscover');
     if (navDiscover)
         navDiscover.onclick = e => { e.preventDefault(); renderDiscoverCards(); showScreen('discoverScreen'); closeSb(); };
     const navLibrary = $('navLibrary');
     if (navLibrary)
         navLibrary.onclick = e => { e.preventDefault(); renderLibraryTab(libTab); showScreen('libraryScreen'); closeSb(); };
-    $('welcomeDiscoverBtn').onclick = () => navDiscover?.click();
-    $('welcomeLibraryBtn').onclick = () => navLibrary?.click();
     const discBack = $('discBack');
     if (discBack)
         discBack.onclick = e => { e.preventDefault(); showScreen('welcome'); closeSb(); };
@@ -897,7 +873,7 @@ function renderWelcomeSuggestions() {
         const button = document.createElement('button');
         button.type = 'button';
         button.className = 'suggestion-chip';
-        button.innerHTML = `<span class="starter-icon" aria-hidden="true">${chip.icon}</span><span class="starter-copy"><strong>${esc(chip.title)}</strong><span>${esc(chip.sub)}</span></span>`;
+        button.innerHTML = `<span class="starter-icon" aria-hidden="true">${chip.icon}</span><span class="starter-copy">${esc(chip.title)}</span>`;
         button.onclick = () => {
             if (busy)
                 return;
