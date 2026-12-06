@@ -356,6 +356,7 @@ function showEmptyHistory(list, message) {
     list.replaceChildren(empty);
 }
 function renderHistory(filter = '') {
+    renderWelcomeRecent();
     const list = $('histList');
     if (!list)
         return;

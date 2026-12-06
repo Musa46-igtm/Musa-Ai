@@ -313,6 +313,7 @@ function showEmptyHistory(list: HTMLElement, message: string) {
 }
 
 function renderHistory(filter='') {
+  renderWelcomeRecent();
   const list = $('histList');
   if (!list) return;
   renderFolderBar();

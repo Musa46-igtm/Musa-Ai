@@ -343,57 +343,18 @@ window.musaUiMountSettingsToggle=(host,source)=>mount(host,<SettingsToggleGroup 
 
 window.musaUiMountLibrarySort = (host,onChange) => mount(host,<NativeSelect aria-label="Sort library" defaultValue="newest" onChange={e=>onChange(e.target.value)}><NativeSelectOption value="newest">Newest first</NativeSelectOption><NativeSelectOption value="oldest">Oldest first</NativeSelectOption><NativeSelectOption value="name">Name A–Z</NativeSelectOption></NativeSelect>);
 
-type ComposerAction = { id: string; label: string; icon: ElementType };
-
-function ComposerTools({ source, actions }: { source: HTMLElement; actions: ComposerAction[] }) {
-  const [open, setOpen] = useState(false);
-  return (
-    <DropdownMenu modal={false} open={open} onOpenChange={setOpen}>
-      <DropdownMenuTrigger asChild>
-        <button type="button" className="in-btn musa-composer-tools-trigger" aria-label="Composer tools">
-          <Plus size={18} />
-        </button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent side="top" align="start" sideOffset={10} className="musa-header-dropdown musa-composer-tools-menu">
-        {actions.map(({ id, label, icon: Icon }) => {
-          const button = source.querySelector<HTMLButtonElement>("#" + id);
-          if (!button) return null;
-          return (
-            <DropdownMenuItem key={id} disabled={button.disabled} onSelect={() => button.click()}>
-              <Icon size={16} />
-              <span>{label}</span>
-              {button.classList.contains("active") && <span className="musa-tool-active">On</span>}
-            </DropdownMenuItem>
-          );
-        })}
-      </DropdownMenuContent>
-    </DropdownMenu>
-  );
+function ComposerTools({source}:{source:HTMLElement}) {
+  const [open,setOpen]=useState(false);
+  const actions=[{id:"attachBtn",label:"Attach files",icon:Paperclip},{id:"expandComposerBtn",label:"Expand editor",icon:Maximize2},{id:"imageModeBtn",label:"Image generation",icon:ImagePlus},{id:"chaosToggleBtn",label:"Chaos mode",icon:Zap}];
+  return <DropdownMenu modal={false} open={open} onOpenChange={setOpen}>
+    <DropdownMenuTrigger asChild><button type="button" className="in-btn musa-composer-tools-trigger" aria-label="Composer tools"><Plus size={18}/></button></DropdownMenuTrigger>
+    <DropdownMenuContent side="top" align="start" sideOffset={10} className="musa-header-dropdown musa-composer-tools-menu">
+    {actions.map(({id,label,icon:Icon})=>{const button=source.querySelector<HTMLButtonElement>("#"+id);return button&&<DropdownMenuItem key={id} disabled={button.disabled} onSelect={()=>button.click()}><Icon size={16}/><span>{label}</span>{button.classList.contains("active")&&<span className="musa-tool-active">On</span>}</DropdownMenuItem>;})}
+    </DropdownMenuContent>
+  </DropdownMenu>;
 }
-
-for (const [selector, actions] of [
-  [".composer-inner", [
-    { id: "welcomeAttachBtn", label: "Attach files", icon: Paperclip },
-    { id: "welcomeExpandBtn", label: "Expand editor", icon: Maximize2 },
-  ]],
-  [".input-left", [
-    { id: "attachBtn", label: "Attach files", icon: Paperclip },
-    { id: "expandComposerBtn", label: "Expand editor", icon: Maximize2 },
-    { id: "imageModeBtn", label: "Image generation", icon: ImagePlus },
-    { id: "chaosToggleBtn", label: "Chaos mode", icon: Zap },
-  ]],
-] satisfies [string, ComposerAction[]][]) {
-  const source = document.querySelector<HTMLElement>(selector);
-  if (!source) continue;
-  const host = document.createElement("div");
-  host.className = "musa-composer-tools-host";
-  const firstAction = source.querySelector("#" + actions[0].id);
-  if (!firstAction) continue;
-  firstAction.before(host);
-  try {
-    mount(host, <ComposerTools source={source} actions={actions} />);
-    source.classList.add("musa-composer-tools-enhanced");
-  } catch {
-    host.remove();
-  }
+const composerTools = document.querySelector<HTMLElement>(".input-left");
+if(composerTools){
+  const host=document.createElement("div");host.className="musa-composer-tools-host";composerTools.prepend(host);
+  try{mount(host,<ComposerTools source={composerTools}/>);composerTools.classList.add("musa-composer-tools-enhanced");}catch{host.remove();}
 }
