@@ -50,7 +50,8 @@
   <link rel="stylesheet" href="./src/css/14-mobile-overrides.css?v=d29d0f7b">
   <link rel="stylesheet" href="./src/css/15-motion.css?v=67c56dd3">
   <link rel="stylesheet" href="./src/css/16-features.css?v=5a430402">
-  <link rel="stylesheet" href="./src/css/17-workspace.css?v=524add01">
+  <link rel="stylesheet" href="./src/css/17-workspace.css?v=fab88d26">
+  <link rel="stylesheet" href="./src/css/18-local.css?v=fe0076e1">
 <!-- /build:css -->
 </head>
 <!-- on-welcome controls which composer is available. -->
@@ -101,6 +102,7 @@
       <span class="auth-google-label">Continue with Google</span>
       <span class="auth-google-spin" aria-hidden="true"></span>
     </button>
+    <button class="local-entry" data-open-local type="button">Musa Local <small data-local-summary>Offline chat</small></button>
     <div id="authErrMsg" class="auth-err" role="alert" style="display:none"></div>
 
     <div class="auth-secure">
@@ -109,6 +111,17 @@
   </main>
   <footer class="auth-foot">Musa AI · Built on Puter<span class="auth-foot-dot">·</span><button type="button" class="auth-foot-link" id="authPrivacyBtn">Privacy</button></footer>
 </div>
+
+<dialog id="localChat" aria-labelledby="localTitle">
+  <header><div><h2 id="localTitle">Musa Local</h2><small>Gemma 3 · On this device</small></div>
+    <button id="localClose" type="button" aria-label="Close Musa Local">×</button></header>
+  <section class="local-state"><span id="localStatus" role="status">Preparing offline chat…</span>
+    <progress id="localProgress" max="100" hidden aria-label="Model download"></progress>
+    <button type="button" id="localRetry" hidden>Retry setup</button></section>
+  <div id="localThread" aria-label="Local conversation" role="log"><p id="localHint">Ask Gemma a question. This conversation stays in this tab.</p></div>
+  <form id="localForm"><textarea id="localInput" rows="2" maxlength="3000" aria-label="Message Gemma" placeholder="Message Gemma"></textarea><button id="localSend" disabled>Send</button></form>
+</dialog>
+<script type="module" src="./src/local/chat.js"></script>
 
 <!-- CONTEXT MENU -->
 <div id="ctxMenu">
@@ -168,6 +181,10 @@
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
       <span>Library</span>
     </a>
+    <button class="sb-nav-item local-nav" data-open-local type="button">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="3"/><path d="M8 21h8m-4-4v4"/></svg>
+      <span>Musa Local</span><small data-local-summary>Offline chat</small>
+    </button>
   </nav>
 
   <div class="sb-divider"></div>

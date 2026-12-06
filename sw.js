@@ -4,11 +4,13 @@
    and font is same-origin (./vendor). Text, markdown, code and maths work
    offline from a fresh install; Mermaid and PDF.js are cached the first time
    they are used. */
-const CACHE = 'musa-ai-57e220626c';
+const CACHE = 'musa-ai-d963af9cc1';
 const SHELL = [
   './',
   './index.html',
   './manifest.webmanifest',
+  './src/local/chat.js',
+  './vendor/wllama/runtime.js',
   './icon-192.png',
   './icon-512.png',
   './icon-maskable-512.png',
@@ -32,7 +34,8 @@ const SHELL = [
   './src/css/14-mobile-overrides.css?v=d29d0f7b',
   './src/css/15-motion.css?v=67c56dd3',
   './src/css/16-features.css?v=5a430402',
-  './src/css/17-workspace.css?v=524add01',
+  './src/css/17-workspace.css?v=fab88d26',
+  './src/css/18-local.css?v=fe0076e1',
   './src/js/app.bundle.js?v=38838e3a',
   /* /build:src */
   /* Vendored rendering libraries — pinned in-repo, so precaching them is
@@ -62,7 +65,7 @@ self.addEventListener('install', e => {
 self.addEventListener('activate', e => {
   e.waitUntil(
     caches.keys()
-      .then(keys => Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k))))
+      .then(keys => Promise.all(keys.filter(k => /^musa-ai-[a-f0-9]{10}$/.test(k) && k !== CACHE).map(k => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
@@ -71,7 +74,7 @@ self.addEventListener('fetch', e => {
   const req = e.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
-  if (url.origin !== self.location.origin) return;
+  if (url.origin !== self.location.origin || url.pathname.endsWith('.wasm')) return;
 
   /* App navigation: network-first so updates land immediately, cached
      shell as the offline fallback. */

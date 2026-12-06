@@ -29,8 +29,8 @@ body :where(button, a, input, select, textarea, summary, [role=button]):focus-vi
 #onboardOverlay .ob-dot.on { box-shadow: none; }
 
 /* Home, sidebar and persistent workspace controls */
-#welcome .welcome-headline { text-wrap: balance; }
-#main .welcome-suggestions .suggestion-chip { align-items: center; text-align: start; border-radius: var(--r-md); }
+#welcome .welcome-headline { text-wrap: balance; font-size: clamp(1.6rem, 4vw, 2.4rem); }
+#main .welcome-suggestions .suggestion-chip { align-items: center; text-align: start; border-radius: var(--r-md); font-size: .8125rem; line-height: 1.4; }
 #main :is(.welcome-composer, .input-box) {
   box-shadow: inset 0 1px 0 var(--glass-border), 0 5px 18px -14px var(--text-3) !important;
 }
@@ -46,7 +46,7 @@ body :where(button, a, input, select, textarea, summary, [role=button]):focus-vi
 [dir=rtl] #sidebar .sb-nav-item.sb-nav-on { box-shadow: inset -3px 0 var(--accent); }
 #sidebar .sb-section { color: var(--text-2); }
 #sidebar :is(.sb-item, .sb-profile-row, .sb-nav-item) { border-radius: var(--r-sm); }
-#main .model-btn { min-width: 0; }
+#main .model-btn { min-width: 0; font-size: .8125rem; }
 .model-drop .model-opt { border-radius: var(--r-sm); }
 #main :is(.model-drop, .tone-drop, .hdr-menu),
 .musa-header-dropdown[data-slot], .musa-chat-context[data-slot] { border-color: var(--musa-edge); }

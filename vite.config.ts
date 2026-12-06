@@ -14,7 +14,6 @@ const root = __dirname;
  * so the generated fragments are deliberately NOT copied into dist.
  */
 const legacyAssets = [
-  'manifest.webmanifest',
   'sw.js',
   'robots.txt',
   'humans.txt',
@@ -142,6 +141,7 @@ export default defineConfig({
         globPatterns: ['**/*.{js,css,html,png,svg,woff2,json,webmanifest}'],
         // These are lazy-loaded on first use by the app itself (see sw.js).
         globIgnores: [
+          'manifest.webmanifest', // VitePWA adds the generated manifest separately.
           '**/src/js/**',
           '**/vendor/katex/**',
           '**/vendor/fonts/files/**',

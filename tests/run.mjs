@@ -112,6 +112,7 @@ test('versioned asset hashes and SW cache name match the real file bytes', () =>
   const inputs = [
     ...cssFiles.map(f => 'src/css/' + f),
     ...jsFiles.map(f => 'src/js/' + f),
+    ...walk('src/local'),
     'index.html', 'manifest.webmanifest', 'apple-touch-icon.png',
     'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', ...vendorFiles,
   ];

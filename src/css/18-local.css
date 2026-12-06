@@ -1,0 +1,55 @@
+.local-entry, .local-nav, #localChat button, #localChat textarea {
+  font: inherit;
+}
+.local-entry, .local-nav {
+  display: flex;
+  align-items: center;
+  gap: .55rem;
+  color: inherit;
+  cursor: pointer;
+}
+.local-entry {
+  width: 100%;
+  justify-content: center;
+  background: transparent;
+  border: 1px solid var(--border-md);
+  border-radius: .8rem;
+  margin-top: .6rem;
+  padding: .6rem;
+  font-size: .85rem;
+}
+.local-nav { background: transparent; border: 0; text-align: start; }
+[data-local-summary] { color: var(--text-2); font-size: .7rem; }
+#localChat {
+  margin: auto;
+  width: min(34rem, calc(100% - 1rem));
+  height: min(36rem, 88dvh);
+  max-height: 96dvh;
+  padding: 0;
+  border: 1px solid var(--border-md);
+  border-radius: 1.1rem;
+  background: var(--bg-1);
+  color: var(--text-0);
+  font-family: var(--font);
+}
+#localChat[open] { display: grid; grid-template-rows: auto auto minmax(0, 1fr) auto; }
+#localChat::backdrop { background: rgb(0 0 0 / .56); }
+#localChat header, #localForm {
+  position: static; display: flex; align-items: center; justify-content: space-between;
+  gap: .6rem; padding: .8rem 1rem;
+}
+#localChat h2 { margin: 0; font-size: 1.05rem; }
+#localChat small, #localHint, .local-state { color: var(--text-2); font-size: .8rem; }
+#localChat button {
+  background: var(--bg-3); border: 1px solid var(--border-md); border-radius: .65rem;
+  color: inherit; padding: .48rem .75rem; cursor: pointer; font-size: .82rem;
+}
+#localChat button:disabled { opacity: .45; }
+.local-state { padding: .55rem 1rem; border-block: 1px solid var(--border-md); }
+#localProgress { display: block; width: 100%; height: .25rem; accent-color: var(--accent); margin-top: .4rem; }
+#localChat [hidden] { display: none; }
+#localThread { overflow-y: auto; overscroll-behavior: contain; padding: 1rem; }
+#localThread p { white-space: pre-wrap; overflow-wrap: anywhere; margin: 0 0 1rem; line-height: 1.55; font-size: .9rem; }
+#localThread .local-user { width: fit-content; max-width: 88%; margin-left: auto; background: var(--bg-3); border-radius: .8rem; padding: .45rem .75rem; }
+#localForm { border-top: 1px solid var(--border-md); }
+#localInput { min-width: 0; flex: 1; resize: none; background: transparent; border: 0; color: inherit; padding: .35rem; font-size: 1rem; }
