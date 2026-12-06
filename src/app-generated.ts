@@ -4627,7 +4627,21 @@ async function callLocalAI(userMsg) {
     window.__aiRunning = true;
     showTyping();
     try {
-        const context = chatMsgs.map(m => ({ role: m.role === 'ai' ? 'assistant' : 'user', content: m.text }));
+        const context = [{
+                role: 'system',
+                content: 'You are Musa AI running offline on the user device. Use the entire conversation history, answer the latest user message directly, and do not repeat an earlier greeting unless the user asks for it.'
+            }];
+        chatMsgs.forEach(m => {
+            if (!m || !String(m.text || '').trim())
+                return;
+            const role = m.role === 'ai' || m.role === 'assistant' ? 'assistant' : 'user';
+            context.push({ role, content: String(m.text) });
+        });
+        const latest = String(userMsg || '').trim();
+        const last = context[context.length - 1];
+        if (latest && (!last || last.role !== 'user' || last.content !== latest)) {
+            context.push({ role: 'user', content: latest });
+        }
         const text = await window.musaLocalGenerate(context, selectedModel);
         removeTyping();
         const ts = new Date().toISOString();

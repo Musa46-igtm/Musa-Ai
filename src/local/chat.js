@@ -144,7 +144,10 @@ async function generate(messages, modelId, onToken) {
   const ready = await ensureModel(modelId);
   if (!ready || !engine) throw Error('The offline model is not ready yet.');
   if (!engine.isModelLoaded()) await engine.loadModel(ready.handle, { n_ctx: 2048, n_threads: 1, n_gpu_layers: 0 });
-  const trimmed = Array.isArray(messages) ? messages.slice(-12).map(message => ({ role: message.role === 'assistant' ? 'assistant' : 'user', content: String(message.content || '') })) : [];
+  const trimmed = Array.isArray(messages) ? messages.slice(-16).map(message => ({
+    role: ['system', 'assistant', 'user'].includes(message.role) ? message.role : 'user',
+    content: String(message.content || '')
+  })).filter(message => message.content.trim()) : [];
   const tokens = (await engine.tokenize(trimmed.map(m => m.content).join('\n'))).length;
   if (tokens > 1700) throw Error('Please shorten this message so it fits the offline model context.');
   report(selectedLocalModel.shortName + ' is replying…', 'Ready');
