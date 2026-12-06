@@ -5617,10 +5617,10 @@ function renderLibPages(grid) {
     grid.innerHTML = '';
     if (!docs.length) {
         if (query) {
-            grid.innerHTML = libEmpty(LIB_ICON.doc, 'No matching pages', 'Try another search.');
+            grid.innerHTML = libEmpty(LIB_ICON.doc, 'No matching documents', 'Try another search.');
             return;
         }
-        grid.innerHTML = libEmpty(LIB_ICON.doc, 'No pages yet', 'Ask Musa to write a report, letter or guide — every document you create shows up here.');
+        grid.innerHTML = libEmpty(LIB_ICON.doc, 'No documents yet', 'Ask Musa to write a report, letter or guide — every document you create shows up here.');
         return;
     }
     sortLibrary(docs, (doc) => String(doc.title || '')).slice(0, 40).forEach(doc => {
@@ -5665,7 +5665,7 @@ function updateLibCta(tab) {
     cta.style.display = 'flex';
     if (tab === 'pages') {
         text.textContent = 'Turn an idea into a polished document';
-        label.textContent = 'Create a page';
+        label.textContent = 'Create a document';
         btn.onclick = () => startPrompt('Write a detailed report as a PDF about a topic I will describe.');
     }
     else if (tab === 'research') {
@@ -6368,14 +6368,14 @@ function renderGlobalSearch(q) {
     }
     box.innerHTML = `<div class="gs-count">${results.length} match${results.length > 1 ? 'es' : ''}${results.length > top.length ? ' (showing first ' + top.length + ')' : ''}</div>` +
         top.map(r => `
-      <div class="gs-item" data-cid="${esc(r.c.id)}" data-idx="${r.i}">
-        <div class="gs-item-top">
-          <span class="gs-role ${r.m.role}">${r.m.role === 'user' ? 'You' : 'Musa AI'}</span>
+      <button type="button" class="gs-item" data-cid="${esc(r.c.id)}" data-idx="${r.i}">
+        <span class="gs-item-top">
+          <span class="gs-role ${r.m.role === 'user' ? 'user' : 'ai'}">${r.m.role === 'user' ? 'You' : 'Musa AI'}</span>
           <span class="gs-chat">${esc(r.c.title || 'Untitled')}</span>
           <span class="gs-time">${relativeTime(r.m.ts || r.c.ts)}</span>
-        </div>
-        <div class="gs-snippet">${highlightSnippet(r.m.text, q)}</div>
-      </div>`).join('');
+        </span>
+        <span class="gs-snippet">${highlightSnippet(r.m.text, q)}</span>
+      </button>`).join('');
     box.querySelectorAll('.gs-item').forEach(el => {
         el.onclick = () => { closeModal(); openChatAtMessage(el.dataset.cid, +el.dataset.idx); };
     });
@@ -6383,18 +6383,43 @@ function renderGlobalSearch(q) {
 function openGlobalSearch(initial = '') {
     openModal('Search all chats', `
     <div class="gs-wrap">
-      <div class="gs-input-row">
+      <div class="workspace-search gs-input-row" role="search" aria-label="Search all chats">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-        <input type="text" id="gsInput" placeholder="Search every message…" value="${esc(initial)}" autocomplete="off">
+        <input type="search" id="gsInput" aria-label="Search every message" placeholder="Search every message…" value="${esc(initial)}" autocomplete="off">
+        <button type="button" class="search-clear" aria-label="Clear search" ${initial ? '' : 'hidden'}>×</button>
       </div>
       <div class="gs-results" id="gsResults"></div>
     </div>`);
-    const inp = $('gsInput');
-    if (!inp)
+    const source = $('gsInput');
+    if (!source)
         return;
+    let group = source.closest('.gs-input-row');
+    const enhanced = window.musaUiSearch?.(source);
+    if (enhanced) {
+        enhanced.classList.add('gs-input-row');
+        group.replaceWith(enhanced);
+        group = enhanced;
+    }
+    const inp = group.querySelector('input');
+    inp.autocomplete = 'off';
+    const clear = group.querySelector('.search-clear');
     setTimeout(() => inp.focus(), 30);
-    let t = null;
-    inp.oninput = () => { clearTimeout(t); t = setTimeout(() => renderGlobalSearch(inp.value.trim().toLowerCase()), 110); };
+    let timer = null;
+    inp.oninput = () => {
+        clear.hidden = !inp.value;
+        clearTimeout(timer);
+        timer = setTimeout(() => {
+            if (inp.isConnected)
+                renderGlobalSearch(inp.value.trim().toLowerCase());
+        }, 110);
+    };
+    clear.onclick = () => {
+        clearTimeout(timer);
+        inp.value = '';
+        clear.hidden = true;
+        renderGlobalSearch('');
+        inp.focus();
+    };
     inp.onkeydown = e => {
         if (e.key === 'Enter') {
             e.preventDefault();

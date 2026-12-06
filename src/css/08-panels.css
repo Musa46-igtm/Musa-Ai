@@ -203,29 +203,18 @@
 .msg-act.loading { opacity:.65; pointer-events:none; gap:6px; }
 
 /* ══════ GLOBAL SEARCH MODAL ══════ */
-.gs-wrap { display:flex; flex-direction:column; gap:10px; min-height:280px; }
-.gs-input-row {
-  display:flex; align-items:center; gap:9px; padding:10px 12px;
-  background:var(--glass-bg); border-radius:var(--r-sm); color:var(--text-3);
-  border:1px solid var(--glass-border);
-  transition:border-color var(--dur-fast);
-  backdrop-filter: var(--glass-blur);
-}
-.gs-input-row:focus-within { border-color:var(--accent); box-shadow:0 0 0 3px var(--accent-soft); }
-.gs-input-row input {
-  flex:1; background:transparent; border:none; outline:none;
-  color:var(--text-0); font-size:14px;
-}
-.gs-results { display:flex; flex-direction:column; gap:6px; max-height:52vh; overflow-y:auto; }
-.gs-count { font-size:11px; color:var(--text-3); padding:2px 2px 4px; }
+.gs-wrap { display: flex; flex-direction: column; gap: 12px; min-height: 200px; }
+.gs-input-row > svg { flex-shrink: 0; }
+.gs-results { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.gs-count { font-size: 12px; color: var(--text-2); padding-inline: 2px; }
 .gs-item {
-  padding:10px 12px; border-radius:var(--r-sm); cursor:pointer;
-  background:var(--glass-bg); border:1px solid var(--glass-border);
-  transition:background var(--dur-fast), border-color var(--dur-fast), transform var(--dur-instant);
-  backdrop-filter: var(--glass-blur);
+  display: grid; grid-template-columns: minmax(0, 1fr);
+  width: 100%; min-width: 0; padding: 10px 12px;
+  text-align: start; border-radius: var(--r-md); cursor: pointer;
+  background: var(--musa-paper); border: 1px solid var(--musa-edge);
+  transition: border-color var(--dur-fast), background var(--dur-fast);
 }
-.gs-item:hover { background:var(--glass-bg-strong); border-color:var(--glass-border-strong); transform:translateX(2px); }
-.gs-item:active { transform:scale(0.99); }
+.gs-item:is(:hover, :focus-visible) { background: var(--bg-2); border-color: var(--accent); }
 .gs-item-top { display:flex; align-items:center; gap:8px; margin-bottom:5px; }
 .gs-role {
   font-size:9.5px; font-weight:800; letter-spacing:.05em; text-transform:uppercase;
@@ -235,7 +224,7 @@
 .gs-role.user { background:var(--accent-soft); color:var(--accent); border-color:var(--accent); }
 .gs-chat { flex:1; min-width:0; font-size:12px; color:var(--text-2); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .gs-time { font-size:10.5px; color:var(--text-3); flex-shrink:0; }
-.gs-snippet { font-size:12.5px; line-height:1.55; color:var(--text-1); word-break:break-word; }
+.gs-snippet { display: block; white-space: normal; overflow-wrap: anywhere; font-size:12.5px; line-height:1.55; color:var(--text-1); word-break:break-word; }
 .gs-snippet mark { background:var(--amber-soft); color:var(--text-0); border-radius:3px; padding:0 2px; }
 .gs-empty { padding:34px 10px; text-align:center; color:var(--text-3); font-size:13px; }
 

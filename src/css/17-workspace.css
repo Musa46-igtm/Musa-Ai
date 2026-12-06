@@ -73,25 +73,34 @@ body :where(button, a, input, select, textarea, summary, [role=button]):focus-vi
   border-radius: var(--r-lg);
   background: var(--musa-paper);
 }
-#main .lib-row { background: var(--musa-paper); padding: 12px; }
+#main .lib-row {
+  min-width: 0;
+  gap: 10px;
+  background: var(--musa-paper);
+  padding: 10px 12px;
+}
+#main .lib-row-ico { width: 34px; height: 34px; border-radius: var(--r-sm); }
+#main #libGrid { min-width: 0; margin-bottom: 16px; }
+#main .lib-tabs { flex-wrap: wrap; }
 #main .lib-cta { background: var(--accent-soft); box-shadow: none; }
 #main .lib-cta p { font-size: .9375rem; line-height: 1.45; }
 #main .lib-gen { min-height: 44px; box-shadow: none; }
 #main .lib-thumb img { aspect-ratio: 4 / 3; object-fit: cover; }
-#main .workspace-search {
+:is(#main, #modalBody) .workspace-search {
   display: flex;
   align-items: center;
   height: auto;
   min-height: 44px;
-  gap: 6px;
+  min-width: 0;
+  gap: 8px;
   padding-inline: 10px 4px;
   border: 1px solid var(--musa-edge);
   border-radius: var(--r-md);
   background: var(--musa-paper);
   color: var(--text-1);
 }
-#main .workspace-search:focus-within { outline: 2px solid var(--musa-focus); outline-offset: 2px; }
-#main .workspace-search input {
+:is(#main, #modalBody) .workspace-search:focus-within { outline: 2px solid var(--musa-focus); outline-offset: 2px; }
+:is(#main, #modalBody) .workspace-search input {
   min-width: 0;
   flex: 1;
   height: 42px;
@@ -173,6 +182,19 @@ body :where(button, a, input, select, textarea, summary, [role=button]):focus-vi
 .musa-command-palette [cmdk-item] { min-height: 42px; }
 #profileModal { overflow-anchor: none; }
 #profileModal .prof-page-sub { max-width: 62ch; }
+#profileModal .pref-label { font-size: .875rem; line-height: 1.4; }
+#profileModal .pref-hint { font-size: .75rem; line-height: 1.5; }
+#profileModal :is(.field-save, .field-sub, .pref-model-btn) {
+  min-height: 40px;
+  padding: 8px 12px;
+  font-size: .8125rem;
+  line-height: 1.35;
+}
+#profileModal :is(.seg-btn, [data-slot=toggle-group-item]) { font-weight: 600; }
+#profileModal .musa-settings-toggle [data-state=on] { font-weight: 600; color: var(--text-0); }
+#profileModal .field-btn-row { flex-wrap: wrap; min-width: 0; }
+#profileModal .field-btn-row > * { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+
 @media (hover: hover) and (pointer: fine) {
   #modalClose:hover, .workspace-search .search-clear:hover { background: var(--accent-soft); color: var(--text-0); }
 }
@@ -181,12 +203,16 @@ body :where(button, a, input, select, textarea, summary, [role=button]):focus-vi
   #main button.disc-card { display: grid; grid-template-columns: clamp(66px, 17vw, 94px) minmax(0, 1fr); align-items: center; padding: 8px; }
   #main .disc-img { height: auto; aspect-ratio: 1; border-radius: var(--r-sm); }
   #main .disc-body { padding: 4px 10px; }
-  #main .workspace-search input, .musa-side-sheet-body .side-composer textarea { font-size: 16px; }
+  :is(#main, #modalBody) .workspace-search input, .musa-side-sheet-body .side-composer textarea { font-size: 16px; }
   #main .lib-cta { padding: 14px; }
   #main :is(.lib-starter, .screen-plus, .screen-back), .side-context-toggle, .side-copy,
   .musa-side-close, #artifactPanel .artifact-acts button, .img-viewer .img-viewer-acts button,
   .diagram-viewer-body .diagram-action, #sourcesPanel .sources-close { min-height: 44px; min-width: 44px; }
   #main .library-filter-row { align-items: stretch; }
+  #main .library-filter-row .workspace-search { min-width: min(150px, 100%); flex: 1 1 150px; max-width: none; }
+  #main #libSortHost select { min-height: 44px; }
+  #profileModal :is(.field-save, .field-sub, .pref-model-btn) { min-height: 44px; }
+
   #profileModal .prof-page .prof-sec { background: var(--musa-paper); border-color: var(--musa-edge); }
 }
 @media (min-width: 768px) {

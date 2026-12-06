@@ -162,7 +162,7 @@ window.musaUiMountLibraryTabs = (host, value, onChange) => mount(host,
   <Tabs value={value} onValueChange={next => queueMicrotask(() => onChange(next))} className="musa-library-tabs">
     <TabsList aria-label="Library sections">
       <TabsTrigger value="images">Images</TabsTrigger>
-      <TabsTrigger value="pages">Pages</TabsTrigger>
+      <TabsTrigger value="pages">Documents</TabsTrigger>
       <TabsTrigger value="research">Research</TabsTrigger>
     </TabsList>
   </Tabs>

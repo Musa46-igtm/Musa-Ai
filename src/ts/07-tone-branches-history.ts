@@ -664,8 +664,8 @@ function renderLibPages(grid) {
   grid.className = 'lib-grid lib-list';
   grid.innerHTML = '';
   if (!docs.length) {
-    if(query){grid.innerHTML=libEmpty(LIB_ICON.doc,'No matching pages','Try another search.');return;}
-    grid.innerHTML = libEmpty(LIB_ICON.doc, 'No pages yet', 'Ask Musa to write a report, letter or guide — every document you create shows up here.');
+    if(query){grid.innerHTML=libEmpty(LIB_ICON.doc,'No matching documents','Try another search.');return;}
+    grid.innerHTML = libEmpty(LIB_ICON.doc, 'No documents yet', 'Ask Musa to write a report, letter or guide — every document you create shows up here.');
     return;
   }
   sortLibrary(docs,(doc:any)=>String(doc.title || '')).slice(0, 40).forEach(doc => {
@@ -707,7 +707,7 @@ function updateLibCta(tab) {
   cta.style.display = 'flex';
   if (tab === 'pages') {
     text.textContent = 'Turn an idea into a polished document';
-    label.textContent = 'Create a page';
+    label.textContent = 'Create a document';
     btn.onclick = () => startPrompt('Write a detailed report as a PDF about a topic I will describe.');
   } else if (tab === 'research') {
     text.textContent = 'Go deeper with a structured research brief';

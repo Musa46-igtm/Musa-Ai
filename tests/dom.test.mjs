@@ -286,7 +286,7 @@ if (!jsdom) {
     host.append(tabs);
     let tab = 'images';
     page.musaUiMountLibraryTabs(tabs, tab, next => { tab = next; });
-    const tabButton = tabs.querySelector('[data-slot="tabs-trigger"][value="pages"]') || [...tabs.querySelectorAll('[role="tab"]')].find(e => e.textContent === 'Pages');
+    const tabButton = tabs.querySelector('[data-slot="tabs-trigger"][value="pages"]') || [...tabs.querySelectorAll('[role="tab"]')].find(e => e.textContent === 'Documents');
     tabButton.dispatchEvent(new page.MouseEvent('mousedown', {button:0, bubbles:true}));
     await new Promise(resolve => setTimeout(resolve, 30));
     assert.equal(tab, 'pages');

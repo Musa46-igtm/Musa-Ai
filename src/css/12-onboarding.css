@@ -823,7 +823,7 @@ button.disc-card {
 .lib-thumb:active { transform: scale(0.99); }
 
 /* Real pages and research conversations. */
-.lib-list { grid-template-columns: 1fr; gap: 8px; }
+.lib-list { grid-template-columns: minmax(0, 1fr); gap: 8px; }
 .lib-row {
   display: flex; align-items: center; gap: 8px; width: 100%; text-align: left;
   padding: 8px 10px; border-radius: var(--r-sm); border: 1px solid var(--glass-border);
@@ -841,9 +841,8 @@ button.disc-card {
   background: var(--accent-soft); color: var(--accent);
 }
 .lib-row-ico svg { width: 14px; height: 14px; }
-.lib-row-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.lib-row-title { font-size: 12px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 70%; }
-.lib-row-sub { font-size: 10px; color: var(--text-2); }
+.lib-row-main { display: flex; flex: 1; flex-direction: column; gap: 4px; min-width: 0; }
+.lib-row-title { font-size: 13px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lib-row-sub { font-size: 12px; color: var(--text-2); }
 
 /* Empty states + starter chips. */
