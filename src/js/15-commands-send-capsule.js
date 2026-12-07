@@ -1,3 +1,4 @@
+"use strict";
 /* ════════════════════════════════════════
    SLASH COMMANDS
    ════════════════════════════════════════ */
@@ -406,10 +407,16 @@ async function sendConfirmedDraft() {
     }
     /* Call the new streaming AI function. Web commands take priority even if
        Image Mode happens to be left on from an earlier request. */
-    if (!/\bmusa[\s-]*render\b/i.test(val) && !isWebCommand(val) && !/^(?:please\s+)?(?:search|look up|research)\b/i.test(val) && (imageMode || autoImage)) {
+    const wantsImage = imageMode || autoImage;
+    const isRenderRequest = /\bmusa[\s-]*render\b/i.test(val);
+    if (!isRenderRequest && !isWebCommand(val) && !/^(?:please\s+)?(?:search|look up|research)\b/i.test(val) && wantsImage && navigator.onLine) {
         if (autoImage)
             toast('Looks like an image request — generating it', 'ok');
         generateImage(finalMsg, imgDataUrl ? { inputImage: imgDataUrl } : {});
+    }
+    else if (!isRenderRequest && !isWebCommand(val) && wantsImage && !navigator.onLine) {
+        toast('Image generation needs internet — answering in text instead.', 'warn');
+        callLocalAI(aiPrompt + '\n\nImage generation is unavailable offline. Reply with a useful text-only description, prompt, or plan; do not claim to have generated an image.');
     }
     else {
         if ((!navigator.onLine || isLocalModel(selectedModel)) && !imageMode && !autoImage && !isWebCommand(val))

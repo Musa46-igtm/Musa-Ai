@@ -1,3 +1,4 @@
+"use strict";
 /* ════════════════════════════════════════
    MIND MAP RENDERER
    FIX: use addEventListener instead of window.onmousemove to avoid

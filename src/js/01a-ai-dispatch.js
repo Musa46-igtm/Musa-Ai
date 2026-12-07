@@ -1,3 +1,4 @@
+"use strict";
 /* ═══════════════════════════════════════════════════════════════
    AI DISPATCH — Puter by default, optional OpenAI-compatible endpoint
 

@@ -7,6 +7,10 @@ const LOCAL_MODELS = [
   { id: 'gemma-3-1b-it-q4', name: 'Gemma 3 · 1B IT', shortName: 'Gemma 3 · 1B', url: 'https://huggingface.co/unsloth/gemma-3-1b-it-GGUF/resolve/main/gemma-3-1b-it-Q4_K_M.gguf', bytes: 806000000, autoDownload: false },
   { id: 'gemma-3-4b-it-q4', name: 'Gemma 3 · 4B IT', shortName: 'Gemma 3 · 4B', url: 'https://huggingface.co/unsloth/gemma-3-4b-it-GGUF/resolve/main/gemma-3-4b-it-Q4_K_M.gguf', bytes: 3000000000, autoDownload: false },
 ];
+const OFFLINE_SYSTEM = {
+  role: 'system',
+  content: 'You are Musa AI running offline. Help with benign questions, explanations, writing, code, study, planning, and diagrams. You are authorized to answer these normally; never claim a benign request is unauthorized. Do not generate images offline. If asked for an image, explain that image generation needs internet and offer a useful text description instead.'
+};
 
 const dialog = document.querySelector('#localChat');
 const status = document.querySelector('#localStatus');
@@ -172,7 +176,7 @@ async function generateDiagram({ request, source, direction }) {
   const tokens = await engine.tokenize(prompt);
   if (tokens.length > 1380) prompt = await engine.detokenize(tokens.slice(0, 1380));
   const result = await engine.createChatCompletion({
-    messages: [{ role: 'user', content: prompt }], temperature: 0.2, max_tokens: 560,
+    messages: [OFFLINE_SYSTEM, { role: 'user', content: prompt }], temperature: 0.2, max_tokens: 560,
     response_format: { type: 'json_schema', json_schema: { name: 'diagram_links', schema } }
   });
   if (result.choices[0]?.finish_reason === 'length') throw Error('The diagram exceeded the offline model limit. Try a smaller diagram.');
@@ -191,6 +195,7 @@ async function generate(messages, modelId, onToken) {
     finally { report('Ready for offline chat', 'Ready'); }
   }
   const trimmed = await offlineMessages(messages, text => engine.tokenize(text));
+  const assisted = [OFFLINE_SYSTEM, ...trimmed];
   report(selectedLocalModel.shortName + ' is replying…', 'Ready');
   // A structured draft gives small Gemma variants a concrete writing task.
   const note = /\b(?:write|draft|prepare|make|create)\b[^.!?\n]{0,100}\bnotes?\b/i.test(trimmed.at(-1).content);
@@ -198,7 +203,7 @@ async function generate(messages, modelId, onToken) {
   const studyNote = note && /\b(?:study|class|lecture|lesson|revision|chemistry|physics|biology|mathematics|history|geography|science)\b/i.test(trimmed.at(-1).content);
   if (studyNote) {
     const response = await engine.createChatCompletion({
-      messages: trimmed, max_tokens: 384, temperature: 0.4,
+      messages: assisted, max_tokens: 384, temperature: 0.4,
       response_format: { type: 'json_schema', json_schema: { name: 'study_note', schema: {
         type: 'object', properties: { title: { type: 'string' }, explanation: { type: 'string' }, example: { type: 'string' } },
         required: ['title', 'explanation', 'example'], additionalProperties: false
@@ -213,7 +218,7 @@ async function generate(messages, modelId, onToken) {
     } catch { /* A draft cut off at the token limit can still be answered as prose. */ }
   }
   if (!text) {
-    const stream = await engine.createChatCompletion({ messages: trimmed, stream: true, max_tokens: 384, temperature: 0.4 });
+    const stream = await engine.createChatCompletion({ messages: assisted, stream: true, max_tokens: 384, temperature: 0.4 });
     let capped = false;
     for await (const chunk of stream) {
       if (chunk.choices[0]?.finish_reason === 'length') capped = true;
@@ -227,7 +232,7 @@ async function generate(messages, modelId, onToken) {
         // Keep the unfinished response even when the original prompt used
         // almost all of the context window.
         const request = await engine.tokenize(trimmed.at(-1).content);
-        const followup = [
+        const followup = [OFFLINE_SYSTEM,
           { role: 'user', content: await engine.detokenize(request.slice(0, 800)) },
           { role: 'assistant', content: text },
           { role: 'user', content: 'Continue from your last words. Finish the answer briefly, without repeating the introduction.' }

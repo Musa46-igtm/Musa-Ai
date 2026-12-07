@@ -52,7 +52,7 @@ export function diagramRequest(history) {
   const turns = history.filter(m => m?.content && ['user', 'assistant'].includes(m.role));
   const latest = turns.at(-1);
   if (latest?.role !== 'user') return null;
-  const asks = text => (/\b(?:draw|make|create|generate|build|show|sketch|turn|convert|map)\b/i.test(text) ||
+  const asks = text => (/\b(?:draw|make|create|generate|build|show|provide|give|sketch|turn|convert|map)\b/i.test(text) ||
       /^(?:please\s+)?(?:a\s+)?(?:diagram|flow\s?chart|concept map|mind\s?map)\b/i.test(text)) &&
     /\b(?:diagrams?|flow\s?charts?|concept maps?|mind\s?maps?)\b/i.test(text);
   let index = turns.length - 1;

@@ -1,3 +1,4 @@
+"use strict";
 /* ════════════════════════════════════════
    TEMPORARY CHAT
    Conversations in temporary mode are never persisted — no recent entry,

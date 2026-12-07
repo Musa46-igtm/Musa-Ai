@@ -1,5 +1,6 @@
 /* Musa AI classic bundle — generated from 23 TypeScript ports.
    Do not edit. Run npm run build:classic. */
+"use strict";
 /* ════════════════════════════════════════
    POLYFILLS
    ════════════════════════════════════════ */
@@ -61,6 +62,7 @@ let _limitCache = null, _limitCacheTs = 0, _limitInFlight = false;
    still refreshed on every call — only the network round trip is rate-limited. */
 const LIMIT_NET_MIN_MS = 30000;
 
+"use strict";
 /* ════════════════════════════════════════
    PURE HELPERS  (no DOM, no network)
    Kept side-effect free so tests/ can load this file on its own and exercise
@@ -200,6 +202,7 @@ function isLegacyStore(remote) {
     return !!(remote && !remote.v && Array.isArray(remote.chats));
 }
 
+"use strict";
 /* ════════════════════════════════════════
    USAGE TRACKING
    ════════════════════════════════════════ */
@@ -604,6 +607,7 @@ const CHAOS_PROMPTS = [
     "Rewrite the following message as a time traveler from the year 2050 who is nostalgic for primitive 2024 technology."
 ];
 
+"use strict";
 /* ═══════════════════════════════════════════════════════════════
    AI DISPATCH — Puter by default, optional OpenAI-compatible endpoint
 
@@ -1067,6 +1071,7 @@ async function testAIConnection() {
     return String(text).trim().slice(0, 120);
 }
 
+"use strict";
 /* ════════════════════════════════════════
    UTILITIES
    ════════════════════════════════════════ */
@@ -1486,6 +1491,7 @@ function setMode(m) {
     closeSb();
 }
 
+"use strict";
 /* ════════════════════════════════════════
    TEMPORARY CHAT
    Conversations in temporary mode are never persisted — no recent entry,
@@ -2346,6 +2352,7 @@ function updateModeUI(m) {
 }
 $('backToNormBtn').onclick = () => setMode('norm');
 
+"use strict";
 /* ════════════════════════════════════════
    STORAGE
    ════════════════════════════════════════ */
@@ -3380,6 +3387,7 @@ function getCapsules() {
 }
 function setCapsules(v) { setSetting('capsules', { ts: Date.now(), items: Array.isArray(v) ? v : [] }); }
 
+"use strict";
 /* ════════════════════════════════════════
    AUTH
    ════════════════════════════════════════ */
@@ -4029,6 +4037,7 @@ if (clearSidebarSearch)
         sidebarSearch.focus();
     };
 
+"use strict";
 /* ═══════════════════════════════════════
 
    THEME
@@ -5018,6 +5027,7 @@ function isRateLimitError(msg) {
         /\b429\b/.test(m);
 }
 
+"use strict";
 /* ════════════════════════════════════════
    TONE & CHAOS
    ════════════════════════════════════════ */
@@ -6299,6 +6309,7 @@ function openFolderPicker(chatId) {
     };
 }
 
+"use strict";
 /* ════════════════════════════════════════
    VISION — OCR (read text from an image)
    ════════════════════════════════════════ */
@@ -7105,6 +7116,7 @@ $('importFile').onchange = async (e) => {
     }
 };
 
+"use strict";
 /* ════════════════════════════════════════
    ATTACH
    ════════════════════════════════════════ */
@@ -7559,6 +7571,7 @@ async function saveChat() {
     }
 }
 
+"use strict";
 /* ════════════════════════════════════════
    RENDER MESSAGE
    ════════════════════════════════════════ */
@@ -8940,6 +8953,7 @@ function openSideConversation(reply, index, timestamp) {
     }
 }
 
+"use strict";
 /* ════════════════════════════════════════
    MIND MAP RENDERER
    FIX: use addEventListener instead of window.onmousemove to avoid
@@ -9652,6 +9666,7 @@ function removeStreaming() {
     _streamRow = null;
 }
 
+"use strict";
 /* ════════════════════════════════════════
    IMAGE GENERATION + GALLERY
    Generated images are saved to Puter cloud storage and referenced by a
@@ -11014,6 +11029,7 @@ async function refreshMermaid() {
     }
 }
 
+"use strict";
 /* ════════════════════════════════════════
    SYSTEM PROMPT
    ════════════════════════════════════════ */
@@ -11388,6 +11404,7 @@ document.addEventListener('paste', async (e) => {
 });
 /* Musa Render components are rendered by the app, using plain data only. */
 
+"use strict";
 /* ════════════════════════════════════════
    KEYBOARD SHORTCUTS
    ════════════════════════════════════════ */
@@ -11890,6 +11907,7 @@ function forgetAllAutoMemories() {
 window.learnFromPastChats = learnFromPastChats;
 window.forgetAllAutoMemories = forgetAllAutoMemories;
 
+"use strict";
 /* ════════════════════════════════════════
    SLASH COMMANDS
    ════════════════════════════════════════ */
@@ -12298,10 +12316,16 @@ async function sendConfirmedDraft() {
     }
     /* Call the new streaming AI function. Web commands take priority even if
        Image Mode happens to be left on from an earlier request. */
-    if (!/\bmusa[\s-]*render\b/i.test(val) && !isWebCommand(val) && !/^(?:please\s+)?(?:search|look up|research)\b/i.test(val) && (imageMode || autoImage)) {
+    const wantsImage = imageMode || autoImage;
+    const isRenderRequest = /\bmusa[\s-]*render\b/i.test(val);
+    if (!isRenderRequest && !isWebCommand(val) && !/^(?:please\s+)?(?:search|look up|research)\b/i.test(val) && wantsImage && navigator.onLine) {
         if (autoImage)
             toast('Looks like an image request — generating it', 'ok');
         generateImage(finalMsg, imgDataUrl ? { inputImage: imgDataUrl } : {});
+    }
+    else if (!isRenderRequest && !isWebCommand(val) && wantsImage && !navigator.onLine) {
+        toast('Image generation needs internet — answering in text instead.', 'warn');
+        callLocalAI(aiPrompt + '\n\nImage generation is unavailable offline. Reply with a useful text-only description, prompt, or plan; do not claim to have generated an image.');
     }
     else {
         if ((!navigator.onLine || isLocalModel(selectedModel)) && !imageMode && !autoImage && !isWebCommand(val))
@@ -12419,6 +12443,7 @@ function updateCapsuleCountdowns() {
     });
 }
 
+"use strict";
 /* ════════════════════════════════════════
    MODAL SYSTEM
    ════════════════════════════════════════ */
@@ -12880,6 +12905,7 @@ $('commandSearchBtn').onclick = () => {
     openCommandSearch();
 };
 
+"use strict";
 /* ═══════════════════════════════════════════════════════════════
    REAL DOCUMENT EXPORT — DOCX (OOXML in a ZIP) and PDF.
 
@@ -13697,6 +13723,7 @@ function downloadOdtDoc(title, content) {
     }
 }
 
+"use strict";
 /* ═══════════════════════════════════════════════════════════════
    AGENT TOOLS — bounded, approval-gated actions for Agent Mode
 
@@ -14170,6 +14197,7 @@ function createResponseActivity() {
     return { report, finish, remove: () => host.remove() };
 }
 
+"use strict";
 /* ═══════════════════════════════════════════════════════════════
    WEB TOOLS — real search and page reading, with no API keys
 
@@ -14786,6 +14814,7 @@ async function recheckSources(panel, original, queries, replyDate) {
     }
 }
 
+"use strict";
 /* ═══════════════════════════════════════════════════════════════
    SIDEBAR TOOLS — small local utilities opened from the Tools menu.
 
