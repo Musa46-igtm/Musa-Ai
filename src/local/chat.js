@@ -9,7 +9,7 @@ const LOCAL_MODELS = [
 ];
 const OFFLINE_SYSTEM = {
   role: 'system',
-  content: 'You are Musa AI running offline. Help with benign questions, explanations, writing, code, study, planning, and diagrams. You are authorized to answer these normally; never claim a benign request is unauthorized. Do not generate images offline. If asked for an image, explain that image generation needs internet and offer a useful text description instead.'
+  content: 'You are Musa AI running offline. Answer the latest user request directly; do not reply with only a greeting or a generic offer to help. Help with benign questions, explanations, writing, code, study, planning, and diagrams. You are authorized to answer these normally; never claim a benign request is unauthorized. Do not generate images offline. If asked for an image, explain that image generation needs internet and offer a useful text description instead.'
 };
 
 const dialog = document.querySelector('#localChat');
@@ -165,12 +165,12 @@ async function inspectCache() {
 async function generateDiagram({ request, source, direction }) {
   const strings = { type: 'string' };
   const schema = {
-    type: 'object', properties: { title: strings, links: { type: 'array', minItems: 2, maxItems: 4, items: {
+    type: 'object', properties: { title: strings, links: { type: 'array', minItems: 1, maxItems: 8, items: {
       type: 'object', properties: { from: strings, relationship: strings, to: strings },
       required: ['from', 'relationship', 'to'], additionalProperties: false
     } } }, required: ['title', 'links'], additionalProperties: false
   };
-  let prompt = 'Draw a small concept map. Each connection is a short fact: concept, relationship, concept. Reuse concept names to connect the graph.\n' +
+  let prompt = 'Return only the requested JSON object. Draw a small concept map. Each link must be a short fact in the form concept, relationship, concept. Reuse the exact same central concept when making branches. Include every explicitly requested item; for a request for five branches, return five links from the central topic. Do not add markdown, commentary, or imaginary details.\n' +
     (source ? 'Extract connections from this passage. Use scientific or descriptive terms from the passage as node labels.\n' + source : request.slice(0, 900)) +
     (direction ? '\nAdditional direction: ' + direction.slice(0, 180) : '');
   const tokens = await engine.tokenize(prompt);
@@ -187,7 +187,12 @@ async function generate(messages, modelId, onToken) {
   if (!isOffline()) throw Error('Offline models are available only while disconnected.');
   const ready = await ensureModel(modelId);
   if (!ready || !engine) throw Error('The offline model is not ready yet.');
-  if (!engine.isModelLoaded()) await engine.loadModel(ready.handle, { n_ctx: 2048, n_threads: 1, n_gpu_layers: 0 });
+  if (!engine.isModelLoaded()) {
+    // One thread makes even the tiny 270M model feel unnecessarily slow.
+    // Cap the count for mobile thermals while using the device's available CPU.
+    const threads = Math.min(4, Math.max(1, navigator.hardwareConcurrency || 1));
+    await engine.loadModel(ready.handle, { n_ctx: 2048, n_threads: threads, n_gpu_layers: 0 });
+  }
   const diagram = diagramRequest(messages);
   if (diagram) {
     report('Drawing the diagram…', 'Ready');

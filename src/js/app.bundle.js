@@ -4626,6 +4626,12 @@ function setStreamingProse(prose, text, docMode) {
    path as cloud turns. The selected model is stamped on the assistant message
    so a conversation can switch between offline and online models. */
 async function callLocalAI(userMsg) {
+    const latest = String(userMsg || '').trim();
+    if (!latest) {
+        devLog('Offline model skipped — empty user prompt', 'warn');
+        setBusy(false);
+        return;
+    }
     if (typeof window.musaLocalGenerate !== 'function') {
         renderMsg('The offline model runtime is still loading. Try again in a moment.', 'ai', true);
         setBusy(false);
@@ -4644,11 +4650,13 @@ async function callLocalAI(userMsg) {
             const role = m.role === 'ai' || m.role === 'assistant' ? 'assistant' : 'user';
             context.push({ role, content: String(m.text) });
         });
-        const latest = String(userMsg || '').trim();
         const last = context[context.length - 1];
-        if (latest && last?.role === 'user')
+        /* The send path normally inserts the user turn before calling us. Keep
+           this guard so retries and model switches cannot invoke Gemma with an
+           empty or stale prompt. */
+        if (last?.role === 'user')
             last.content = latest;
-        else if (latest) {
+        else {
             context.push({ role: 'user', content: latest });
         }
         const text = await window.musaLocalGenerate(context, selectedModel);
