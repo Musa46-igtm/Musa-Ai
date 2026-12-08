@@ -57,9 +57,9 @@ interface Window {
   forgetAllAutoMemories?: (...args: any[]) => any;
   _updateTcPreview?: () => void;
 	  deleteCapsule?: (index: number) => void;
-	  musaLocalModelStatus?: Record<string, { cached: boolean; size: number }>;
+		  musaLocalModelStatus?: Record<string, { cached: boolean; size: number; status?: string; percent?: number }>;
 	  musaLocalPrepareModel?: (id: string) => Promise<unknown>;
-	  musaLocalGetCacheStatus?: () => Promise<Record<string, { cached: boolean; size: number }>>;
+		  musaLocalGetCacheStatus?: () => Promise<Record<string, { cached: boolean; size: number; status?: string; percent?: number }>>;
 	  musaLocalIsModel?: (id: string) => boolean;
 	  musaLocalGenerate?: (context: { role: string; content: string }[], modelId?: string) => Promise<string>;
 }
