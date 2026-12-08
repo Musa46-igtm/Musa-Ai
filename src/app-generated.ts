@@ -2609,6 +2609,8 @@ function resumeCloudAfterLowBalance() {
    body signatures, rev bumps) depend on knowing whether the write landed. */
 function cloudPush(key, value) {
     try {
+        if (typeof navigator !== 'undefined' && navigator.onLine === false)
+            return Promise.resolve(false);
         if (cloudSuspended())
             return Promise.resolve(false);
         if (!window.puter || typeof puter.kv?.set !== 'function')
@@ -2627,6 +2629,8 @@ function cloudPush(key, value) {
 }
 async function cloudPull(key) {
     try {
+        if (typeof navigator !== 'undefined' && navigator.onLine === false)
+            return null;
         if (cloudSuspended())
             return null;
         if (!window.puter || typeof puter.kv?.get !== 'function')
@@ -2640,6 +2644,8 @@ async function cloudPull(key) {
 }
 async function cloudDel(key) {
     try {
+        if (typeof navigator !== 'undefined' && navigator.onLine === false)
+            return null;
         if (cloudSuspended())
             return null;
         if (!window.puter || typeof puter.kv?.del !== 'function')
@@ -2717,6 +2723,8 @@ async function pushChatsBatched(chats) {
 let _localRev = 0;
 async function cloudRev() {
     try {
+        if (typeof navigator !== 'undefined' && navigator.onLine === false)
+            return null;
         if (cloudSuspended())
             return null;
         if (!window.puter || typeof puter.kv?.get !== 'function')
@@ -3242,6 +3250,8 @@ function stopLiveSync() {
 }
 /* Reconnect is an explicit sync boundary: pull the current cloud index first,
    merge by updatedAt, then retry local-only bodies and tombstones. */
+if (typeof window.addEventListener === 'function')
+    window.addEventListener('offline', () => stopLiveSync());
 if (typeof window.addEventListener === 'function')
     window.addEventListener('online', () => {
         if (!user)
@@ -8000,7 +8010,20 @@ async function continueMessage(index) {
             ...chatMsgs.slice(0, index + 1).map(x => ({ role: x.role === 'user' ? 'user' : 'assistant', content: x.text })),
             { role: 'user', content: 'Continue your previous response from exactly where it stopped. Do not repeat anything you already wrote and do not add any preamble — just carry straight on.' },
         ];
-        const res = await aiChat(messages, { model: selectedModel, signal: _signal, stream: true });
+        let res;
+        if (!navigator.onLine && typeof window.musaLocalGenerate === 'function') {
+            const localContext = chatMsgs.slice(0, index + 1).map(x => ({
+                role: x.role === 'user' ? 'user' : 'assistant', content: x.text
+            }));
+            localContext.push({ role: 'user', content: 'Continue your previous response from exactly where it stopped. Do not repeat anything you already wrote and do not add any preamble — just carry straight on.' });
+            res = await window.musaLocalGenerate(localContext, selectedModel);
+        }
+        else if (!navigator.onLine) {
+            throw new Error('Continue is unavailable until an offline model is ready.');
+        }
+        else {
+            res = await aiChat(messages, { model: selectedModel, signal: _signal, stream: true });
+        }
         let add = '';
         if (res && typeof res[Symbol.asyncIterator] === 'function') {
             for await (const part of res) {
@@ -8108,6 +8131,9 @@ function applyEditAndResend(index, text, img) {
    AI CONCEPT EXTRACTION
    ════════════════════════════════════════ */
 async function extractConceptsAI(text) {
+    if (!navigator.onLine) {
+        return [...new Set(text.match(/\b([A-Z][a-z]{4,}|[a-z]{7,})\b/g) || [])].slice(0, 6);
+    }
     try {
         const res = await aiChat([
             { role: 'system', content: 'You are a concept extractor. Extract 5-7 key conceptual terms from the text. Return ONLY a JSON array of strings, e.g. ["Concept A","Concept B"].' },
@@ -8125,6 +8151,8 @@ async function extractConceptsAI(text) {
     }
 }
 async function repairRenderReply(text, signal, report) {
+    if (!navigator.onLine)
+        return text;
     const matches = [...text.matchAll(musaRenderBlocks())];
     const invalid = matches.filter(match => !parseMusaRender(match[0])).slice(0, 2);
     for (const match of invalid) {
@@ -10120,6 +10148,10 @@ function imageErrorIsRetryable(e) {
     return !/moderation|content.filter|prompt_required|insufficient|balance|access_denied|permission/.test(msg);
 }
 async function generateImage(prompt, opts = {}) {
+    if (!navigator.onLine) {
+        toast('Image generation needs internet.', 'warn');
+        return;
+    }
     if (window.__aiRunning)
         return;
     window.__aiRunning = true;
@@ -12236,7 +12268,7 @@ async function sendConfirmedDraft() {
     attachments = [];
     renderAttachPreview();
     // Chaos Mode reframing
-    if (chaosMode && val && !imageMode && !autoImage) {
+    if (chaosMode && navigator.onLine && val && !imageMode && !autoImage) {
         $('chaosToggleBtn').classList.add('chaos-wiggle');
         setTimeout(() => $('chaosToggleBtn').classList.remove('chaos-wiggle'), 400);
         try {
@@ -12337,7 +12369,13 @@ async function sendConfirmedDraft() {
         callLocalAI(aiPrompt + '\n\nImage generation is unavailable offline. Reply with a useful text-only description, prompt, or plan; do not claim to have generated an image.');
     }
     else {
-        if ((!navigator.onLine || isLocalModel(selectedModel)) && !imageMode && !autoImage && !isWebCommand(val))
+        if (!navigator.onLine && !imageMode && !autoImage) {
+            const offlinePrompt = isWebCommand(val)
+                ? aiPrompt + '\n\nWeb search and internet access are unavailable offline. Do not pretend to browse or invent current facts. Explain the limitation and answer from general knowledge if possible.'
+                : aiPrompt;
+            callLocalAI(offlinePrompt);
+        }
+        else if (isLocalModel(selectedModel) && !imageMode && !autoImage)
             callLocalAI(aiPrompt);
         else
             callAI(aiPrompt, imgDataUrl, false, val);
@@ -12396,7 +12434,11 @@ function checkCapsules() {
             save(d);
             renderHistory();
             chatMsgs = [{ role: 'user', text: c.text, tone: 'default', ts }];
-            callAI(`I just opened a Time Capsule — a message I wrote to my future self:\n\n"""${c.text}"""\n\nReflect on it warmly: what it reveals about where I was back then, what might have changed since, and offer an encouraging thought about growth.`, null, false);
+            const capsulePrompt = `I just opened a Time Capsule — a message I wrote to my future self:\n\n"""${c.text}"""\n\nReflect on it warmly: what it reveals about where I was back then, what might have changed since, and offer an encouraging thought about growth.`;
+            if (navigator.onLine)
+                callAI(capsulePrompt, null, false);
+            else
+                callLocalAI(capsulePrompt + '\n\nYou are offline. Reflect from the text only and do not claim to access current information.');
             /* Drop the delivered capsule only after its chat is set up. */
             setCapsules(getCapsules().filter(x => x.id !== c.id));
         }

@@ -214,6 +214,7 @@ function resumeCloudAfterLowBalance() {
    body signatures, rev bumps) depend on knowing whether the write landed. */
 function cloudPush(key, value) {
   try {
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) return Promise.resolve(false);
     if (cloudSuspended()) return Promise.resolve(false);
     if (!window.puter || typeof puter.kv?.set !== 'function') return Promise.resolve(false);
     return Promise.resolve(puter.kv.set(key, value)).then(() => true).catch(e => {
@@ -229,6 +230,7 @@ function cloudPush(key, value) {
 }
 async function cloudPull(key) {
   try {
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) return null;
     if (cloudSuspended()) return null;
     if (!window.puter || typeof puter.kv?.get !== 'function') return null;
     return await Promise.resolve(puter.kv.get(key));
@@ -236,6 +238,7 @@ async function cloudPull(key) {
 }
 async function cloudDel(key) {
   try {
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) return null;
     if (cloudSuspended()) return null;
     if (!window.puter || typeof puter.kv?.del !== 'function') return null;
     return await Promise.resolve(puter.kv.del(key));
@@ -301,6 +304,7 @@ async function pushChatsBatched(chats) {
 let _localRev = 0;
 async function cloudRev() {
   try {
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) return null;
     if (cloudSuspended()) return null;
     if (!window.puter || typeof puter.kv?.get !== 'function') return null;
     const v = await Promise.resolve(puter.kv.get('musa_rev_' + user));
@@ -694,6 +698,8 @@ function stopLiveSync() {
 }
 /* Reconnect is an explicit sync boundary: pull the current cloud index first,
    merge by updatedAt, then retry local-only bodies and tombstones. */
+if (typeof window.addEventListener === 'function')
+window.addEventListener('offline', () => stopLiveSync());
 if (typeof window.addEventListener === 'function')
 window.addEventListener('online', () => {
   if (!user) return;

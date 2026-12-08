@@ -254,6 +254,8 @@ function resumeCloudAfterLowBalance() {
    body signatures, rev bumps) depend on knowing whether the write landed. */
 function cloudPush(key, value) {
     try {
+        if (typeof navigator !== 'undefined' && navigator.onLine === false)
+            return Promise.resolve(false);
         if (cloudSuspended())
             return Promise.resolve(false);
         if (!window.puter || typeof puter.kv?.set !== 'function')
@@ -272,6 +274,8 @@ function cloudPush(key, value) {
 }
 async function cloudPull(key) {
     try {
+        if (typeof navigator !== 'undefined' && navigator.onLine === false)
+            return null;
         if (cloudSuspended())
             return null;
         if (!window.puter || typeof puter.kv?.get !== 'function')
@@ -285,6 +289,8 @@ async function cloudPull(key) {
 }
 async function cloudDel(key) {
     try {
+        if (typeof navigator !== 'undefined' && navigator.onLine === false)
+            return null;
         if (cloudSuspended())
             return null;
         if (!window.puter || typeof puter.kv?.del !== 'function')
@@ -362,6 +368,8 @@ async function pushChatsBatched(chats) {
 let _localRev = 0;
 async function cloudRev() {
     try {
+        if (typeof navigator !== 'undefined' && navigator.onLine === false)
+            return null;
         if (cloudSuspended())
             return null;
         if (!window.puter || typeof puter.kv?.get !== 'function')
@@ -887,6 +895,8 @@ function stopLiveSync() {
 }
 /* Reconnect is an explicit sync boundary: pull the current cloud index first,
    merge by updatedAt, then retry local-only bodies and tombstones. */
+if (typeof window.addEventListener === 'function')
+    window.addEventListener('offline', () => stopLiveSync());
 if (typeof window.addEventListener === 'function')
     window.addEventListener('online', () => {
         if (!user)

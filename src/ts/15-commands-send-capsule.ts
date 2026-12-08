@@ -290,7 +290,7 @@ async function sendConfirmedDraft() {
   renderAttachPreview();
 
   // Chaos Mode reframing
-  if (chaosMode && val && !imageMode && !autoImage) {
+  if (chaosMode && navigator.onLine && val && !imageMode && !autoImage) {
     $('chaosToggleBtn').classList.add('chaos-wiggle');
     setTimeout(() => $('chaosToggleBtn').classList.remove('chaos-wiggle'), 400);
     try {
@@ -375,7 +375,12 @@ async function sendConfirmedDraft() {
     callLocalAI(aiPrompt + '\n\nImage generation is unavailable offline. Reply with a useful text-only description, prompt, or plan; do not claim to have generated an image.');
   }
   else {
-    if ((!navigator.onLine || isLocalModel(selectedModel)) && !imageMode && !autoImage && !isWebCommand(val))
+    if (!navigator.onLine && !imageMode && !autoImage) {
+      const offlinePrompt = isWebCommand(val)
+        ? aiPrompt + '\n\nWeb search and internet access are unavailable offline. Do not pretend to browse or invent current facts. Explain the limitation and answer from general knowledge if possible.'
+        : aiPrompt;
+      callLocalAI(offlinePrompt);
+    } else if (isLocalModel(selectedModel) && !imageMode && !autoImage)
       callLocalAI(aiPrompt);
     else
       callAI(aiPrompt, imgDataUrl, false, val);
@@ -430,7 +435,9 @@ function checkCapsules() {
       d.chats.push({ id: chatId, title: 'Time Capsule', msgs: [{ role: 'user', text: c.text, tone: 'default', ts }], ts, updatedAt: Date.now(), tone: currentTone, mode: currentMode });
       save(d); renderHistory();
       chatMsgs = [{ role: 'user', text: c.text, tone: 'default', ts }];
-      callAI(`I just opened a Time Capsule — a message I wrote to my future self:\n\n"""${c.text}"""\n\nReflect on it warmly: what it reveals about where I was back then, what might have changed since, and offer an encouraging thought about growth.`, null, false);
+      const capsulePrompt = `I just opened a Time Capsule — a message I wrote to my future self:\n\n"""${c.text}"""\n\nReflect on it warmly: what it reveals about where I was back then, what might have changed since, and offer an encouraging thought about growth.`;
+      if (navigator.onLine) callAI(capsulePrompt, null, false);
+      else callLocalAI(capsulePrompt + '\n\nYou are offline. Reflect from the text only and do not claim to access current information.');
       /* Drop the delivered capsule only after its chat is set up. */
       setCapsules(getCapsules().filter(x => x.id !== c.id));
     } catch (e) {

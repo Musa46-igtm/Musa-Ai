@@ -387,6 +387,7 @@ function imageErrorIsRetryable(e) {
 }
 
 async function generateImage(prompt, opts: { quality?: string; label?: string; inputImage?: string; kind?: string } = {}) {
+  if (!navigator.onLine) { toast('Image generation needs internet.', 'warn'); return; }
   if (window.__aiRunning) return;
   window.__aiRunning = true;
   setBusy(true);

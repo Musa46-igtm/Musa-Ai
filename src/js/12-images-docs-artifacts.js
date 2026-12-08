@@ -443,6 +443,10 @@ function imageErrorIsRetryable(e) {
     return !/moderation|content.filter|prompt_required|insufficient|balance|access_denied|permission/.test(msg);
 }
 async function generateImage(prompt, opts = {}) {
+    if (!navigator.onLine) {
+        toast('Image generation needs internet.', 'warn');
+        return;
+    }
     if (window.__aiRunning)
         return;
     window.__aiRunning = true;

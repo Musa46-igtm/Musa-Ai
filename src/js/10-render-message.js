@@ -418,7 +418,20 @@ async function continueMessage(index) {
             ...chatMsgs.slice(0, index + 1).map(x => ({ role: x.role === 'user' ? 'user' : 'assistant', content: x.text })),
             { role: 'user', content: 'Continue your previous response from exactly where it stopped. Do not repeat anything you already wrote and do not add any preamble — just carry straight on.' },
         ];
-        const res = await aiChat(messages, { model: selectedModel, signal: _signal, stream: true });
+        let res;
+        if (!navigator.onLine && typeof window.musaLocalGenerate === 'function') {
+            const localContext = chatMsgs.slice(0, index + 1).map(x => ({
+                role: x.role === 'user' ? 'user' : 'assistant', content: x.text
+            }));
+            localContext.push({ role: 'user', content: 'Continue your previous response from exactly where it stopped. Do not repeat anything you already wrote and do not add any preamble — just carry straight on.' });
+            res = await window.musaLocalGenerate(localContext, selectedModel);
+        }
+        else if (!navigator.onLine) {
+            throw new Error('Continue is unavailable until an offline model is ready.');
+        }
+        else {
+            res = await aiChat(messages, { model: selectedModel, signal: _signal, stream: true });
+        }
         let add = '';
         if (res && typeof res[Symbol.asyncIterator] === 'function') {
             for await (const part of res) {
@@ -526,6 +539,9 @@ function applyEditAndResend(index, text, img) {
    AI CONCEPT EXTRACTION
    ════════════════════════════════════════ */
 async function extractConceptsAI(text) {
+    if (!navigator.onLine) {
+        return [...new Set(text.match(/\b([A-Z][a-z]{4,}|[a-z]{7,})\b/g) || [])].slice(0, 6);
+    }
     try {
         const res = await aiChat([
             { role: 'system', content: 'You are a concept extractor. Extract 5-7 key conceptual terms from the text. Return ONLY a JSON array of strings, e.g. ["Concept A","Concept B"].' },
@@ -543,6 +559,8 @@ async function extractConceptsAI(text) {
     }
 }
 async function repairRenderReply(text, signal, report) {
+    if (!navigator.onLine)
+        return text;
     const matches = [...text.matchAll(musaRenderBlocks())];
     const invalid = matches.filter(match => !parseMusaRender(match[0])).slice(0, 2);
     for (const match of invalid) {
