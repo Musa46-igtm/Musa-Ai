@@ -516,7 +516,7 @@ const MODEL_FALLBACK = [
 const LOCAL_MODEL_CATALOG = [
     { id: 'gemma-3-270m-it-q4', name: 'Gemma 3 · 270M IT', provider: 'gemma', context: 2048, local: true, autoDownload: true, blurb: 'On-device · auto-downloads once' },
     { id: 'gemma-3-1b-it-q4', name: 'Gemma 3 · 1B IT', provider: 'gemma', context: 4096, local: true, autoDownload: false, blurb: 'On-device · manual download' },
-    { id: 'gemma-3-4b-it-q4', name: 'Gemma 3 · 4B IT', provider: 'gemma', context: 8192, local: true, autoDownload: false, blurb: 'On-device · manual download' },
+    { id: 'llama-3.2-1b-it-q4', name: 'Llama 3.2 · 1B IT', provider: 'llama', context: 4096, local: true, autoDownload: false, blurb: 'On-device · manual download' },
 ];
 const RECOMMENDED_IDS = ['gpt-5.4-nano', 'gpt-5.5', 'gpt-5.6-luna', 'claude-sonnet-5', 'gemini-3.5-flash-lite', 'claude-opus-4-8'];
 const MODEL_BLURBS = {
@@ -4395,8 +4395,10 @@ function renderModelPicker(searchValue) {
         var sel = m.id === activeModel;
         var lim = isModelLimited(m.id);
         var localState = window.musaLocalModelStatus?.[m.id];
-        var sub = localState?.cached ? 'Downloaded · ready offline' : (m.blurb || MODEL_BLURBS[m.id] || PROVIDER_LABEL[m.provider] || m.provider);
-        items.push('<button type="button" class="model-opt' + (sel ? ' selected' : '') + (lim ? ' limited' : '') + (localState?.cached ? ' local-ready' : '') + '" data-model="' + esc(m.id) + '" role="option" aria-selected="' + (sel ? 'true' : 'false') + '" tabindex="0">' + '<span class="model-dot ' + esc(m.provider) + '" style="background: ' + providerDotColor(m.provider) + '"></span>' + '<span class="model-opt-main">' + '<span class="model-opt-name">' + esc(m.name) + '</span>' + '<span class="model-opt-sub">' + esc(sub) + (m.context ? ' · ' + contextLabel(m.context) : '') + '</span>' + '</span>' + (sel ? '<span class="model-opt-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span>' : '') + '</button>');
+        var localStatus = localState?.status === 'downloading' ? 'Downloading · ' + Math.round(localState.percent || 0) + '%' : localState?.status === 'error' ? 'Download failed · retry' : localState?.cached ? 'Downloaded · ready offline' : null;
+        var sub = localStatus || (m.blurb || MODEL_BLURBS[m.id] || PROVIDER_LABEL[m.provider] || m.provider);
+        var localProgress = localState && (localState.status === 'downloading' || localState.cached) ? '<span class="model-opt-progress" aria-hidden="true"><i style="width:' + Math.max(0, Math.min(100, localState.percent || (localState.cached ? 100 : 0))) + '%"></i></span>' : '';
+        items.push('<button type="button" class="model-opt' + (sel ? ' selected' : '') + (lim ? ' limited' : '') + (localState?.cached ? ' local-ready' : '') + '" data-model="' + esc(m.id) + '" role="option" aria-selected="' + (sel ? 'true' : 'false') + '" tabindex="0">' + '<span class="model-dot ' + esc(m.provider) + '" style="background: ' + providerDotColor(m.provider) + '"></span>' + '<span class="model-opt-main">' + '<span class="model-opt-name">' + esc(m.name) + '</span>' + '<span class="model-opt-sub">' + esc(sub) + (m.context ? ' · ' + contextLabel(m.context) : '') + '</span>' + localProgress + '</span>' + (sel ? '<span class="model-opt-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span>' : '') + '</button>');
     }
     var html = items.join('');
     var listEl = $('modelList');

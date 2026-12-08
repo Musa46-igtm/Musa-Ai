@@ -312,7 +312,7 @@ const MODEL_FALLBACK = [
 const LOCAL_MODEL_CATALOG = [
     { id: 'gemma-3-270m-it-q4', name: 'Gemma 3 · 270M IT', provider: 'gemma', context: 2048, local: true, autoDownload: true, blurb: 'On-device · auto-downloads once' },
     { id: 'gemma-3-1b-it-q4', name: 'Gemma 3 · 1B IT', provider: 'gemma', context: 4096, local: true, autoDownload: false, blurb: 'On-device · manual download' },
-    { id: 'gemma-3-4b-it-q4', name: 'Gemma 3 · 4B IT', provider: 'gemma', context: 8192, local: true, autoDownload: false, blurb: 'On-device · manual download' },
+    { id: 'llama-3.2-1b-it-q4', name: 'Llama 3.2 · 1B IT', provider: 'llama', context: 4096, local: true, autoDownload: false, blurb: 'On-device · manual download' },
 ];
 const RECOMMENDED_IDS = ['gpt-5.4-nano', 'gpt-5.5', 'gpt-5.6-luna', 'claude-sonnet-5', 'gemini-3.5-flash-lite', 'claude-opus-4-8'];
 const MODEL_BLURBS = {

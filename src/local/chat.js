@@ -5,7 +5,7 @@ import { offlineMessages, diagramRequest, renderOfflineGraph } from './context.j
 const LOCAL_MODELS = [
   { id: 'gemma-3-270m-it-q4', name: 'Gemma 3 · 270M IT', shortName: 'Gemma 3 · 270M', url: 'https://huggingface.co/unsloth/gemma-3-270m-it-GGUF/resolve/c90975dbd40c0c7b275fefaae758c3415c906238/gemma-3-270m-it-Q4_K_M.gguf', bytes: 253115424, autoDownload: true },
   { id: 'gemma-3-1b-it-q4', name: 'Gemma 3 · 1B IT', shortName: 'Gemma 3 · 1B', url: 'https://huggingface.co/unsloth/gemma-3-1b-it-GGUF/resolve/main/gemma-3-1b-it-Q4_K_M.gguf', bytes: 806000000, autoDownload: false },
-  { id: 'gemma-3-4b-it-q4', name: 'Gemma 3 · 4B IT', shortName: 'Gemma 3 · 4B', url: 'https://huggingface.co/unsloth/gemma-3-4b-it-GGUF/resolve/main/gemma-3-4b-it-Q4_K_M.gguf', bytes: 3000000000, autoDownload: false },
+  { id: 'llama-3.2-1b-it-q4', name: 'Llama 3.2 · 1B IT', shortName: 'Llama 3.2 · 1B', url: 'https://huggingface.co/unsloth/Llama-3.2-1B-Instruct-GGUF/resolve/b69aef112e9f895e6f98d7ae0949f72ff09aa401/Llama-3.2-1B-Instruct-Q4_K_M.gguf', bytes: 808000000, autoDownload: false },
 ];
 const OFFLINE_SYSTEM = {
   role: 'system',
@@ -24,10 +24,30 @@ let engine = null;
 let preparing = null;
 let activeModel = null;
 let selectedLocalModel = LOCAL_MODELS[0];
+const modelStates = {};
 
 function isOffline() { return !navigator.onLine; }
 function modelFor(id) { return LOCAL_MODELS.find(entry => entry.id === id) || LOCAL_MODELS[0]; }
 function bytesLabel(bytes) { return bytes >= 1e9 ? (bytes / 1e9).toFixed(1) + ' GB' : Math.round(bytes / 1e6) + ' MB'; }
+function setModelState(id, patch) {
+  modelStates[id] = { ...(modelStates[id] || {}), ...patch };
+  window.musaLocalModelStatus = { ...modelStates };
+  renderModelDownloadList();
+  window.dispatchEvent(new CustomEvent('musa-local-cache-change', { detail: window.musaLocalModelStatus }));
+}
+function renderModelDownloadList() {
+  const list = document.querySelector('#localModelList');
+  if (!list) return;
+  list.innerHTML = LOCAL_MODELS.map(entry => {
+    const state = modelStates[entry.id] || {};
+    const percent = Math.max(0, Math.min(100, Number(state.percent || (state.cached ? 100 : 0))));
+    const ready = !!state.cached;
+    const downloading = state.status === 'downloading';
+    const label = ready ? 'Downloaded · ready offline' : downloading ? `Downloading · ${percent}%` : (state.status === 'error' ? 'Download failed · retry' : 'Not downloaded');
+    const action = ready ? 'Ready' : downloading ? `${percent}%` : 'Download';
+    return `<div class="local-model-row" data-model-id="${entry.id}"><div class="local-model-copy"><strong>${entry.name}</strong><span>${label} · ${bytesLabel(entry.bytes)}</span><div class="local-model-progress" role="progressbar" aria-label="${entry.name} download" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${percent}"><i style="width:${percent}%"></i></div></div><button type="button" class="local-model-action" data-local-download="${entry.id}" ${downloading || ready ? 'disabled' : ''}>${action}</button></div>`;
+  }).join('');
+}
 const dock = document.querySelector('#offlineStatusRail');
 const toggle = document.querySelector('#offlineStatusToggle');
 const panel = document.querySelector('#offlineStatusPanel');
@@ -82,9 +102,11 @@ function setSelectedModel(id) {
   if (subtitle) subtitle.textContent = selectedLocalModel.name;
   if (input) input.placeholder = 'Offline setup only';
   report(selectedLocalModel.autoDownload ? 'Preparing offline files…' : selectedLocalModel.name + ' needs a manual download.', selectedLocalModel.autoDownload ? 'Preparing' : 'Manual download');
+  renderModelDownloadList();
 }
 async function download(id = selectedLocalModel.id) {
   selectedLocalModel = modelFor(id);
+  setModelState(selectedLocalModel.id, { status: 'downloading', percent: 0, cached: false });
   if (!window.isSecureContext) throw Error('Open Musa AI over HTTPS in a browser with offline storage.');
   if (!window.caches || !navigator.storage) throw Error('This browser does not support offline model storage.');
   const base = './vendor/wllama/';
@@ -105,6 +127,7 @@ async function download(id = selectedLocalModel.id) {
         progress.value = percent;
       }
       report('Downloading ' + selectedLocalModel.name + ' · ' + percent + '% of ' + bytesLabel(selectedLocalModel.bytes), percent + '%');
+      setModelState(selectedLocalModel.id, { status: 'downloading', percent });
     }
   });
   if (ready.size !== selectedLocalModel.bytes && selectedLocalModel.autoDownload) {
@@ -114,6 +137,7 @@ async function download(id = selectedLocalModel.id) {
   const wasmBlob = URL.createObjectURL(await wasm.blob());
   engine = runtime(wasmBlob, wasmBlob);
   activeModel = { id: selectedLocalModel.id, handle: ready };
+  setModelState(selectedLocalModel.id, { status: 'ready', percent: 100, cached: true, size: ready.size || selectedLocalModel.bytes });
   report('Ready for offline chat', 'Ready');
   return activeModel;
 }
@@ -129,7 +153,7 @@ async function ensureModel(id) {
       return result;
     } finally {
       preparing = null;
-      if (progress) progress.hidden = true;
+      if (progress) progress.hidden = false;
     }
   })();
   return preparing;
@@ -139,6 +163,7 @@ async function prepare() {
   catch (err) {
     console.warn('Musa Local setup', err);
     report(!navigator.onLine ? 'Connect once to download ' + selectedLocalModel.name + '.' : 'Setup could not finish. Check storage and retry.', 'Setup needed');
+    setModelState(selectedLocalModel.id, { status: 'error' });
     if (retry) retry.hidden = false;
   }
 }
@@ -148,10 +173,12 @@ async function inspectCache() {
     const cached = await probe.modelManager.getModels({ includeInvalid: true });
     const state = LOCAL_MODELS.reduce((result, entry) => {
       const model = cached.find(candidate => candidate.url === entry.url);
-      result[entry.id] = { cached: !!model, size: model?.size || 0 };
+      result[entry.id] = { cached: !!model, size: model?.size || 0, status: model ? 'ready' : 'not-downloaded', percent: model ? 100 : 0 };
       return result;
     }, {});
     window.musaLocalModelStatus = state;
+    Object.assign(modelStates, state);
+    renderModelDownloadList();
     window.dispatchEvent(new CustomEvent('musa-local-cache-change', { detail: state }));
     const ready = Object.values(state).filter(item => item.cached).length;
     if (isOffline()) updateStatusRail(ready ? `${ready} offline model${ready === 1 ? '' : 's'} ready on this device.` : 'No offline model is cached yet.', ready ? `${ready} ready` : 'Setup needed');
@@ -271,6 +298,13 @@ window.musaLocalPrepareModel = async id => { setSelectedModel(id); if (dialog &&
 window.musaLocalSelectModel = window.musaLocalPrepareModel;
 
 if (retry) retry.onclick = prepare;
+document.querySelector('#localModelList')?.addEventListener('click', event => {
+  const button = event.target.closest('[data-local-download]');
+  if (!button) return;
+  const id = button.dataset.localDownload;
+  setSelectedModel(id);
+  prepare();
+});
 if (dialog) dialog.addEventListener('close', () => { if (input) input.value = ''; });
 document.querySelector('#localClose')?.addEventListener('click', () => dialog?.close());
 
@@ -280,6 +314,7 @@ window.addEventListener('offline', () => {
   inspectCache();
 });
 setSelectedModel(LOCAL_MODELS[0].id);
+renderModelDownloadList();
 if (isOffline()) {
   report('Checking the cache for offline models…', 'Checking');
   inspectCache();

@@ -36,7 +36,7 @@
   <link rel="stylesheet" href="./src/css/00-base.css?v=3c9dd17b">
   <link rel="stylesheet" href="./src/css/01-auth.css?v=a8e4382b">
   <link rel="stylesheet" href="./src/css/02-layout-sidebar.css?v=fe8a2c53">
-  <link rel="stylesheet" href="./src/css/03-header.css?v=5778c6a7">
+  <link rel="stylesheet" href="./src/css/03-header.css?v=4e516935">
   <link rel="stylesheet" href="./src/css/04-chat-input.css?v=07f4c1c5">
   <link rel="stylesheet" href="./src/css/05-chat-extras.css?v=5e9e9ac0">
   <link rel="stylesheet" href="./src/css/06-interactions.css?v=e4dcdc8f">
@@ -51,7 +51,7 @@
   <link rel="stylesheet" href="./src/css/15-motion.css?v=67c56dd3">
   <link rel="stylesheet" href="./src/css/16-features.css?v=5a430402">
   <link rel="stylesheet" href="./src/css/17-workspace.css?v=fab88d26">
-  <link rel="stylesheet" href="./src/css/18-local.css?v=5b1723fe">
+  <link rel="stylesheet" href="./src/css/18-local.css?v=183040e6">
 <!-- /build:css -->
 </head>
 <!-- on-welcome controls which composer is available. -->
@@ -115,10 +115,11 @@
   <header><div><h2 id="localTitle">Musa Local</h2><small id="localSubtitle">On this device</small></div>
     <button id="localClose" type="button" aria-label="Close Musa Local">×</button></header>
   <section class="local-state"><span id="localStatus" role="status">Preparing offline chat…</span>
-    <progress id="localProgress" max="100" hidden aria-label="Model download"></progress>
+    <progress id="localProgress" max="100" aria-label="Selected model download"></progress>
+    <div id="localModelList" class="local-model-list" aria-label="Offline model downloads"></div>
     <button type="button" id="localRetry" hidden>Retry setup</button></section>
-  <div id="localThread" aria-label="Local conversation" role="log"><p id="localHint">Ask Gemma a question. This conversation stays in this tab.</p></div>
-  <form id="localForm"><textarea id="localInput" rows="2" maxlength="3000" aria-label="Message Gemma" placeholder="Message Gemma"></textarea><button id="localSend" disabled>Send</button></form>
+  <div id="localThread" aria-label="Local conversation" role="log"><p id="localHint">Choose a downloaded offline model to start chatting.</p></div>
+  <form id="localForm"><textarea id="localInput" rows="2" maxlength="3000" aria-label="Message offline model" placeholder="Message offline model"></textarea><button id="localSend" disabled>Send</button></form>
 </dialog>
 <script type="module" src="./src/local/chat.js"></script>
 
@@ -904,7 +905,7 @@
 </dialog>
 
 <!-- build:js -->
-  <script src="./src/js/app.bundle.js?v=f35743ae"></script>
+  <script src="./src/js/app.bundle.js?v=9b77eeb7"></script>
 <!-- /build:js -->
 
 <script>
