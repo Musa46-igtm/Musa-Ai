@@ -51,11 +51,17 @@ function renderModelDownloadList() {
 const dock = document.querySelector('#offlineStatusRail');
 const toggle = document.querySelector('#offlineStatusToggle');
 const panel = document.querySelector('#offlineStatusPanel');
+const manageModels = document.querySelector('#offlineModelManage');
 function expandStatus(open) {
   panel.hidden = !open;
   toggle.setAttribute('aria-expanded', String(open));
 }
 toggle.addEventListener('click', () => expandStatus(panel.hidden));
+manageModels?.addEventListener('click', () => {
+  renderModelDownloadList();
+  if (dialog && !dialog.open) dialog.showModal();
+  expandStatus(false);
+});
 document.addEventListener('pointerdown', event => {
   if (!panel.hidden && !event.composedPath().includes(dock)) expandStatus(false);
 }, true);

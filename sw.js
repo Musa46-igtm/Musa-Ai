@@ -3,7 +3,7 @@
    every API call always go straight to the network. Every rendering library
    and font is same-origin (./vendor). Text, markdown, code and maths work
    offline from a fresh install; model weights remain opt-in downloads. */
-const CACHE = 'musa-ai-3763fcea71';
+const CACHE = 'musa-ai-d6ddaaf651';
 const SHELL = [
   './',
   './index.html',
@@ -35,7 +35,7 @@ const SHELL = [
   './src/css/15-motion.css?v=67c56dd3',
   './src/css/16-features.css?v=5a430402',
   './src/css/17-workspace.css?v=fab88d26',
-  './src/css/18-local.css?v=183040e6',
+  './src/css/18-local.css?v=a4183851',
   './src/js/app.bundle.js?v=9b77eeb7',
   /* /build:src */
   /* Vendored rendering libraries — pinned in-repo, so precaching them is
