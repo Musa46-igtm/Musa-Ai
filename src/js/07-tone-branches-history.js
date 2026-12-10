@@ -1199,9 +1199,14 @@ function renderFolderBar() {
 function setActiveFolder(id) {
     activeFolder = id;
     const lbl = $('histSectionLabel');
-    if (lbl)
-        lbl.textContent = id === null ? 'Recents' : ('Folder · ' + folderName(id));
-    renderHistory($('sbSearchInput') ? $('sbSearchInput').value.trim().toLowerCase() : '');
+    if (lbl) {
+        const title = lbl.querySelector('span');
+        if (title)
+            title.textContent = id === null ? 'Recents' : ('Folder · ' + folderName(id));
+        else
+            lbl.textContent = id === null ? 'Recents' : ('Folder · ' + folderName(id));
+    }
+    renderHistory();
 }
 function createFolder(name) {
     name = (name || '').trim();

@@ -65,6 +65,106 @@ body[data-theme="light"] {
   --hero-mark-line: #17165819;
 }
 
+/* The ribbon is intentionally recoloured through the product surface rather
+   than replaced per theme, so every accent choice changes the artwork without
+   needing a separate asset download. */
+body[data-accent="ocean"] {
+  --hero-base: color-mix(in srgb, #12384c 74%, var(--accent));
+  --hero-image-base: color-mix(in srgb, #1e6a86 58%, var(--accent));
+  --hero-line: color-mix(in srgb, var(--accent) 48%, #214052);
+  --hero-ink: #effbff;
+  --hero-mark-ink: #b9f0ff;
+  --hero-mark-on: #0c2b3c;
+  --hero-mark-surface: #d8f6ff24;
+  --hero-mark-line: #b9f0ff55;
+  --art-surface: color-mix(in srgb, #0b2532 76%, var(--accent));
+  --art-blend: screen;
+}
+body[data-accent="rose"] {
+  --hero-base: color-mix(in srgb, #4a1e35 73%, var(--accent));
+  --hero-image-base: color-mix(in srgb, #a84f73 56%, var(--accent));
+  --hero-line: color-mix(in srgb, var(--accent) 44%, #5c2944);
+  --hero-ink: #fff5fa;
+  --hero-mark-ink: #ffc3db;
+  --hero-mark-on: #45152d;
+  --hero-mark-surface: #ffe1ed25;
+  --hero-mark-line: #ffc3db55;
+  --art-surface: color-mix(in srgb, #321325 78%, var(--accent));
+  --art-blend: screen;
+}
+body[data-accent="emerald"] {
+  --hero-base: color-mix(in srgb, #123d35 74%, var(--accent));
+  --hero-image-base: color-mix(in srgb, #3b8d73 57%, var(--accent));
+  --hero-line: color-mix(in srgb, var(--accent) 46%, #225547);
+  --hero-ink: #effff8;
+  --hero-mark-ink: #b7f4d6;
+  --hero-mark-on: #10382c;
+  --hero-mark-surface: #d6ffeb24;
+  --hero-mark-line: #b7f4d655;
+  --art-surface: color-mix(in srgb, #0c2d27 77%, var(--accent));
+  --art-blend: screen;
+}
+body[data-accent="amber"] {
+  --hero-base: color-mix(in srgb, #4a2c16 73%, var(--accent));
+  --hero-image-base: color-mix(in srgb, #b47732 58%, var(--accent));
+  --hero-line: color-mix(in srgb, var(--accent) 45%, #684522);
+  --hero-ink: #fff8eb;
+  --hero-mark-ink: #ffe0a4;
+  --hero-mark-on: #4a2b12;
+  --hero-mark-surface: #ffedc725;
+  --hero-mark-line: #ffe0a455;
+  --art-surface: color-mix(in srgb, #38200e 76%, var(--accent));
+  --art-blend: screen;
+}
+body[data-theme="light"][data-accent="ocean"] {
+  --hero-base: #d9f2f8;
+  --hero-image-base: #b8e2ec;
+  --hero-line: #a5d5e1;
+  --hero-ink: #123344;
+  --hero-mark-ink: #1c7190;
+  --hero-mark-on: #e9fbff;
+  --hero-mark-surface: #effcffb8;
+  --hero-mark-line: #1c719038;
+  --art-surface: #cbeaf1;
+  --art-blend: multiply;
+}
+body[data-theme="light"][data-accent="rose"] {
+  --hero-base: #f9e0eb;
+  --hero-image-base: #f0bfd2;
+  --hero-line: #e8b4ca;
+  --hero-ink: #4b1d35;
+  --hero-mark-ink: #a53f68;
+  --hero-mark-on: #fff4f8;
+  --hero-mark-surface: #fff7f9b8;
+  --hero-mark-line: #a53f6838;
+  --art-surface: #f4d2df;
+  --art-blend: multiply;
+}
+body[data-theme="light"][data-accent="emerald"] {
+  --hero-base: #d9f2e7;
+  --hero-image-base: #b6dfce;
+  --hero-line: #a6d6c2;
+  --hero-ink: #123c31;
+  --hero-mark-ink: #227b5d;
+  --hero-mark-on: #effff7;
+  --hero-mark-surface: #f2fff8b8;
+  --hero-mark-line: #227b5d38;
+  --art-surface: #c9e9dc;
+  --art-blend: multiply;
+}
+body[data-theme="light"][data-accent="amber"] {
+  --hero-base: #fae9c9;
+  --hero-image-base: #f0d09b;
+  --hero-line: #e5c388;
+  --hero-ink: #4a2d13;
+  --hero-mark-ink: #95601d;
+  --hero-mark-on: #fff9ee;
+  --hero-mark-surface: #fffaf0b8;
+  --hero-mark-line: #95601d38;
+  --art-surface: #f3dcb3;
+  --art-blend: multiply;
+}
+
 body[data-accent="violet"] {
   --accent: #b6b4ff;
   --accent-soft: #a29fff26;
@@ -187,17 +287,27 @@ body #sidebar {
 }
 #sidebar #newChatBtn:hover { background: var(--accent-strong); transform: none; }
 #sidebar .sb-divider { margin-block: 9px; background: var(--product-line); }
-#sidebar .sb-search-row { align-items: center; margin-bottom: 6px; }
-#sidebar .sb-search :is(input, .sb-search-group),
+#sidebar .sb-section-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 34px;
+  margin: 4px 12px 2px;
+}
 #sidebar #sbSearchAll {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  min-height: 32px;
+  padding: 0;
   background: var(--bg-1);
   border-color: var(--product-line);
+  border: 1px solid var(--product-line);
+  border-radius: 8px;
   box-shadow: none;
 }
-#sidebar .sb-search-group input { border: 0; background: transparent; }
-#sidebar .sb-search-group { column-gap: 6px; }
-#sidebar #sbSearchAll { min-height: 42px; }
-#sidebar .sb-search input::placeholder { color: var(--text-3); }
+#sidebar #sbSearchAll:hover { color: var(--text-0); border-color: var(--accent); background: var(--accent-soft); }
 #sidebar .sb-list { padding-inline: 12px; }
 #sidebar .sb-item { min-height: 41px; color: var(--text-1); }
 #sidebar .sb-item:not(.out) { animation: none; }
@@ -503,6 +613,39 @@ body[data-theme="light"] #main :is(.suggestion-chip:nth-child(4), .disc-card[dat
   border-color: var(--product-line);
 }
 
+/* Shared popovers use one visual language: solid readable surfaces, a quiet
+   elevation shadow, and accent feedback only on the active interaction. */
+#ctxMenu, #toolsSection, #main :is(.model-drop, .tone-drop, .hdr-menu),
+.musa-header-dropdown[data-slot="dropdown-menu-content"],
+.musa-chat-context[data-slot="context-menu-content"] {
+  border: 1px solid var(--product-line);
+  border-radius: 12px;
+  background: var(--workspace-menu);
+  box-shadow: 0 16px 36px color-mix(in srgb, #000 24%, transparent), 0 3px 8px color-mix(in srgb, #000 16%, transparent);
+}
+#ctxMenu .ctx-opt, #toolsSection .pm-item, #main :is(.model-opt, .tone-opt, .hdr-menu-item),
+.musa-header-dropdown [data-slot="dropdown-menu-item"],
+.musa-chat-context [data-slot="context-menu-item"] {
+  min-height: 38px;
+  border-radius: 8px;
+  transition: background-color var(--dur-fast), color var(--dur-fast), border-color var(--dur-fast);
+}
+#ctxMenu .ctx-opt:hover, #toolsSection .pm-item:hover,
+#main :is(.model-opt, .tone-opt, .hdr-menu-item):hover,
+.musa-header-dropdown [data-slot="dropdown-menu-item"][data-highlighted],
+.musa-chat-context [data-slot="context-menu-item"][data-highlighted] {
+  color: var(--text-0);
+  background: var(--accent-soft);
+}
+#main :is(.model-drop, .tone-drop, .hdr-menu) { padding: 6px; }
+#main :is(.model-opt, .tone-opt, .hdr-menu-item) { padding: 8px 10px; }
+#main :is(.model-opt.selected, .tone-opt.active) { color: var(--accent); background: var(--accent-soft); }
+#profileModal .prof-page .prof-sec,
+#main :is(.disc-card, .lib-row, .lib-thumb, .welcome-suggestions .suggestion-chip) {
+  box-shadow: 0 6px 18px color-mix(in srgb, #000 7%, transparent);
+}
+#sidebar .sb-section-row span { min-width: 0; }
+
 /* Sign-in shares the same palette and artwork as the welcome screen. */
 #authScreen {
   color-scheme: inherit;
@@ -579,6 +722,7 @@ body[data-theme="light"] #main :is(.suggestion-chip:nth-child(4), .disc-card[dat
 @media (min-width: 768px) {
   body:not(.sb-rail) { --sidebar-w: clamp(272px, 23vw, 310px); }
   body.sb-rail #sidebar .sb-nav-item { justify-content: center; font-size: 0; }
-  body.sb-rail #sidebar .sb-search-row, body.sb-rail #sidebar #newChatBtn span { display: none; }
+  body.sb-rail #sidebar .sb-section-row { justify-content: center; margin-inline: 8px; }
+  body.sb-rail #sidebar .sb-section-row span, body.sb-rail #sidebar #newChatBtn span { display: none; }
   body.sb-rail #sidebar #newChatBtn { justify-content: center; }
 }

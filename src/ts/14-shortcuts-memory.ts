@@ -24,7 +24,7 @@ document.addEventListener('keydown', e => {
   }
   if ((e.metaKey || e.ctrlKey) && !e.shiftKey && e.key === 'f') {
     e.preventDefault();
-    if (!busy) openGlobalSearch(($('sbSearchInput') && $('sbSearchInput').value.trim()) || '');
+    if (!busy) openGlobalSearch();
   }
   if ((e.metaKey || e.ctrlKey) && e.shiftKey && e.key.toLowerCase() === 'f') {
     e.preventDefault();
@@ -432,4 +432,3 @@ function forgetAllAutoMemories() {
 
 window.learnFromPastChats = learnFromPastChats;
 window.forgetAllAutoMemories = forgetAllAutoMemories;
-

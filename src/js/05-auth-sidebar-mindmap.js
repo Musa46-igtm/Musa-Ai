@@ -604,36 +604,6 @@ document.querySelectorAll('#toolsSection .pm-item').forEach(it => {
     if (!it.title)
         it.title = (it.textContent || '').trim();
 });
-/* Sidebar search — filters the list live; Enter opens the full message search. */
-const originalSidebarSearch = $('sbSearchInput');
-const sidebarSearchGroup = window.musaUiSearch?.(originalSidebarSearch);
-if (sidebarSearchGroup) {
-    sidebarSearchGroup.classList.add('sb-search-group');
-    originalSidebarSearch.closest('.sb-search').replaceChildren(sidebarSearchGroup);
-}
-const sidebarSearch = $('sbSearchInput');
-const clearSidebarSearch = sidebarSearch.closest('.sb-search').querySelector('.search-clear');
-$('sbSearchAll').onclick = () => openGlobalSearch(sidebarSearch.value.trim());
-function updateSidebarSearch() {
-    if (clearSidebarSearch)
-        clearSidebarSearch.hidden = !sidebarSearch.value;
-    refreshHistory();
-}
-sidebarSearch.addEventListener('input', updateSidebarSearch);
-sidebarSearch.addEventListener('keydown', event => {
-    if (event.key === 'Enter') {
-        event.preventDefault();
-        openGlobalSearch(sidebarSearch.value.trim());
-    }
-    if (event.key === 'Escape' && sidebarSearch.value) {
-        event.preventDefault();
-        sidebarSearch.value = '';
-        updateSidebarSearch();
-    }
-});
-if (clearSidebarSearch)
-    clearSidebarSearch.onclick = () => {
-        sidebarSearch.value = '';
-        updateSidebarSearch();
-        sidebarSearch.focus();
-    };
+/* Recent chats stay unfiltered so the sidebar can show the maximum number of
+   conversations. Full-text search remains available from the Recents header. */
+$('sbSearchAll').onclick = () => openGlobalSearch();

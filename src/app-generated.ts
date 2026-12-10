@@ -3997,39 +3997,9 @@ document.querySelectorAll('#toolsSection .pm-item').forEach(it => {
     if (!it.title)
         it.title = (it.textContent || '').trim();
 });
-/* Sidebar search — filters the list live; Enter opens the full message search. */
-const originalSidebarSearch = $('sbSearchInput');
-const sidebarSearchGroup = window.musaUiSearch?.(originalSidebarSearch);
-if (sidebarSearchGroup) {
-    sidebarSearchGroup.classList.add('sb-search-group');
-    originalSidebarSearch.closest('.sb-search').replaceChildren(sidebarSearchGroup);
-}
-const sidebarSearch = $('sbSearchInput');
-const clearSidebarSearch = sidebarSearch.closest('.sb-search').querySelector('.search-clear');
-$('sbSearchAll').onclick = () => openGlobalSearch(sidebarSearch.value.trim());
-function updateSidebarSearch() {
-    if (clearSidebarSearch)
-        clearSidebarSearch.hidden = !sidebarSearch.value;
-    refreshHistory();
-}
-sidebarSearch.addEventListener('input', updateSidebarSearch);
-sidebarSearch.addEventListener('keydown', event => {
-    if (event.key === 'Enter') {
-        event.preventDefault();
-        openGlobalSearch(sidebarSearch.value.trim());
-    }
-    if (event.key === 'Escape' && sidebarSearch.value) {
-        event.preventDefault();
-        sidebarSearch.value = '';
-        updateSidebarSearch();
-    }
-});
-if (clearSidebarSearch)
-    clearSidebarSearch.onclick = () => {
-        sidebarSearch.value = '';
-        updateSidebarSearch();
-        sidebarSearch.focus();
-    };
+/* Recent chats stay unfiltered so the sidebar can show the maximum number of
+   conversations. Full-text search remains available from the Recents header. */
+$('sbSearchAll').onclick = () => openGlobalSearch();
 
 /* ═══════════════════════════════════════
 
@@ -6234,9 +6204,14 @@ function renderFolderBar() {
 function setActiveFolder(id) {
     activeFolder = id;
     const lbl = $('histSectionLabel');
-    if (lbl)
-        lbl.textContent = id === null ? 'Recents' : ('Folder · ' + folderName(id));
-    renderHistory($('sbSearchInput') ? $('sbSearchInput').value.trim().toLowerCase() : '');
+    if (lbl) {
+        const title = lbl.querySelector('span');
+        if (title)
+            title.textContent = id === null ? 'Recents' : ('Folder · ' + folderName(id));
+        else
+            lbl.textContent = id === null ? 'Recents' : ('Folder · ' + folderName(id));
+    }
+    renderHistory();
 }
 function createFolder(name) {
     name = (name || '').trim();
@@ -6582,11 +6557,6 @@ function openChatAtMessage(cid, idx, branchId) {
     const opened = openSavedChat(cid, branchId);
     if (!opened)
         return;
-    if ($('sbSearchInput')) {
-        $('sbSearchInput').value = '';
-        if (clearSidebarSearch)
-            clearSidebarSearch.hidden = true;
-    }
     renderHistory();
     requestAnimationFrame(() => {
         if (chatId !== cid || activeBranch !== (branchId || null))
@@ -6663,11 +6633,8 @@ function tempGroupHeader() {
     </span>`;
     return h;
 }
-/* Re-render the sidebar without losing whatever is in the search box. */
-function refreshHistory() {
-    const box = $('sbSearchInput');
-    renderHistory(box ? box.value.trim().toLowerCase() : '');
-}
+/* Re-render the unfiltered recent-chat list. */
+function refreshHistory() { renderHistory(); }
 function showEmptyHistory(list, message) {
     const empty = window.musaUiElement?.('empty', 'sb-empty') || document.createElement('div');
     empty.classList.add('sb-empty');
@@ -6675,7 +6642,7 @@ function showEmptyHistory(list, message) {
     empty.textContent = message;
     list.replaceChildren(empty);
 }
-function renderHistory(filter = '') {
+function renderHistory() {
     renderWelcomeRecent();
     const list = $('histList');
     if (!list)
@@ -6707,11 +6674,8 @@ function renderHistory(filter = '') {
     });
     if (activeFolder !== null)
         sorted = sorted.filter(c => (c.folder || null) === activeFolder);
-    if (filter)
-        sorted = sorted.filter(c => String(c.title || 'Chat').toLowerCase().includes(filter) ||
-            (c.msgs && c.msgs.some(m => m.text && m.text.toLowerCase().includes(filter))));
     if (!sorted.length && !tempEl) {
-        showEmptyHistory(list, filter ? 'No matching conversations.' : 'This folder is empty.');
+        showEmptyHistory(list, 'This folder is empty.');
         return;
     }
     list.innerHTML = '';
@@ -11573,7 +11537,7 @@ document.addEventListener('keydown', e => {
     if ((e.metaKey || e.ctrlKey) && !e.shiftKey && e.key === 'f') {
         e.preventDefault();
         if (!busy)
-            openGlobalSearch(($('sbSearchInput') && $('sbSearchInput').value.trim()) || '');
+            openGlobalSearch();
     }
     if ((e.metaKey || e.ctrlKey) && e.shiftKey && e.key.toLowerCase() === 'f') {
         e.preventDefault();

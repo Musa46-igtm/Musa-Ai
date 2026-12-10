@@ -30,7 +30,7 @@ document.addEventListener('keydown', e => {
     if ((e.metaKey || e.ctrlKey) && !e.shiftKey && e.key === 'f') {
         e.preventDefault();
         if (!busy)
-            openGlobalSearch(($('sbSearchInput') && $('sbSearchInput').value.trim()) || '');
+            openGlobalSearch();
     }
     if ((e.metaKey || e.ctrlKey) && e.shiftKey && e.key.toLowerCase() === 'f') {
         e.preventDefault();

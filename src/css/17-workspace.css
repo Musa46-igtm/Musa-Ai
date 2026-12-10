@@ -26,9 +26,6 @@ body :where(button, a, input, select, textarea, summary, [role=button]):focus-vi
   font-weight: 650;
 }
 #sidebar #newChatBtn:hover { background: color-mix(in oklab, var(--accent) 90%, white); }
-.sb-search-row { display: flex; flex: none; gap: 6px; margin: 0 12px 8px; }
-.sb-search-row .sb-search { flex: 1; min-width: 0; margin: 0; }
-.sb-search-row .sb-search :is(input, .sb-search-group) { min-height: 40px; }
 #sbSearchAll {
   flex: 0 0 40px;
   display: grid;

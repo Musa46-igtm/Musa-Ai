@@ -50,9 +50,9 @@
   <link rel="stylesheet" href="./src/css/14-mobile-overrides.css?v=d29d0f7b">
   <link rel="stylesheet" href="./src/css/15-motion.css?v=67c56dd3">
   <link rel="stylesheet" href="./src/css/16-features.css?v=5a430402">
-  <link rel="stylesheet" href="./src/css/17-workspace.css?v=5d439f01">
+  <link rel="stylesheet" href="./src/css/17-workspace.css?v=5d300eff">
   <link rel="stylesheet" href="./src/css/18-local.css?v=d2c362bd">
-  <link rel="stylesheet" href="./src/css/19-product.css?v=18749d3c">
+  <link rel="stylesheet" href="./src/css/19-product.css?v=168fc11d">
   <link rel="stylesheet" href="./src/css/20-render-output.css?v=96524b3c">
 <!-- /build:css -->
 </head>
@@ -205,20 +205,14 @@
 
   <div class="sb-divider"></div>
 
-  <div class="sb-search-row">
-  <div class="sb-search">
-    <svg class="sb-search-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-    <input type="search" id="sbSearchInput" aria-label="Search conversations" placeholder="Search conversations…">
-  </div>
-
-  <button type="button" id="sbSearchAll" title="Search all messages" aria-label="Search all messages">
-    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="10" cy="10" r="6"/><path d="m15 15 5 5M7.5 10h5m-2.5-2.5v5"/></svg>
-  </button>
-  </div>
-
   <div class="sb-folderbar" id="folderBar"></div>
 
-  <div class="sb-section" id="histSectionLabel">Recents</div>
+  <div class="sb-section sb-section-row" id="histSectionLabel">
+    <span>Recents</span>
+    <button type="button" id="sbSearchAll" title="Search all messages" aria-label="Search all messages">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="10" cy="10" r="6"/><path d="m15 15 5 5M7.5 10h5m-2.5-2.5v5"/></svg>
+    </button>
+  </div>
   <div class="sb-list" id="histList"><div class="sb-empty">Your conversations will appear here.</div></div>
 
   <!-- Guest sign-in nudge (only shown for guest users) -->
@@ -939,7 +933,7 @@
 </dialog>
 
 <!-- build:js -->
-  <script src="./src/js/app.bundle.js?v=81c9aefd"></script>
+  <script src="./src/js/app.bundle.js?v=21efb41b"></script>
 <!-- /build:js -->
 
 <script>

@@ -248,11 +248,6 @@ function openChatAtMessage(cid, idx, branchId) {
     const opened = openSavedChat(cid, branchId);
     if (!opened)
         return;
-    if ($('sbSearchInput')) {
-        $('sbSearchInput').value = '';
-        if (clearSidebarSearch)
-            clearSidebarSearch.hidden = true;
-    }
     renderHistory();
     requestAnimationFrame(() => {
         if (chatId !== cid || activeBranch !== (branchId || null))
@@ -329,11 +324,8 @@ function tempGroupHeader() {
     </span>`;
     return h;
 }
-/* Re-render the sidebar without losing whatever is in the search box. */
-function refreshHistory() {
-    const box = $('sbSearchInput');
-    renderHistory(box ? box.value.trim().toLowerCase() : '');
-}
+/* Re-render the unfiltered recent-chat list. */
+function refreshHistory() { renderHistory(); }
 function showEmptyHistory(list, message) {
     const empty = window.musaUiElement?.('empty', 'sb-empty') || document.createElement('div');
     empty.classList.add('sb-empty');
@@ -341,7 +333,7 @@ function showEmptyHistory(list, message) {
     empty.textContent = message;
     list.replaceChildren(empty);
 }
-function renderHistory(filter = '') {
+function renderHistory() {
     renderWelcomeRecent();
     const list = $('histList');
     if (!list)
@@ -373,11 +365,8 @@ function renderHistory(filter = '') {
     });
     if (activeFolder !== null)
         sorted = sorted.filter(c => (c.folder || null) === activeFolder);
-    if (filter)
-        sorted = sorted.filter(c => String(c.title || 'Chat').toLowerCase().includes(filter) ||
-            (c.msgs && c.msgs.some(m => m.text && m.text.toLowerCase().includes(filter))));
     if (!sorted.length && !tempEl) {
-        showEmptyHistory(list, filter ? 'No matching conversations.' : 'This folder is empty.');
+        showEmptyHistory(list, 'This folder is empty.');
         return;
     }
     list.innerHTML = '';
