@@ -220,6 +220,16 @@ body.ai-busy .reaction-tray { opacity:0 !important; pointer-events:none !importa
 .usage-stat { font-size: 11px; color: var(--text-2); }
 .usage-stat strong { color: var(--text-0); font-weight: 600; }
 
+/* ══════ RATE-LIMIT COUNTDOWN ══════ */
+.rate-restore-chip {
+  display: inline-flex; align-items: center; gap: 5px;
+  font-size: 10px; color: var(--amber); font-weight: 600;
+  background: var(--amber-soft); border: 1px solid oklch(from var(--amber) l c h / 0.25);
+  border-radius: 99px; padding: 2px 7px; margin-left: 4px;
+  white-space: nowrap; letter-spacing: .02em;
+}
+.rate-restore-chip svg { flex-shrink: 0; }
+
 /* ══════ TIME CAPSULE ENHANCEMENTS ══════ */
 .tc-pending-item {
   display: flex; flex-direction: column; gap: 6px;
