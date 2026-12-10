@@ -50,12 +50,14 @@
   <link rel="stylesheet" href="./src/css/14-mobile-overrides.css?v=d29d0f7b">
   <link rel="stylesheet" href="./src/css/15-motion.css?v=67c56dd3">
   <link rel="stylesheet" href="./src/css/16-features.css?v=5a430402">
-  <link rel="stylesheet" href="./src/css/17-workspace.css?v=fab88d26">
-  <link rel="stylesheet" href="./src/css/18-local.css?v=a4183851">
+  <link rel="stylesheet" href="./src/css/17-workspace.css?v=5d439f01">
+  <link rel="stylesheet" href="./src/css/18-local.css?v=d2c362bd">
+  <link rel="stylesheet" href="./src/css/19-product.css?v=18749d3c">
+  <link rel="stylesheet" href="./src/css/20-render-output.css?v=96524b3c">
 <!-- /build:css -->
 </head>
 <!-- on-welcome controls which composer is available. -->
-<body data-theme="dark" class="on-welcome" style="overflow-anchor: none;">
+<body data-theme="dark" data-accent="sand" class="on-welcome" style="overflow-anchor: none;">
 <script>/* Apply saved theme instantly — prevents flash of wrong theme */
 (function(){
   var t='dark', found=false, newest=-1;
@@ -81,7 +83,7 @@
 
 <!-- AUTH SCREEN -->
 <div id="authScreen">
-  <div class="auth-glow" aria-hidden="true"></div>
+  <div class="auth-content">
   <main class="auth-card" role="main">
     <div class="auth-brand">
       <div class="auth-logo brand-mark">
@@ -90,36 +92,37 @@
       <span class="auth-wordmark">Musa&nbsp;AI</span>
     </div>
 
-    <h1 class="auth-h">Think faster.<br><span class="auth-h-accent">Create more.</span></h1>
-    <p class="auth-sub">One assistant for writing, research, images and code — with memory that follows you across every device.</p>
-
-    <div class="auth-points" aria-hidden="true">
-      <span>Chat &amp; vision</span><span>Image generation</span><span>Docs &amp; code</span><span>Cross-device memory</span>
-    </div>
+    <h1 class="auth-h">Sign in to Musa AI</h1>
+    <p class="auth-sub">Chat, research, and create in a workspace that syncs across your devices.</p>
 
     <button class="auth-google" id="googleBtn" type="button">
       <svg class="auth-google-ico" width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M17.64 9.2c0-.637-.057-1.251-.164-1.84H9v3.481h4.844c-.209 1.125-.843 2.078-1.796 2.717v2.258h2.908c1.702-1.567 2.684-3.875 2.684-6.615z" fill="#4285F4"/><path d="M9 18c2.43 0 4.467-.806 5.956-2.18l-2.908-2.259c-.806.54-1.837.86-3.048.86-2.344 0-4.328-1.584-5.036-3.711H.957v2.332A8.997 8.997 0 0 0 9 18z" fill="#34A853"/><path d="M3.964 10.71A5.41 5.41 0 0 1 3.682 9c0-.593.102-1.17.282-1.71V4.958H.957A8.996 8.996 0 0 0 0 9c0 1.452.348 2.827.957 4.042l3.007-2.332z" fill="#FBBC05"/><path d="M9 3.58c1.321 0 2.508.454 3.44 1.345l2.582-2.58C13.463.891 11.426 0 9 0A8.997 8.997 0 0 0 .957 4.958L3.964 7.29C4.672 5.163 6.656 3.58 9 3.58z" fill="#EA4335"/></svg>
       <span class="auth-google-label">Continue with Google</span>
       <span class="auth-google-spin" aria-hidden="true"></span>
     </button>
+    <button type="button" id="authLocalBtn" class="local-entry">Use on-device chat</button>
     <div id="authErrMsg" class="auth-err" role="alert" style="display:none"></div>
 
     <div class="auth-secure">
       <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg><span>Sign-in and chat sync are powered by Puter.</span>
     </div>
   </main>
-  <footer class="auth-foot">Musa AI · Built on Puter<span class="auth-foot-dot">·</span><button type="button" class="auth-foot-link" id="authPrivacyBtn">Privacy</button></footer>
+  <footer class="auth-foot"><button type="button" class="auth-foot-link" id="authPrivacyBtn">Privacy</button></footer>
+  </div>
+  <div class="auth-art" aria-hidden="true"></div>
 </div>
 
 <dialog id="localChat" aria-labelledby="localTitle">
-  <header><div><h2 id="localTitle">Musa Local</h2><small id="localSubtitle">On this device</small></div>
+  <header><div><h2 id="localTitle">On-device chat</h2><small id="localSubtitle">On this device</small></div>
     <button id="localClose" type="button" aria-label="Close Musa Local">×</button></header>
-  <section class="local-state"><span id="localStatus" role="status">Preparing offline chat…</span>
-    <progress id="localProgress" max="100" aria-label="Selected model download"></progress>
-    <div id="localModelList" class="local-model-list" aria-label="Offline model downloads"></div>
-    <button type="button" id="localRetry" hidden>Retry setup</button></section>
-  <div id="localThread" aria-label="Local conversation" role="log"><p id="localHint">Choose a downloaded offline model to start chatting.</p></div>
-  <form id="localForm"><textarea id="localInput" rows="2" maxlength="3000" aria-label="Message offline model" placeholder="Message offline model"></textarea><button id="localSend" disabled>Send</button></form>
+  <section class="local-state"><span id="localStatus" role="status">Checking downloaded models…</span>
+    <details id="localModels" open>
+      <summary>Manage models</summary>
+      <div id="localModelList" class="local-model-list" aria-label="Offline model downloads"></div>
+    </details>
+  </section>
+  <div id="localThread" aria-label="Local conversation" role="log"><p id="localHint">Download a model to chat on this device. This conversation lasts until you reload.</p></div>
+  <form id="localForm"><textarea id="localInput" rows="2" maxlength="3000" aria-label="Message offline model" placeholder="Message offline model" disabled></textarea><button id="localSend" type="submit" disabled>Send</button></form>
 </dialog>
 <script type="module" src="./src/local/chat.js"></script>
 
@@ -180,6 +183,11 @@
     <button id="sbClose" aria-label="Close sidebar"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg></button>
   </div>
 
+  <button type="button" class="sb-new-profile" id="newChatBtn">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+    <span>New chat</span>
+  </button>
+
   <nav class="sb-nav" aria-label="Workspace">
     <a class="sb-nav-item sb-nav-on" href="#" id="navHome" aria-current="page">
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
@@ -197,9 +205,15 @@
 
   <div class="sb-divider"></div>
 
+  <div class="sb-search-row">
   <div class="sb-search">
     <svg class="sb-search-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
     <input type="search" id="sbSearchInput" aria-label="Search conversations" placeholder="Search conversations…">
+  </div>
+
+  <button type="button" id="sbSearchAll" title="Search all messages" aria-label="Search all messages">
+    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="10" cy="10" r="6"/><path d="m15 15 5 5M7.5 10h5m-2.5-2.5v5"/></svg>
+  </button>
   </div>
 
   <div class="sb-folderbar" id="folderBar"></div>
@@ -216,35 +230,39 @@
       <svg class="sb-tools-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
     </button>
     <div class="sb-tools-menu" id="toolsSection">
-    <div class="pm-item" id="sbShortcutsBtn">
+    <button type="button" class="pm-item" id="sbShortcutsBtn">
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M6 8h.01M10 8h.01M14 8h.01M18 8h.01M8 12h.01M12 12h.01M16 12h.01M7 16h10"/></svg>
       Keyboard Shortcuts
-    </div>
-    <div class="pm-item" id="sbTimeCapsuleBtn">
+    </button>
+    <button type="button" class="pm-item" id="sbTimeCapsuleBtn">
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-      Time Capsule
-    </div>
-    <div class="pm-item" id="sbCalcBtn">
+      Time Capsule <span class="sb-ready" id="sbCapsuleReady" hidden></span>
+    </button>
+    <button type="button" class="pm-item" id="sbCalcBtn">
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2"/><path d="M9 6h6M9 11h.01M15 11h.01M9 15h.01M15 15h.01M9 19h.01M15 19h.01"/></svg>
       Quick Calculator
-    </div>
-    <div class="pm-item" id="sbMemoryBtn">
+    </button>
+    <button type="button" class="pm-item" id="sbMemoryBtn">
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5"/><path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg>
       Memory Browser
-    </div>
-    <div class="pm-item" id="sbAgentBtn">
+    </button>
+    <button type="button" class="pm-item" id="sbAgentBtn">
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.6L19.5 10l-5.6 1.4L12 17l-1.9-5.6L4.5 10l5.6-1.4z"/><path d="M19 16l.6 2.4L22 19l-2.4.6L19 22l-.6-2.4L16 19l2.4-.6z"/></svg>
       Agent Mode
       <span class="mode-dot off" id="sbAgentDot" style="margin-left:auto"></span>
-    </div>
-    <div class="pm-item" id="sbConnectionsBtn">
+    </button>
+    <button type="button" class="pm-item" id="sbConnectionsBtn">
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg>
       Connections
-    </div>
-    <div class="pm-item" id="sbInstallBtn" style="display:none">
+    </button>
+    <button type="button" class="pm-item" id="sbLocalBtn">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M9 21h6m-3-4v4"/></svg>
+      On-device chat <span class="sb-ready" data-local-summary></span>
+    </button>
+    <button type="button" class="pm-item" id="sbInstallBtn" style="display:none">
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
       Install App
-    </div>
+    </button>
     </div>
   </div>
 
@@ -271,10 +289,6 @@
       <span class="sb-uname" id="sbUname"><span class="loading-shape">Loading…</span></span>
       <button class="sb-more" id="sbProfileMore" title="More">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="1"/><circle cx="12" cy="5" r="1"/><circle cx="12" cy="19" r="1"/></svg>
-      </button>
-      <button class="sb-new-profile" id="newChatBtn" title="New conversation">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
-        <span>New</span>
       </button>
     </div>
   </div>
@@ -314,14 +328,20 @@
           </div>
         </div>
       </div>
-      <div class="mode-chip norm" id="modeChip" title="Everyday mode">EVERYDAY</div>
-      <div class="desktop-header-tools" role="group" aria-label="Workspace shortcuts">
-        <button type="button" class="hdr-btn" id="desktopCommandBtn"><span aria-hidden="true">⌕</span> Commands</button>
-        <button type="button" class="hdr-btn" id="desktopSettingsBtn">Settings</button>
-      </div>
+      <div class="mode-chip norm" id="modeChip" title="Everyday mode">Everyday</div>
       <span id="presenceIndicator" class="presence-dot" title="No remote activity" style="display:none"></span>
     </div>
     <div class="hdr-actions">
+      <div class="desktop-header-tools" role="group" aria-label="Workspace shortcuts">
+        <button type="button" class="hdr-btn" id="desktopCommandBtn">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="5.5"/><path d="m15 15 4 4"/></svg>
+          Commands
+        </button>
+        <button type="button" class="hdr-btn" id="desktopSettingsBtn">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/><path d="M8 5v4m8 1v4m-6 1v4"/></svg>
+          Settings
+        </button>
+      </div>
       <button class="hdr-btn" id="backToNormBtn" title="Back to Everyday mode" style="display:none; color:var(--amber);">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
       </button>
@@ -375,11 +395,13 @@
     <div class="welcome-center" role="main" aria-labelledby="wGreet">
       <div class="welcome-work">
       <div class="welcome-hero">
+      <div class="welcome-hero-copy">
       <svg class="welcome-mark" viewBox="0 0 44 44" aria-hidden="true">
         <path d="M22 2L38.17 11.5L38.17 30.5L22 40L5.83 30.5L5.83 11.5Z" fill="currentColor"/>
         <path d="M14 29L14 17L22 25.5L30 17L30 29" stroke="var(--workspace-brand-on)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
       </svg>
-      <h1 class="welcome-headline" id="wGreet">What are you working on?</h1>
+      <h1 class="welcome-headline" id="wGreet">What would you like to work on?</h1>
+      </div>
       </div>
 
       <div class="welcome-temp-note" id="welcomeTempNote" role="status" hidden>
@@ -393,12 +415,13 @@
       <div class="welcome-composer">
         <div class="attachment-preview" id="welcomeAttachPreview" aria-label="Attachments"></div>
         <div class="composer-inner">
-          <textarea class="composer-input" id="welcomeInput" rows="1" placeholder="Message Musa AI" aria-label="Message Musa AI" spellcheck="false"></textarea>
+          <textarea class="composer-input" id="welcomeInput" rows="1" placeholder="Ask Musa anything" aria-label="Message Musa AI" spellcheck="false"></textarea>
           <button class="composer-btn composer-attach" id="welcomeAttachBtn" title="Attach image or document" aria-label="Attach file">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="m20 11-8 8a4.2 4.2 0 0 1-6-6l9-9a2.8 2.8 0 0 1 4 4l-9 9a1.4 1.4 0 0 1-2-2l8-8"/></svg>
+            <span>Attach</span>
           </button>
           <div class="composer-actions">
-            <button type="button" class="composer-btn" id="welcomeExpandBtn" aria-label="Expand composer" title="Expand composer">⤢</button>
+            <button type="button" class="composer-btn" id="welcomeExpandBtn" aria-label="Expand composer" title="Expand composer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4H4v4m12-4h4v4M8 20H4v-4m12 4h4v-4"/></svg></button>
           <button class="composer-btn composer-mic" id="welcomeMicBtn" title="Voice input" aria-label="Voice input">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
             </button>
@@ -409,14 +432,14 @@
         </div>
       </div>
 
+      <div class="welcome-starters-head">Try a starter</div>
       <div class="welcome-suggestions" id="welcomeSuggestions" role="group" aria-label="Conversation starters"></div>
       </div>
 
       <aside class="welcome-tools" aria-label="Workspace shortcuts">
       <div class="welcome-tool-links">
-        <h2>Workspace</h2>
-        <button type="button" id="welcomeDiscoverBtn"><span><strong>Discover</strong><small>Find a prompt to start with</small></span><span aria-hidden="true">↗</span></button>
-        <button type="button" id="welcomeLibraryBtn"><span><strong>Library</strong><small>Open images, pages and research</small></span><span aria-hidden="true">↗</span></button>
+        <button type="button" id="welcomeDiscoverBtn"><span><strong>Discover</strong></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></button>
+        <button type="button" id="welcomeLibraryBtn"><span><strong>Library</strong></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></button>
       </div>
       <button type="button" class="welcome-recent" id="welcomeRecent" hidden>
         <svg class="welcome-recent-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5 8.2 8.2 0 0 1-3.1-.6L4 20l1.6-4.4a7.5 7.5 0 1 1 14.4-4.1Z"/><path d="M9 11.5h6"/></svg>
@@ -435,15 +458,25 @@
       <button class="screen-back" id="discBack" title="Back">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
       </button>
-      <span class="screen-title">Discover</span>
+      <h1 class="screen-title" tabindex="-1">Discover</h1>
       <button type="button" class="screen-back desktop-sidebar-toggle" aria-controls="sidebar" aria-expanded="true"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/><path class="sidebar-collapse-arrow" d="m15 9-3 3 3 3"/></svg><span class="sr-only">Hide sidebar</span></button>
       <button class="screen-plus" id="discPlus" title="New">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
       </button>
     </header>
     <div class="screen-body">
-      <p class="screen-intro">Pick a prompt to try research, creative work, or an interactive Musa Render card.</p>
-      <div class="workspace-search" role="search" aria-label="Search Discover"><input id="discSearch" type="search" placeholder="Find a prompt or capability…" aria-label="Search Discover"><button type="button" class="search-clear" aria-label="Clear search" hidden>×</button></div><div class="disc-cards" id="discCards"></div>
+      <p class="screen-intro">Choose a prompt to customize in the composer.</p>
+      <div class="discover-controls">
+        <div class="workspace-search" role="search" aria-label="Search Discover"><input id="discSearch" type="search" placeholder="Search prompts…" aria-label="Search Discover"><button type="button" class="search-clear" aria-label="Clear search" hidden>×</button></div>
+        <div id="discFilters" class="disc-filters" role="group" aria-label="Filter prompts">
+          <button type="button" data-category="all" aria-pressed="true">All</button>
+          <button type="button" data-category="write" aria-pressed="false">Write</button>
+          <button type="button" data-category="build" aria-pressed="false">Build</button>
+          <button type="button" data-category="learn" aria-pressed="false">Learn</button>
+          <button type="button" data-category="create" aria-pressed="false">Create</button>
+        </div>
+      </div>
+      <div class="disc-cards" id="discCards"></div>
     </div>
   </div>
 
@@ -453,14 +486,14 @@
       <button class="screen-back" id="libBack" title="Back">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
       </button>
-      <span class="screen-title">Library</span>
+      <h1 class="screen-title" tabindex="-1">Library</h1>
       <button type="button" class="screen-back desktop-sidebar-toggle" aria-controls="sidebar" aria-expanded="true"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/><path class="sidebar-collapse-arrow" d="m15 9-3 3 3 3"/></svg><span class="sr-only">Hide sidebar</span></button>
       <button class="screen-plus" id="libPlus" title="New">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
       </button>
     </header>
     <div class="screen-body">
-      <p class="screen-intro">Revisit the images, documents, and research you’ve created in Musa AI.</p>
+      <p class="screen-intro">Your generated images, documents, and research conversations.</p>
       <div class="lib-tabs" role="tablist" aria-label="Library sections">
         <button class="lib-tab on" id="libTabImages" data-tab="images" role="tab" aria-selected="true">Images</button>
         <button class="lib-tab" id="libTabPages" data-tab="pages" role="tab" aria-selected="false">Documents</button>
@@ -522,7 +555,7 @@
       <div class="attachment-preview" id="attachPreview" aria-label="Attachments"></div>
       <div class="input-row">
         <div class="input-left">
-          <button type="button" class="in-btn" id="expandComposerBtn" aria-label="Expand composer" title="Expand composer">⤢</button>
+          <button type="button" class="in-btn" id="expandComposerBtn" aria-label="Expand composer" title="Expand composer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4H4v4m12-4h4v4M8 20H4v-4m12 4h4v-4"/></svg></button>
           <button class="in-btn" id="attachBtn" title="Attach image or document">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
           </button>
@@ -661,9 +694,9 @@
               <div class="pref-row">
                 <div class="pref-row-h"><span class="pref-label">Accent colour</span><span class="pref-hint">Highlights, actions and focus rings</span></div>
                 <div class="accent-swatches" id="accentSwatches" role="radiogroup" aria-label="Accent colour">
-                  <button type="button" class="accent-dot" data-accent="sand" style="--sw:#e6e0d3" role="radio" aria-checked="true" aria-label="Sand" title="Sand"></button>
+                  <button type="button" class="accent-dot" data-accent="sand" style="--sw:#efdfbd" role="radio" aria-checked="true" aria-label="Cream" title="Cream"></button>
                   <button type="button" class="accent-dot" data-accent="ocean" style="--sw:#7dd3fc" role="radio" aria-checked="false" aria-label="Ocean" title="Ocean"></button>
-                  <button type="button" class="accent-dot" data-accent="violet" style="--sw:#c4b5fd" role="radio" aria-checked="false" aria-label="Violet" title="Violet"></button>
+                  <button type="button" class="accent-dot" data-accent="violet" style="--sw:#aaa8ff" role="radio" aria-checked="false" aria-label="Violet" title="Violet"></button>
                   <button type="button" class="accent-dot" data-accent="rose" style="--sw:#fda4af" role="radio" aria-checked="false" aria-label="Rose" title="Rose"></button>
                   <button type="button" class="accent-dot" data-accent="emerald" style="--sw:#6ee7b7" role="radio" aria-checked="false" aria-label="Emerald" title="Emerald"></button>
                   <button type="button" class="accent-dot" data-accent="amber" style="--sw:#fcd34d" role="radio" aria-checked="false" aria-label="Amber" title="Amber"></button>
@@ -865,7 +898,7 @@
                 <button class="field-save" id="aiSave">Save connection</button>
                 <button class="field-sub" id="aiTest">Test</button>
               </div>
-              <div class="prof-note" id="aiNote">Point the base URL at an OpenAI-compatible <code>/chat/completions</code> service. Image generation, speech and cloud sync still use Puter, so stay signed in if you need those.</div>
+              <div class="prof-note" id="aiNote">Use an OpenAI-compatible <code>/chat/completions</code> service. Puter still handles account sync, OCR and natural speech. The NVIDIA preset also supports FLUX image generation. If you select Corsfix, it relays your requests with your API key.</div>
             </div>
           </div>
 
@@ -906,7 +939,7 @@
 </dialog>
 
 <!-- build:js -->
-  <script src="./src/js/app.bundle.js?v=9b77eeb7"></script>
+  <script src="./src/js/app.bundle.js?v=81c9aefd"></script>
 <!-- /build:js -->
 
 <script>

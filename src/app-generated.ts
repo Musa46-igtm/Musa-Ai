@@ -1,7 +1,6 @@
 // @ts-nocheck — generated from the classic TypeScript ports.
 /* Musa AI classic bundle — generated from 23 TypeScript ports.
    Do not edit. Run npm run build:classic. */
-"use strict";
 /* ════════════════════════════════════════
    POLYFILLS
    ════════════════════════════════════════ */
@@ -63,7 +62,6 @@ let _limitCache = null, _limitCacheTs = 0, _limitInFlight = false;
    still refreshed on every call — only the network round trip is rate-limited. */
 const LIMIT_NET_MIN_MS = 30000;
 
-"use strict";
 /* ════════════════════════════════════════
    PURE HELPERS  (no DOM, no network)
    Kept side-effect free so tests/ can load this file on its own and exercise
@@ -203,7 +201,6 @@ function isLegacyStore(remote) {
     return !!(remote && !remote.v && Array.isArray(remote.chats));
 }
 
-"use strict";
 /* ════════════════════════════════════════
    USAGE TRACKING
    ════════════════════════════════════════ */
@@ -494,9 +491,9 @@ const UTILITY_MODEL = 'gpt-5.4-nano';
 /* How each working mode presents itself. The storage keys (norm/dev/root)
    stay stable so existing chats keep their mode; only the language changed. */
 const MODE_META = {
-    norm: { label: 'Everyday', chip: 'EVERYDAY', short: 'Everyday', desc: 'Balanced help for everyday tasks' },
-    dev: { label: 'Developer', chip: 'DEVELOPER', short: 'Developer', desc: 'Code, systems and debugging' },
-    root: { label: 'Deep Research', chip: 'DEEP', short: 'Deep Research', desc: 'Thorough analysis and long-form reasoning' },
+    norm: { label: 'Everyday', chip: 'Everyday', short: 'Everyday', desc: 'Balanced help for everyday tasks' },
+    dev: { label: 'Developer', chip: 'Developer', short: 'Developer', desc: 'Code, systems and debugging' },
+    root: { label: 'Deep Research', chip: 'Research', short: 'Deep Research', desc: 'Thorough analysis and long-form reasoning' },
 };
 function modeLabel(m) { return (MODE_META[m] || MODE_META.norm).label; }
 function modeChip(m) { return (MODE_META[m] || MODE_META.norm).chip; }
@@ -608,7 +605,6 @@ const CHAOS_PROMPTS = [
     "Rewrite the following message as a time traveler from the year 2050 who is nostalgic for primitive 2024 technology."
 ];
 
-"use strict";
 /* ═══════════════════════════════════════════════════════════════
    AI DISPATCH — Puter by default, optional OpenAI-compatible endpoint
 
@@ -1072,7 +1068,6 @@ async function testAIConnection() {
     return String(text).trim().slice(0, 120);
 }
 
-"use strict";
 /* ════════════════════════════════════════
    UTILITIES
    ════════════════════════════════════════ */
@@ -1145,7 +1140,8 @@ function isOverlayOpen() {
     const modal = el('modalOverlay');
     const prof = el('profileModal');
     const onboard = el('onboardOverlay');
-    return !!(modal && modal.style.display !== 'none') ||
+    return !!document.querySelector('dialog[open]') ||
+        !!(modal && modal.style.display !== 'none') ||
         !!(prof && prof.classList.contains('on')) ||
         !!(onboard && onboard.classList.contains('on'));
 }
@@ -1483,16 +1479,13 @@ function setMode(m) {
     if (m === 'dev' || m === 'root')
         devLog('Entered ' + m.toUpperCase() + ' mode', 'ok');
     /* Drop any pending attachments so the new mode starts from a clean slate. */
-    attachments = [];
-    renderAttachPreview();
-    if (typeof updateSendBtn === 'function')
-        updateSendBtn();
+    undoPendingSend();
+    clearComposerAttachments();
     const labels = { norm: 'Everyday mode', dev: 'Developer mode — code and systems', root: 'Deep Research mode — thorough analysis' };
     toast(labels[m] || modeLabel(m));
     closeSb();
 }
 
-"use strict";
 /* ════════════════════════════════════════
    TEMPORARY CHAT
    Conversations in temporary mode are never persisted — no recent entry,
@@ -1504,6 +1497,8 @@ function setTempChat(on) {
         toast('Wait for the current response to finish.', 'err');
         return;
     }
+    undoPendingSend();
+    clearComposerAttachments();
     tempChat = !!on;
     try {
         on ? localStorage.setItem('musa_temp_' + (user || 'anon'), '1') : localStorage.removeItem('musa_temp_' + (user || 'anon'));
@@ -1601,15 +1596,15 @@ function openSettingsPage(key) {
 const ACCENTS = ['sand', 'ocean', 'violet', 'rose', 'emerald', 'amber'];
 function applyAccent(name) {
     const key = ACCENTS.includes(name) ? name : 'sand';
-    if (key === 'sand')
-        document.body.removeAttribute('data-accent');
-    else
-        document.body.setAttribute('data-accent', key);
+    const changed = document.body.dataset.accent !== key;
+    document.body.setAttribute('data-accent', key);
     document.querySelectorAll('.accent-dot').forEach(b => {
         const on = b.dataset.accent === key;
         b.classList.toggle('on', on);
         b.setAttribute('aria-checked', on ? 'true' : 'false');
     });
+    if (changed && window.mermaid)
+        void refreshMermaid();
 }
 function openProfile() {
     const m = $('profileModal');
@@ -1733,10 +1728,13 @@ function syncConnectionUI() {
             ? 'Required for NVIDIA — carries your key through Corsfix'
             : 'Direct only — needs an endpoint that allows browser calls';
     const note = $('aiNote');
-    if (note)
-        note.innerHTML = cfg.provider === 'nvidia'
-            ? 'NVIDIA NIM handles chat through the OpenAI-compatible <code>/chat/completions</code> API. Your chat history, saved name, instructions and memory are included in requests so NIM can continue your conversations. Get a key at <code>build.nvidia.com</code>. <b>Your chat data and key are sent to NVIDIA</b>; the key is stored only in this browser. Corsfix is on by default because NVIDIA blocks browser requests; it forwards your key to NVIDIA. Text-to-image uses NVIDIA FLUX.1 Schnell (4 steps; NVIDIA trial limits and terms apply). Image variations/upscaling still use Puter. Choose the free Device voice in Personalization → Voice for speech without provider usage.'
-            : 'Point the base URL at an OpenAI-compatible <code>/chat/completions</code> service. When enabled, your chat history, saved name, instructions and memory are sent with chat requests. The key stays in this browser. Image generation, speech and cloud sync still use Puter.';
+    if (note) {
+        const routing = cfg.corsProxy === 'corsfix' ? ' Corsfix forwards the authenticated request to your provider.' : '';
+        const media = cfg.provider === 'nvidia'
+            ? ' NVIDIA uses FLUX.1 Schnell for text-to-image and supports device speech. Switch to Puter for image variations and upscaling.'
+            : ' Image generation and natural speech use Puter.';
+        note.innerHTML = 'The connection uses <code>/chat/completions</code>. Chat requests include the API key and any context used in the reply, such as history, instructions, and memory. Musa saves the key in this browser.' + routing + media;
+    }
 }
 /* Clicking a preset fills defaults but never overwrites the user's key. */
 function applyAIProviderPreset(provider) {
@@ -1923,6 +1921,7 @@ function initProfileModal() {
     $('profNick').onchange = e => {
         const v = (e.target.value || '').trim().slice(0, 40);
         setSetting('nickname', v);
+        setGreeting();
         e.target.value = v;
         toast(v ? 'Musa will call you ' + v : 'Nickname cleared');
     };
@@ -2353,7 +2352,6 @@ function updateModeUI(m) {
 }
 $('backToNormBtn').onclick = () => setMode('norm');
 
-"use strict";
 /* ════════════════════════════════════════
    STORAGE
    ════════════════════════════════════════ */
@@ -3078,7 +3076,7 @@ async function pullSettingsUsage() {
         for (const base of [
             'density', 'accent', 'focusmode', 'reducemotion', 'followups', 'autotitle', 'draftwarn', 'autospeak',
             'voiceEngine', 'voiceRate', 'voiceURI', 'ttsVoice', 'nickname',
-            'tone', 'chaos', 'activeBranch', 'memlearning', 'agentmode', 'agentapproval', 'webaccess'
+            'tone', 'chaos', 'memlearning', 'agentmode', 'agentapproval', 'webaccess'
         ]) {
             try {
                 const remote = await cloudPull(userKey(base));
@@ -3156,11 +3154,6 @@ async function pullSettingsUsage() {
                         const cb = $('chaosToggleBtn');
                         if (cb)
                             cb.classList.toggle('active', chaosMode);
-                    }
-                    else if (base === 'activeBranch') {
-                        activeBranch = remote || null;
-                        loadBranchesFromStore();
-                        renderBranchBar();
                     }
                     else if (base === 'memlearning') {
                         ringSw('swMemory', !!remote);
@@ -3398,7 +3391,6 @@ function getCapsules() {
 }
 function setCapsules(v) { setSetting('capsules', { ts: Date.now(), items: Array.isArray(v) ? v : [] }); }
 
-"use strict";
 /* ════════════════════════════════════════
    AUTH
    ════════════════════════════════════════ */
@@ -3441,6 +3433,8 @@ async function authOK(id) {
     $('authScreen').classList.add('gone');
     user = id;
     localStorage.setItem('musa_user_id', id);
+    undoPendingSend();
+    clearComposerAttachments();
     /* Account switch (or sign-in without reload) must never carry the previous
        account's in-memory conversation/branches/temp state into the new one. */
     chatId = null;
@@ -3519,26 +3513,14 @@ async function authOK(id) {
     initDevToggle();
     updateModeUI(currentMode);
     applyModelUI(getSetting('model', null));
+    syncConnectivityModel();
     /* Restore the temporary-chat preference (the conversation itself never persists). */
     try {
         tempChat = localStorage.getItem('musa_temp_' + (user || 'anon')) === '1';
     }
     catch { }
-    if (tempChat) {
-        const btn = $('tempChatBtn');
-        if (btn)
-            btn.setAttribute('aria-pressed', 'true');
-        /* renderHistory() above ran before the preference was restored, so the
-           quiet sidebar label needs one more pass to show up on first paint. */
-        renderHistory();
-        syncWelcomeTempNote();
-    }
-    setGreeting();
-    /* The welcome markup is already visible on first paint. showWelcome() wires
-       its composer when starting a new chat, but a fresh sign-in goes through
-       authOK() instead — without this the home send button stayed disabled and
-       clicking it did nothing. */
-    initWelcomeComposer();
+    $('tempChatBtn')?.setAttribute('aria-pressed', String(tempChat));
+    showWelcome();
     wireScreenNav();
     checkCapsules();
     renderUsageMeter();
@@ -4024,6 +4006,7 @@ if (sidebarSearchGroup) {
 }
 const sidebarSearch = $('sbSearchInput');
 const clearSidebarSearch = sidebarSearch.closest('.sb-search').querySelector('.search-clear');
+$('sbSearchAll').onclick = () => openGlobalSearch(sidebarSearch.value.trim());
 function updateSidebarSearch() {
     if (clearSidebarSearch)
         clearSidebarSearch.hidden = !sidebarSearch.value;
@@ -4048,7 +4031,6 @@ if (clearSidebarSearch)
         sidebarSearch.focus();
     };
 
-"use strict";
 /* ═══════════════════════════════════════
 
    THEME
@@ -4248,7 +4230,7 @@ function applyModelUI(model) {
     selectedModel = model;
     const e = modelEntry(model) || { name: model, provider: 'other' };
     if ($('modelLabel'))
-        $('modelLabel').textContent = !navigator.onLine ? 'Offline models' : e.name;
+        $('modelLabel').textContent = navigator.onLine || window.musaLocalModelStatus?.[model]?.cached ? e.name : 'Offline models';
     $('modelBtn')?.setAttribute('data-connectivity', navigator.onLine ? 'online' : 'offline');
     if ($('modelDot')) {
         const dot = $('modelDot');
@@ -4372,7 +4354,7 @@ function renderModelPicker(searchValue) {
     var models = customModels.length ? customModels : _models;
     if (offline)
         models = LOCAL_MODEL_CATALOG;
-    var activeModel = customModels.length ? (cfg.model || selectedModel) : selectedModel;
+    var activeModel = !offline && customModels.length ? (cfg.model || selectedModel) : selectedModel;
     var query = String(searchValue || '').toLowerCase().trim();
     var displayed = models.filter(function (m) {
         return !query || [m.name, m.id, m.provider, m.blurb].some(value => String(value || '').toLowerCase().includes(query));
@@ -4470,10 +4452,15 @@ if (modelListEl) {
             var modelId = opt.dataset.model;
             var localEntry = LOCAL_MODEL_CATALOG.find(function (m) { return m.id === modelId; });
             if (localEntry) {
-                applyModelUI(modelId);
-                setSetting('model', modelId);
                 closeModelDrop();
-                window.musaLocalPrepareModel?.(modelId).catch(function () { });
+                if (window.musaLocalModelStatus?.[modelId]?.cached) {
+                    applyModelUI(modelId);
+                    setSetting('offlineModel', modelId, false);
+                    $('modelBtn').focus();
+                }
+                else {
+                    window.musaLocalPrepareModel?.(modelId).catch(function () { });
+                }
                 return;
             }
             if (aiConfigured()) {
@@ -4488,27 +4475,25 @@ if (modelListEl) {
     });
 }
 function syncConnectivityModel() {
-    var localSelected = LOCAL_MODEL_CATALOG.some(function (m) { return m.id === selectedModel; });
-    if (!navigator.onLine && !localSelected) {
-        applyModelUI(LOCAL_MODEL_CATALOG[0].id);
-        setSetting('model', selectedModel);
+    if (navigator.onLine) {
+        if (isLocalModel(selectedModel)) {
+            const preferred = getSetting('model', null);
+            applyModelUI(isLocalModel(preferred) ? null : preferred);
+        }
     }
-    else if (navigator.onLine && localSelected && _models[0]) {
-        applyModelUI(_models[0].id);
-        setSetting('model', selectedModel);
+    else {
+        const cached = window.musaLocalModelStatus;
+        const preferred = getSetting('offlineModel', null);
+        const ready = LOCAL_MODEL_CATALOG.find(model => cached?.[model.id]?.cached);
+        applyModelUI(cached?.[preferred]?.cached ? preferred : ready?.id || LOCAL_MODEL_CATALOG[0].id);
     }
-    if ($('modelLabel'))
-        $('modelLabel').textContent = navigator.onLine ? modelLabel(selectedModel) : 'Offline models';
     $('modelBtn')?.setAttribute('data-connectivity', navigator.onLine ? 'online' : 'offline');
     if ($('modelDrop')?.classList.contains('on'))
-        renderModelPicker('');
-    if (!navigator.onLine)
-        window.musaLocalGetCacheStatus?.();
+        renderModelPicker($('modelSearchInput')?.value || '');
 }
 window.addEventListener('online', syncConnectivityModel);
 window.addEventListener('offline', syncConnectivityModel);
-window.addEventListener('musa-local-cache-change', function () { if ($('modelDrop')?.classList.contains('on'))
-    renderModelPicker(''); });
+window.addEventListener('musa-local-cache-change', syncConnectivityModel);
 syncConnectivityModel();
 /* ═══════════════════════════════════════
 
@@ -5048,7 +5033,6 @@ function isRateLimitError(msg) {
         /\b429\b/.test(m);
 }
 
-"use strict";
 /* ════════════════════════════════════════
    TONE & CHAOS
    ════════════════════════════════════════ */
@@ -5227,9 +5211,11 @@ function renderBranchBar() {
     bar.classList.add('on');
     bar.innerHTML = '<span class="branch-label"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="6" y1="3" x2="6" y2="15"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M18 9a9 9 0 0 1-9 9"/></svg> Branches:</span>';
     // Main thread pill
-    const mainPill = document.createElement('div');
+    const mainPill = document.createElement('button');
+    mainPill.type = 'button';
     mainPill.className = 'branch-pill' + (activeBranch === null ? ' active' : '');
     mainPill.title = 'Main thread';
+    mainPill.setAttribute('aria-pressed', String(activeBranch === null));
     mainPill.innerHTML = `<span class="branch-pill-dot"></span> Main`;
     mainPill.onclick = () => switchToMain();
     bar.appendChild(mainPill);
@@ -5238,9 +5224,9 @@ function renderBranchBar() {
         const pill = document.createElement('div');
         pill.className = 'branch-pill' + (activeBranch === br.id ? ' active' : '');
         pill.title = `Branch from message #${br.forkIndex + 1}`;
-        pill.innerHTML = `<span class="branch-pill-dot"></span> ${esc(br.name)} <button class="branch-del" title="Delete branch">×</button>`;
+        pill.innerHTML = `<button type="button" class="branch-select" aria-pressed="${activeBranch === br.id}"><span class="branch-pill-dot"></span>${esc(br.name)}</button><button type="button" class="branch-del" title="Delete branch" aria-label="Delete ${esc(br.name)}">×</button>`;
         pill.querySelector('.branch-del').onclick = e => { e.stopPropagation(); deleteBranch(br.id); };
-        pill.onclick = () => switchToBranch(br.id);
+        pill.querySelector('.branch-select').onclick = () => switchToBranch(br.id);
         bar.appendChild(pill);
     });
     // + New branch from current position button
@@ -5253,6 +5239,8 @@ function renderBranchBar() {
 }
 /* Create a branch from a specific message index in main thread */
 function forkAtIndex(forkIndex) {
+    undoPendingSend();
+    clearComposerAttachments();
     saveCurrentThreadState();
     loadBranchesFromStore(); // refresh in-memory state from store
     const maxNum = branches.reduce((max, br) => {
@@ -5270,6 +5258,7 @@ function forkAtIndex(forkIndex) {
     activeBranch = br.id;
     chatMsgs = [...getMainMsgs().slice(0, forkIndex + 1)];
     rebuildChatForBranch(br);
+    restoreDraftText($('inp'));
     renderBranchBar();
     saveBranchesToStore();
     broadcastChange();
@@ -5334,9 +5323,7 @@ function loadBranchesFromStore() {
     }
     branches = chat.branches ? [...chat.branches] : [];
     branchCounter = chat.branchCounter || 0;
-    /* Do NOT reset activeBranch here — it may have been pushed by another
-       device via setSetting('activeBranch', ...) and applied in pullSettingsUsage.
-       We only re-render the bar so the UI reflects whatever activeBranch is. */
+    /* The selected branch belongs to the currently open conversation. */
     renderBranchBar();
 }
 /* Save the current working thread back to state before switching */
@@ -5364,13 +5351,15 @@ function saveCurrentThreadState() {
 }
 /* Switch to the main thread */
 function switchToMain() {
-    if (activeBranch === null)
+    if (busy || activeBranch === null)
         return;
+    undoPendingSend();
+    clearComposerAttachments();
     saveCurrentThreadState();
     activeBranch = null;
-    setSetting('activeBranch', null); // sync to cloud
     chatMsgs = getMainMsgs();
     rebuildChatFromMsgs(chatMsgs, null);
+    restoreDraftText($('inp'));
     renderBranchBar();
     toast('Switched to main thread', '', 3000, 'toast', { label: 'Main', handler: switchToMain });
     broadcastToast('Switched to main thread');
@@ -5378,7 +5367,7 @@ function switchToMain() {
 }
 /* Switch to an existing branch */
 function switchToBranch(brId) {
-    if (activeBranch === brId)
+    if (busy || activeBranch === brId)
         return;
     saveCurrentThreadState();
     loadBranchesFromStore(); // refresh from store so we don't use stale in-memory data
@@ -5387,10 +5376,12 @@ function switchToBranch(brId) {
         switchToMain();
         return;
     }
+    undoPendingSend();
+    clearComposerAttachments();
     activeBranch = brId;
-    setSetting('activeBranch', activeBranch); // sync to cloud
     chatMsgs = [...br.msgs];
     rebuildChatForBranch(br);
+    restoreDraftText($('inp'));
     renderBranchBar();
     toast(`Switched to ${br.name}`, '', 3000, 'toast', { label: 'View', handler: () => { } });
     broadcastToast(`Switched to ${br.name}`);
@@ -5398,6 +5389,8 @@ function switchToBranch(brId) {
 }
 /* Delete a branch */
 function deleteBranch(brId) {
+    if (busy)
+        return;
     if (activeBranch === brId)
         switchToMain();
     branches = branches.filter(b => b.id !== brId);
@@ -5453,8 +5446,8 @@ function rebuildChatFromMsgs(msgs, brId) {
    GREETING & CHIPS
    ════════════════════════════════════════ */
 function setGreeting() {
-    const name = (user || '').split('@')[0].split('.')[0];
-    $('wGreet').textContent = name ? 'What are you working on, ' + name + '?' : 'What are you working on?';
+    const name = String(getSetting('nickname', '') || '').trim();
+    $('wGreet').textContent = name ? 'What are you working on, ' + name + '?' : 'What would you like to work on?';
 }
 function renderWelcomeRecent() {
     const button = $('welcomeRecent');
@@ -5486,7 +5479,10 @@ function syncWelcomeTempNote() {
    SCREEN TRANSITIONS
    ════════════════════════════════════════ */
 function draftKey() {
-    return user && !tempChat ? 'musa_draft_' + JSON.stringify([user, chatId || null]) : null;
+    if (!user || tempChat)
+        return null;
+    const owner = activeBranch ? [user, chatId, activeBranch] : [user, chatId || null];
+    return 'musa_draft_' + JSON.stringify(owner);
 }
 function saveDraftText(value) {
     const key = draftKey();
@@ -5563,6 +5559,12 @@ function showWelcome() {
    ═══════════════════════════════════════════════════════════════════ */
 const SCREENS = ['welcome', 'discoverScreen', 'libraryScreen'];
 function setWorkspacePage(id) {
+    const workspace = document.getElementById('main');
+    if (workspace)
+        workspace.dataset.page = id;
+    workspace?.querySelectorAll(':scope > header, #chatWrap, .input-zone, #branchBar, #pinnedBar, #devPanel').forEach(el => {
+        el.inert = id !== 'welcome';
+    });
     for (const [name, page] of [['navHome', 'welcome'], ['navDiscover', 'discoverScreen'], ['navLibrary', 'libraryScreen']]) {
         const link = $(name);
         if (!link)
@@ -5580,13 +5582,19 @@ function showScreen(id) {
     if (id === 'welcome') {
         if (busy)
             showChat(false);
-        else
+        else if (chatId)
             startNewChat();
+        else if (document.body.classList.contains('on-welcome'))
+            $('welcomeInput').focus();
+        else
+            showWelcome();
         return;
     }
+    undoPendingSend();
     setWorkspacePage(id);
     $('welcome')?.classList.add('gone');
     document.body.classList.remove('on-welcome');
+    document.getElementById(id)?.querySelector('.screen-title')?.focus();
 }
 /* ══════════════════════════════════════════════════
    DISCOVER + LIBRARY — real content
@@ -5595,60 +5603,37 @@ function showScreen(id) {
    generated images from the gallery, documents found in chat history, and
    deep-research conversations.
    ══════════════════════════════════════════════════ */
-/* Small vector posters — bundled inline so Discover has real art with no
-   network request and no extra build wiring. */
-function discArt(kind, id) {
-    const wrap = (a, b, inner) => `<svg viewBox="0 0 400 180" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false"><defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs><rect width="400" height="180" fill="url(#${id})"/>${inner}</svg>`;
-    switch (kind) {
-        case 'leg':
-            return wrap('#ff7e5f', '#feb47b', '<circle cx="330" cy="26" r="82" fill="#fff" opacity=".16"/>' +
-                '<path d="M34 142C104 70 150 152 212 100S302 58 372 112" fill="none" stroke="#fff" stroke-width="12" stroke-linecap="round" opacity=".92"/>' +
-                '<circle cx="66" cy="54" r="14" fill="#fff" opacity=".85"/>');
-        case 'compare':
-            return '<svg viewBox="0 0 400 180" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">' +
-                '<rect width="400" height="180" fill="#eef2ff"/>' +
-                '<circle cx="200" cy="90" r="58" fill="#2563eb"/>' +
-                '<path d="M200 32a58 58 0 0 0 0 116z" fill="#111827"/>' +
-                '<circle cx="200" cy="90" r="72" fill="none" stroke="#c7d2fe" stroke-width="2"/></svg>';
-        case 'write':
-            return wrap('#0ea5a4', '#22d3ee', '<rect x="96" y="36" width="206" height="108" rx="10" fill="#fff" opacity=".95"/>' +
-                '<g stroke="#0f766e" stroke-width="6" stroke-linecap="round" opacity=".8"><line x1="122" y1="66" x2="276" y2="66"/><line x1="122" y1="90" x2="248" y2="90"/><line x1="122" y1="114" x2="198" y2="114"/></g>' +
-                '<path d="M286 98l30-30 14 14-30 30-18 4z" fill="#fbbf24"/>');
-        case 'code':
-            return '<svg viewBox="0 0 400 180" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">' +
-                '<rect width="400" height="180" fill="#0f172a"/>' +
-                '<g fill="none" stroke="#38bdf8" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"><path d="M150 55l-34 35 34 35"/><path d="M250 55l34 35-34 35"/><path d="M222 45l-44 90"/></g>' +
-                '<circle cx="332" cy="36" r="52" fill="#38bdf8" opacity=".12"/></svg>';
-        case 'research':
-            return wrap('#4f46e5', '#818cf8', '<g fill="none" stroke="#fff" stroke-width="5" opacity=".9"><circle cx="200" cy="90" r="56"/><ellipse cx="200" cy="90" rx="24" ry="56"/><line x1="144" y1="90" x2="256" y2="90"/></g>' +
-                '<circle cx="326" cy="36" r="58" fill="#fff" opacity=".12"/>');
-        default:
-            return wrap('#a855f7', '#ec4899', '<rect x="120" y="40" width="160" height="100" rx="12" fill="#fff" opacity=".18"/>' +
-                '<circle cx="166" cy="74" r="12" fill="#fff" opacity=".9"/>' +
-                '<path d="M132 126l40-38 30 26 22-18 46 30" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" opacity=".9"/>' +
-                '<path d="M300 38l6 16 16 6-16 6-6 16-6-16-16-6 16-6z" fill="#fff" opacity=".85"/>');
-    }
-}
+const DISCOVER_ICONS = {
+    write: '<path d="M4 20h4l12-12-4-4L4 16v4ZM14 6l4 4"/>',
+    build: '<path d="m8 6-6 6 6 6m8-12 6 6-6 6m-3-15-2 18"/>',
+    learn: '<path d="M12 6c-3-2-6-2-10-1v13c4-1 7-1 10 1 3-2 6-2 10-1V5c-4-1-7-1-10 1v13"/>',
+    create: '<rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8" cy="8" r="1.5"/><path d="m3 17 5-5 4 4 4-5 5 6"/>',
+};
+let discoverCategory = 'all';
 const DISCOVER_CARDS = [
-    { art: 'leg', title: 'Loosen up with a leg workout', desc: 'A quick mobility routine to start your day.', prompt: 'Give me a quick 10-minute leg mobility routine to start my day, with clear instructions for each move.' },
-    { art: 'compare', title: 'Need a pro vs. con list?', desc: 'Weigh any decision with a structured comparison.', prompt: 'Create a structured pro vs. con list for a major life decision I need to make. Ask me clarifying questions first if needed.' },
-    { art: 'write', title: 'Creative writing prompts', desc: 'Story starters for your next project.', prompt: 'Give me 5 creative writing prompts for short stories, each in a different genre with a compelling opening line.' },
-    { art: 'code', title: 'Debug this code', desc: 'Find and fix issues in your snippet.', prompt: "I'll paste a code snippet — please review it for bugs, performance issues, and suggest improvements with explanations." },
-    { art: 'research', title: 'Build a research brief', desc: 'Map a complex topic with sources and trade-offs.', prompt: 'Build a research brief on the state of solid-state batteries: key approaches, leading players, remaining technical barriers, and what to watch over the next three years.' },
-    { art: 'image', title: 'Create an image', desc: 'Describe a scene and generate it in any style.', prompt: 'Create a serene landscape with mountains and a lake at sunset, photorealistic style.' },
-    { art: 'compare', title: 'Take an interactive quiz', desc: 'Pick an answer and see the explanation in the reply.', prompt: 'Use Musa Render to make a three-question quiz on simultaneous equations.' },
-    { art: 'write', title: 'Fill out a planning worksheet', desc: 'Write your answers in the card and send them back.', prompt: 'Use Musa Render to make a screenplay worksheet with fields for the protagonist, their goal, and the twist.' },
-    { art: 'research', title: 'Explore an interactive chart', desc: 'Select a bar and ask Musa about it.', prompt: 'Use Musa Render to show a bar chart comparing the orbital periods in Earth years of Earth, Mars and Jupiter.' },
+    { category: 'learn', title: 'Loosen up with a leg workout', desc: 'A quick mobility routine to start your day.', prompt: 'Give me a quick 10-minute leg mobility routine to start my day, with clear instructions for each move.' },
+    { category: 'learn', title: 'Need a pro vs. con list?', desc: 'Weigh any decision with a structured comparison.', prompt: 'Create a structured pro vs. con list for a major life decision I need to make. Ask me clarifying questions first if needed.' },
+    { category: 'write', title: 'Creative writing prompts', desc: 'Story starters for your next project.', prompt: 'Give me 5 creative writing prompts for short stories, each in a different genre with a compelling opening line.' },
+    { category: 'build', title: 'Debug this code', desc: 'Find and fix issues in your snippet.', prompt: "I'll paste a code snippet — please review it for bugs, performance issues, and suggest improvements with explanations." },
+    { category: 'learn', title: 'Build a research brief', desc: 'Map a complex topic with sources and trade-offs.', prompt: 'Build a research brief on the state of solid-state batteries: key approaches, leading players, remaining technical barriers, and what to watch over the next three years.' },
+    { category: 'create', title: 'Create an image', desc: 'Describe a scene and generate it in any style.', prompt: 'Create a serene landscape with mountains and a lake at sunset, photorealistic style.' },
+    { category: 'learn', title: 'Take an interactive quiz', desc: 'Pick an answer and see the explanation in the reply.', prompt: 'Use Musa Render to make a three-question quiz on simultaneous equations.' },
+    { category: 'write', title: 'Fill out a planning worksheet', desc: 'Write your answers in the card and send them back.', prompt: 'Use Musa Render to make a screenplay worksheet with fields for the protagonist, their goal, and the twist.' },
+    { category: 'build', title: 'Explore an interactive chart', desc: 'Select a bar and ask Musa about it.', prompt: 'Use Musa Render to show a bar chart comparing the orbital periods in Earth years of Earth, Mars and Jupiter.' },
 ];
 function renderDiscoverCards() {
     const host = $('discCards');
     if (!host)
         return;
     const query = ($('discSearch')?.value || '').trim().toLowerCase();
-    host.innerHTML = DISCOVER_CARDS.map((c, i) => ({ c, i })).filter(({ c }) => !query || (c.title + ' ' + c.desc + ' ' + c.prompt).toLowerCase().includes(query)).map(({ c, i }) => `<button type="button" class="disc-card" data-i="${i}">` +
-        `<span class="disc-img" aria-hidden="true">${discArt(c.art, 'dg' + i)}</span>` +
-        `<span class="disc-body"><span class="disc-title">${esc(c.title)}</span><span class="disc-desc">${esc(c.desc)}</span></span>` +
-        `</button>`).join('');
+    host.innerHTML = DISCOVER_CARDS.map((card, i) => ({ card, i }))
+        .filter(({ card }) => (discoverCategory === 'all' || card.category === discoverCategory) &&
+        (!query || [card.title, card.desc, card.prompt].some(value => value.toLowerCase().includes(query))))
+        .map(({ card, i }) => `<button type="button" class="disc-card" data-i="${i}" data-category="${card.category}">
+      <span class="disc-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">${DISCOVER_ICONS[card.category]}</svg></span>
+      <span class="disc-body"><span class="disc-title">${esc(card.title)}</span><span class="disc-desc">${esc(card.desc)}</span></span>
+      <svg class="disc-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 12h12m-5-5 5 5-5 5"/></svg>
+    </button>`).join('');
     host.querySelectorAll('.disc-card').forEach(el => {
         el.onclick = () => startPrompt(DISCOVER_CARDS[Number(el.dataset.i)].prompt);
     });
@@ -5664,7 +5649,8 @@ function startPrompt(prompt) {
     showScreen('welcome');
     const input = $('welcomeInput');
     if (input && prompt) {
-        input.value = prompt;
+        const draft = input.value.trimEnd();
+        input.value = draft && draft !== prompt ? draft + '\n\n' + prompt : prompt;
         input.dispatchEvent(new Event('input', { bubbles: true }));
         input.focus();
     }
@@ -5672,6 +5658,10 @@ function startPrompt(prompt) {
 }
 /* Switch to Deep Research and prime the composer. */
 function startResearch(prompt) {
+    if (busy) {
+        toast('Wait for the current response to finish.');
+        return;
+    }
     try {
         setMode('root');
     }
@@ -5683,12 +5673,14 @@ function collectDocs() {
     const out = [];
     const d = store();
     (d.chats || []).forEach(c => {
-        (c.msgs || []).forEach((m, i) => {
-            if (!m || m.role !== 'ai' || !m.text)
-                return;
-            const doc = parseDocBlock(m.text);
-            if (doc)
-                out.push({ chatId: c.id, idx: i, title: doc.title, type: doc.type, ts: m.ts || c.ts });
+        savedThreads(c).forEach(({ messages, branch }) => {
+            messages.forEach((m, i) => {
+                if (!m || m.role !== 'ai' || !m.text)
+                    return;
+                const doc = parseDocBlock(m.text);
+                if (doc)
+                    out.push({ chatId: c.id, branchId: branch?.id, idx: i, title: doc.title, type: doc.type, ts: m.ts || c.ts });
+            });
         });
     });
     out.sort((a, b) => new Date(b.ts || 0).getTime() - new Date(a.ts || 0).getTime());
@@ -5768,7 +5760,7 @@ function renderLibPages(grid) {
         row.type = 'button';
         row.className = 'lib-row';
         row.innerHTML = `<span class="lib-row-ico">${LIB_ICON.doc}</span><span class="lib-row-main"><span class="lib-row-title">${esc(doc.title)}</span><span class="lib-row-sub">${esc(String(doc.type || 'pdf').toUpperCase())} · ${esc(relativeTime(doc.ts || Date.now()))}</span></span>`;
-        row.onclick = () => { showScreen('welcome'); openChatAtMessage(doc.chatId, doc.idx); };
+        row.onclick = () => openChatAtMessage(doc.chatId, doc.idx, doc.branchId);
         grid.appendChild(row);
     });
 }
@@ -5783,7 +5775,7 @@ function renderLibResearch(grid) {
             row.type = 'button';
             row.className = 'lib-row';
             row.innerHTML = `<span class="lib-row-ico">${LIB_ICON.research}</span><span class="lib-row-main"><span class="lib-row-title">${esc(c.title || 'Research')}</span><span class="lib-row-sub">Deep research · ${esc(relativeTime(c.ts || Date.now()))}</span></span>`;
-            row.onclick = () => { showScreen('welcome'); openChatAtMessage(c.id, Math.max(0, (c.msgs || []).length - 1)); };
+            row.onclick = () => openChatAtMessage(c.id, Math.max(0, (c.msgs || []).length - 1));
             grid.appendChild(row);
         });
         return;
@@ -5892,6 +5884,14 @@ function wireScreenNav() {
         window.musaUiMountLibrarySort(sortHost, setSort);
     else if ($('libSort'))
         $('libSort').onchange = e => setSort(e.target.value);
+    const filters = document.querySelectorAll('#discFilters [data-category]');
+    filters.forEach(button => {
+        button.onclick = () => {
+            discoverCategory = button.dataset.category || 'all';
+            filters.forEach(filter => filter.setAttribute('aria-pressed', String(filter === button)));
+            renderDiscoverCards();
+        };
+    });
     /* Discover cards — rendered from the curated set */
     renderDiscoverCards();
     /* Library tabs */
@@ -6174,6 +6174,8 @@ function startNewChat() {
         toast('Wait for generation to finish.');
         return;
     }
+    clearComposerAttachments();
+    undoPendingSend();
     _modeLocked = false;
     chatId = null;
     chatMsgs = [];
@@ -6330,7 +6332,6 @@ function openFolderPicker(chatId) {
     };
 }
 
-"use strict";
 /* ════════════════════════════════════════
    VISION — OCR (read text from an image)
    ════════════════════════════════════════ */
@@ -6478,12 +6479,17 @@ function highlightSnippet(text, q) {
         pos = 0;
     const start = Math.max(0, pos - 60);
     const chunk = s.slice(start, start + 200);
-    let html = esc(chunk);
-    if (q) {
-        const re = new RegExp('(' + q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ')', 'ig');
-        html = html.replace(re, '<mark>$1</mark>');
-    }
+    const match = q ? chunk.toLowerCase().indexOf(q) : -1;
+    const html = match === -1 ? esc(chunk) :
+        esc(chunk.slice(0, match)) + '<mark>' + esc(chunk.slice(match, match + q.length)) + '</mark>' + esc(chunk.slice(match + q.length));
     return (start > 0 ? '…' : '') + html + (start + 200 < s.length ? '…' : '');
+}
+function savedThreads(chat) {
+    const forks = Array.isArray(chat.branches) ? chat.branches : [];
+    return [
+        { branch: null, messages: chat.msgs || [] },
+        ...forks.filter(branch => branch?.id && Array.isArray(branch.msgs)).map(branch => ({ branch, messages: branch.msgs })),
+    ];
 }
 function renderGlobalSearch(q) {
     const box = $('gsResults');
@@ -6495,10 +6501,10 @@ function renderGlobalSearch(q) {
     }
     const results = [];
     store().chats.forEach(c => {
-        (c.msgs || []).forEach((m, i) => {
-            if (m.text && m.text.toLowerCase().includes(q))
-                results.push({ c, m, i });
-        });
+        savedThreads(c).forEach(({ branch, messages }) => messages.forEach((m, i) => {
+            if (m?.text && m.text.toLowerCase().includes(q))
+                results.push({ c, m, i, branch });
+        }));
     });
     // @ts-ignore legacy classic-script port
     results.sort((a, b) => new Date(b.c.ts || 0) - new Date(a.c.ts || 0) || a.i - b.i);
@@ -6509,16 +6515,16 @@ function renderGlobalSearch(q) {
     }
     box.innerHTML = `<div class="gs-count">${results.length} match${results.length > 1 ? 'es' : ''}${results.length > top.length ? ' (showing first ' + top.length + ')' : ''}</div>` +
         top.map(r => `
-      <button type="button" class="gs-item" data-cid="${esc(r.c.id)}" data-idx="${r.i}">
+      <button type="button" class="gs-item" data-cid="${esc(r.c.id)}" data-idx="${r.i}" data-branch="${esc(r.branch?.id || '')}">
         <span class="gs-item-top">
           <span class="gs-role ${r.m.role === 'user' ? 'user' : 'ai'}">${r.m.role === 'user' ? 'You' : 'Musa AI'}</span>
-          <span class="gs-chat">${esc(r.c.title || 'Untitled')}</span>
+          <span class="gs-chat">${esc(r.c.title || 'Untitled')}${r.branch ? ' · ' + esc(r.branch.name) : ''}</span>
           <span class="gs-time">${relativeTime(r.m.ts || r.c.ts)}</span>
         </span>
         <span class="gs-snippet">${highlightSnippet(r.m.text, q)}</span>
       </button>`).join('');
     box.querySelectorAll('.gs-item').forEach(el => {
-        el.onclick = () => { closeModal(); openChatAtMessage(el.dataset.cid, +el.dataset.idx); };
+        el.onclick = () => { closeModal(); openChatAtMessage(el.dataset.cid, +el.dataset.idx, el.dataset.branch || undefined); };
     });
 }
 function openGlobalSearch(initial = '') {
@@ -6572,40 +6578,21 @@ function openGlobalSearch(initial = '') {
     renderGlobalSearch(initial.trim().toLowerCase());
 }
 /* Open a specific chat and flash the matching message. */
-function openChatAtMessage(cid, idx) {
-    if (busy) {
-        toast('Please wait.');
+function openChatAtMessage(cid, idx, branchId) {
+    const opened = openSavedChat(cid, branchId);
+    if (!opened)
         return;
-    }
-    const c = store().chats.find(x => x.id === cid);
-    if (!c) {
-        toast('Chat no longer exists.');
-        return;
-    }
-    /* Jumping into a saved conversation ends temporary mode first. */
-    if (tempChat)
-        setTempChat(false);
-    chatId = c.id;
-    chatMsgs = [...c.msgs];
-    const chatMode = ['norm', 'dev', 'root'].includes(c.mode) ? c.mode : 'norm';
-    applyMode(chatMode, { resetChat: false, persist: false, remember: false, lock: true });
-    $('chat').innerHTML = '';
-    c.msgs.forEach((m, i) => renderMsg(m.text, m.role, false, m.img, m.tone, i, false, m.ts || null, m.model || null, m.image || null, m.sources, m.searchQueries));
-    showChat(false);
     if ($('sbSearchInput')) {
         $('sbSearchInput').value = '';
         if (clearSidebarSearch)
             clearSidebarSearch.hidden = true;
     }
     renderHistory();
-    loadBranchesFromStore();
-    closeSb();
-    animateChatSwitch();
     requestAnimationFrame(() => {
-        if (chatId !== cid)
+        if (chatId !== cid || activeBranch !== (branchId || null))
             return;
         const rows = $('chat').querySelectorAll('.msg');
-        const row = rows[idx];
+        const row = rows[opened.prefixLength + idx];
         if (row) {
             row.scrollIntoView({ block: 'center' });
             row.classList.add('pin-flash');
@@ -6795,9 +6782,9 @@ function renderHistory(filter = '') {
 const savedScroll = new Map();
 $('chat').addEventListener('scroll', () => {
     if (chatId && !tempChat)
-        savedScroll.set(JSON.stringify([user, chatId]), $('chat').scrollTop);
+        savedScroll.set(JSON.stringify([user, chatId, activeBranch]), $('chat').scrollTop);
 }, { passive: true });
-function openSavedChat(id) {
+function openSavedChat(id, branchId) {
     if (busy) {
         toast('Please wait for the current response to finish.');
         return;
@@ -6805,24 +6792,38 @@ function openSavedChat(id) {
     const chat = store().chats.find(item => item.id === id);
     if (!chat) {
         refreshHistory();
+        toast('This conversation is no longer available.');
+        return;
+    }
+    const branch = branchId ? savedThreads(chat).find(item => item.branch?.id === branchId)?.branch : null;
+    if (branchId && !branch) {
+        toast('This branch is no longer available.');
         return;
     }
     if (tempChat)
         setTempChat(false);
+    undoPendingSend();
+    if (chatId !== id || activeBranch !== (branchId || null))
+        clearComposerAttachments();
     chatId = chat.id;
+    activeBranch = branch?.id || null;
     chatMsgs = [...(chat.msgs || [])];
     const chatMode = ['norm', 'dev', 'root'].includes(chat.mode) ? chat.mode : 'norm';
     applyMode(chatMode, { resetChat: false, persist: false, remember: false, lock: true });
-    rebuildChatFromMsgs(chatMsgs, null);
+    if (branch)
+        rebuildChatForBranch(branch);
+    else
+        rebuildChatFromMsgs(chatMsgs, null);
     const thread = $('chat');
     showChat(false);
-    thread.scrollTop = savedScroll.get(JSON.stringify([user, id])) ?? thread.scrollHeight;
+    thread.scrollTop = savedScroll.get(JSON.stringify([user, id, activeBranch])) ?? thread.scrollHeight;
     animateChatSwitch();
     document.querySelectorAll('.sb-item[data-id]').forEach(row => {
         row.classList.toggle('active', row.dataset.id === id);
     });
     loadBranchesFromStore();
     closeSb();
+    return { prefixLength: branch ? Math.max(0, Math.min((chat.msgs || []).length, Number(branch.forkIndex) + 1)) : 0 };
 }
 /* Re-render the CURRENTLY OPEN chat from the store if it changed remotely.
    This is what makes the same chat, open on two devices, show each other's
@@ -6852,7 +6853,10 @@ function renderActiveChat() {
                 chatMsgs = [...br.msgs];
                 rebuildChatForBranch(br);
             }
+            loadBranchesFromStore();
+            return;
         }
+        openSavedChat(c.id);
         return;
     }
     // Main thread
@@ -6986,6 +6990,18 @@ $('ctxShare').onclick = () => {
         return;
     shareChat(id);
 };
+function chatMarkdown(chat, level) {
+    const title = '#'.repeat(level);
+    let markdown = `${title} ${chat.title}\n\n`;
+    for (const { branch, messages } of savedThreads(chat)) {
+        if (branch)
+            markdown += `${title}# ${branch.name} (from message ${Number(branch.forkIndex) + 1})\n\n`;
+        for (const message of messages) {
+            markdown += `**${message.role === 'user' ? 'You' : 'Musa AI'}:** ${message.text}\n\n`;
+        }
+    }
+    return markdown;
+}
 $('ctxExport').onclick = () => {
     const id = ctxTarget;
     closeCtx();
@@ -6994,10 +7010,8 @@ $('ctxExport').onclick = () => {
     const d = store(), chat = d.chats.find(c => c.id === id);
     if (!chat)
         return;
-    let md = `# ${chat.title}\n\n`;
-    chat.msgs.forEach(m => { md += `**${m.role === 'user' ? 'You' : 'Musa AI'}:** ${m.text}\n\n`; });
     const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([md], { type: 'text/markdown' }));
+    a.href = URL.createObjectURL(new Blob([chatMarkdown(chat, 1)], { type: 'text/markdown' }));
     a.download = chat.title.replace(/\s+/g, '_') + '.md';
     a.click();
     URL.revokeObjectURL(a.href);
@@ -7066,6 +7080,8 @@ document.addEventListener('keydown', e => {
 $('profSignOut').onclick = () => { closeProfile(); signOutUser(); };
 async function signOutUser() {
     stopLiveSync(); // halt the live-sync loop on sign-out
+    undoPendingSend();
+    clearComposerAttachments();
     try {
         await puter.auth.signOut();
     }
@@ -7073,6 +7089,9 @@ async function signOutUser() {
     localStorage.removeItem('musa_user_id');
     _modeLocked = false;
     user = null;
+    chatId = null;
+    chatMsgs = [];
+    checkCapsules();
     if ($('chat'))
         $('chat').innerHTML = '';
     showWelcome();
@@ -7092,8 +7111,7 @@ $('profExportAll').onclick = () => {
     }
     let md = '# Musa AI — All Conversations\n\n';
     d.chats.forEach(c => {
-        md += `## ${c.title}\n\n`;
-        c.msgs.forEach(m => { md += `**${m.role === 'user' ? 'You' : 'Musa AI'}:** ${m.text}\n\n`; });
+        md += chatMarkdown(c, 2);
         md += '---\n\n';
     });
     const a = document.createElement('a');
@@ -7137,13 +7155,19 @@ $('importFile').onchange = async (e) => {
     }
 };
 
-"use strict";
 /* ════════════════════════════════════════
    ATTACH
    ════════════════════════════════════════ */
 const DOC_TEXT_EXTS = ['txt', 'md', 'markdown', 'csv', 'json', 'js', 'jsx', 'ts', 'tsx', 'html', 'css', 'py', 'java', 'c', 'cpp', 'cs', 'go', 'rs', 'rb', 'php', 'sh', 'sql', 'xml', 'yml', 'yaml', 'log', 'ini', 'toml', 'env'];
 const MAX_DOC_CHARS = 24000; /* per document */
 const MAX_DOCS = 5;
+let attachmentRevision = 0;
+function clearComposerAttachments() {
+    attachmentRevision++;
+    attachments = [];
+    renderAttachPreview();
+    updateSendBtn();
+}
 function fileExt(name) { return (name.split('.').pop() || '').toLowerCase(); }
 async function ensurePdfJs() {
     if (!window.pdfjsLib) {
@@ -7187,7 +7211,10 @@ function readAsText(f) {
     });
 }
 async function addFiles(files) {
+    const revision = attachmentRevision;
     for (const f of files) {
+        if (revision !== attachmentRevision)
+            return;
         if (f.size > 25 * 1024 * 1024) {
             toast('File too large (max 25MB)', 'err');
             continue;
@@ -7195,10 +7222,14 @@ async function addFiles(files) {
         try {
             if (f.type.startsWith('image/')) {
                 const dataUrl = await compressImage(f);
+                if (revision !== attachmentRevision)
+                    return;
                 attachments.push({ file: f, kind: 'image', dataUrl, name: f.name });
             }
             else if (f.type === 'application/pdf' || fileExt(f.name) === 'pdf') {
                 const text = (await extractPdfText(f)).trim();
+                if (revision !== attachmentRevision)
+                    return;
                 if (!text) {
                     toast(`No text found in ${f.name}`, 'err');
                     continue;
@@ -7208,6 +7239,8 @@ async function addFiles(files) {
             else if (f.type.startsWith('text/') || DOC_TEXT_EXTS.includes(fileExt(f.name))) {
                 // @ts-ignore legacy classic-script port
                 const text = (await readAsText(f)).trim();
+                if (revision !== attachmentRevision)
+                    return;
                 if (!text) {
                     toast(`${f.name} is empty`, 'err');
                     continue;
@@ -7219,6 +7252,8 @@ async function addFiles(files) {
             }
         }
         catch (err) {
+            if (revision !== attachmentRevision)
+                return;
             toast('File upload error: ' + err.message, 'err');
         }
     }
@@ -7592,7 +7627,6 @@ async function saveChat() {
     }
 }
 
-"use strict";
 /* ════════════════════════════════════════
    RENDER MESSAGE
    ════════════════════════════════════════ */
@@ -8330,11 +8364,14 @@ const temporaryRenderDrafts = new Map();
 function renderMusaComponent(target, component, interactive = true, messageId = null) {
     if (component.type === 'diagram') {
         const card = window.musaUiElement?.('card', 'musa-flow-card') || document.createElement('section');
-        card.classList.add('musa-flow-card');
+        card.classList.add('musa-flow-card', 'render-output');
         const heading = document.createElement('h3');
         heading.textContent = component.title;
-        const fallback = document.createElement('div');
+        const fallback = document.createElement('details');
         fallback.className = 'musa-flow-fallback';
+        fallback.open = true;
+        const summary = document.createElement('summary');
+        summary.append(heading);
         const list = document.createElement('ul');
         for (const n of component.nodes) {
             const li = document.createElement('li');
@@ -8346,11 +8383,10 @@ function renderMusaComponent(target, component, interactive = true, messageId = 
             li.textContent = component.nodes.find(n => n.id === e.source).label + ' → ' + component.nodes.find(n => n.id === e.target).label + (e.label ? ' (' + e.label + ')' : '');
             list.append(li);
         }
-        fallback.append(list);
+        fallback.append(summary, list);
         const host = document.createElement('div');
         host.className = 'musa-flow-host';
         card.append(host, fallback);
-        fallback.prepend(heading);
         target.append(card);
         if (window.musaUiMountFlow)
             void window.musaUiMountFlow(host, component).then(ok => { if (ok)
@@ -8364,7 +8400,7 @@ function renderMusaComponent(target, component, interactive = true, messageId = 
         element.className = className;
         return element;
     }
-    const section = ui('card', 'section', 'musa-render');
+    const section = ui('card', 'section', 'musa-render render-output');
     section.setAttribute('role', 'region');
     section.setAttribute('aria-label', component.title);
     section.dataset.type = component.type;
@@ -8507,7 +8543,7 @@ function renderMusaComponent(target, component, interactive = true, messageId = 
         note.setAttribute('aria-label', 'Follow-up about ' + component.title);
         const send = ui('button', 'button', 'msg-act');
         send.type = 'button';
-        send.textContent = component.type === 'worksheet' ? 'Send answers ↗' : 'Send follow-up ↗';
+        send.textContent = component.type === 'worksheet' ? 'Send answers' : 'Send follow-up';
         const key = 'musa_render_' + JSON.stringify([user, chatId, messageId, component.type, component.title]);
         const onDevice = !!user && !tempChat && !!chatId && messageId != null;
         const fields = [...list.querySelectorAll('textarea')];
@@ -8992,7 +9028,6 @@ function openSideConversation(reply, index, timestamp) {
     }
 }
 
-"use strict";
 /* ════════════════════════════════════════
    MIND MAP RENDERER
    FIX: use addEventListener instead of window.onmousemove to avoid
@@ -9705,7 +9740,6 @@ function removeStreaming() {
     _streamRow = null;
 }
 
-"use strict";
 /* ════════════════════════════════════════
    IMAGE GENERATION + GALLERY
    Generated images are saved to Puter cloud storage and referenced by a
@@ -9795,41 +9829,52 @@ const ICON_UPSCALE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
 const ICON_PIN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V6h1a2 2 0 0 0 0-4H8a2 2 0 0 0 0 4h1z"/></svg>';
 function buildImageCard(img) {
     const label = img.label || img.prompt || 'Generated image';
-    const prompt = esc(label);
-    const title = img.kind === 'variation' ? 'Variation' : img.kind === 'upscale' ? 'Enhanced image' : 'Generated image';
+    const title = img.kind === 'variation' ? 'Image variation' : img.kind === 'upscale' ? 'Enhanced image' : 'Generated image';
     return `
-    <div class="gen-image">
-      <div class="gen-image-head">
-        <span class="gen-image-title">${ICON_IMAGE}${title}</span>
-        <span class="gen-image-hint">Click to expand</span>
+    <figure class="gen-image render-output">
+      <div class="render-output-head gen-image-head">
+        <span class="render-output-icon" aria-hidden="true">${ICON_IMAGE}</span>
+        <span class="render-output-heading"><strong>${title}</strong><span class="gen-image-dimensions" hidden></span></span>
       </div>
-      <button type="button" class="gen-image-thumb" title="Open full size">
+      <button type="button" class="gen-image-thumb" aria-label="Open full-size image">
         <img src="${esc(img.url)}" alt="${esc(img.alt || label)}" loading="lazy" decoding="async" />
-        <span class="gen-image-expand">${ICON_EXPAND}Open full size</span>
+        <span class="gen-image-expand" aria-hidden="true">${ICON_EXPAND}</span>
       </button>
-      <div class="gen-image-foot">
-        <p class="gen-image-prompt">${prompt}</p>
-        <div class="gen-image-acts">
-          <button type="button" data-act="save" title="Save image">${ICON_DOWNLOAD}Save</button>
-          <button type="button" data-act="share" title="Share image">${ICON_SHARE}Share</button>
-          <button type="button" data-act="copy" title="Copy image">${ICON_COPY}Copy</button>
-          <button type="button" data-act="vary" title="Create a variation">${ICON_VARY}Vary</button>
-          <button type="button" data-act="upscale" title="Upscale and enhance">${ICON_UPSCALE}Upscale</button>
+      <p class="gen-image-unavailable" role="status" hidden>Image preview unavailable</p>
+      <figcaption class="gen-image-foot">
+        ${img.label || img.prompt ? `<p class="gen-image-prompt">${esc(label)}</p>` : ''}
+        <div class="gen-image-acts render-output-actions" role="group" aria-label="Image actions">
+          <button type="button" class="render-primary" data-act="save">${ICON_DOWNLOAD}Save</button>
+          <button type="button" data-act="share">${ICON_SHARE}Share</button>
+          <button type="button" data-act="copy" aria-label="Copy image">${ICON_COPY}Copy</button>
+          <button type="button" data-act="vary" aria-label="Create image variation">${ICON_VARY}Vary</button>
+          <button type="button" data-act="upscale">${ICON_UPSCALE}Upscale</button>
         </div>
-      </div>
-    </div>`;
+      </figcaption>
+    </figure>`;
 }
 function wireImageCard(scope, img) {
     const thumb = scope.querySelector('.gen-image-thumb');
-    const thumbImg = thumb ? thumb.querySelector('img') : null;
+    const thumbImg = thumb?.querySelector('img');
     const label = img.label || img.prompt;
-    if (thumb)
-        thumb.onclick = () => {
-            /* Show the already-decoded preview for an instant full view, but keep the
-               persisted URL for save/share/copy. */
-            const display = (thumbImg && (thumbImg.currentSrc || thumbImg.src)) || img.url;
-            openImageViewer(display, label, img.url, img);
+    if (thumb && thumbImg) {
+        const dimensions = scope.querySelector('.gen-image-dimensions');
+        const unavailable = scope.querySelector('.gen-image-unavailable');
+        const update = () => {
+            const ready = thumbImg.naturalWidth > 0;
+            thumb.hidden = !ready;
+            unavailable.hidden = ready;
+            dimensions.hidden = !ready;
+            dimensions.textContent = ready ? thumbImg.naturalWidth + ' × ' + thumbImg.naturalHeight + ' px' : '';
+            if (ready)
+                thumb.style.setProperty('--image-ratio', String(thumbImg.naturalWidth / thumbImg.naturalHeight));
         };
+        thumbImg.addEventListener('load', update);
+        thumbImg.addEventListener('error', update);
+        if (thumbImg.complete)
+            update();
+        thumb.onclick = () => openImageViewer(thumbImg.currentSrc || thumbImg.src || img.url, label, img.url, img);
+    }
     const acts = {
         save: () => saveImageSmart(img),
         share: () => shareImage(img.url, label),
@@ -10016,17 +10061,22 @@ function openImageViewer(url, prompt, actionUrl, source) {
       </div>
     </div>
     <div class="img-viewer-stage">
-      <div class="img-viewer-spinner"></div>
+      <div class="img-viewer-spinner" aria-hidden="true"></div>
+      <p class="img-viewer-unavailable" role="status" hidden>Image preview unavailable</p>
       <img class="iv-img" src="${esc(url)}" alt="${esc(prompt || 'Generated image')}" decoding="async" />
     </div>`;
     document.body.appendChild(el);
     el.querySelectorAll('.img-viewer-acts button').forEach(b => { b.setAttribute('aria-label', b.title); });
     const stage = el.querySelector('.img-viewer-stage');
     const img = el.querySelector('.iv-img');
-    const reveal = () => stage.classList.add('loaded');
-    // @ts-ignore legacy classic-script port
+    const reveal = () => {
+        stage.classList.add('loaded');
+        const failed = !img.naturalWidth;
+        img.hidden = failed;
+        el.querySelector('.img-viewer-unavailable').hidden = !failed;
+    };
     if (img.complete)
-        reveal(); // includes cached failures — never leave the spinner up forever
+        reveal();
     else {
         img.addEventListener('load', reveal, { once: true });
         img.addEventListener('error', reveal, { once: true });
@@ -10094,14 +10144,13 @@ function openGallery() {
 }
 function buildImageLoader() {
     return `
-    <div class="gen-image gen-image-loading">
-      <div class="gen-image-head">
-        <span class="gen-image-title">${ICON_IMAGE}Generating image</span>
+    <div class="gen-image gen-image-loading render-output" role="status">
+      <div class="render-output-head gen-image-head">
+        <span class="render-output-icon" aria-hidden="true">${ICON_IMAGE}</span>
+        <span class="render-output-heading"><strong>Generating image</strong></span>
       </div>
       <div class="gen-image-thumb gen-loader">
-        <div class="gen-loader-glow"></div>
-        <div class="gen-loader-scrim"></div>
-        <span class="gen-loader-label">Creating your image</span>
+        <span class="img-viewer-spinner" aria-hidden="true"></span>
       </div>
     </div>`;
 }
@@ -10414,26 +10463,29 @@ function cleanPartialDoc(text) {
         .replace(/\s*\[END\s*DOCUMENT\]\s*$/i, '')
         .trim();
 }
-const ICON_DL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>';
+const ICON_DOC_FILE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8m-8 4h6"/></svg>';
+const ICON_CHEVRON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
 function buildDocCard(d) {
     const type = normalizeDocType(d.type);
-    const isPdf = type === 'pdf';
+    const labels = { pdf: 'PDF', word: 'Word', odt: 'ODT' };
     const words = d.content.trim().split(/\s+/).filter(Boolean).length;
-    const label = type === 'pdf' ? 'PDF' : type === 'odt' ? 'ODT' : 'Word';
-    const icon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg>';
-    return `<div class="doc-card">
-    <div class="doc-badge ${type}">${icon}</div>
-    <div class="doc-meta">
-      <div class="doc-title">${esc(d.title)}</div>
-      <div class="doc-sub">${label} document · ${words} words · ${(d.content.length / 1024).toFixed(1)} KB</div>
+    const formats = [type, ...Object.keys(labels).filter(format => format !== type)];
+    return `<section class="doc-card render-output" aria-label="${esc(d.title)}">
+    <div class="render-output-head">
+      <span class="doc-badge ${type} render-output-icon" aria-hidden="true">${ICON_DOC_FILE}</span>
+      <div class="doc-meta render-output-heading">
+        <strong class="doc-title">${esc(d.title)}</strong>
+        <span class="doc-sub">${labels[type]} document · ${words.toLocaleString()} ${words === 1 ? 'word' : 'words'}</span>
+      </div>
     </div>
-    <div class="doc-actions">
-      <button class="doc-btn pdf${isPdf ? ' primary' : ''}" data-k="pdf">${ICON_DL}PDF</button>
-      <button class="doc-btn word${type === 'word' ? ' primary' : ''}" data-k="word">${ICON_DL}Word (.docx)</button>
-      <button class="doc-btn odt${type === 'odt' ? ' primary' : ''}" data-k="odt">${ICON_DL}ODT (.odt)</button>
+    <details class="doc-preview">
+      <summary><span>Preview document</span>${ICON_CHEVRON}</summary>
+      <div class="doc-preview-stage"><div class="doc-preview-body" tabindex="0" role="region" aria-label="Document content">${renderMarkdown(d.content)}</div></div>
+    </details>
+    <div class="doc-actions render-output-actions" role="group" aria-label="Download document">
+      ${formats.map(format => `<button type="button" class="doc-btn ${format}${format === type ? ' primary render-primary' : ''}" data-k="${format}" aria-label="Download ${labels[format]}">${format === type ? ICON_DOWNLOAD + 'Download ' : ''}${labels[format]}</button>`).join('')}
     </div>
-    <details class="doc-preview"><summary>Preview document content</summary><div class="doc-preview-body">${renderMarkdown(d.content)}</div></details>
-  </div>`;
+  </section>`;
 }
 function wireDocCard(host, d) {
     host.querySelectorAll('.doc-btn').forEach(b => {
@@ -10749,20 +10801,28 @@ function initMermaid() {
     if (!window.mermaid)
         return false;
     const dark = document.body.getAttribute('data-theme') !== 'light';
-    const accent = ({ blue: '#668cfa', green: '#39b99a', purple: '#a78bfa', pink: '#df80ad', orange: '#e9a15b' })[document.body.dataset.accent] || '#54bca0';
+    const theme = getComputedStyle(document.body);
+    const color = (name, fallback) => {
+        const value = theme.getPropertyValue(name).trim();
+        return /^#[\da-f]{6}$/i.test(value) ? value : fallback;
+    };
+    const stage = color('--bg-0', dark ? '#181611' : '#faf7f0');
+    const surface = color('--bg-1', dark ? '#211e18' : '#fffdf7');
+    const ink = color('--text-0', dark ? '#faf1e1' : '#2b241b');
+    const accent = color('--accent', dark ? '#efdfbd' : '#754f28');
     try {
         mermaid.initialize({
             startOnLoad: false, securityLevel: 'strict', htmlLabels: false,
             theme: 'base', fontFamily: 'Inter, system-ui, sans-serif',
             themeVariables: {
-                darkMode: dark, background: dark ? '#141719' : '#ffffff',
-                primaryColor: dark ? '#253332' : '#edf8f5',
-                primaryTextColor: dark ? '#edf7f5' : '#182b29',
-                primaryBorderColor: accent, lineColor: dark ? '#9aaba9' : '#617471',
-                secondaryColor: dark ? '#292c3a' : '#edf1fc',
-                tertiaryColor: dark ? '#302d37' : '#f7f1fb',
-                textColor: dark ? '#edf7f5' : '#182b29',
-                edgeLabelBackground: dark ? '#141719' : '#ffffff',
+                darkMode: dark, background: stage,
+                primaryColor: surface,
+                primaryTextColor: ink,
+                primaryBorderColor: accent, lineColor: color('--text-2', dark ? '#b8aa94' : '#675b49'),
+                secondaryColor: color('--bg-2', surface),
+                tertiaryColor: color('--bg-3', surface),
+                textColor: ink,
+                edgeLabelBackground: stage,
                 fontSize: '15px',
             },
             flowchart: { htmlLabels: false, curve: 'basis', nodeSpacing: 42, rankSpacing: 56, padding: 15, useMaxWidth: false },
@@ -10819,19 +10879,32 @@ function diagramDimensions(graphic) {
     const labels = graphic.querySelectorAll('text').length;
     return { width, height, labels, complex: width > 850 || height > 700 || labels > 14 };
 }
+function expandDiagramBounds(graphic) {
+    // Mermaid measures before the SVG enters chat. Account for labels whose
+    // rendered font metrics make them extend past the original viewBox.
+    const bounds = graphic.getBBox?.();
+    const view = graphic.getAttribute('viewBox')?.trim().split(/[\s,]+/).map(Number);
+    if (!bounds?.width || !bounds.height || view?.length !== 4)
+        return;
+    const [x, y, width, height] = view;
+    const left = Math.min(x, bounds.x - 10);
+    const top = Math.min(y, bounds.y - 10);
+    const right = Math.max(x + width, bounds.x + bounds.width + 10);
+    const bottom = Math.max(y + height, bounds.y + bounds.height + 10);
+    graphic.setAttribute('viewBox', [left, top, right - left, bottom - top].join(' '));
+}
 function previewCanvasSize(graphic) {
     const { width, height } = diagramDimensions(graphic);
-    graphic.style.width = Math.min(width, 600) + 'px';
+    graphic.style.width = Math.min(width, 580, 250 * width / height) + 'px';
     graphic.style.height = 'auto';
     graphic.style.maxWidth = '100%';
     graphic.style.aspectRatio = width + ' / ' + height;
 }
 function makeDiagramCard(src, svg) {
-    const wrap = diagramElement('card', 'div', 'mermaid-diagram');
+    const wrap = diagramElement('card', 'div', 'mermaid-diagram render-output');
     wrap.dataset.src = src;
-    const header = diagramElement('header', 'div', 'diagram-header');
-    const badge = diagramElement('badge', 'span', 'diagram-badge');
-    badge.textContent = 'Musa Render';
+    const header = document.createElement('div');
+    header.className = 'render-output-head';
     const title = document.createElement('strong');
     const kind = diagramSource(src).split(/\s+/)[0];
     title.textContent = ({ flowchart: 'Flowchart', graph: 'Flowchart', sequenceDiagram: 'Sequence diagram', mindmap: 'Mind map', timeline: 'Timeline', classDiagram: 'Class diagram', erDiagram: 'Database diagram', stateDiagram: 'State diagram', gantt: 'Gantt chart' })[kind] || 'Diagram';
@@ -10854,14 +10927,14 @@ function makeDiagramCard(src, svg) {
     graphic.setAttribute('aria-hidden', 'true');
     const expandHint = document.createElement('span');
     expandHint.className = 'diagram-expand-hint';
-    expandHint.textContent = '↗ Open diagram';
+    expandHint.textContent = 'Open diagram';
     const meta = document.createElement('span');
     meta.className = 'diagram-preview-meta';
-    meta.textContent = dimensions.complex ? 'Large diagram · Open to read at full size' : 'Interactive vector diagram';
+    meta.textContent = dimensions.complex ? 'Mermaid · Open to read at full size' : 'Mermaid · SVG';
     const previewCanvas = document.createElement('span');
     previewCanvas.className = 'diagram-preview-canvas';
     previewCanvas.append(graphic);
-    preview.append(expandHint);
+    preview.append(previewCanvas, expandHint);
     const source = document.createElement('pre');
     source.className = 'diagram-source';
     source.hidden = true;
@@ -10872,20 +10945,26 @@ function makeDiagramCard(src, svg) {
     tools.setAttribute('aria-label', 'Diagram controls');
     const zoomLabel = document.createElement('span');
     zoomLabel.className = 'diagram-zoom';
+    zoomLabel.setAttribute('aria-live', 'polite');
     let zoom = 100, fit = false;
+    let resizeObserver;
     function updateZoom() {
         const current = canvas.querySelector('svg');
         if (!current)
             return;
         const { width, height } = diagramDimensions(current);
-        const scale = fit ? Math.min(1, Math.max(1, canvas.clientWidth - 32) / width, Math.max(1, canvas.clientHeight - 32) / height) : zoom / 100;
+        const scale = fit && canvas.clientWidth > 32 && canvas.clientHeight > 32
+            ? Math.min(1, (canvas.clientWidth - 32) / width, (canvas.clientHeight - 32) / height)
+            : zoom / 100;
+        if (fit)
+            zoom = Math.round(scale * 100);
         current.style.width = Math.round(width * scale) + 'px';
         current.style.maxWidth = 'none';
         current.style.height = 'auto';
         current.setAttribute('role', 'img');
         current.removeAttribute('aria-hidden');
         current.setAttribute('aria-label', 'Generated diagram');
-        zoomLabel.textContent = fit ? 'Fit' : zoom + '%';
+        zoomLabel.textContent = zoom + '%';
     }
     function button(label, action) {
         const b = diagramElement('button', 'button', 'diagram-action');
@@ -10926,6 +11005,7 @@ function makeDiagramCard(src, svg) {
         if (!opened)
             return;
         opened = false;
+        resizeObserver?.disconnect();
         const current = canvas.querySelector('svg');
         if (current) {
             previewCanvasSize(current);
@@ -10943,7 +11023,8 @@ function makeDiagramCard(src, svg) {
         opened = true;
         canvas.append(current);
         zoom = 100;
-        fit = !dimensions.complex;
+        fit = true;
+        updateZoom();
         if (window.musaUiOpenDiagram) {
             try {
                 window.musaUiOpenDiagram(viewer, title.textContent, closeViewer);
@@ -10958,11 +11039,17 @@ function makeDiagramCard(src, svg) {
             const dialog = document.createElement('dialog');
             dialog.className = 'diagram-native-viewer';
             dialog.setAttribute('aria-label', title.textContent);
+            const heading = document.createElement('div');
+            heading.className = 'diagram-dialog-heading';
+            const label = document.createElement('strong');
+            label.textContent = title.textContent;
             const close = document.createElement('button');
             close.type = 'button';
+            close.className = 'diagram-action';
             close.textContent = 'Close';
             close.onclick = () => dialog.close();
-            dialog.append(close, viewer);
+            heading.append(label, close);
+            dialog.append(heading, viewer);
             document.body.append(dialog);
             dialog.addEventListener('close', () => { closeViewer(); dialog.remove(); }, { once: true });
             if (typeof dialog.showModal === 'function')
@@ -10973,6 +11060,11 @@ function makeDiagramCard(src, svg) {
             }
         }
         updateZoom();
+        if (typeof ResizeObserver === 'function') {
+            resizeObserver = new ResizeObserver(() => { if (fit)
+                updateZoom(); });
+            resizeObserver.observe(canvas);
+        }
     };
     // Mouse drag pans at native resolution; touchscreen users can scroll normally.
     let drag = null;
@@ -10990,25 +11082,20 @@ function makeDiagramCard(src, svg) {
     for (const event of ['pointerup', 'pointercancel', 'lostpointercapture'])
         canvas.addEventListener(event, () => { drag = null; canvas.classList.remove('panning'); });
     const icon = document.createElement('span');
-    icon.className = 'musa-diagram-file-icon';
-    icon.textContent = '◇';
+    icon.className = 'render-output-icon';
+    icon.setAttribute('aria-hidden', 'true');
+    icon.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><rect x="3" y="3" width="7" height="6" rx="1.5"/><rect x="14" y="15" width="7" height="6" rx="1.5"/><path d="M10 6h4a3.5 3.5 0 0 1 3.5 3.5V15M6.5 9v5a4 4 0 0 0 4 4H14"/></svg>';
     const info = document.createElement('div');
-    info.className = 'musa-diagram-file-info';
+    info.className = 'render-output-heading';
     info.append(title, meta);
-    const actions = document.createElement('div');
-    actions.className = 'musa-diagram-file-actions';
-    const download = diagramElement('button', 'button', 'diagram-action');
+    const download = document.createElement('button');
     download.type = 'button';
-    download.textContent = '↓';
-    download.title = 'Download SVG';
+    download.className = 'diagram-action';
+    download.textContent = 'SVG';
     download.setAttribute('aria-label', 'Download SVG');
     download.onclick = saveSvg;
-    preview.className = 'diagram-preview diagram-file-view';
-    expandHint.textContent = '↗ View';
-    actions.append(download, preview);
-    header.className = 'musa-diagram-file';
-    header.append(icon, info, actions);
-    wrap.append(header);
+    header.append(icon, info, download);
+    wrap.append(header, preview);
     // Keep the original source and active canvas available during theme refresh.
     wrap.diagramCanvas = canvas;
     wrap.diagramPreview = previewCanvas;
@@ -11030,8 +11117,15 @@ async function renderMermaid(container) {
         }
         try {
             const { svg } = await mermaid.render('mmd_' + Math.random().toString(36).slice(2, 9), diagramSource(src));
-            if (pre.isConnected)
-                pre.replaceWith(makeDiagramCard(src, svg));
+            if (pre.isConnected) {
+                const card = makeDiagramCard(src, svg);
+                pre.replaceWith(card);
+                const preview = card.querySelector('.diagram-preview-canvas svg');
+                if (preview) {
+                    expandDiagramBounds(preview);
+                    previewCanvasSize(preview);
+                }
+            }
         }
         catch (e) {
             delete pre.dataset.mermaidBusy;
@@ -11057,6 +11151,7 @@ async function refreshMermaid() {
                 canvas.innerHTML = diagramSvg(svg);
                 const graphic = canvas.querySelector('svg');
                 if (graphic && previous) {
+                    expandDiagramBounds(graphic);
                     graphic.style.width = previous.style.width;
                     graphic.style.maxWidth = previous.style.maxWidth;
                     graphic.setAttribute('role', 'img');
@@ -11072,7 +11167,6 @@ async function refreshMermaid() {
     }
 }
 
-"use strict";
 /* ════════════════════════════════════════
    SYSTEM PROMPT
    ════════════════════════════════════════ */
@@ -11447,7 +11541,6 @@ document.addEventListener('paste', async (e) => {
 });
 /* Musa Render components are rendered by the app, using plain data only. */
 
-"use strict";
 /* ════════════════════════════════════════
    KEYBOARD SHORTCUTS
    ════════════════════════════════════════ */
@@ -11463,16 +11556,19 @@ document.addEventListener('keydown', e => {
     if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
         e.preventDefault();
         if (!busy) {
-            _modeLocked = false;
-            chatId = null;
-            chatMsgs = [];
-            $('chat').innerHTML = '';
-            showWelcome();
+            startNewChat();
+            $('welcomeInput').focus();
         }
     }
     if ((e.metaKey || e.ctrlKey) && e.key === '/') {
         e.preventDefault();
-        $('inp').focus();
+        const workspace = $('main')?.dataset.page;
+        if (workspace === 'discoverScreen' || workspace === 'libraryScreen') {
+            $(workspace === 'discoverScreen' ? 'discSearch' : 'libSearch')?.focus();
+        }
+        else {
+            $(document.body.classList.contains('on-welcome') ? 'welcomeInput' : 'inp')?.focus();
+        }
     }
     if ((e.metaKey || e.ctrlKey) && !e.shiftKey && e.key === 'f') {
         e.preventDefault();
@@ -11511,7 +11607,8 @@ function openShortcuts() {
 }
 $('shortcutsBtn').onclick = openShortcuts;
 document.addEventListener('keydown', e => {
-    if (e.key === '?' && e.target !== $('inp') && !isOverlayOpen() && !busy) {
+    const editing = e.target instanceof Element && e.target.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"])');
+    if (e.key === '?' && !editing && !isOverlayOpen() && !busy) {
         e.preventDefault();
         openShortcuts();
     }
@@ -11950,7 +12047,6 @@ function forgetAllAutoMemories() {
 window.learnFromPastChats = learnFromPastChats;
 window.forgetAllAutoMemories = forgetAllAutoMemories;
 
-"use strict";
 /* ════════════════════════════════════════
    SLASH COMMANDS
    ════════════════════════════════════════ */
@@ -12313,16 +12409,20 @@ async function sendConfirmedDraft() {
         else {
             chatId = Date.now().toString();
             const d = store();
-            d.chats.push({ id: chatId, title: 'Naming…', msgs: [...chatMsgs], ts: new Date().toISOString(), updatedAt: Date.now(), tone: currentTone, mode: currentMode });
+            d.chats.push({ id: chatId, title: cleanTitle('', showVal), msgs: [...chatMsgs], ts: new Date().toISOString(), updatedAt: Date.now(), tone: currentTone, mode: currentMode });
             save(d);
             renderHistory();
         }
         const sentChatId = chatId;
-        if (!tempChat && getSetting('autotitle', true))
+        const sentBy = user;
+        const initialTitle = cleanTitle('', showVal);
+        if (!tempChat && navigator.onLine && getSetting('autotitle', true))
             genTitle(showVal).then(t => {
+                if (user !== sentBy || t === initialTitle)
+                    return;
                 const d2 = store();
                 const i = d2.chats.findIndex(c => c.id === sentChatId);
-                if (i !== -1) {
+                if (i !== -1 && d2.chats[i].title === initialTitle) {
                     d2.chats[i].title = t;
                     d2.chats[i].updatedAt = Date.now();
                     save(d2);
@@ -12386,74 +12486,60 @@ async function sendConfirmedDraft() {
 /* ════════════════════════════════════════
    TIME CAPSULE
    ════════════════════════════════════════ */
-let _capsuleDelivering = false;
 function checkCapsules() {
-    if (!user || _capsuleDelivering || busy || tempChat)
+    const count = user ? getCapsules().filter(c => Date.now() >= Number(c.deliverAt)).length : 0;
+    const badge = $('sbCapsuleReady');
+    if (badge) {
+        badge.hidden = !count;
+        badge.textContent = count ? count + ' ready' : '';
+    }
+    if (count)
+        updateCapsuleCountdowns();
+}
+function openReadyCapsule(id) {
+    if (!user || busy || tempChat) {
+        toast('Finish your reply or exit temporary chat before opening a capsule.', 'warn');
         return;
-    const now = Date.now();
-    const capsules = getCapsules();
-    /* Deliver at most ONE due capsule per tick. Previously every due capsule
-       cleared the globals and scheduled its own callAI, so parallel streams
-       clobbered each other and the active chat. Temporary chats must never
-       create a persisted conversation, so delivery waits until temp mode exits. */
-    const idx = capsules.findIndex(c => now >= (+c.deliverAt || Infinity));
-    if (idx === -1)
+    }
+    const capsule = getCapsules().find(c => String(c.id) === id);
+    if (!capsule || Date.now() < Number(capsule.deliverAt))
         return;
-    const c = capsules[idx];
-    _capsuleDelivering = true;
-    const writtenDate = new Date(c.createdAt).toLocaleString([], { dateStyle: 'long', timeStyle: 'short' });
-    const preview = c.text.length > 120 ? c.text.slice(0, 120) + '…' : c.text;
-    const banner = document.createElement('div');
-    banner.className = 'capsule-arrival';
-    banner.innerHTML = `
-    <button class="capsule-arrival-close" onclick="this.closest('.capsule-arrival').remove()">×</button>
-    <div class="capsule-arrival-tag">
-      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-      Time Capsule Arrived
-    </div>
-    <div class="capsule-arrival-text">"${esc(preview)}"</div>
-    <div class="capsule-arrival-meta">Written ${writtenDate}</div>`;
-    document.body.appendChild(banner);
-    setTimeout(() => { if (banner.parentNode)
-        banner.remove(); }, 10000);
+    const deliveryId = 'capsule-' + id;
+    const data = store();
+    if (data.chats.some(c => c.id === deliveryId)) {
+        setCapsules(getCapsules().filter(c => String(c.id) !== id));
+        closeModal();
+        openSavedChat(deliveryId);
+        checkCapsules();
+        return;
+    }
+    undoPendingSend();
+    clearComposerAttachments();
+    resetBranches();
+    closeModal();
+    chatId = deliveryId;
     _modeLocked = false;
-    chatId = null;
-    chatMsgs = [];
-    $('chat').innerHTML = '';
-    showWelcome();
-    setTimeout(() => {
-        _capsuleDelivering = false;
-        if (tempChat || busy)
-            return; // defer; leave the capsule in storage for a later tick
-        try {
-            const writtenDateFull = new Date(c.createdAt).toLocaleString([], { dateStyle: 'long', timeStyle: 'short' });
-            $('chat').innerHTML = `<div class="tc-card"><div class="tc-meta"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg> Written on ${writtenDateFull}</div><div class="tc-body">${esc(c.text)}</div></div>`;
-            showChat(true);
-            const ts = new Date().toISOString();
-            chatId = Date.now().toString();
-            const d = store();
-            d.chats.push({ id: chatId, title: 'Time Capsule', msgs: [{ role: 'user', text: c.text, tone: 'default', ts }], ts, updatedAt: Date.now(), tone: currentTone, mode: currentMode });
-            save(d);
-            renderHistory();
-            chatMsgs = [{ role: 'user', text: c.text, tone: 'default', ts }];
-            const capsulePrompt = `I just opened a Time Capsule — a message I wrote to my future self:\n\n"""${c.text}"""\n\nReflect on it warmly: what it reveals about where I was back then, what might have changed since, and offer an encouraging thought about growth.`;
-            if (navigator.onLine)
-                callAI(capsulePrompt, null, false);
-            else
-                callLocalAI(capsulePrompt + '\n\nYou are offline. Reflect from the text only and do not claim to access current information.');
-            /* Drop the delivered capsule only after its chat is set up. */
-            setCapsules(getCapsules().filter(x => x.id !== c.id));
-        }
-        catch (e) {
-            devLog('Time capsule delivery failed: ' + (e && e.message || e), 'err');
-        }
-    }, 400);
+    const ts = new Date().toISOString();
+    chatMsgs = [{ role: 'user', text: capsule.text, tone: 'default', ts }];
+    data.chats.push({ id: deliveryId, title: 'Time Capsule', msgs: [...chatMsgs], ts, updatedAt: Date.now(), tone: currentTone, mode: currentMode });
+    save(data);
+    setCapsules(getCapsules().filter(c => String(c.id) !== id));
+    renderHistory();
+    rebuildChatFromMsgs(chatMsgs, null);
+    showChat(false);
+    checkCapsules();
+    const prompt = 'I just opened a Time Capsule, a message I wrote to my future self:\n\n' +
+        capsule.text + '\n\nReflect on what I wrote and offer a brief, encouraging thought about growth.';
+    if (navigator.onLine)
+        callAI(prompt, null, false);
+    else
+        callLocalAI(prompt);
 }
 /* Live-updating countdown strings for time capsule items */
 function capsuleCountdown(c) {
     const remain = c.deliverAt - Date.now();
     if (remain <= 0)
-        return 'Arriving soon…';
+        return 'Ready to open';
     const d = Math.floor(remain / 86400000);
     const h = Math.floor((remain % 86400000) / 3600000);
     const m = Math.floor((remain % 3600000) / 60000);
@@ -12482,21 +12568,23 @@ function updateCapsuleCountdowns() {
     if (!container || !user)
         return;
     const caps = getCapsules();
-    container.querySelectorAll('[data-capsule-idx]').forEach(el => {
-        const i = parseInt(el.dataset.capsuleIdx, 10);
-        if (!caps[i])
+    container.querySelectorAll('[data-capsule-id]').forEach(el => {
+        const capsule = caps.find(c => String(c.id) === el.dataset.capsuleId);
+        if (!capsule) {
+            el.remove();
             return;
+        }
         const timeEl = el.querySelector('.tc-pending-time');
         const fillEl = el.querySelector('.tc-progress-fill');
         if (timeEl)
-            timeEl.textContent = capsuleCountdown(caps[i]);
+            timeEl.textContent = capsuleCountdown(capsule);
+        el.querySelector('.tc-open-btn').hidden = Date.now() < Number(capsule.deliverAt);
         // @ts-ignore legacy classic-script port
         if (fillEl)
-            fillEl.style.width = capsuleProgress(caps[i]) + '%';
+            fillEl.style.width = capsuleProgress(capsule) + '%';
     });
 }
 
-"use strict";
 /* ════════════════════════════════════════
    MODAL SYSTEM
    ════════════════════════════════════════ */
@@ -12594,47 +12682,33 @@ function buildTimeCapsuleModal() {
     <div style="margin-bottom:18px;">
       <div style="font-size:11px;color:var(--text-2);font-weight:600;text-transform:uppercase;letter-spacing:.07em;margin-bottom:8px;">Pending Capsules (${pending.length})</div>
       <div id="tcCountdownContainer">
-      ${pending.map((c, i) => {
+      ${pending.map(c => {
         const pct = capsuleProgress(c);
         const delivDate = capsuleDeliveryDate(c);
         const preview = c.text.length > 52 ? c.text.slice(0, 52) + '…' : c.text;
-        return `<div class="tc-pending-item" data-capsule-idx="${i}">
+        return `<div class="tc-pending-item" data-capsule-id="${esc(String(c.id))}">
           <div class="tc-pending-top">
             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="var(--amber)" stroke-width="2"><path d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
             <span class="tc-pending-text" title="${esc(c.text)}">${esc(preview)}</span>
             <span class="tc-pending-time">${capsuleCountdown(c)}</span>
-            <button class="tc-del-btn" onclick="window.deleteCapsule(${i})" title="Cancel capsule">
+            <button type="button" class="tc-del-btn" aria-label="Cancel capsule" title="Cancel capsule">
               <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
             </button>
           </div>
           <div class="tc-progress-track">
             <div class="tc-progress-fill" style="width:${pct}%"></div>
           </div>
-          <div class="tc-delivery-date">Delivers ${delivDate}</div>
+          <div class="tc-delivery-date">Scheduled for ${delivDate}</div>
+          <button type="button" class="tc-open-btn" ${Date.now() < Number(c.deliverAt) ? 'hidden' : ''}>Open capsule</button>
         </div>`;
     }).join('')}
       </div>
     </div>` : '';
-    const perm = !('Notification' in window) ? 'unavailable' : Notification.permission;
-    const notifBanner = perm === 'unavailable' ? '' :
-        perm === 'granted'
-            ? `<div style="display:flex;align-items:center;gap:6px;padding:8px 12px;background:rgba(34,197,94,0.1);border:1px solid rgba(34,197,94,0.2);border-radius:var(--r-sm);margin-bottom:14px;font-size:12px;color:var(--green);">
-           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
-           Notifications on — you'll be alerted even in other tabs
-         </div>` :
-            perm === 'denied'
-                ? `<div style="padding:8px 12px;background:rgba(245,158,11,0.1);border:1px solid rgba(245,158,11,0.2);border-radius:var(--r-sm);margin-bottom:14px;font-size:12px;color:var(--amber);">
-           Notifications blocked by browser. Go to browser settings, then Site Settings, then Notifications to allow.
-         </div>` :
-                `<button id="tcNotifBtn" style="width:100%;background:var(--bg-3);border:1px solid var(--border-md);color:var(--text-0);border-radius:var(--r-sm);padding:9px 14px;font-size:13px;cursor:pointer;display:flex;align-items:center;gap:8px;margin-bottom:14px;">
-         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
-         Enable Notifications for delivery alerts
-       </button>`;
-    return `${notifBanner}${pendingHtml}
+    return `<p class="tc-help">Your capsule will be ready to open here at the scheduled time.</p>${pendingHtml}
     <div style="font-size:11px;color:var(--text-2);font-weight:600;text-transform:uppercase;letter-spacing:.07em;margin-bottom:8px;">New Capsule</div>
-    <textarea id="tcArea" style="width:100%;height:110px;background:var(--bg-3);border:1px solid var(--border-md);border-radius:var(--r-md);padding:12px;color:var(--text-0);font-size:14px;resize:none;outline:none;margin-bottom:12px;font-family:var(--font);" placeholder="Write a message to your future self…"></textarea>
+    <textarea id="tcArea" aria-label="Message to your future self" style="width:100%;height:110px;background:var(--bg-3);border:1px solid var(--border-md);border-radius:var(--r-md);padding:12px;color:var(--text-0);font-size:14px;resize:none;outline:none;margin-bottom:12px;font-family:var(--font);" placeholder="Write a message to your future self…"></textarea>
     <div style="margin-bottom:6px;">
-      <label style="font-size:11px;color:var(--text-2);font-weight:600;text-transform:uppercase;letter-spacing:.07em;display:block;margin-bottom:6px;">Deliver in</label>
+      <label for="tcDelay" style="font-size:11px;color:var(--text-2);font-weight:600;text-transform:uppercase;letter-spacing:.07em;display:block;margin-bottom:6px;">Ready in</label>
       <select id="tcDelay" style="width:100%;background:var(--bg-3);border:1px solid var(--border-md);color:var(--text-0);padding:9px 12px;border-radius:var(--r-sm);outline:none;font-size:14px;" onchange="window._updateTcPreview()">
         <option value="30000">30 seconds (test)</option>
         <option value="1800000">30 minutes</option>
@@ -12662,23 +12736,17 @@ $('sbTimeCapsuleBtn').onclick = () => {
     _wireCapsuleModal();
 };
 function _wireCapsuleModal() {
-    /* Enable Notifications button — must be wired after modal renders */
-    const notifBtn = document.getElementById('tcNotifBtn');
-    if (notifBtn) {
-        notifBtn.onclick = () => {
-            if (!('Notification' in window))
-                return;
-            Notification.requestPermission().then(perm => {
-                /* Rebuild the modal body now that permission status changed */
-                $('modalBody').innerHTML = buildTimeCapsuleModal();
-                _wireCapsuleModal();
-                if (perm === 'granted')
-                    toast('Notifications enabled!', 'ok');
-                else if (perm === 'denied')
-                    toast('Notifications blocked — check browser settings', 'err');
-            }).catch(() => { });
+    document.getElementById('tcCountdownContainer')?.querySelectorAll('[data-capsule-id]').forEach(row => {
+        const id = row.dataset.capsuleId;
+        row.querySelector('.tc-open-btn').onclick = () => openReadyCapsule(id);
+        row.querySelector('.tc-del-btn').onclick = () => {
+            setCapsules(getCapsules().filter(c => String(c.id) !== id));
+            checkCapsules();
+            $('modalBody').innerHTML = buildTimeCapsuleModal();
+            _wireCapsuleModal();
+            $('tcArea')?.focus();
         };
-    }
+    });
     /* Delivery date preview */
     window._updateTcPreview = function () {
         const sel = document.getElementById('tcDelay');
@@ -12711,15 +12779,6 @@ function _wireCapsuleModal() {
     };
 }
 ;
-window.deleteCapsule = function (idx) {
-    if (!user)
-        return;
-    const caps = getCapsules();
-    caps.splice(idx, 1);
-    setCapsules(caps);
-    closeModal();
-    $('sbTimeCapsuleBtn').click();
-};
 /* ════════════════════════════════════════
    CLEAR ALL CHATS
    ════════════════════════════════════════ */
@@ -12958,7 +13017,6 @@ $('commandSearchBtn').onclick = () => {
     openCommandSearch();
 };
 
-"use strict";
 /* ═══════════════════════════════════════════════════════════════
    REAL DOCUMENT EXPORT — DOCX (OOXML in a ZIP) and PDF.
 
@@ -13776,7 +13834,6 @@ function downloadOdtDoc(title, content) {
     }
 }
 
-"use strict";
 /* ═══════════════════════════════════════════════════════════════
    AGENT TOOLS — bounded, approval-gated actions for Agent Mode
 
@@ -14250,7 +14307,6 @@ function createResponseActivity() {
     return { report, finish, remove: () => host.remove() };
 }
 
-"use strict";
 /* ═══════════════════════════════════════════════════════════════
    WEB TOOLS — real search and page reading, with no API keys
 
@@ -14867,7 +14923,6 @@ async function recheckSources(panel, original, queries, replyDate) {
     }
 }
 
-"use strict";
 /* ═══════════════════════════════════════════════════════════════
    SIDEBAR TOOLS — small local utilities opened from the Tools menu.
 

@@ -268,9 +268,9 @@ const UTILITY_MODEL = 'gpt-5.4-nano';
 /* How each working mode presents itself. The storage keys (norm/dev/root)
    stay stable so existing chats keep their mode; only the language changed. */
 const MODE_META = {
-  norm: { label:'Everyday',      chip:'EVERYDAY', short:'Everyday',      desc:'Balanced help for everyday tasks' },
-  dev:  { label:'Developer',     chip:'DEVELOPER', short:'Developer',     desc:'Code, systems and debugging' },
-  root: { label:'Deep Research', chip:'DEEP',      short:'Deep Research', desc:'Thorough analysis and long-form reasoning' },
+  norm: { label:'Everyday',      chip:'Everyday', short:'Everyday',      desc:'Balanced help for everyday tasks' },
+  dev:  { label:'Developer',     chip:'Developer', short:'Developer',     desc:'Code, systems and debugging' },
+  root: { label:'Deep Research', chip:'Research',      short:'Deep Research', desc:'Thorough analysis and long-form reasoning' },
 };
 function modeLabel(m) { return (MODE_META[m] || MODE_META.norm).label; }
 function modeChip(m) { return (MODE_META[m] || MODE_META.norm).chip; }

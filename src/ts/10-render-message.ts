@@ -616,15 +616,16 @@ const temporaryRenderDrafts = new Map<string, string>();
 function renderMusaComponent(target: Element, component, interactive = true, messageId = null) {
   if (component.type === 'diagram') {
     const card = window.musaUiElement?.('card','musa-flow-card') || document.createElement('section');
-    card.classList.add('musa-flow-card');
+    card.classList.add('musa-flow-card', 'render-output');
     const heading = document.createElement('h3'); heading.textContent = component.title;
-    const fallback = document.createElement('div'); fallback.className = 'musa-flow-fallback';
+    const fallback = document.createElement('details'); fallback.className = 'musa-flow-fallback'; fallback.open = true;
+    const summary = document.createElement('summary'); summary.append(heading);
     const list = document.createElement('ul');
     for (const n of component.nodes) {const li = document.createElement('li'); li.textContent = n.label + (n.detail ? ': ' + n.detail : ''); list.append(li);}
     for (const e of component.edges) {const li = document.createElement('li'); li.textContent = component.nodes.find(n=>n.id===e.source).label + ' → ' + component.nodes.find(n=>n.id===e.target).label + (e.label ? ' ('+e.label+')' : ''); list.append(li);}
-    fallback.append(list);
+    fallback.append(summary, list);
     const host = document.createElement('div'); host.className = 'musa-flow-host';
-    card.append(host,fallback); fallback.prepend(heading); target.append(card);
+    card.append(host,fallback); target.append(card);
     if (window.musaUiMountFlow) void window.musaUiMountFlow(host, component).then(ok => {if(ok) fallback.hidden = true;});
     return;
   }
@@ -634,7 +635,7 @@ function renderMusaComponent(target: Element, component, interactive = true, mes
     element.className = className;
     return element;
   }
-  const section = ui('card', 'section', 'musa-render');
+  const section = ui('card', 'section', 'musa-render render-output');
   section.setAttribute('role', 'region');
   section.setAttribute('aria-label', component.title);
   section.dataset.type = component.type;
@@ -770,7 +771,7 @@ function renderMusaComponent(target: Element, component, interactive = true, mes
     note.setAttribute('aria-label', 'Follow-up about ' + component.title);
     const send = ui('button', 'button', 'msg-act');
     send.type = 'button';
-    send.textContent = component.type === 'worksheet' ? 'Send answers ↗' : 'Send follow-up ↗';
+    send.textContent = component.type === 'worksheet' ? 'Send answers' : 'Send follow-up';
     const key = 'musa_render_' + JSON.stringify([user, chatId, messageId, component.type, component.title]);
     const onDevice = !!user && !tempChat && !!chatId && messageId != null;
     const fields = [...list.querySelectorAll('textarea')];

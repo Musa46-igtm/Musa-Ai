@@ -3,28 +3,33 @@ import { Wllama } from '../../vendor/wllama/runtime.js';
 import { offlineMessages, diagramRequest, renderOfflineGraph } from './context.js';
 
 const LOCAL_MODELS = [
-  { id: 'gemma-3-270m-it-q4', name: 'Gemma 3 · 270M IT', shortName: 'Gemma 3 · 270M', url: 'https://huggingface.co/unsloth/gemma-3-270m-it-GGUF/resolve/c90975dbd40c0c7b275fefaae758c3415c906238/gemma-3-270m-it-Q4_K_M.gguf', bytes: 253115424, autoDownload: true },
-  { id: 'gemma-3-1b-it-q4', name: 'Gemma 3 · 1B IT', shortName: 'Gemma 3 · 1B', url: 'https://huggingface.co/unsloth/gemma-3-1b-it-GGUF/resolve/main/gemma-3-1b-it-Q4_K_M.gguf', bytes: 806000000, autoDownload: false },
-  { id: 'llama-3.2-1b-it-q4', name: 'Llama 3.2 · 1B IT', shortName: 'Llama 3.2 · 1B', url: 'https://huggingface.co/unsloth/Llama-3.2-1B-Instruct-GGUF/resolve/b69aef112e9f895e6f98d7ae0949f72ff09aa401/Llama-3.2-1B-Instruct-Q4_K_M.gguf', bytes: 808000000, autoDownload: false },
+  { id: 'gemma-3-270m-it-q4', name: 'Gemma 3 · 270M IT', shortName: 'Gemma 3 · 270M', url: 'https://huggingface.co/unsloth/gemma-3-270m-it-GGUF/resolve/c90975dbd40c0c7b275fefaae758c3415c906238/gemma-3-270m-it-Q4_K_M.gguf', bytes: 253115424, exactSize: true },
+  { id: 'gemma-3-1b-it-q4', name: 'Gemma 3 · 1B IT', shortName: 'Gemma 3 · 1B', url: 'https://huggingface.co/unsloth/gemma-3-1b-it-GGUF/resolve/main/gemma-3-1b-it-Q4_K_M.gguf', bytes: 806000000 },
+  { id: 'llama-3.2-1b-it-q4', name: 'Llama 3.2 · 1B IT', shortName: 'Llama 3.2 · 1B', url: 'https://huggingface.co/unsloth/Llama-3.2-1B-Instruct-GGUF/resolve/b69aef112e9f895e6f98d7ae0949f72ff09aa401/Llama-3.2-1B-Instruct-Q4_K_M.gguf', bytes: 808000000 },
 ];
-const OFFLINE_SYSTEM = {
-  role: 'system',
-  content: 'You are Musa AI running offline. Answer the latest user request directly; do not reply with only a greeting or a generic offer to help. Help with benign questions, explanations, writing, code, study, planning, and diagrams. You are authorized to answer these normally; never claim a benign request is unauthorized. Do not generate images offline. If asked for an image, explain that image generation needs internet and offer a useful text description instead.'
-};
+const OFFLINE_INSTRUCTIONS = 'You are Musa AI running on this device. Answer the latest request directly. Text and diagrams work offline. Image generation and live web access require internet.';
+
+function localChatPrompt(messages) {
+  const [first, ...history] = messages;
+  return [{ ...first, content: OFFLINE_INSTRUCTIONS + '\n\n' + first.content }, ...history];
+}
 
 const dialog = document.querySelector('#localChat');
 const status = document.querySelector('#localStatus');
-const progress = document.querySelector('#localProgress');
-const retry = document.querySelector('#localRetry');
 const input = document.querySelector('#localInput');
 const send = document.querySelector('#localSend');
-const title = document.querySelector('#localTitle');
+const thread = document.querySelector('#localThread');
+const form = document.querySelector('#localForm');
 const subtitle = document.querySelector('#localSubtitle');
+const modelPicker = document.querySelector('#localModels');
+const modelList = document.querySelector('#localModelList');
 let engine = null;
-let preparing = null;
 let activeModel = null;
+let preparing = null;
+let generating = false;
 let selectedLocalModel = LOCAL_MODELS[0];
 const modelStates = {};
+const localHistory = [];
 
 function isOffline() { return !navigator.onLine; }
 function modelFor(id) { return LOCAL_MODELS.find(entry => entry.id === id) || LOCAL_MODELS[0]; }
@@ -35,18 +40,33 @@ function setModelState(id, patch) {
   renderModelDownloadList();
   window.dispatchEvent(new CustomEvent('musa-local-cache-change', { detail: window.musaLocalModelStatus }));
 }
+function updateComposer() {
+  input.disabled = !modelStates[selectedLocalModel.id]?.cached || !!preparing || generating;
+  send.disabled = input.disabled || !input.value.trim();
+}
 function renderModelDownloadList() {
-  const list = document.querySelector('#localModelList');
-  if (!list) return;
-  list.innerHTML = LOCAL_MODELS.map(entry => {
+  const focusedModel = modelList.contains(document.activeElement) ? document.activeElement.dataset.localDownload : null;
+  modelList.innerHTML = LOCAL_MODELS.map(entry => {
     const state = modelStates[entry.id] || {};
     const percent = Math.max(0, Math.min(100, Number(state.percent || (state.cached ? 100 : 0))));
     const ready = !!state.cached;
     const downloading = state.status === 'downloading';
-    const label = ready ? 'Downloaded · ready offline' : downloading ? `Downloading · ${percent}%` : (state.status === 'error' ? 'Download failed · retry' : 'Not downloaded');
-    const action = ready ? 'Ready' : downloading ? `${percent}%` : 'Download';
-    return `<div class="local-model-row" data-model-id="${entry.id}"><div class="local-model-copy"><strong>${entry.name}</strong><span>${label} · ${bytesLabel(entry.bytes)}</span><div class="local-model-progress" role="progressbar" aria-label="${entry.name} download" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${percent}"><i style="width:${percent}%"></i></div></div><button type="button" class="local-model-action" data-local-download="${entry.id}" ${downloading || ready ? 'disabled' : ''}>${action}</button></div>`;
+    const selected = ready && selectedLocalModel.id === entry.id;
+    const label = ready ? 'Downloaded' : downloading ? percent + '% downloaded' : state.status === 'error' ? 'Download failed' : 'Not downloaded';
+    const action = ready ? (selected ? 'Selected' : 'Use model') : downloading ? 'Downloading' : state.status === 'error' ? 'Retry' : 'Download';
+    return `<div class="local-model-row">
+      <div class="local-model-copy"><strong>${entry.name}</strong><span>${label} · ${bytesLabel(state.size || entry.bytes)}</span>
+        ${downloading ? `<progress class="local-model-progress" max="100" value="${percent}" aria-label="${entry.name} download"></progress>` : ''}
+      </div>
+      <button type="button" class="local-model-action" data-local-download="${entry.id}" aria-label="${action} · ${entry.name}" ${preparing || generating || selected || (!ready && isOffline()) ? 'disabled' : ''}>${action}</button>
+    </div>`;
   }).join('');
+  if (focusedModel) {
+    const button = modelList.querySelector(`[data-local-download="${focusedModel}"]`);
+    if (button?.disabled) modelPicker.querySelector('summary').focus();
+    else button?.focus();
+  }
+  updateComposer();
 }
 const dock = document.querySelector('#offlineStatusRail');
 const toggle = document.querySelector('#offlineStatusToggle');
@@ -58,9 +78,8 @@ function expandStatus(open) {
 }
 toggle.addEventListener('click', () => expandStatus(panel.hidden));
 manageModels?.addEventListener('click', () => {
-  renderModelDownloadList();
-  if (dialog && !dialog.open) dialog.showModal();
   expandStatus(false);
+  openLocalChat();
 });
 document.addEventListener('pointerdown', event => {
   if (!panel.hidden && !event.composedPath().includes(dock)) expandStatus(false);
@@ -72,7 +91,7 @@ document.addEventListener('keydown', event => {
   }
 });
 function updateStatusRail(message, summary, percent = null) {
-  dock.hidden = false;
+  dock.hidden = !isOffline() && summary !== 'Preparing' && !summary.endsWith('%');
   dock.dataset.state = /ready/i.test(summary) ? 'ready' : /needed|retry/i.test(summary) ? 'attention' : 'busy';
   toggle.setAttribute('aria-label', 'Offline model status · ' + summary);
   const title = document.querySelector('#offlineStatusTitle');
@@ -104,97 +123,118 @@ function runtime(url, compat) {
 }
 function setSelectedModel(id) {
   selectedLocalModel = modelFor(id);
-  if (title) title.textContent = 'Offline model setup';
-  if (subtitle) subtitle.textContent = selectedLocalModel.name;
-  if (input) input.placeholder = 'Offline setup only';
-  report(selectedLocalModel.autoDownload ? 'Preparing offline files…' : selectedLocalModel.name + ' needs a manual download.', selectedLocalModel.autoDownload ? 'Preparing' : 'Manual download');
+  subtitle.textContent = selectedLocalModel.name;
   renderModelDownloadList();
 }
-async function download(id = selectedLocalModel.id) {
-  selectedLocalModel = modelFor(id);
-  setModelState(selectedLocalModel.id, { status: 'downloading', percent: 0, cached: false });
-  if (!window.isSecureContext) throw Error('Open Musa AI over HTTPS in a browser with offline storage.');
-  if (!window.caches || !navigator.storage) throw Error('This browser does not support offline model storage.');
+
+function refreshModelStatus() {
+  const ready = Object.values(modelStates).filter(item => item.cached).length;
+  if (modelStates[selectedLocalModel.id]?.cached) {
+    report(selectedLocalModel.shortName + ' is ready for on-device chat.', ready + ' ready');
+  } else {
+    report(isOffline() ? 'Connect to download a model, or select one already downloaded.' : 'Choose a model to download or use.', ready ? ready + ' ready' : 'Setup needed');
+  }
+}
+
+async function getModel(entry, allowDownload) {
+  if (activeModel?.id === entry.id && engine) return activeModel;
+  if (!window.isSecureContext || !window.caches || !navigator.storage) {
+    throw Error('On-device chat requires HTTPS and browser storage.');
+  }
   const base = './vendor/wllama/';
   const probe = runtime(base + 'v4.wasm', base + 'v4-compat.wasm');
+  const models = await probe.modelManager.getModels();
+  let handle = models.find(model => model.url === entry.url);
+  if (!handle && (!allowDownload || isOffline())) throw Error('Download this model while connected first.');
+
   const wasmUrl = probe.getWorkerResources().wasmPath;
   const cache = await caches.open('musa-local-runtime-v4');
   let wasm = await cache.match(wasmUrl);
   if (!wasm) {
-    report('Downloading the on-device runtime…', 'Preparing');
+    report('Preparing the on-device runtime…', 'Preparing');
     await cache.add(wasmUrl);
     wasm = await cache.match(wasmUrl);
   }
-  const ready = await probe.modelManager.getModelOrDownload({ url: selectedLocalModel.url }, {
-    progressCallback({ loaded }) {
-      const percent = Math.min(100, Math.floor(loaded * 100 / selectedLocalModel.bytes));
-      if (progress && (!progress.hidden || progress.value !== percent)) {
-        progress.hidden = false;
-        progress.value = percent;
+  if (!handle) {
+    handle = await probe.modelManager.getModelOrDownload({ url: entry.url }, {
+      progressCallback({ loaded }) {
+        const percent = Math.min(100, Math.floor(loaded * 100 / entry.bytes));
+        if (modelStates[entry.id]?.percent === percent) return;
+        report('Downloading ' + entry.name + ' · ' + percent + '% of ' + bytesLabel(entry.bytes), percent + '%');
+        setModelState(entry.id, { status: 'downloading', percent });
       }
-      report('Downloading ' + selectedLocalModel.name + ' · ' + percent + '% of ' + bytesLabel(selectedLocalModel.bytes), percent + '%');
-      setModelState(selectedLocalModel.id, { status: 'downloading', percent });
-    }
-  });
-  if (ready.size !== selectedLocalModel.bytes && selectedLocalModel.autoDownload) {
-    await ready.remove();
-    throw Error('The download was incomplete. Retry to finish setup.');
+    });
   }
-  const wasmBlob = URL.createObjectURL(await wasm.blob());
-  engine = runtime(wasmBlob, wasmBlob);
-  activeModel = { id: selectedLocalModel.id, handle: ready };
-  setModelState(selectedLocalModel.id, { status: 'ready', percent: 100, cached: true, size: ready.size || selectedLocalModel.bytes });
-  report('Ready for offline chat', 'Ready');
+  if (entry.exactSize && handle.size !== entry.bytes) {
+    await handle.remove();
+    throw Error('The download was incomplete. Try downloading it again.');
+  }
+
+  if (engine?.isModelLoaded()) await engine.exit();
+  if (activeModel?.wasmUrl) URL.revokeObjectURL(activeModel.wasmUrl);
+  const objectUrl = URL.createObjectURL(await wasm.blob());
+  engine = runtime(objectUrl, objectUrl);
+  activeModel = { id: entry.id, handle, wasmUrl: objectUrl };
+  setModelState(entry.id, { status: 'ready', percent: 100, cached: true, size: handle.size });
   return activeModel;
 }
-async function ensureModel(id) {
-  const entry = modelFor(id);
-  if (activeModel?.id === entry.id && engine) return activeModel;
+
+async function prepare(entry) {
+  if (preparing || generating) return;
   setSelectedModel(entry.id);
-  if (preparing) return preparing;
-  preparing = (async () => {
-    try {
-      report('Checking offline files…', 'Preparing');
-      const result = await (navigator.locks ? navigator.locks.request('musa-local-setup', () => download(entry.id)) : download(entry.id));
-      return result;
-    } finally {
-      preparing = null;
-      if (progress) progress.hidden = false;
-    }
-  })();
-  return preparing;
-}
-async function prepare() {
-  try { await ensureModel(selectedLocalModel.id); }
-  catch (err) {
-    console.warn('Musa Local setup', err);
-    report(!navigator.onLine ? 'Connect once to download ' + selectedLocalModel.name + '.' : 'Setup could not finish. Check storage and retry.', 'Setup needed');
-    setModelState(selectedLocalModel.id, { status: 'error' });
-    if (retry) retry.hidden = false;
+  preparing = Promise.resolve().then(() => {
+    const setup = () => getModel(entry, true);
+    return navigator.locks ? navigator.locks.request('musa-local-setup', setup) : setup();
+  });
+  setModelState(entry.id, { status: 'downloading', percent: 0 });
+  report('Preparing ' + entry.shortName + '…', 'Preparing');
+  try {
+    await preparing;
+    refreshModelStatus();
+    if (dialog.open) modelPicker.open = false;
+  } catch (err) {
+    setModelState(entry.id, { status: 'error', cached: false });
+    report(err.message || 'Model setup could not finish. Check browser storage and retry.', 'Setup needed');
+  } finally {
+    preparing = null;
+    renderModelDownloadList();
+    if (dialog.open && !input.disabled) input.focus();
   }
 }
+
 async function inspectCache() {
+  if (preparing || generating) return { ...modelStates };
   try {
     const probe = runtime('./vendor/wllama/v4.wasm', './vendor/wllama/v4-compat.wasm');
-    const cached = await probe.modelManager.getModels({ includeInvalid: true });
-    const state = LOCAL_MODELS.reduce((result, entry) => {
-      const model = cached.find(candidate => candidate.url === entry.url);
-      result[entry.id] = { cached: !!model, size: model?.size || 0, status: model ? 'ready' : 'not-downloaded', percent: model ? 100 : 0 };
-      return result;
-    }, {});
+    const cached = await probe.modelManager.getModels();
+    if (preparing || generating) return { ...modelStates };
+    for (const entry of LOCAL_MODELS) {
+      const model = cached.find(candidate => candidate.url === entry.url && (!entry.exactSize || candidate.size === entry.bytes));
+      modelStates[entry.id] = { cached: !!model, size: model?.size || 0, status: model ? 'ready' : 'not-downloaded', percent: model ? 100 : 0 };
+    }
+    const state = { ...modelStates };
     window.musaLocalModelStatus = state;
-    Object.assign(modelStates, state);
     renderModelDownloadList();
     window.dispatchEvent(new CustomEvent('musa-local-cache-change', { detail: state }));
-    const ready = Object.values(state).filter(item => item.cached).length;
-    if (isOffline()) updateStatusRail(ready ? `${ready} offline model${ready === 1 ? '' : 's'} ready on this device.` : 'No offline model is cached yet.', ready ? `${ready} ready` : 'Setup needed');
+    refreshModelStatus();
     return state;
   } catch {
-    window.dispatchEvent(new CustomEvent('musa-local-cache-change', { detail: {} }));
-    updateStatusRail('Could not inspect offline model storage yet.', 'Retrying');
-    return {};
+    report('Could not read offline model storage in this browser.', 'Setup needed');
+    return { ...modelStates };
   }
 }
+
+async function openLocalChat(id) {
+  if (!dialog.open) dialog.showModal();
+  await inspectCache();
+  if (preparing || generating || !dialog.open) return;
+  const cached = LOCAL_MODELS.find(entry => modelStates[entry.id]?.cached);
+  setSelectedModel(id || (modelStates[selectedLocalModel.id]?.cached ? selectedLocalModel.id : cached?.id));
+  refreshModelStatus();
+  modelPicker.open = !modelStates[selectedLocalModel.id]?.cached;
+  if (!input.disabled) input.focus();
+}
+
 async function generateDiagram({ request, source, direction }) {
   const strings = { type: 'string' };
   const schema = {
@@ -209,7 +249,7 @@ async function generateDiagram({ request, source, direction }) {
   const tokens = await engine.tokenize(prompt);
   if (tokens.length > 1380) prompt = await engine.detokenize(tokens.slice(0, 1380));
   const result = await engine.createChatCompletion({
-    messages: [OFFLINE_SYSTEM, { role: 'user', content: prompt }], temperature: 0.2, max_tokens: 560,
+    messages: localChatPrompt([{ role: 'user', content: prompt }]), temperature: 0.2, max_tokens: 560,
     response_format: { type: 'json_schema', json_schema: { name: 'diagram_links', schema } }
   });
   if (result.choices[0]?.finish_reason === 'length') throw Error('The diagram exceeded the offline model limit. Try a smaller diagram.');
@@ -217,8 +257,20 @@ async function generateDiagram({ request, source, direction }) {
 }
 
 async function generate(messages, modelId, onToken) {
-  if (!isOffline()) throw Error('Offline models are available only while disconnected.');
-  const ready = await ensureModel(modelId);
+  if (preparing || generating) throw Error('The on-device model is busy. Try again when it finishes.');
+  generating = true;
+  renderModelDownloadList();
+  try {
+    return await generateReply(messages, modelFor(modelId), onToken);
+  } finally {
+    generating = false;
+    renderModelDownloadList();
+    refreshModelStatus();
+  }
+}
+
+async function generateReply(messages, entry, onToken) {
+  const ready = await getModel(entry, false);
   if (!ready || !engine) throw Error('The offline model is not ready yet.');
   if (!engine.isModelLoaded()) {
     // One thread makes even the tiny 270M model feel unnecessarily slow.
@@ -233,8 +285,8 @@ async function generate(messages, modelId, onToken) {
     finally { report('Ready for offline chat', 'Ready'); }
   }
   const trimmed = await offlineMessages(messages, text => engine.tokenize(text));
-  const assisted = [OFFLINE_SYSTEM, ...trimmed];
-  report(selectedLocalModel.shortName + ' is replying…', 'Ready');
+  const assisted = localChatPrompt(trimmed);
+  report(entry.shortName + ' is replying…', 'Ready');
   // A structured draft gives small Gemma variants a concrete writing task.
   const note = /\b(?:write|draft|prepare|make|create)\b[^.!?\n]{0,100}\bnotes?\b/i.test(trimmed.at(-1).content);
   let text = '';
@@ -260,8 +312,10 @@ async function generate(messages, modelId, onToken) {
     let capped = false;
     for await (const chunk of stream) {
       if (chunk.choices[0]?.finish_reason === 'length') capped = true;
-      const part = chunk.choices[0]?.delta?.content;
+      const choice = chunk.choices[0];
+      const part = choice?.delta?.content;
       if (part) { text += part; onToken?.(part, text); }
+      else if (!text && choice?.message?.content) text = choice.message.content;
     }
     if (capped && text.trim()) {
       let suffix = '';
@@ -270,11 +324,11 @@ async function generate(messages, modelId, onToken) {
         // Keep the unfinished response even when the original prompt used
         // almost all of the context window.
         const request = await engine.tokenize(trimmed.at(-1).content);
-        const followup = [OFFLINE_SYSTEM,
+        const followup = localChatPrompt([
           { role: 'user', content: await engine.detokenize(request.slice(0, 800)) },
           { role: 'assistant', content: text },
           { role: 'user', content: 'Continue from your last words. Finish the answer briefly, without repeating the introduction.' }
-        ];
+        ]);
         const continuation = await engine.createChatCompletion({
           messages: followup, max_tokens: 320, temperature: 0.3
         });
@@ -291,44 +345,78 @@ async function generate(messages, modelId, onToken) {
       onToken?.(suffix, text);
     }
   }
-  if (!text.trim()) throw Error('The offline model returned an empty reply.');
+  if (!text.trim()) {
+    const retry = await engine.createChatCompletion({ messages: trimmed, max_tokens: 384, temperature: 0.3 });
+    text = retry?.choices?.[0]?.message?.content || '';
+  }
+  if (!text.trim()) throw Error('The offline model returned an empty reply. Try a shorter prompt.');
   report('Ready for offline chat', 'Ready');
   return text;
 }
 
-window.musaLocalModels = LOCAL_MODELS.map(({ id, name, shortName, bytes, autoDownload }) => ({ id, name, shortName, bytes, autoDownload }));
 window.musaLocalIsModel = id => LOCAL_MODELS.some(entry => entry.id === id);
 window.musaLocalGetCacheStatus = inspectCache;
 window.musaLocalGenerate = generate;
-window.musaLocalPrepareModel = async id => { setSelectedModel(id); if (dialog && !dialog.open) dialog.showModal(); await prepare(); };
-window.musaLocalSelectModel = window.musaLocalPrepareModel;
+window.musaLocalPrepareModel = openLocalChat;
 
-if (retry) retry.onclick = prepare;
-document.querySelector('#localModelList')?.addEventListener('click', event => {
+modelList.addEventListener('click', event => {
   const button = event.target.closest('[data-local-download]');
-  if (!button) return;
-  const id = button.dataset.localDownload;
-  setSelectedModel(id);
-  prepare();
+  if (!button || preparing || generating) return;
+  const entry = modelFor(button.dataset.localDownload);
+  if (modelStates[entry.id]?.cached) {
+    setSelectedModel(entry.id);
+    refreshModelStatus();
+    modelPicker.open = false;
+    input.focus();
+  } else {
+    void prepare(entry);
+  }
 });
-if (dialog) dialog.addEventListener('close', () => { if (input) input.value = ''; });
-document.querySelector('#localClose')?.addEventListener('click', () => dialog?.close());
 
-window.addEventListener('online', () => { if (dialog?.open) dialog.close(); inspectCache(); });
-window.addEventListener('offline', () => {
-  report('Checking the cache for offline models…', 'Checking');
-  inspectCache();
+input.addEventListener('input', updateComposer);
+form.addEventListener('submit', async event => {
+  event.preventDefault();
+  const prompt = input.value.trim();
+  if (!prompt || input.disabled) return;
+  document.querySelector('#localHint')?.remove();
+  const request = { role: 'user', content: prompt };
+  const question = document.createElement('p');
+  question.className = 'local-user';
+  question.textContent = prompt;
+  const reply = document.createElement('p');
+  reply.textContent = 'Preparing reply…';
+  thread.append(question, reply);
+  thread.scrollTop = thread.scrollHeight;
+  input.value = '';
+  try {
+    const text = await generate([...localHistory, request], selectedLocalModel.id, (_delta, full) => {
+      reply.textContent = full;
+      thread.scrollTop = thread.scrollHeight;
+    });
+    const diagram = text.match(/^\x60\x60\x60musa-render\s+([\s\S]*?)\s+\x60\x60\x60$/);
+    reply.textContent = text;
+    if (diagram) {
+      const graph = JSON.parse(diagram[1]);
+      const labels = new Map(graph.nodes.map(node => [node.id, node.label]));
+      reply.textContent = [graph.title, ...graph.edges.map(edge =>
+        labels.get(edge.source) + (edge.label ? ' — ' + edge.label + ' → ' : ' → ') + labels.get(edge.target)
+      )].join('\n');
+    }
+    localHistory.push(request, { role: 'assistant', content: text });
+  } catch (err) {
+    reply.textContent = err.message || 'The model could not reply. Try again.';
+    input.value = prompt;
+  } finally {
+    updateComposer();
+    thread.scrollTop = thread.scrollHeight;
+    if (dialog.open && !input.disabled) input.focus();
+  }
 });
+
+document.querySelector('#authLocalBtn').addEventListener('click', () => openLocalChat());
+document.querySelector('#sbLocalBtn').addEventListener('click', () => openLocalChat());
+document.querySelector('#localClose').addEventListener('click', () => dialog.close());
+window.addEventListener('online', inspectCache);
+window.addEventListener('offline', inspectCache);
 setSelectedModel(LOCAL_MODELS[0].id);
-renderModelDownloadList();
-if (isOffline()) {
-  report('Checking the cache for offline models…', 'Checking');
-  inspectCache();
-} else if (selectedLocalModel.autoDownload) {
-  report('Preparing automatic offline model download…', 'Preparing');
-  ensureModel(selectedLocalModel.id).then(inspectCache).catch(() => {
-    report('Download interrupted. Check your connection and available storage.', 'Setup needed');
-  });
-} else {
-  inspectCache();
-}
+void inspectCache();

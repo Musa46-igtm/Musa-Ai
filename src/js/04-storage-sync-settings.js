@@ -1,4 +1,3 @@
-"use strict";
 /* ════════════════════════════════════════
    STORAGE
    ════════════════════════════════════════ */
@@ -723,7 +722,7 @@ async function pullSettingsUsage() {
         for (const base of [
             'density', 'accent', 'focusmode', 'reducemotion', 'followups', 'autotitle', 'draftwarn', 'autospeak',
             'voiceEngine', 'voiceRate', 'voiceURI', 'ttsVoice', 'nickname',
-            'tone', 'chaos', 'activeBranch', 'memlearning', 'agentmode', 'agentapproval', 'webaccess'
+            'tone', 'chaos', 'memlearning', 'agentmode', 'agentapproval', 'webaccess'
         ]) {
             try {
                 const remote = await cloudPull(userKey(base));
@@ -801,11 +800,6 @@ async function pullSettingsUsage() {
                         const cb = $('chaosToggleBtn');
                         if (cb)
                             cb.classList.toggle('active', chaosMode);
-                    }
-                    else if (base === 'activeBranch') {
-                        activeBranch = remote || null;
-                        loadBranchesFromStore();
-                        renderBranchBar();
                     }
                     else if (base === 'memlearning') {
                         ringSw('swMemory', !!remote);

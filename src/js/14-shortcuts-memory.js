@@ -1,4 +1,3 @@
-"use strict";
 /* ════════════════════════════════════════
    KEYBOARD SHORTCUTS
    ════════════════════════════════════════ */
@@ -14,16 +13,19 @@ document.addEventListener('keydown', e => {
     if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
         e.preventDefault();
         if (!busy) {
-            _modeLocked = false;
-            chatId = null;
-            chatMsgs = [];
-            $('chat').innerHTML = '';
-            showWelcome();
+            startNewChat();
+            $('welcomeInput').focus();
         }
     }
     if ((e.metaKey || e.ctrlKey) && e.key === '/') {
         e.preventDefault();
-        $('inp').focus();
+        const workspace = $('main')?.dataset.page;
+        if (workspace === 'discoverScreen' || workspace === 'libraryScreen') {
+            $(workspace === 'discoverScreen' ? 'discSearch' : 'libSearch')?.focus();
+        }
+        else {
+            $(document.body.classList.contains('on-welcome') ? 'welcomeInput' : 'inp')?.focus();
+        }
     }
     if ((e.metaKey || e.ctrlKey) && !e.shiftKey && e.key === 'f') {
         e.preventDefault();
@@ -62,7 +64,8 @@ function openShortcuts() {
 }
 $('shortcutsBtn').onclick = openShortcuts;
 document.addEventListener('keydown', e => {
-    if (e.key === '?' && e.target !== $('inp') && !isOverlayOpen() && !busy) {
+    const editing = e.target instanceof Element && e.target.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"])');
+    if (e.key === '?' && !editing && !isOverlayOpen() && !busy) {
         e.preventDefault();
         openShortcuts();
     }

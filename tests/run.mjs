@@ -113,6 +113,7 @@ test('versioned asset hashes and SW cache name match the real file bytes', () =>
     ...cssFiles.map(f => 'src/css/' + f),
     ...jsFiles.map(f => 'src/js/' + f),
     ...walk('src/local'),
+    ...walk('src/media').filter(file => file.endsWith('.webp')),
     'index.html', 'manifest.webmanifest', 'apple-touch-icon.png',
     'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', ...vendorFiles,
   ];
@@ -464,8 +465,11 @@ test('web access is wired through prompts, loops, commands and settings', () => 
   assert.match(theme, /resolveWebCommand\(rawWebQuery, userMsg, _signal, activity\.report, collectSources\)/);
   assert.match(theme, /autoWebPrompt\(commandPrompt, rawWebQuery, _signal, activity\.report, collectSources\)/,
     'normal messages must go through the same search path without a slash command');
-  assert.match(auth, /setGreeting\(\);[\s\S]{0,400}?initWelcomeComposer\(\);/,
-    'the welcome composer must be wired on first sign-in, not only after New chat');
+  const workspace = read('../src/ts/07-tone-branches-history.ts');
+  assert.match(auth, /async function authOK[\s\S]*?showWelcome\(\);/,
+    'sign-in must open the workspace through the welcome initialization');
+  assert.match(workspace, /function showWelcome[\s\S]*?initWelcomeComposer\(\);\s*restoreDraftText\(\$\('welcomeInput'\)\);/,
+    'the welcome flow must initialize the composer and restore its draft');
 
   assert.match(html, /id="swWebAccess"/);
   assert.match(settings, /ringSw\('swWebAccess'/);

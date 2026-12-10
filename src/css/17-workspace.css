@@ -1,8 +1,8 @@
 /* Shared surfaces take their tint from the currently selected Musa palette.
    Define the mixes on body, where both the theme and accent are resolved. */
 body {
-  --musa-paper: color-mix(in oklab, var(--bg-1) 95%, var(--accent));
-  --musa-well: color-mix(in oklab, var(--bg-0) 96%, var(--accent));
+  --musa-paper: color-mix(in oklab, var(--bg-2) 92%, var(--accent));
+  --musa-well: color-mix(in oklab, var(--bg-1) 95%, var(--accent));
   --musa-edge: color-mix(in oklab, var(--text-2) 27%, transparent);
   --musa-focus: color-mix(in oklab, var(--accent) 70%, var(--text-0));
   --musa-pad: clamp(12px, 2vw, 20px);
@@ -10,6 +10,46 @@ body {
 body :where(button, a, input, select, textarea, summary, [role=button]):focus-visible {
   outline: 2px solid var(--musa-focus);
   outline-offset: 2px;
+}
+
+#sidebar #newChatBtn {
+  flex: none;
+  justify-content: center;
+  gap: 8px;
+  min-height: 42px;
+  margin: 8px 12px 4px;
+  border: 1px solid transparent;
+  border-radius: var(--r-sm);
+  background: var(--accent);
+  color: var(--accent-on);
+  font-size: .875rem;
+  font-weight: 650;
+}
+#sidebar #newChatBtn:hover { background: color-mix(in oklab, var(--accent) 90%, white); }
+.sb-search-row { display: flex; flex: none; gap: 6px; margin: 0 12px 8px; }
+.sb-search-row .sb-search { flex: 1; min-width: 0; margin: 0; }
+.sb-search-row .sb-search :is(input, .sb-search-group) { min-height: 40px; }
+#sbSearchAll {
+  flex: 0 0 40px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--musa-edge);
+  border-radius: var(--r-sm);
+  background: var(--musa-paper);
+  color: var(--text-1);
+  cursor: pointer;
+}
+#sbSearchAll:hover { color: var(--text-0); border-color: var(--musa-focus); }
+.sb-ready { margin-inline-start: auto; color: var(--text-0); font-size: .75rem; }
+#toolsSection button.pm-item {
+  min-height: 36px;
+  border: 0;
+  background: transparent;
+  text-align: start;
+}
+#toolsSection button.pm-item:hover { background: var(--bg-hover-strong); }
+@media (pointer: coarse) {
+  #toolsSection button.pm-item { min-height: 44px; }
 }
 
 /* Arrival and first-run tour */
@@ -51,8 +91,41 @@ body :where(button, a, input, select, textarea, summary, [role=button]):focus-vi
 #main :is(.model-drop, .tone-drop, .hdr-menu),
 .musa-header-dropdown[data-slot], .musa-chat-context[data-slot] { border-color: var(--musa-edge); }
 
+#welcome .welcome-tools {
+  padding: clamp(10px, 1.5vw, 16px);
+  border: 1px solid var(--musa-edge);
+  border-radius: var(--r-lg);
+  background: var(--musa-paper);
+}
+#welcome .welcome-tool-links { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
+#welcome .welcome-tool-links button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+  padding: 8px 10px;
+  min-height: 48px;
+  text-align: start;
+  font: inherit;
+  color: var(--text-0);
+  background: var(--musa-well);
+  border: 1px solid transparent;
+  border-radius: var(--r-sm);
+  cursor: pointer;
+}
+#welcome .welcome-tool-links button:hover { border-color: var(--musa-focus); }
+#welcome .welcome-tool-links strong { display: block; font-size: .875rem; }
+#welcome .welcome-tool-links small { display: block; font-size: .75rem; line-height: 1.4; color: var(--text-1); }
+#welcome .welcome-tool-links button > span { min-width: 0; white-space: normal; overflow-wrap: anywhere; }
+#welcome .welcome-tool-links button > svg { flex: none; width: 14px; height: 14px; }
+#welcome .welcome-tool-links button > [aria-hidden] { color: var(--text-1); }
+#welcome .welcome-recent { background: var(--musa-well); }
+
 /* Discover's art forms a thumbnail index on phones and a gallery on desktop. */
 #main .screen-body { min-width: 0; }
+#main .screen-hdr { position: sticky; top: 0; z-index: 2; background: var(--musa-well); }
+#main .screen-title { margin: 0; }
 #main .screen-intro { max-width: 62ch; line-height: 1.55; color: var(--text-1); }
 #main .disc-card {
   white-space: normal;
@@ -138,6 +211,31 @@ body :where(button, a, input, select, textarea, summary, [role=button]):focus-vi
 #chat .code-hdr { background: var(--musa-paper); }
 #chat .doc-sub, #chat .activity-status { line-height: 1.5; }
 #chat .doc-preview-body { background: var(--musa-well); }
+#branchBar .branch-pill { min-height: 34px; box-shadow: none; }
+#branchBar div.branch-pill { padding: 0 4px 0 0; gap: 0; }
+#branchBar .branch-select {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 9px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+#branchBar .branch-del { width: 26px; height: 26px; opacity: .75; }
+.tc-help { color: var(--text-1); margin: 0 0 16px; line-height: 1.5; }
+.tc-open-btn {
+  margin-top: 8px;
+  padding: 8px 12px;
+  min-height: 36px;
+  border: 1px solid var(--musa-edge);
+  border-radius: var(--r-sm);
+  color: var(--text-0);
+  background: var(--accent-soft);
+  cursor: pointer;
+}
 #pendingSend { border-color: var(--musa-edge); }
 #main .input-foot { color: var(--text-2); }
 .musa-side-sheet .musa-side-header, #artifactPanel .artifact-hdr,
@@ -199,6 +297,7 @@ body :where(button, a, input, select, textarea, summary, [role=button]):focus-vi
   #modalClose:hover, .workspace-search .search-clear:hover { background: var(--accent-soft); color: var(--text-0); }
 }
 @media (max-width: 767px) {
+  #sidebar #newChatBtn, #sbSearchAll { min-height: 44px; }
   #main .disc-cards { grid-template-columns: 1fr; gap: 8px; }
   #main button.disc-card { display: grid; grid-template-columns: clamp(66px, 17vw, 94px) minmax(0, 1fr); align-items: center; padding: 8px; }
   #main .disc-img { height: auto; aspect-ratio: 1; border-radius: var(--r-sm); }
@@ -214,6 +313,17 @@ body :where(button, a, input, select, textarea, summary, [role=button]):focus-vi
   #profileModal :is(.field-save, .field-sub, .pref-model-btn) { min-height: 44px; }
 
   #profileModal .prof-page .prof-sec { background: var(--musa-paper); border-color: var(--musa-edge); }
+}
+@container (max-width: 849px) {
+  #welcome .welcome-tools { margin-top: 14px; }
+  #welcome .welcome-tool-links { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 767px) {
+  #welcome .welcome-tools { margin-top: 14px; }
+  #welcome .welcome-tool-links { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 360px) {
+  #welcome .welcome-tool-links { grid-template-columns: 1fr; }
 }
 @media (min-width: 768px) {
   #main .disc-card { display: flex; flex-direction: column; align-items: stretch; }

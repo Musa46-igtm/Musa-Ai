@@ -1,10 +1,16 @@
-"use strict";
 /* ════════════════════════════════════════
    ATTACH
    ════════════════════════════════════════ */
 const DOC_TEXT_EXTS = ['txt', 'md', 'markdown', 'csv', 'json', 'js', 'jsx', 'ts', 'tsx', 'html', 'css', 'py', 'java', 'c', 'cpp', 'cs', 'go', 'rs', 'rb', 'php', 'sh', 'sql', 'xml', 'yml', 'yaml', 'log', 'ini', 'toml', 'env'];
 const MAX_DOC_CHARS = 24000; /* per document */
 const MAX_DOCS = 5;
+let attachmentRevision = 0;
+function clearComposerAttachments() {
+    attachmentRevision++;
+    attachments = [];
+    renderAttachPreview();
+    updateSendBtn();
+}
 function fileExt(name) { return (name.split('.').pop() || '').toLowerCase(); }
 async function ensurePdfJs() {
     if (!window.pdfjsLib) {
@@ -48,7 +54,10 @@ function readAsText(f) {
     });
 }
 async function addFiles(files) {
+    const revision = attachmentRevision;
     for (const f of files) {
+        if (revision !== attachmentRevision)
+            return;
         if (f.size > 25 * 1024 * 1024) {
             toast('File too large (max 25MB)', 'err');
             continue;
@@ -56,10 +65,14 @@ async function addFiles(files) {
         try {
             if (f.type.startsWith('image/')) {
                 const dataUrl = await compressImage(f);
+                if (revision !== attachmentRevision)
+                    return;
                 attachments.push({ file: f, kind: 'image', dataUrl, name: f.name });
             }
             else if (f.type === 'application/pdf' || fileExt(f.name) === 'pdf') {
                 const text = (await extractPdfText(f)).trim();
+                if (revision !== attachmentRevision)
+                    return;
                 if (!text) {
                     toast(`No text found in ${f.name}`, 'err');
                     continue;
@@ -69,6 +82,8 @@ async function addFiles(files) {
             else if (f.type.startsWith('text/') || DOC_TEXT_EXTS.includes(fileExt(f.name))) {
                 // @ts-ignore legacy classic-script port
                 const text = (await readAsText(f)).trim();
+                if (revision !== attachmentRevision)
+                    return;
                 if (!text) {
                     toast(`${f.name} is empty`, 'err');
                     continue;
@@ -80,6 +95,8 @@ async function addFiles(files) {
             }
         }
         catch (err) {
+            if (revision !== attachmentRevision)
+                return;
             toast('File upload error: ' + err.message, 'err');
         }
     }

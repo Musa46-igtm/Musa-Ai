@@ -327,14 +327,17 @@ async function sendConfirmedDraft() {
     } else {
       chatId = Date.now().toString();
       const d = store();
-      d.chats.push({ id:chatId, title:'Naming…', msgs:[...chatMsgs], ts:new Date().toISOString(), updatedAt:Date.now(), tone:currentTone, mode:currentMode });
+      d.chats.push({ id:chatId, title:cleanTitle('', showVal), msgs:[...chatMsgs], ts:new Date().toISOString(), updatedAt:Date.now(), tone:currentTone, mode:currentMode });
       save(d); renderHistory();
     }
     const sentChatId = chatId;
-    if (!tempChat && getSetting('autotitle', true)) genTitle(showVal).then(t => {
+    const sentBy = user;
+    const initialTitle = cleanTitle('', showVal);
+    if (!tempChat && navigator.onLine && getSetting('autotitle', true)) genTitle(showVal).then(t => {
+      if (user !== sentBy || t === initialTitle) return;
       const d2 = store();
       const i = d2.chats.findIndex(c => c.id === sentChatId);
-      if (i !== -1) {
+      if (i !== -1 && d2.chats[i].title === initialTitle) {
         d2.chats[i].title = t; d2.chats[i].updatedAt = Date.now(); save(d2);
         const titleEl = document.querySelector(`.sb-item[data-id="${sentChatId}"] .sb-title`);
         if (titleEl) {
@@ -390,66 +393,59 @@ async function sendConfirmedDraft() {
 /* ════════════════════════════════════════
    TIME CAPSULE
    ════════════════════════════════════════ */
-let _capsuleDelivering = false;
 function checkCapsules() {
-  if (!user || _capsuleDelivering || busy || tempChat) return;
-  const now = Date.now();
-  const capsules = getCapsules();
-  /* Deliver at most ONE due capsule per tick. Previously every due capsule
-     cleared the globals and scheduled its own callAI, so parallel streams
-     clobbered each other and the active chat. Temporary chats must never
-     create a persisted conversation, so delivery waits until temp mode exits. */
-  const idx = capsules.findIndex(c => now >= (+c.deliverAt || Infinity));
-  if (idx === -1) return;
-  const c = capsules[idx];
-  _capsuleDelivering = true;
+  const count = user ? getCapsules().filter(c => Date.now() >= Number(c.deliverAt)).length : 0;
+  const badge = $('sbCapsuleReady');
+  if (badge) {
+    badge.hidden = !count;
+    badge.textContent = count ? count + ' ready' : '';
+  }
+  if (count) updateCapsuleCountdowns();
+}
 
-  const writtenDate = new Date(c.createdAt).toLocaleString([], { dateStyle:'long', timeStyle:'short' });
-  const preview = c.text.length > 120 ? c.text.slice(0, 120) + '…' : c.text;
-  const banner = document.createElement('div');
-  banner.className = 'capsule-arrival';
-  banner.innerHTML = `
-    <button class="capsule-arrival-close" onclick="this.closest('.capsule-arrival').remove()">×</button>
-    <div class="capsule-arrival-tag">
-      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-      Time Capsule Arrived
-    </div>
-    <div class="capsule-arrival-text">"${esc(preview)}"</div>
-    <div class="capsule-arrival-meta">Written ${writtenDate}</div>`;
-  document.body.appendChild(banner);
-  setTimeout(() => { if (banner.parentNode) banner.remove(); }, 10000);
+function openReadyCapsule(id: string) {
+  if (!user || busy || tempChat) {
+    toast('Finish your reply or exit temporary chat before opening a capsule.', 'warn');
+    return;
+  }
+  const capsule = getCapsules().find(c => String(c.id) === id);
+  if (!capsule || Date.now() < Number(capsule.deliverAt)) return;
 
+  const deliveryId = 'capsule-' + id;
+  const data = store();
+  if (data.chats.some(c => c.id === deliveryId)) {
+    setCapsules(getCapsules().filter(c => String(c.id) !== id));
+    closeModal();
+    openSavedChat(deliveryId);
+    checkCapsules();
+    return;
+  }
+  undoPendingSend();
+  clearComposerAttachments();
+  resetBranches();
+  closeModal();
+  chatId = deliveryId;
   _modeLocked = false;
-  chatId = null; chatMsgs = []; $('chat').innerHTML = '';
-  showWelcome();
-  setTimeout(() => {
-    _capsuleDelivering = false;
-    if (tempChat || busy) return; // defer; leave the capsule in storage for a later tick
-    try {
-      const writtenDateFull = new Date(c.createdAt).toLocaleString([], { dateStyle:'long', timeStyle:'short' });
-      $('chat').innerHTML = `<div class="tc-card"><div class="tc-meta"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg> Written on ${writtenDateFull}</div><div class="tc-body">${esc(c.text)}</div></div>`;
-      showChat(true);
-      const ts = new Date().toISOString();
-      chatId = Date.now().toString();
-      const d = store();
-      d.chats.push({ id: chatId, title: 'Time Capsule', msgs: [{ role: 'user', text: c.text, tone: 'default', ts }], ts, updatedAt: Date.now(), tone: currentTone, mode: currentMode });
-      save(d); renderHistory();
-      chatMsgs = [{ role: 'user', text: c.text, tone: 'default', ts }];
-      const capsulePrompt = `I just opened a Time Capsule — a message I wrote to my future self:\n\n"""${c.text}"""\n\nReflect on it warmly: what it reveals about where I was back then, what might have changed since, and offer an encouraging thought about growth.`;
-      if (navigator.onLine) callAI(capsulePrompt, null, false);
-      else callLocalAI(capsulePrompt + '\n\nYou are offline. Reflect from the text only and do not claim to access current information.');
-      /* Drop the delivered capsule only after its chat is set up. */
-      setCapsules(getCapsules().filter(x => x.id !== c.id));
-    } catch (e) {
-      devLog('Time capsule delivery failed: ' + (e && e.message || e), 'err');
-    }
-  }, 400);
+  const ts = new Date().toISOString();
+  chatMsgs = [{ role: 'user', text: capsule.text, tone: 'default', ts }];
+  data.chats.push({ id: deliveryId, title: 'Time Capsule', msgs: [...chatMsgs], ts, updatedAt: Date.now(), tone: currentTone, mode: currentMode });
+  save(data);
+  setCapsules(getCapsules().filter(c => String(c.id) !== id));
+  renderHistory();
+  rebuildChatFromMsgs(chatMsgs, null);
+  showChat(false);
+  checkCapsules();
+
+  const prompt = 'I just opened a Time Capsule, a message I wrote to my future self:\n\n' +
+    capsule.text + '\n\nReflect on what I wrote and offer a brief, encouraging thought about growth.';
+  if (navigator.onLine) callAI(prompt, null, false);
+  else callLocalAI(prompt);
 }
 
 /* Live-updating countdown strings for time capsule items */
 function capsuleCountdown(c) {
   const remain = c.deliverAt - Date.now();
-  if (remain <= 0) return 'Arriving soon…';
+  if (remain <= 0) return 'Ready to open';
   const d = Math.floor(remain / 86400000);
   const h = Math.floor((remain % 86400000) / 3600000);
   const m = Math.floor((remain % 3600000) / 60000);
@@ -476,13 +472,14 @@ function updateCapsuleCountdowns() {
   const container = document.getElementById('tcCountdownContainer');
   if (!container || !user) return;
   const caps = getCapsules();
-  container.querySelectorAll('[data-capsule-idx]').forEach(el => {
-    const i = parseInt(el.dataset.capsuleIdx, 10);
-    if (!caps[i]) return;
+  container.querySelectorAll<HTMLElement>('[data-capsule-id]').forEach(el => {
+    const capsule = caps.find(c => String(c.id) === el.dataset.capsuleId);
+    if (!capsule) { el.remove(); return; }
     const timeEl = el.querySelector('.tc-pending-time');
     const fillEl = el.querySelector('.tc-progress-fill');
-    if (timeEl) timeEl.textContent = capsuleCountdown(caps[i]);
+    if (timeEl) timeEl.textContent = capsuleCountdown(capsule);
+    el.querySelector<HTMLButtonElement>('.tc-open-btn').hidden = Date.now() < Number(capsule.deliverAt);
 // @ts-ignore legacy classic-script port
-    if (fillEl)  fillEl.style.width = capsuleProgress(caps[i]) + '%';
+    if (fillEl)  fillEl.style.width = capsuleProgress(capsule) + '%';
   });
 }

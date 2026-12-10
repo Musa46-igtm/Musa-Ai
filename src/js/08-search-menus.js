@@ -1,4 +1,3 @@
-"use strict";
 /* ════════════════════════════════════════
    VISION — OCR (read text from an image)
    ════════════════════════════════════════ */
@@ -146,12 +145,17 @@ function highlightSnippet(text, q) {
         pos = 0;
     const start = Math.max(0, pos - 60);
     const chunk = s.slice(start, start + 200);
-    let html = esc(chunk);
-    if (q) {
-        const re = new RegExp('(' + q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ')', 'ig');
-        html = html.replace(re, '<mark>$1</mark>');
-    }
+    const match = q ? chunk.toLowerCase().indexOf(q) : -1;
+    const html = match === -1 ? esc(chunk) :
+        esc(chunk.slice(0, match)) + '<mark>' + esc(chunk.slice(match, match + q.length)) + '</mark>' + esc(chunk.slice(match + q.length));
     return (start > 0 ? '…' : '') + html + (start + 200 < s.length ? '…' : '');
+}
+function savedThreads(chat) {
+    const forks = Array.isArray(chat.branches) ? chat.branches : [];
+    return [
+        { branch: null, messages: chat.msgs || [] },
+        ...forks.filter(branch => branch?.id && Array.isArray(branch.msgs)).map(branch => ({ branch, messages: branch.msgs })),
+    ];
 }
 function renderGlobalSearch(q) {
     const box = $('gsResults');
@@ -163,10 +167,10 @@ function renderGlobalSearch(q) {
     }
     const results = [];
     store().chats.forEach(c => {
-        (c.msgs || []).forEach((m, i) => {
-            if (m.text && m.text.toLowerCase().includes(q))
-                results.push({ c, m, i });
-        });
+        savedThreads(c).forEach(({ branch, messages }) => messages.forEach((m, i) => {
+            if (m?.text && m.text.toLowerCase().includes(q))
+                results.push({ c, m, i, branch });
+        }));
     });
     // @ts-ignore legacy classic-script port
     results.sort((a, b) => new Date(b.c.ts || 0) - new Date(a.c.ts || 0) || a.i - b.i);
@@ -177,16 +181,16 @@ function renderGlobalSearch(q) {
     }
     box.innerHTML = `<div class="gs-count">${results.length} match${results.length > 1 ? 'es' : ''}${results.length > top.length ? ' (showing first ' + top.length + ')' : ''}</div>` +
         top.map(r => `
-      <button type="button" class="gs-item" data-cid="${esc(r.c.id)}" data-idx="${r.i}">
+      <button type="button" class="gs-item" data-cid="${esc(r.c.id)}" data-idx="${r.i}" data-branch="${esc(r.branch?.id || '')}">
         <span class="gs-item-top">
           <span class="gs-role ${r.m.role === 'user' ? 'user' : 'ai'}">${r.m.role === 'user' ? 'You' : 'Musa AI'}</span>
-          <span class="gs-chat">${esc(r.c.title || 'Untitled')}</span>
+          <span class="gs-chat">${esc(r.c.title || 'Untitled')}${r.branch ? ' · ' + esc(r.branch.name) : ''}</span>
           <span class="gs-time">${relativeTime(r.m.ts || r.c.ts)}</span>
         </span>
         <span class="gs-snippet">${highlightSnippet(r.m.text, q)}</span>
       </button>`).join('');
     box.querySelectorAll('.gs-item').forEach(el => {
-        el.onclick = () => { closeModal(); openChatAtMessage(el.dataset.cid, +el.dataset.idx); };
+        el.onclick = () => { closeModal(); openChatAtMessage(el.dataset.cid, +el.dataset.idx, el.dataset.branch || undefined); };
     });
 }
 function openGlobalSearch(initial = '') {
@@ -240,40 +244,21 @@ function openGlobalSearch(initial = '') {
     renderGlobalSearch(initial.trim().toLowerCase());
 }
 /* Open a specific chat and flash the matching message. */
-function openChatAtMessage(cid, idx) {
-    if (busy) {
-        toast('Please wait.');
+function openChatAtMessage(cid, idx, branchId) {
+    const opened = openSavedChat(cid, branchId);
+    if (!opened)
         return;
-    }
-    const c = store().chats.find(x => x.id === cid);
-    if (!c) {
-        toast('Chat no longer exists.');
-        return;
-    }
-    /* Jumping into a saved conversation ends temporary mode first. */
-    if (tempChat)
-        setTempChat(false);
-    chatId = c.id;
-    chatMsgs = [...c.msgs];
-    const chatMode = ['norm', 'dev', 'root'].includes(c.mode) ? c.mode : 'norm';
-    applyMode(chatMode, { resetChat: false, persist: false, remember: false, lock: true });
-    $('chat').innerHTML = '';
-    c.msgs.forEach((m, i) => renderMsg(m.text, m.role, false, m.img, m.tone, i, false, m.ts || null, m.model || null, m.image || null, m.sources, m.searchQueries));
-    showChat(false);
     if ($('sbSearchInput')) {
         $('sbSearchInput').value = '';
         if (clearSidebarSearch)
             clearSidebarSearch.hidden = true;
     }
     renderHistory();
-    loadBranchesFromStore();
-    closeSb();
-    animateChatSwitch();
     requestAnimationFrame(() => {
-        if (chatId !== cid)
+        if (chatId !== cid || activeBranch !== (branchId || null))
             return;
         const rows = $('chat').querySelectorAll('.msg');
-        const row = rows[idx];
+        const row = rows[opened.prefixLength + idx];
         if (row) {
             row.scrollIntoView({ block: 'center' });
             row.classList.add('pin-flash');
@@ -463,9 +448,9 @@ function renderHistory(filter = '') {
 const savedScroll = new Map();
 $('chat').addEventListener('scroll', () => {
     if (chatId && !tempChat)
-        savedScroll.set(JSON.stringify([user, chatId]), $('chat').scrollTop);
+        savedScroll.set(JSON.stringify([user, chatId, activeBranch]), $('chat').scrollTop);
 }, { passive: true });
-function openSavedChat(id) {
+function openSavedChat(id, branchId) {
     if (busy) {
         toast('Please wait for the current response to finish.');
         return;
@@ -473,24 +458,38 @@ function openSavedChat(id) {
     const chat = store().chats.find(item => item.id === id);
     if (!chat) {
         refreshHistory();
+        toast('This conversation is no longer available.');
+        return;
+    }
+    const branch = branchId ? savedThreads(chat).find(item => item.branch?.id === branchId)?.branch : null;
+    if (branchId && !branch) {
+        toast('This branch is no longer available.');
         return;
     }
     if (tempChat)
         setTempChat(false);
+    undoPendingSend();
+    if (chatId !== id || activeBranch !== (branchId || null))
+        clearComposerAttachments();
     chatId = chat.id;
+    activeBranch = branch?.id || null;
     chatMsgs = [...(chat.msgs || [])];
     const chatMode = ['norm', 'dev', 'root'].includes(chat.mode) ? chat.mode : 'norm';
     applyMode(chatMode, { resetChat: false, persist: false, remember: false, lock: true });
-    rebuildChatFromMsgs(chatMsgs, null);
+    if (branch)
+        rebuildChatForBranch(branch);
+    else
+        rebuildChatFromMsgs(chatMsgs, null);
     const thread = $('chat');
     showChat(false);
-    thread.scrollTop = savedScroll.get(JSON.stringify([user, id])) ?? thread.scrollHeight;
+    thread.scrollTop = savedScroll.get(JSON.stringify([user, id, activeBranch])) ?? thread.scrollHeight;
     animateChatSwitch();
     document.querySelectorAll('.sb-item[data-id]').forEach(row => {
         row.classList.toggle('active', row.dataset.id === id);
     });
     loadBranchesFromStore();
     closeSb();
+    return { prefixLength: branch ? Math.max(0, Math.min((chat.msgs || []).length, Number(branch.forkIndex) + 1)) : 0 };
 }
 /* Re-render the CURRENTLY OPEN chat from the store if it changed remotely.
    This is what makes the same chat, open on two devices, show each other's
@@ -520,7 +519,10 @@ function renderActiveChat() {
                 chatMsgs = [...br.msgs];
                 rebuildChatForBranch(br);
             }
+            loadBranchesFromStore();
+            return;
         }
+        openSavedChat(c.id);
         return;
     }
     // Main thread
@@ -654,6 +656,18 @@ $('ctxShare').onclick = () => {
         return;
     shareChat(id);
 };
+function chatMarkdown(chat, level) {
+    const title = '#'.repeat(level);
+    let markdown = `${title} ${chat.title}\n\n`;
+    for (const { branch, messages } of savedThreads(chat)) {
+        if (branch)
+            markdown += `${title}# ${branch.name} (from message ${Number(branch.forkIndex) + 1})\n\n`;
+        for (const message of messages) {
+            markdown += `**${message.role === 'user' ? 'You' : 'Musa AI'}:** ${message.text}\n\n`;
+        }
+    }
+    return markdown;
+}
 $('ctxExport').onclick = () => {
     const id = ctxTarget;
     closeCtx();
@@ -662,10 +676,8 @@ $('ctxExport').onclick = () => {
     const d = store(), chat = d.chats.find(c => c.id === id);
     if (!chat)
         return;
-    let md = `# ${chat.title}\n\n`;
-    chat.msgs.forEach(m => { md += `**${m.role === 'user' ? 'You' : 'Musa AI'}:** ${m.text}\n\n`; });
     const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([md], { type: 'text/markdown' }));
+    a.href = URL.createObjectURL(new Blob([chatMarkdown(chat, 1)], { type: 'text/markdown' }));
     a.download = chat.title.replace(/\s+/g, '_') + '.md';
     a.click();
     URL.revokeObjectURL(a.href);
@@ -734,6 +746,8 @@ document.addEventListener('keydown', e => {
 $('profSignOut').onclick = () => { closeProfile(); signOutUser(); };
 async function signOutUser() {
     stopLiveSync(); // halt the live-sync loop on sign-out
+    undoPendingSend();
+    clearComposerAttachments();
     try {
         await puter.auth.signOut();
     }
@@ -741,6 +755,9 @@ async function signOutUser() {
     localStorage.removeItem('musa_user_id');
     _modeLocked = false;
     user = null;
+    chatId = null;
+    chatMsgs = [];
+    checkCapsules();
     if ($('chat'))
         $('chat').innerHTML = '';
     showWelcome();
@@ -760,8 +777,7 @@ $('profExportAll').onclick = () => {
     }
     let md = '# Musa AI — All Conversations\n\n';
     d.chats.forEach(c => {
-        md += `## ${c.title}\n\n`;
-        c.msgs.forEach(m => { md += `**${m.role === 'user' ? 'You' : 'Musa AI'}:** ${m.text}\n\n`; });
+        md += chatMarkdown(c, 2);
         md += '---\n\n';
     });
     const a = document.createElement('a');

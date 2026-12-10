@@ -3,13 +3,14 @@
    every API call always go straight to the network. Every rendering library
    and font is same-origin (./vendor). Text, markdown, code and maths work
    offline from a fresh install; model weights remain opt-in downloads. */
-const CACHE = 'musa-ai-d6ddaaf651';
+const CACHE = 'musa-ai-6349644f9c';
 const SHELL = [
   './',
   './index.html',
   './manifest.webmanifest',
   './src/local/chat.js',
   './src/local/context.js',
+  './src/media/musa-ribbon.webp',
   './vendor/wllama/runtime.js',
   './icon-192.png',
   './icon-512.png',
@@ -34,9 +35,11 @@ const SHELL = [
   './src/css/14-mobile-overrides.css?v=d29d0f7b',
   './src/css/15-motion.css?v=67c56dd3',
   './src/css/16-features.css?v=5a430402',
-  './src/css/17-workspace.css?v=fab88d26',
-  './src/css/18-local.css?v=a4183851',
-  './src/js/app.bundle.js?v=9b77eeb7',
+  './src/css/17-workspace.css?v=5d439f01',
+  './src/css/18-local.css?v=d2c362bd',
+  './src/css/19-product.css?v=18749d3c',
+  './src/css/20-render-output.css?v=96524b3c',
+  './src/js/app.bundle.js?v=81c9aefd',
   /* /build:src */
   /* Vendored rendering libraries — pinned in-repo, so precaching them is
      safe and keeps the text/code/maths experience complete offline. */
@@ -51,8 +54,6 @@ const SHELL = [
   './vendor/katex/katex.min.js',
   './vendor/katex/katex.min.css',
   './vendor/katex/auto-render.min.js',
-  './vendor/wllama/v4.wasm',
-  './vendor/wllama/v4-compat.wasm',
   './vendor/fonts/files/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa0ZL7SUc.woff2',
   './vendor/fonts/files/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa1ZL7.woff2',
   './vendor/fonts/files/tDbv2o-flEEny0FZhsfKu5WU4zr3E_BX0PnT8RD8yKwBNntkaToggR7BYRbKPx3cwhsk.woff2',

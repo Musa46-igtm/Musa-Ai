@@ -84,49 +84,34 @@ function buildTimeCapsuleModal() {
     <div style="margin-bottom:18px;">
       <div style="font-size:11px;color:var(--text-2);font-weight:600;text-transform:uppercase;letter-spacing:.07em;margin-bottom:8px;">Pending Capsules (${pending.length})</div>
       <div id="tcCountdownContainer">
-      ${pending.map((c,i) => {
+      ${pending.map(c => {
         const pct = capsuleProgress(c);
         const delivDate = capsuleDeliveryDate(c);
         const preview = c.text.length > 52 ? c.text.slice(0, 52) + '…' : c.text;
-        return `<div class="tc-pending-item" data-capsule-idx="${i}">
+        return `<div class="tc-pending-item" data-capsule-id="${esc(String(c.id))}">
           <div class="tc-pending-top">
             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="var(--amber)" stroke-width="2"><path d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
             <span class="tc-pending-text" title="${esc(c.text)}">${esc(preview)}</span>
             <span class="tc-pending-time">${capsuleCountdown(c)}</span>
-            <button class="tc-del-btn" onclick="window.deleteCapsule(${i})" title="Cancel capsule">
+            <button type="button" class="tc-del-btn" aria-label="Cancel capsule" title="Cancel capsule">
               <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
             </button>
           </div>
           <div class="tc-progress-track">
             <div class="tc-progress-fill" style="width:${pct}%"></div>
           </div>
-          <div class="tc-delivery-date">Delivers ${delivDate}</div>
+          <div class="tc-delivery-date">Scheduled for ${delivDate}</div>
+          <button type="button" class="tc-open-btn" ${Date.now() < Number(c.deliverAt) ? 'hidden' : ''}>Open capsule</button>
         </div>`;
       }).join('')}
       </div>
     </div>` : '';
 
-  const perm = !('Notification' in window) ? 'unavailable' : Notification.permission;
-  const notifBanner = perm === 'unavailable' ? '' :
-    perm === 'granted'
-      ? `<div style="display:flex;align-items:center;gap:6px;padding:8px 12px;background:rgba(34,197,94,0.1);border:1px solid rgba(34,197,94,0.2);border-radius:var(--r-sm);margin-bottom:14px;font-size:12px;color:var(--green);">
-           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
-           Notifications on — you'll be alerted even in other tabs
-         </div>` :
-    perm === 'denied'
-      ? `<div style="padding:8px 12px;background:rgba(245,158,11,0.1);border:1px solid rgba(245,158,11,0.2);border-radius:var(--r-sm);margin-bottom:14px;font-size:12px;color:var(--amber);">
-           Notifications blocked by browser. Go to browser settings, then Site Settings, then Notifications to allow.
-         </div>` :
-      `<button id="tcNotifBtn" style="width:100%;background:var(--bg-3);border:1px solid var(--border-md);color:var(--text-0);border-radius:var(--r-sm);padding:9px 14px;font-size:13px;cursor:pointer;display:flex;align-items:center;gap:8px;margin-bottom:14px;">
-         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
-         Enable Notifications for delivery alerts
-       </button>`;
-
-  return `${notifBanner}${pendingHtml}
+  return `<p class="tc-help">Your capsule will be ready to open here at the scheduled time.</p>${pendingHtml}
     <div style="font-size:11px;color:var(--text-2);font-weight:600;text-transform:uppercase;letter-spacing:.07em;margin-bottom:8px;">New Capsule</div>
-    <textarea id="tcArea" style="width:100%;height:110px;background:var(--bg-3);border:1px solid var(--border-md);border-radius:var(--r-md);padding:12px;color:var(--text-0);font-size:14px;resize:none;outline:none;margin-bottom:12px;font-family:var(--font);" placeholder="Write a message to your future self…"></textarea>
+    <textarea id="tcArea" aria-label="Message to your future self" style="width:100%;height:110px;background:var(--bg-3);border:1px solid var(--border-md);border-radius:var(--r-md);padding:12px;color:var(--text-0);font-size:14px;resize:none;outline:none;margin-bottom:12px;font-family:var(--font);" placeholder="Write a message to your future self…"></textarea>
     <div style="margin-bottom:6px;">
-      <label style="font-size:11px;color:var(--text-2);font-weight:600;text-transform:uppercase;letter-spacing:.07em;display:block;margin-bottom:6px;">Deliver in</label>
+      <label for="tcDelay" style="font-size:11px;color:var(--text-2);font-weight:600;text-transform:uppercase;letter-spacing:.07em;display:block;margin-bottom:6px;">Ready in</label>
       <select id="tcDelay" style="width:100%;background:var(--bg-3);border:1px solid var(--border-md);color:var(--text-0);padding:9px 12px;border-radius:var(--r-sm);outline:none;font-size:14px;" onchange="window._updateTcPreview()">
         <option value="30000">30 seconds (test)</option>
         <option value="1800000">30 minutes</option>
@@ -156,20 +141,17 @@ $('sbTimeCapsuleBtn').onclick = () => {
 };
 
 function _wireCapsuleModal() {
-  /* Enable Notifications button — must be wired after modal renders */
-  const notifBtn = document.getElementById('tcNotifBtn');
-  if (notifBtn) {
-    notifBtn.onclick = () => {
-      if (!('Notification' in window)) return;
-      Notification.requestPermission().then(perm => {
-        /* Rebuild the modal body now that permission status changed */
-        $('modalBody').innerHTML = buildTimeCapsuleModal();
-        _wireCapsuleModal();
-        if (perm === 'granted') toast('Notifications enabled!', 'ok');
-        else if (perm === 'denied') toast('Notifications blocked — check browser settings', 'err');
-      }).catch(() => {});
+  document.getElementById('tcCountdownContainer')?.querySelectorAll<HTMLElement>('[data-capsule-id]').forEach(row => {
+    const id = row.dataset.capsuleId;
+    row.querySelector<HTMLButtonElement>('.tc-open-btn').onclick = () => openReadyCapsule(id);
+    row.querySelector<HTMLButtonElement>('.tc-del-btn').onclick = () => {
+      setCapsules(getCapsules().filter(c => String(c.id) !== id));
+      checkCapsules();
+      $('modalBody').innerHTML = buildTimeCapsuleModal();
+      _wireCapsuleModal();
+      $('tcArea')?.focus();
     };
-  }
+  });
 
   /* Delivery date preview */
   window._updateTcPreview = function() {
@@ -197,15 +179,6 @@ function _wireCapsuleModal() {
     toast('Capsule sealed! Arrives ' + delivLabel, 'ok');
     closeModal();
   };
-};
-
-window.deleteCapsule = function(idx) {
-  if (!user) return;
-  const caps = getCapsules();
-  caps.splice(idx, 1);
-  setCapsules(caps);
-  closeModal();
-  $('sbTimeCapsuleBtn').click();
 };
 
 /* ════════════════════════════════════════

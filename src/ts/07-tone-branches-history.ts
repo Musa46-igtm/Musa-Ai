@@ -160,9 +160,11 @@ function renderBranchBar() {
   bar.innerHTML = '<span class="branch-label"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="6" y1="3" x2="6" y2="15"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M18 9a9 9 0 0 1-9 9"/></svg> Branches:</span>';
 
   // Main thread pill
-  const mainPill = document.createElement('div');
+  const mainPill = document.createElement('button');
+  mainPill.type = 'button';
   mainPill.className = 'branch-pill' + (activeBranch === null ? ' active' : '');
   mainPill.title = 'Main thread';
+  mainPill.setAttribute('aria-pressed', String(activeBranch === null));
   mainPill.innerHTML = `<span class="branch-pill-dot"></span> Main`;
   mainPill.onclick = () => switchToMain();
   bar.appendChild(mainPill);
@@ -172,9 +174,9 @@ function renderBranchBar() {
     const pill = document.createElement('div');
     pill.className = 'branch-pill' + (activeBranch === br.id ? ' active' : '');
     pill.title = `Branch from message #${br.forkIndex + 1}`;
-    pill.innerHTML = `<span class="branch-pill-dot"></span> ${esc(br.name)} <button class="branch-del" title="Delete branch">×</button>`;
+    pill.innerHTML = `<button type="button" class="branch-select" aria-pressed="${activeBranch === br.id}"><span class="branch-pill-dot"></span>${esc(br.name)}</button><button type="button" class="branch-del" title="Delete branch" aria-label="Delete ${esc(br.name)}">×</button>`;
     pill.querySelector('.branch-del').onclick = e => { e.stopPropagation(); deleteBranch(br.id); };
-    pill.onclick = () => switchToBranch(br.id);
+    pill.querySelector('.branch-select').onclick = () => switchToBranch(br.id);
     bar.appendChild(pill);
   });
 
@@ -189,6 +191,8 @@ function renderBranchBar() {
 
 /* Create a branch from a specific message index in main thread */
 function forkAtIndex(forkIndex) {
+  undoPendingSend();
+  clearComposerAttachments();
   saveCurrentThreadState();
   loadBranchesFromStore(); // refresh in-memory state from store
 
@@ -209,6 +213,7 @@ function forkAtIndex(forkIndex) {
 
   chatMsgs = [...getMainMsgs().slice(0, forkIndex + 1)];
   rebuildChatForBranch(br);
+  restoreDraftText($('inp'));
   renderBranchBar();
   saveBranchesToStore();
   broadcastChange();
@@ -260,9 +265,7 @@ function loadBranchesFromStore() {
   if (!chat) { resetBranches(); return; }
   branches = chat.branches ? [...chat.branches] : [];
   branchCounter = chat.branchCounter || 0;
-  /* Do NOT reset activeBranch here — it may have been pushed by another
-     device via setSetting('activeBranch', ...) and applied in pullSettingsUsage.
-     We only re-render the bar so the UI reflects whatever activeBranch is. */
+  /* The selected branch belongs to the currently open conversation. */
   renderBranchBar();
 }
 
@@ -284,12 +287,14 @@ function saveCurrentThreadState() {
 
 /* Switch to the main thread */
 function switchToMain() {
-  if (activeBranch === null) return;
+  if (busy || activeBranch === null) return;
+  undoPendingSend();
+  clearComposerAttachments();
   saveCurrentThreadState();
   activeBranch = null;
-  setSetting('activeBranch', null); // sync to cloud
   chatMsgs = getMainMsgs();
   rebuildChatFromMsgs(chatMsgs, null);
+  restoreDraftText($('inp'));
   renderBranchBar();
   toast('Switched to main thread', '', 3000, 'toast', { label:'Main', handler: switchToMain });
   broadcastToast('Switched to main thread');
@@ -298,15 +303,17 @@ function switchToMain() {
 
 /* Switch to an existing branch */
 function switchToBranch(brId) {
-  if (activeBranch === brId) return;
+  if (busy || activeBranch === brId) return;
   saveCurrentThreadState();
   loadBranchesFromStore(); // refresh from store so we don't use stale in-memory data
   const br = branches.find(b => b.id === brId);
   if (!br) { switchToMain(); return; }
+  undoPendingSend();
+  clearComposerAttachments();
   activeBranch = brId;
-  setSetting('activeBranch', activeBranch); // sync to cloud
   chatMsgs = [...br.msgs];
   rebuildChatForBranch(br);
+  restoreDraftText($('inp'));
   renderBranchBar();
   toast(`Switched to ${br.name}`, '', 3000, 'toast', { label:'View', handler: () => { /* already on branch */ } });
   broadcastToast(`Switched to ${br.name}`);
@@ -315,6 +322,7 @@ function switchToBranch(brId) {
 
 /* Delete a branch */
 function deleteBranch(brId) {
+  if (busy) return;
   if (activeBranch === brId) switchToMain();
   branches = branches.filter(b => b.id !== brId);
   const maxNum = branches.reduce((max, br) => {
@@ -376,8 +384,8 @@ function rebuildChatFromMsgs(msgs, brId) {
    GREETING & CHIPS
    ════════════════════════════════════════ */
 function setGreeting() {
-  const name = (user || '').split('@')[0].split('.')[0];
-  $('wGreet').textContent = name ? 'What are you working on, ' + name + '?' : 'What are you working on?';
+  const name = String(getSetting('nickname', '') || '').trim();
+  $('wGreet').textContent = name ? 'What are you working on, ' + name + '?' : 'What would you like to work on?';
 }
 
 function renderWelcomeRecent() {
@@ -410,7 +418,9 @@ function syncWelcomeTempNote() {
    SCREEN TRANSITIONS
    ════════════════════════════════════════ */
 function draftKey() {
-  return user && !tempChat ? 'musa_draft_' + JSON.stringify([user, chatId || null]) : null;
+  if (!user || tempChat) return null;
+  const owner = activeBranch ? [user, chatId, activeBranch] : [user, chatId || null];
+  return 'musa_draft_' + JSON.stringify(owner);
 }
 function saveDraftText(value: string) {
   const key = draftKey();
@@ -474,6 +484,11 @@ function showWelcome() {
    ═══════════════════════════════════════════════════════════════════ */
 const SCREENS = ['welcome', 'discoverScreen', 'libraryScreen'];
 function setWorkspacePage(id: string) {
+  const workspace = document.getElementById('main');
+  if (workspace) workspace.dataset.page = id;
+  workspace?.querySelectorAll<HTMLElement>(':scope > header, #chatWrap, .input-zone, #branchBar, #pinnedBar, #devPanel').forEach(el => {
+    el.inert = id !== 'welcome';
+  });
   for (const [name, page] of [['navHome', 'welcome'], ['navDiscover', 'discoverScreen'], ['navLibrary', 'libraryScreen']]) {
     const link = $(name);
     if (!link) continue;
@@ -486,12 +501,16 @@ function setWorkspacePage(id: string) {
 function showScreen(id) {
   if (id === 'welcome') {
     if (busy) showChat(false);
-    else startNewChat();
+    else if (chatId) startNewChat();
+    else if (document.body.classList.contains('on-welcome')) $('welcomeInput').focus();
+    else showWelcome();
     return;
   }
+  undoPendingSend();
   setWorkspacePage(id);
   $('welcome')?.classList.add('gone');
   document.body.classList.remove('on-welcome');
+  document.getElementById(id)?.querySelector<HTMLElement>('.screen-title')?.focus();
 }
 /* ══════════════════════════════════════════════════
    DISCOVER + LIBRARY — real content
@@ -501,66 +520,38 @@ function showScreen(id) {
    deep-research conversations.
    ══════════════════════════════════════════════════ */
 
-/* Small vector posters — bundled inline so Discover has real art with no
-   network request and no extra build wiring. */
-function discArt(kind, id) {
-  const wrap = (a, b, inner) => `<svg viewBox="0 0 400 180" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false"><defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs><rect width="400" height="180" fill="url(#${id})"/>${inner}</svg>`;
-  switch (kind) {
-    case 'leg':
-      return wrap('#ff7e5f', '#feb47b',
-        '<circle cx="330" cy="26" r="82" fill="#fff" opacity=".16"/>' +
-        '<path d="M34 142C104 70 150 152 212 100S302 58 372 112" fill="none" stroke="#fff" stroke-width="12" stroke-linecap="round" opacity=".92"/>' +
-        '<circle cx="66" cy="54" r="14" fill="#fff" opacity=".85"/>');
-    case 'compare':
-      return '<svg viewBox="0 0 400 180" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">' +
-        '<rect width="400" height="180" fill="#eef2ff"/>' +
-        '<circle cx="200" cy="90" r="58" fill="#2563eb"/>' +
-        '<path d="M200 32a58 58 0 0 0 0 116z" fill="#111827"/>' +
-        '<circle cx="200" cy="90" r="72" fill="none" stroke="#c7d2fe" stroke-width="2"/></svg>';
-    case 'write':
-      return wrap('#0ea5a4', '#22d3ee',
-        '<rect x="96" y="36" width="206" height="108" rx="10" fill="#fff" opacity=".95"/>' +
-        '<g stroke="#0f766e" stroke-width="6" stroke-linecap="round" opacity=".8"><line x1="122" y1="66" x2="276" y2="66"/><line x1="122" y1="90" x2="248" y2="90"/><line x1="122" y1="114" x2="198" y2="114"/></g>' +
-        '<path d="M286 98l30-30 14 14-30 30-18 4z" fill="#fbbf24"/>');
-    case 'code':
-      return '<svg viewBox="0 0 400 180" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">' +
-        '<rect width="400" height="180" fill="#0f172a"/>' +
-        '<g fill="none" stroke="#38bdf8" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"><path d="M150 55l-34 35 34 35"/><path d="M250 55l34 35-34 35"/><path d="M222 45l-44 90"/></g>' +
-        '<circle cx="332" cy="36" r="52" fill="#38bdf8" opacity=".12"/></svg>';
-    case 'research':
-      return wrap('#4f46e5', '#818cf8',
-        '<g fill="none" stroke="#fff" stroke-width="5" opacity=".9"><circle cx="200" cy="90" r="56"/><ellipse cx="200" cy="90" rx="24" ry="56"/><line x1="144" y1="90" x2="256" y2="90"/></g>' +
-        '<circle cx="326" cy="36" r="58" fill="#fff" opacity=".12"/>');
-    default:
-      return wrap('#a855f7', '#ec4899',
-        '<rect x="120" y="40" width="160" height="100" rx="12" fill="#fff" opacity=".18"/>' +
-        '<circle cx="166" cy="74" r="12" fill="#fff" opacity=".9"/>' +
-        '<path d="M132 126l40-38 30 26 22-18 46 30" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" opacity=".9"/>' +
-        '<path d="M300 38l6 16 16 6-16 6-6 16-6-16-16-6 16-6z" fill="#fff" opacity=".85"/>');
-  }
-}
+const DISCOVER_ICONS = {
+  write: '<path d="M4 20h4l12-12-4-4L4 16v4ZM14 6l4 4"/>',
+  build: '<path d="m8 6-6 6 6 6m8-12 6 6-6 6m-3-15-2 18"/>',
+  learn: '<path d="M12 6c-3-2-6-2-10-1v13c4-1 7-1 10 1 3-2 6-2 10-1V5c-4-1-7-1-10 1v13"/>',
+  create: '<rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8" cy="8" r="1.5"/><path d="m3 17 5-5 4 4 4-5 5 6"/>',
+};
+let discoverCategory = 'all';
 
 const DISCOVER_CARDS = [
-  { art: 'leg', title: 'Loosen up with a leg workout', desc: 'A quick mobility routine to start your day.', prompt: 'Give me a quick 10-minute leg mobility routine to start my day, with clear instructions for each move.' },
-  { art: 'compare', title: 'Need a pro vs. con list?', desc: 'Weigh any decision with a structured comparison.', prompt: 'Create a structured pro vs. con list for a major life decision I need to make. Ask me clarifying questions first if needed.' },
-  { art: 'write', title: 'Creative writing prompts', desc: 'Story starters for your next project.', prompt: 'Give me 5 creative writing prompts for short stories, each in a different genre with a compelling opening line.' },
-  { art: 'code', title: 'Debug this code', desc: 'Find and fix issues in your snippet.', prompt: "I'll paste a code snippet — please review it for bugs, performance issues, and suggest improvements with explanations." },
-  { art: 'research', title: 'Build a research brief', desc: 'Map a complex topic with sources and trade-offs.', prompt: 'Build a research brief on the state of solid-state batteries: key approaches, leading players, remaining technical barriers, and what to watch over the next three years.' },
-  { art: 'image', title: 'Create an image', desc: 'Describe a scene and generate it in any style.', prompt: 'Create a serene landscape with mountains and a lake at sunset, photorealistic style.' },
-  { art: 'compare', title: 'Take an interactive quiz', desc: 'Pick an answer and see the explanation in the reply.', prompt: 'Use Musa Render to make a three-question quiz on simultaneous equations.' },
-  { art: 'write', title: 'Fill out a planning worksheet', desc: 'Write your answers in the card and send them back.', prompt: 'Use Musa Render to make a screenplay worksheet with fields for the protagonist, their goal, and the twist.' },
-  { art: 'research', title: 'Explore an interactive chart', desc: 'Select a bar and ask Musa about it.', prompt: 'Use Musa Render to show a bar chart comparing the orbital periods in Earth years of Earth, Mars and Jupiter.' },
+  { category: 'learn', title: 'Loosen up with a leg workout', desc: 'A quick mobility routine to start your day.', prompt: 'Give me a quick 10-minute leg mobility routine to start my day, with clear instructions for each move.' },
+  { category: 'learn', title: 'Need a pro vs. con list?', desc: 'Weigh any decision with a structured comparison.', prompt: 'Create a structured pro vs. con list for a major life decision I need to make. Ask me clarifying questions first if needed.' },
+  { category: 'write', title: 'Creative writing prompts', desc: 'Story starters for your next project.', prompt: 'Give me 5 creative writing prompts for short stories, each in a different genre with a compelling opening line.' },
+  { category: 'build', title: 'Debug this code', desc: 'Find and fix issues in your snippet.', prompt: "I'll paste a code snippet — please review it for bugs, performance issues, and suggest improvements with explanations." },
+  { category: 'learn', title: 'Build a research brief', desc: 'Map a complex topic with sources and trade-offs.', prompt: 'Build a research brief on the state of solid-state batteries: key approaches, leading players, remaining technical barriers, and what to watch over the next three years.' },
+  { category: 'create', title: 'Create an image', desc: 'Describe a scene and generate it in any style.', prompt: 'Create a serene landscape with mountains and a lake at sunset, photorealistic style.' },
+  { category: 'learn', title: 'Take an interactive quiz', desc: 'Pick an answer and see the explanation in the reply.', prompt: 'Use Musa Render to make a three-question quiz on simultaneous equations.' },
+  { category: 'write', title: 'Fill out a planning worksheet', desc: 'Write your answers in the card and send them back.', prompt: 'Use Musa Render to make a screenplay worksheet with fields for the protagonist, their goal, and the twist.' },
+  { category: 'build', title: 'Explore an interactive chart', desc: 'Select a bar and ask Musa about it.', prompt: 'Use Musa Render to show a bar chart comparing the orbital periods in Earth years of Earth, Mars and Jupiter.' },
 ];
 
 function renderDiscoverCards() {
   const host = $('discCards');
   if (!host) return;
   const query = ($('discSearch')?.value || '').trim().toLowerCase();
-  host.innerHTML = DISCOVER_CARDS.map((c, i) => ({c,i})).filter(({c})=>!query || (c.title+' '+c.desc+' '+c.prompt).toLowerCase().includes(query)).map(({c,i}) =>
-    `<button type="button" class="disc-card" data-i="${i}">` +
-      `<span class="disc-img" aria-hidden="true">${discArt(c.art, 'dg' + i)}</span>` +
-      `<span class="disc-body"><span class="disc-title">${esc(c.title)}</span><span class="disc-desc">${esc(c.desc)}</span></span>` +
-    `</button>`).join('');
+  host.innerHTML = DISCOVER_CARDS.map((card, i) => ({ card, i }))
+    .filter(({ card }) => (discoverCategory === 'all' || card.category === discoverCategory) &&
+      (!query || [card.title, card.desc, card.prompt].some(value => value.toLowerCase().includes(query))))
+    .map(({ card, i }) => `<button type="button" class="disc-card" data-i="${i}" data-category="${card.category}">
+      <span class="disc-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">${DISCOVER_ICONS[card.category]}</svg></span>
+      <span class="disc-body"><span class="disc-title">${esc(card.title)}</span><span class="disc-desc">${esc(card.desc)}</span></span>
+      <svg class="disc-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 12h12m-5-5 5 5-5 5"/></svg>
+    </button>`).join('');
   host.querySelectorAll('.disc-card').forEach(el => {
     el.onclick = () => startPrompt(DISCOVER_CARDS[Number(el.dataset.i)].prompt);
   });
@@ -573,7 +564,8 @@ function startPrompt(prompt) {
   showScreen('welcome');
   const input = $('welcomeInput');
   if (input && prompt) {
-    input.value = prompt;
+    const draft = input.value.trimEnd();
+    input.value = draft && draft !== prompt ? draft + '\n\n' + prompt : prompt;
     input.dispatchEvent(new Event('input', { bubbles: true }));
     input.focus();
   }
@@ -582,6 +574,7 @@ function startPrompt(prompt) {
 
 /* Switch to Deep Research and prime the composer. */
 function startResearch(prompt) {
+  if (busy) { toast('Wait for the current response to finish.'); return; }
   try { setMode('root'); } catch (e) {}
   startPrompt(prompt);
 }
@@ -591,10 +584,12 @@ function collectDocs() {
   const out = [];
   const d = store();
   (d.chats || []).forEach(c => {
-    (c.msgs || []).forEach((m, i) => {
-      if (!m || m.role !== 'ai' || !m.text) return;
-      const doc = parseDocBlock(m.text);
-      if (doc) out.push({ chatId: c.id, idx: i, title: doc.title, type: doc.type, ts: m.ts || c.ts });
+    savedThreads(c).forEach(({ messages, branch }) => {
+      messages.forEach((m, i) => {
+        if (!m || m.role !== 'ai' || !m.text) return;
+        const doc = parseDocBlock(m.text);
+        if (doc) out.push({ chatId: c.id, branchId: branch?.id, idx: i, title: doc.title, type: doc.type, ts: m.ts || c.ts });
+      });
     });
   });
   out.sort((a, b) => new Date(b.ts || 0).getTime() - new Date(a.ts || 0).getTime());
@@ -673,7 +668,7 @@ function renderLibPages(grid) {
     row.type = 'button';
     row.className = 'lib-row';
     row.innerHTML = `<span class="lib-row-ico">${LIB_ICON.doc}</span><span class="lib-row-main"><span class="lib-row-title">${esc(doc.title)}</span><span class="lib-row-sub">${esc(String(doc.type || 'pdf').toUpperCase())} · ${esc(relativeTime(doc.ts || Date.now()))}</span></span>`;
-    row.onclick = () => { showScreen('welcome'); openChatAtMessage(doc.chatId, doc.idx); };
+    row.onclick = () => openChatAtMessage(doc.chatId, doc.idx, doc.branchId);
     grid.appendChild(row);
   });
 }
@@ -689,7 +684,7 @@ function renderLibResearch(grid) {
       row.type = 'button';
       row.className = 'lib-row';
       row.innerHTML = `<span class="lib-row-ico">${LIB_ICON.research}</span><span class="lib-row-main"><span class="lib-row-title">${esc(c.title || 'Research')}</span><span class="lib-row-sub">Deep research · ${esc(relativeTime(c.ts || Date.now()))}</span></span>`;
-      row.onclick = () => { showScreen('welcome'); openChatAtMessage(c.id, Math.max(0, (c.msgs || []).length - 1)); };
+      row.onclick = () => openChatAtMessage(c.id, Math.max(0, (c.msgs || []).length - 1));
       grid.appendChild(row);
     });
     return;
@@ -783,6 +778,14 @@ function wireScreenNav() {
   const setSort = value => {librarySort = value; renderLibraryTab(libTab);};
   if (sortHost && window.musaUiMountLibrarySort) window.musaUiMountLibrarySort(sortHost,setSort);
   else if ($('libSort')) $('libSort').onchange = e => setSort(e.target.value);
+  const filters = document.querySelectorAll<HTMLButtonElement>('#discFilters [data-category]');
+  filters.forEach(button => {
+    button.onclick = () => {
+      discoverCategory = button.dataset.category || 'all';
+      filters.forEach(filter => filter.setAttribute('aria-pressed', String(filter === button)));
+      renderDiscoverCards();
+    };
+  });
   /* Discover cards — rendered from the curated set */
   renderDiscoverCards();
 
@@ -1009,6 +1012,8 @@ function showChat(anim=true) {
    ════════════════════════════════════════ */
 function startNewChat() {
   if (busy) { toast('Wait for generation to finish.'); return; }
+  clearComposerAttachments();
+  undoPendingSend();
   _modeLocked = false;
   chatId = null; chatMsgs = []; $('chat').innerHTML = '';
   showWelcome();

@@ -1,4 +1,3 @@
-"use strict";
 /* ════════════════════════════════════════
    IMAGE GENERATION + GALLERY
    Generated images are saved to Puter cloud storage and referenced by a
@@ -88,41 +87,52 @@ const ICON_UPSCALE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
 const ICON_PIN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V6h1a2 2 0 0 0 0-4H8a2 2 0 0 0 0 4h1z"/></svg>';
 function buildImageCard(img) {
     const label = img.label || img.prompt || 'Generated image';
-    const prompt = esc(label);
-    const title = img.kind === 'variation' ? 'Variation' : img.kind === 'upscale' ? 'Enhanced image' : 'Generated image';
+    const title = img.kind === 'variation' ? 'Image variation' : img.kind === 'upscale' ? 'Enhanced image' : 'Generated image';
     return `
-    <div class="gen-image">
-      <div class="gen-image-head">
-        <span class="gen-image-title">${ICON_IMAGE}${title}</span>
-        <span class="gen-image-hint">Click to expand</span>
+    <figure class="gen-image render-output">
+      <div class="render-output-head gen-image-head">
+        <span class="render-output-icon" aria-hidden="true">${ICON_IMAGE}</span>
+        <span class="render-output-heading"><strong>${title}</strong><span class="gen-image-dimensions" hidden></span></span>
       </div>
-      <button type="button" class="gen-image-thumb" title="Open full size">
+      <button type="button" class="gen-image-thumb" aria-label="Open full-size image">
         <img src="${esc(img.url)}" alt="${esc(img.alt || label)}" loading="lazy" decoding="async" />
-        <span class="gen-image-expand">${ICON_EXPAND}Open full size</span>
+        <span class="gen-image-expand" aria-hidden="true">${ICON_EXPAND}</span>
       </button>
-      <div class="gen-image-foot">
-        <p class="gen-image-prompt">${prompt}</p>
-        <div class="gen-image-acts">
-          <button type="button" data-act="save" title="Save image">${ICON_DOWNLOAD}Save</button>
-          <button type="button" data-act="share" title="Share image">${ICON_SHARE}Share</button>
-          <button type="button" data-act="copy" title="Copy image">${ICON_COPY}Copy</button>
-          <button type="button" data-act="vary" title="Create a variation">${ICON_VARY}Vary</button>
-          <button type="button" data-act="upscale" title="Upscale and enhance">${ICON_UPSCALE}Upscale</button>
+      <p class="gen-image-unavailable" role="status" hidden>Image preview unavailable</p>
+      <figcaption class="gen-image-foot">
+        ${img.label || img.prompt ? `<p class="gen-image-prompt">${esc(label)}</p>` : ''}
+        <div class="gen-image-acts render-output-actions" role="group" aria-label="Image actions">
+          <button type="button" class="render-primary" data-act="save">${ICON_DOWNLOAD}Save</button>
+          <button type="button" data-act="share">${ICON_SHARE}Share</button>
+          <button type="button" data-act="copy" aria-label="Copy image">${ICON_COPY}Copy</button>
+          <button type="button" data-act="vary" aria-label="Create image variation">${ICON_VARY}Vary</button>
+          <button type="button" data-act="upscale">${ICON_UPSCALE}Upscale</button>
         </div>
-      </div>
-    </div>`;
+      </figcaption>
+    </figure>`;
 }
 function wireImageCard(scope, img) {
     const thumb = scope.querySelector('.gen-image-thumb');
-    const thumbImg = thumb ? thumb.querySelector('img') : null;
+    const thumbImg = thumb?.querySelector('img');
     const label = img.label || img.prompt;
-    if (thumb)
-        thumb.onclick = () => {
-            /* Show the already-decoded preview for an instant full view, but keep the
-               persisted URL for save/share/copy. */
-            const display = (thumbImg && (thumbImg.currentSrc || thumbImg.src)) || img.url;
-            openImageViewer(display, label, img.url, img);
+    if (thumb && thumbImg) {
+        const dimensions = scope.querySelector('.gen-image-dimensions');
+        const unavailable = scope.querySelector('.gen-image-unavailable');
+        const update = () => {
+            const ready = thumbImg.naturalWidth > 0;
+            thumb.hidden = !ready;
+            unavailable.hidden = ready;
+            dimensions.hidden = !ready;
+            dimensions.textContent = ready ? thumbImg.naturalWidth + ' × ' + thumbImg.naturalHeight + ' px' : '';
+            if (ready)
+                thumb.style.setProperty('--image-ratio', String(thumbImg.naturalWidth / thumbImg.naturalHeight));
         };
+        thumbImg.addEventListener('load', update);
+        thumbImg.addEventListener('error', update);
+        if (thumbImg.complete)
+            update();
+        thumb.onclick = () => openImageViewer(thumbImg.currentSrc || thumbImg.src || img.url, label, img.url, img);
+    }
     const acts = {
         save: () => saveImageSmart(img),
         share: () => shareImage(img.url, label),
@@ -309,17 +319,22 @@ function openImageViewer(url, prompt, actionUrl, source) {
       </div>
     </div>
     <div class="img-viewer-stage">
-      <div class="img-viewer-spinner"></div>
+      <div class="img-viewer-spinner" aria-hidden="true"></div>
+      <p class="img-viewer-unavailable" role="status" hidden>Image preview unavailable</p>
       <img class="iv-img" src="${esc(url)}" alt="${esc(prompt || 'Generated image')}" decoding="async" />
     </div>`;
     document.body.appendChild(el);
     el.querySelectorAll('.img-viewer-acts button').forEach(b => { b.setAttribute('aria-label', b.title); });
     const stage = el.querySelector('.img-viewer-stage');
     const img = el.querySelector('.iv-img');
-    const reveal = () => stage.classList.add('loaded');
-    // @ts-ignore legacy classic-script port
+    const reveal = () => {
+        stage.classList.add('loaded');
+        const failed = !img.naturalWidth;
+        img.hidden = failed;
+        el.querySelector('.img-viewer-unavailable').hidden = !failed;
+    };
     if (img.complete)
-        reveal(); // includes cached failures — never leave the spinner up forever
+        reveal();
     else {
         img.addEventListener('load', reveal, { once: true });
         img.addEventListener('error', reveal, { once: true });
@@ -387,14 +402,13 @@ function openGallery() {
 }
 function buildImageLoader() {
     return `
-    <div class="gen-image gen-image-loading">
-      <div class="gen-image-head">
-        <span class="gen-image-title">${ICON_IMAGE}Generating image</span>
+    <div class="gen-image gen-image-loading render-output" role="status">
+      <div class="render-output-head gen-image-head">
+        <span class="render-output-icon" aria-hidden="true">${ICON_IMAGE}</span>
+        <span class="render-output-heading"><strong>Generating image</strong></span>
       </div>
       <div class="gen-image-thumb gen-loader">
-        <div class="gen-loader-glow"></div>
-        <div class="gen-loader-scrim"></div>
-        <span class="gen-loader-label">Creating your image</span>
+        <span class="img-viewer-spinner" aria-hidden="true"></span>
       </div>
     </div>`;
 }
@@ -707,26 +721,29 @@ function cleanPartialDoc(text) {
         .replace(/\s*\[END\s*DOCUMENT\]\s*$/i, '')
         .trim();
 }
-const ICON_DL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>';
+const ICON_DOC_FILE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8m-8 4h6"/></svg>';
+const ICON_CHEVRON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
 function buildDocCard(d) {
     const type = normalizeDocType(d.type);
-    const isPdf = type === 'pdf';
+    const labels = { pdf: 'PDF', word: 'Word', odt: 'ODT' };
     const words = d.content.trim().split(/\s+/).filter(Boolean).length;
-    const label = type === 'pdf' ? 'PDF' : type === 'odt' ? 'ODT' : 'Word';
-    const icon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg>';
-    return `<div class="doc-card">
-    <div class="doc-badge ${type}">${icon}</div>
-    <div class="doc-meta">
-      <div class="doc-title">${esc(d.title)}</div>
-      <div class="doc-sub">${label} document · ${words} words · ${(d.content.length / 1024).toFixed(1)} KB</div>
+    const formats = [type, ...Object.keys(labels).filter(format => format !== type)];
+    return `<section class="doc-card render-output" aria-label="${esc(d.title)}">
+    <div class="render-output-head">
+      <span class="doc-badge ${type} render-output-icon" aria-hidden="true">${ICON_DOC_FILE}</span>
+      <div class="doc-meta render-output-heading">
+        <strong class="doc-title">${esc(d.title)}</strong>
+        <span class="doc-sub">${labels[type]} document · ${words.toLocaleString()} ${words === 1 ? 'word' : 'words'}</span>
+      </div>
     </div>
-    <div class="doc-actions">
-      <button class="doc-btn pdf${isPdf ? ' primary' : ''}" data-k="pdf">${ICON_DL}PDF</button>
-      <button class="doc-btn word${type === 'word' ? ' primary' : ''}" data-k="word">${ICON_DL}Word (.docx)</button>
-      <button class="doc-btn odt${type === 'odt' ? ' primary' : ''}" data-k="odt">${ICON_DL}ODT (.odt)</button>
+    <details class="doc-preview">
+      <summary><span>Preview document</span>${ICON_CHEVRON}</summary>
+      <div class="doc-preview-stage"><div class="doc-preview-body" tabindex="0" role="region" aria-label="Document content">${renderMarkdown(d.content)}</div></div>
+    </details>
+    <div class="doc-actions render-output-actions" role="group" aria-label="Download document">
+      ${formats.map(format => `<button type="button" class="doc-btn ${format}${format === type ? ' primary render-primary' : ''}" data-k="${format}" aria-label="Download ${labels[format]}">${format === type ? ICON_DOWNLOAD + 'Download ' : ''}${labels[format]}</button>`).join('')}
     </div>
-    <details class="doc-preview"><summary>Preview document content</summary><div class="doc-preview-body">${renderMarkdown(d.content)}</div></details>
-  </div>`;
+  </section>`;
 }
 function wireDocCard(host, d) {
     host.querySelectorAll('.doc-btn').forEach(b => {
@@ -1042,20 +1059,28 @@ function initMermaid() {
     if (!window.mermaid)
         return false;
     const dark = document.body.getAttribute('data-theme') !== 'light';
-    const accent = ({ blue: '#668cfa', green: '#39b99a', purple: '#a78bfa', pink: '#df80ad', orange: '#e9a15b' })[document.body.dataset.accent] || '#54bca0';
+    const theme = getComputedStyle(document.body);
+    const color = (name, fallback) => {
+        const value = theme.getPropertyValue(name).trim();
+        return /^#[\da-f]{6}$/i.test(value) ? value : fallback;
+    };
+    const stage = color('--bg-0', dark ? '#181611' : '#faf7f0');
+    const surface = color('--bg-1', dark ? '#211e18' : '#fffdf7');
+    const ink = color('--text-0', dark ? '#faf1e1' : '#2b241b');
+    const accent = color('--accent', dark ? '#efdfbd' : '#754f28');
     try {
         mermaid.initialize({
             startOnLoad: false, securityLevel: 'strict', htmlLabels: false,
             theme: 'base', fontFamily: 'Inter, system-ui, sans-serif',
             themeVariables: {
-                darkMode: dark, background: dark ? '#141719' : '#ffffff',
-                primaryColor: dark ? '#253332' : '#edf8f5',
-                primaryTextColor: dark ? '#edf7f5' : '#182b29',
-                primaryBorderColor: accent, lineColor: dark ? '#9aaba9' : '#617471',
-                secondaryColor: dark ? '#292c3a' : '#edf1fc',
-                tertiaryColor: dark ? '#302d37' : '#f7f1fb',
-                textColor: dark ? '#edf7f5' : '#182b29',
-                edgeLabelBackground: dark ? '#141719' : '#ffffff',
+                darkMode: dark, background: stage,
+                primaryColor: surface,
+                primaryTextColor: ink,
+                primaryBorderColor: accent, lineColor: color('--text-2', dark ? '#b8aa94' : '#675b49'),
+                secondaryColor: color('--bg-2', surface),
+                tertiaryColor: color('--bg-3', surface),
+                textColor: ink,
+                edgeLabelBackground: stage,
                 fontSize: '15px',
             },
             flowchart: { htmlLabels: false, curve: 'basis', nodeSpacing: 42, rankSpacing: 56, padding: 15, useMaxWidth: false },
@@ -1112,19 +1137,32 @@ function diagramDimensions(graphic) {
     const labels = graphic.querySelectorAll('text').length;
     return { width, height, labels, complex: width > 850 || height > 700 || labels > 14 };
 }
+function expandDiagramBounds(graphic) {
+    // Mermaid measures before the SVG enters chat. Account for labels whose
+    // rendered font metrics make them extend past the original viewBox.
+    const bounds = graphic.getBBox?.();
+    const view = graphic.getAttribute('viewBox')?.trim().split(/[\s,]+/).map(Number);
+    if (!bounds?.width || !bounds.height || view?.length !== 4)
+        return;
+    const [x, y, width, height] = view;
+    const left = Math.min(x, bounds.x - 10);
+    const top = Math.min(y, bounds.y - 10);
+    const right = Math.max(x + width, bounds.x + bounds.width + 10);
+    const bottom = Math.max(y + height, bounds.y + bounds.height + 10);
+    graphic.setAttribute('viewBox', [left, top, right - left, bottom - top].join(' '));
+}
 function previewCanvasSize(graphic) {
     const { width, height } = diagramDimensions(graphic);
-    graphic.style.width = Math.min(width, 600) + 'px';
+    graphic.style.width = Math.min(width, 580, 250 * width / height) + 'px';
     graphic.style.height = 'auto';
     graphic.style.maxWidth = '100%';
     graphic.style.aspectRatio = width + ' / ' + height;
 }
 function makeDiagramCard(src, svg) {
-    const wrap = diagramElement('card', 'div', 'mermaid-diagram');
+    const wrap = diagramElement('card', 'div', 'mermaid-diagram render-output');
     wrap.dataset.src = src;
-    const header = diagramElement('header', 'div', 'diagram-header');
-    const badge = diagramElement('badge', 'span', 'diagram-badge');
-    badge.textContent = 'Musa Render';
+    const header = document.createElement('div');
+    header.className = 'render-output-head';
     const title = document.createElement('strong');
     const kind = diagramSource(src).split(/\s+/)[0];
     title.textContent = ({ flowchart: 'Flowchart', graph: 'Flowchart', sequenceDiagram: 'Sequence diagram', mindmap: 'Mind map', timeline: 'Timeline', classDiagram: 'Class diagram', erDiagram: 'Database diagram', stateDiagram: 'State diagram', gantt: 'Gantt chart' })[kind] || 'Diagram';
@@ -1147,14 +1185,14 @@ function makeDiagramCard(src, svg) {
     graphic.setAttribute('aria-hidden', 'true');
     const expandHint = document.createElement('span');
     expandHint.className = 'diagram-expand-hint';
-    expandHint.textContent = '↗ Open diagram';
+    expandHint.textContent = 'Open diagram';
     const meta = document.createElement('span');
     meta.className = 'diagram-preview-meta';
-    meta.textContent = dimensions.complex ? 'Large diagram · Open to read at full size' : 'Interactive vector diagram';
+    meta.textContent = dimensions.complex ? 'Mermaid · Open to read at full size' : 'Mermaid · SVG';
     const previewCanvas = document.createElement('span');
     previewCanvas.className = 'diagram-preview-canvas';
     previewCanvas.append(graphic);
-    preview.append(expandHint);
+    preview.append(previewCanvas, expandHint);
     const source = document.createElement('pre');
     source.className = 'diagram-source';
     source.hidden = true;
@@ -1165,20 +1203,26 @@ function makeDiagramCard(src, svg) {
     tools.setAttribute('aria-label', 'Diagram controls');
     const zoomLabel = document.createElement('span');
     zoomLabel.className = 'diagram-zoom';
+    zoomLabel.setAttribute('aria-live', 'polite');
     let zoom = 100, fit = false;
+    let resizeObserver;
     function updateZoom() {
         const current = canvas.querySelector('svg');
         if (!current)
             return;
         const { width, height } = diagramDimensions(current);
-        const scale = fit ? Math.min(1, Math.max(1, canvas.clientWidth - 32) / width, Math.max(1, canvas.clientHeight - 32) / height) : zoom / 100;
+        const scale = fit && canvas.clientWidth > 32 && canvas.clientHeight > 32
+            ? Math.min(1, (canvas.clientWidth - 32) / width, (canvas.clientHeight - 32) / height)
+            : zoom / 100;
+        if (fit)
+            zoom = Math.round(scale * 100);
         current.style.width = Math.round(width * scale) + 'px';
         current.style.maxWidth = 'none';
         current.style.height = 'auto';
         current.setAttribute('role', 'img');
         current.removeAttribute('aria-hidden');
         current.setAttribute('aria-label', 'Generated diagram');
-        zoomLabel.textContent = fit ? 'Fit' : zoom + '%';
+        zoomLabel.textContent = zoom + '%';
     }
     function button(label, action) {
         const b = diagramElement('button', 'button', 'diagram-action');
@@ -1219,6 +1263,7 @@ function makeDiagramCard(src, svg) {
         if (!opened)
             return;
         opened = false;
+        resizeObserver?.disconnect();
         const current = canvas.querySelector('svg');
         if (current) {
             previewCanvasSize(current);
@@ -1236,7 +1281,8 @@ function makeDiagramCard(src, svg) {
         opened = true;
         canvas.append(current);
         zoom = 100;
-        fit = !dimensions.complex;
+        fit = true;
+        updateZoom();
         if (window.musaUiOpenDiagram) {
             try {
                 window.musaUiOpenDiagram(viewer, title.textContent, closeViewer);
@@ -1251,11 +1297,17 @@ function makeDiagramCard(src, svg) {
             const dialog = document.createElement('dialog');
             dialog.className = 'diagram-native-viewer';
             dialog.setAttribute('aria-label', title.textContent);
+            const heading = document.createElement('div');
+            heading.className = 'diagram-dialog-heading';
+            const label = document.createElement('strong');
+            label.textContent = title.textContent;
             const close = document.createElement('button');
             close.type = 'button';
+            close.className = 'diagram-action';
             close.textContent = 'Close';
             close.onclick = () => dialog.close();
-            dialog.append(close, viewer);
+            heading.append(label, close);
+            dialog.append(heading, viewer);
             document.body.append(dialog);
             dialog.addEventListener('close', () => { closeViewer(); dialog.remove(); }, { once: true });
             if (typeof dialog.showModal === 'function')
@@ -1266,6 +1318,11 @@ function makeDiagramCard(src, svg) {
             }
         }
         updateZoom();
+        if (typeof ResizeObserver === 'function') {
+            resizeObserver = new ResizeObserver(() => { if (fit)
+                updateZoom(); });
+            resizeObserver.observe(canvas);
+        }
     };
     // Mouse drag pans at native resolution; touchscreen users can scroll normally.
     let drag = null;
@@ -1283,25 +1340,20 @@ function makeDiagramCard(src, svg) {
     for (const event of ['pointerup', 'pointercancel', 'lostpointercapture'])
         canvas.addEventListener(event, () => { drag = null; canvas.classList.remove('panning'); });
     const icon = document.createElement('span');
-    icon.className = 'musa-diagram-file-icon';
-    icon.textContent = '◇';
+    icon.className = 'render-output-icon';
+    icon.setAttribute('aria-hidden', 'true');
+    icon.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><rect x="3" y="3" width="7" height="6" rx="1.5"/><rect x="14" y="15" width="7" height="6" rx="1.5"/><path d="M10 6h4a3.5 3.5 0 0 1 3.5 3.5V15M6.5 9v5a4 4 0 0 0 4 4H14"/></svg>';
     const info = document.createElement('div');
-    info.className = 'musa-diagram-file-info';
+    info.className = 'render-output-heading';
     info.append(title, meta);
-    const actions = document.createElement('div');
-    actions.className = 'musa-diagram-file-actions';
-    const download = diagramElement('button', 'button', 'diagram-action');
+    const download = document.createElement('button');
     download.type = 'button';
-    download.textContent = '↓';
-    download.title = 'Download SVG';
+    download.className = 'diagram-action';
+    download.textContent = 'SVG';
     download.setAttribute('aria-label', 'Download SVG');
     download.onclick = saveSvg;
-    preview.className = 'diagram-preview diagram-file-view';
-    expandHint.textContent = '↗ View';
-    actions.append(download, preview);
-    header.className = 'musa-diagram-file';
-    header.append(icon, info, actions);
-    wrap.append(header);
+    header.append(icon, info, download);
+    wrap.append(header, preview);
     // Keep the original source and active canvas available during theme refresh.
     wrap.diagramCanvas = canvas;
     wrap.diagramPreview = previewCanvas;
@@ -1323,8 +1375,15 @@ async function renderMermaid(container) {
         }
         try {
             const { svg } = await mermaid.render('mmd_' + Math.random().toString(36).slice(2, 9), diagramSource(src));
-            if (pre.isConnected)
-                pre.replaceWith(makeDiagramCard(src, svg));
+            if (pre.isConnected) {
+                const card = makeDiagramCard(src, svg);
+                pre.replaceWith(card);
+                const preview = card.querySelector('.diagram-preview-canvas svg');
+                if (preview) {
+                    expandDiagramBounds(preview);
+                    previewCanvasSize(preview);
+                }
+            }
         }
         catch (e) {
             delete pre.dataset.mermaidBusy;
@@ -1350,6 +1409,7 @@ async function refreshMermaid() {
                 canvas.innerHTML = diagramSvg(svg);
                 const graphic = canvas.querySelector('svg');
                 if (graphic && previous) {
+                    expandDiagramBounds(graphic);
                     graphic.style.width = previous.style.width;
                     graphic.style.maxWidth = previous.style.maxWidth;
                     graphic.setAttribute('role', 'img');

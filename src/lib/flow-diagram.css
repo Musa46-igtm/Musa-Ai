@@ -37,3 +37,15 @@
 .musa-flow-canvas .react-flow__minimap {border:1px solid var(--glass-border);border-radius:10px;overflow:hidden}
 .musa-flow-node {overflow:visible;box-shadow:0 3px 16px #0002;border-radius:14px}
 .musa-flow-node .react-flow__handle {width:8px;height:8px;background:var(--accent);border:2px solid var(--bg-1)}
+
+.musa-flow-thumbnail { width: 100%; height: auto; max-height: 240px; }
+.musa-flow-thumb-edge { fill: none; stroke: var(--text-3); stroke-width: 2; }
+.musa-flow-thumb-node rect { fill: var(--bg-1); stroke: var(--text-3); stroke-width: 1.5; }
+.musa-flow-thumb-node circle { fill: var(--accent); }
+.musa-flow-thumb-node text { fill: var(--text-0); font: 600 14px var(--font, system-ui); }
+.musa-flow-thumb-node[data-kind="decision"] rect { stroke: var(--amber); }
+.musa-flow-thumb-node:is([data-kind="start"], [data-kind="end"]) rect { stroke: var(--accent); }
+.musa-flow-tools,.musa-flow-inspector { border-color: var(--output-line); }
+.musa-flow-canvas .react-flow { --xy-background-color: var(--output-stage); --xy-background-pattern-dots-color: var(--output-dots); }
+.musa-flow-canvas .react-flow__controls-button:hover { background: var(--accent-soft); color: var(--text-0); }
+.musa-flow-canvas .react-flow__minimap { background: var(--bg-1); }

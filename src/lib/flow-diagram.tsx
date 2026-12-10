@@ -41,6 +41,39 @@ function downloadGraph(graph:FlowGraph,positions?:{id:string;x:number;y:number}[
   const blob=new Blob([JSON.stringify({...graph,...(positions?{positions}:{})},null,2)],{type:"application/json"});
   const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download=(graph.title.replace(/[^a-z0-9]+/gi,"-").slice(0,60)||"diagram")+".json";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
+
+function FlowThumbnail({ graph }: { graph: FlowGraph }) {
+  const nodes = useMemo(() => layoutGraph(graph, graph.direction), [graph]);
+  const positions = new Map(nodes.map(node => [node.id, node.position]));
+  const horizontal = graph.direction === "LR";
+  const width = Math.max(...nodes.map(node => node.position.x + W), W) + 20;
+  const height = Math.max(...nodes.map(node => node.position.y + H), H) + 20;
+  return (
+    <svg className="musa-flow-thumbnail" viewBox={`0 0 ${width} ${height}`} aria-hidden="true">
+      {graph.edges.map((edge, index) => {
+        const from = positions.get(edge.source)!;
+        const to = positions.get(edge.target)!;
+        const x1 = from.x + (horizontal ? W : W / 2);
+        const y1 = from.y + (horizontal ? H / 2 : H - 22);
+        const x2 = to.x + (horizontal ? 0 : W / 2);
+        const y2 = to.y + (horizontal ? H / 2 : 22);
+        const bend = horizontal
+          ? `C ${(x1 + x2) / 2} ${y1}, ${(x1 + x2) / 2} ${y2}`
+          : `C ${x1} ${(y1 + y2) / 2}, ${x2} ${(y1 + y2) / 2}`;
+        return <path key={index} className="musa-flow-thumb-edge" d={`M ${x1} ${y1} ${bend} ${x2} ${y2}`}/>;
+      })}
+      {nodes.map(({ id, position, data }) => (
+        <g key={id} className="musa-flow-thumb-node" data-kind={data.kind} transform={`translate(${position.x} ${position.y})`}>
+          <rect x="0" y="22" width={W} height={H - 44} rx="14"/>
+          <circle cx="20" cy={H / 2} r="5"/>
+          <text x="35" y={H / 2} dominantBaseline="middle">
+            {data.label.length > 22 ? data.label.slice(0, 21) + "…" : data.label}
+          </text>
+        </g>
+      ))}
+    </svg>
+  );
+}
 function Workspace({graph}:{graph:FlowGraph}) {
   const [direction,setDirection]=useState(graph.direction);
   const [nodes,setNodes,onNodesChange]=useNodesState(useMemo(()=>layoutGraph(graph,graph.direction),[graph]));
@@ -75,7 +108,20 @@ function Workspace({graph}:{graph:FlowGraph}) {
 export function FlowDiagram({graph}:{graph:FlowGraph}) {
   const [open,setOpen]=useState(false);
   return <FlowErrorBoundary fallback={<div role="status">Interactive diagram unavailable. <ul>{graph.nodes.map(n=><li key={n.id}>{n.label}: {n.detail}</li>)}</ul><ul>{graph.edges.map((e,i)=><li key={i}>{graph.nodes.find(n=>n.id===e.source)?.label} → {graph.nodes.find(n=>n.id===e.target)?.label} {e.label}</li>)}</ul></div>}>
-    <div className="musa-diagram-file"><span className="musa-diagram-file-icon"><Workflow size={22}/></span><div className="musa-diagram-file-info"><strong>{graph.title}</strong><span>Interactive diagram · {graph.nodes.length} nodes</span></div><div className="musa-diagram-file-actions"><Button variant="ghost" size="icon-sm" aria-label="Download diagram JSON" title="Download diagram JSON" onClick={()=>downloadGraph(graph)}><Download size={17}/></Button><Button variant="outline" size="sm" onClick={()=>setOpen(true)}><ArrowUpRight size={15}/> View</Button></div></div>
+    <div className="render-output-head">
+      <span className="render-output-icon" aria-hidden="true"><Workflow size={21}/></span>
+      <div className="render-output-heading">
+        <strong>{graph.title}</strong>
+        <span>{graph.nodes.length} {graph.nodes.length === 1 ? "node" : "nodes"} · {graph.edges.length} {graph.edges.length === 1 ? "connection" : "connections"}</span>
+      </div>
+      <Button className="diagram-action" variant="outline" size="sm" aria-label="Download diagram JSON" onClick={()=>downloadGraph(graph)}>
+        <Download size={15}/> JSON
+      </Button>
+    </div>
+    <button type="button" className="diagram-preview" onClick={()=>setOpen(true)} aria-label={`Open diagram: ${graph.title}`}>
+      <span className="diagram-preview-canvas"><FlowThumbnail graph={graph}/></span>
+      <span className="diagram-expand-hint">Open diagram <ArrowUpRight size={15} aria-hidden="true"/></span>
+    </button>
     <Dialog open={open} onOpenChange={setOpen}><DialogContent className="musa-diagram-dialog musa-flow-dialog" showCloseButton={false}><div className="diagram-dialog-heading musa-flow-heading"><span className="musa-diagram-file-icon"><Workflow size={20}/></span><div><DialogTitle>{graph.title}</DialogTitle><DialogDescription>{graph.nodes.length} nodes · {graph.edges.length} connections</DialogDescription></div><Button className="musa-viewer-close" variant="ghost" size="icon" aria-label="Close diagram" onClick={()=>setOpen(false)}><X size={21}/></Button></div><ReactFlowProvider><Workspace graph={graph}/></ReactFlowProvider></DialogContent></Dialog>
   </FlowErrorBoundary>;
 }

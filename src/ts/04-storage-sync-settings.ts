@@ -603,7 +603,7 @@ async function pullSettingsUsage() {
     for (const base of [
       'density', 'accent', 'focusmode', 'reducemotion', 'followups', 'autotitle', 'draftwarn', 'autospeak',
       'voiceEngine', 'voiceRate', 'voiceURI', 'ttsVoice', 'nickname',
-      'tone', 'chaos', 'activeBranch', 'memlearning', 'agentmode', 'agentapproval', 'webaccess'
+      'tone', 'chaos', 'memlearning', 'agentmode', 'agentapproval', 'webaccess'
     ]) {
       try {
         const remote = await cloudPull(userKey(base));
@@ -634,7 +634,6 @@ async function pullSettingsUsage() {
           else if (base === 'nickname') { const n = $('profNick'); if (n && document.activeElement !== n) n.value = remote; }
           else if (base === 'tone') { currentTone = remote; const ti = $('toneIndicator'); if (ti) ti.style.background = TONES[remote]?.color || ''; document.querySelectorAll('.tone-opt').forEach(o => o.classList.toggle('active', o.dataset.tone === remote)); }
           else if (base === 'chaos') { chaosMode = !!remote; const cb = $('chaosToggleBtn'); if (cb) cb.classList.toggle('active', chaosMode); }
-          else if (base === 'activeBranch') { activeBranch = remote || null; loadBranchesFromStore(); renderBranchBar(); }
           else if (base === 'memlearning') { ringSw('swMemory', !!remote); if (!remote) { try { window.clearPendingLearnFns && clearPendingLearnFns(); } catch {} } }
         }
       } catch { /* ignore per-setting */ }

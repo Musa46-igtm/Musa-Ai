@@ -1,4 +1,3 @@
-"use strict";
 /* ════════════════════════════════════════
    AUTH
    ════════════════════════════════════════ */
@@ -41,6 +40,8 @@ async function authOK(id) {
     $('authScreen').classList.add('gone');
     user = id;
     localStorage.setItem('musa_user_id', id);
+    undoPendingSend();
+    clearComposerAttachments();
     /* Account switch (or sign-in without reload) must never carry the previous
        account's in-memory conversation/branches/temp state into the new one. */
     chatId = null;
@@ -119,26 +120,14 @@ async function authOK(id) {
     initDevToggle();
     updateModeUI(currentMode);
     applyModelUI(getSetting('model', null));
+    syncConnectivityModel();
     /* Restore the temporary-chat preference (the conversation itself never persists). */
     try {
         tempChat = localStorage.getItem('musa_temp_' + (user || 'anon')) === '1';
     }
     catch { }
-    if (tempChat) {
-        const btn = $('tempChatBtn');
-        if (btn)
-            btn.setAttribute('aria-pressed', 'true');
-        /* renderHistory() above ran before the preference was restored, so the
-           quiet sidebar label needs one more pass to show up on first paint. */
-        renderHistory();
-        syncWelcomeTempNote();
-    }
-    setGreeting();
-    /* The welcome markup is already visible on first paint. showWelcome() wires
-       its composer when starting a new chat, but a fresh sign-in goes through
-       authOK() instead — without this the home send button stayed disabled and
-       clicking it did nothing. */
-    initWelcomeComposer();
+    $('tempChatBtn')?.setAttribute('aria-pressed', String(tempChat));
+    showWelcome();
     wireScreenNav();
     checkCapsules();
     renderUsageMeter();
@@ -624,6 +613,7 @@ if (sidebarSearchGroup) {
 }
 const sidebarSearch = $('sbSearchInput');
 const clearSidebarSearch = sidebarSearch.closest('.sb-search').querySelector('.search-clear');
+$('sbSearchAll').onclick = () => openGlobalSearch(sidebarSearch.value.trim());
 function updateSidebarSearch() {
     if (clearSidebarSearch)
         clearSidebarSearch.hidden = !sidebarSearch.value;

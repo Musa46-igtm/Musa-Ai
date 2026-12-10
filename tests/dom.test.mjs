@@ -189,12 +189,16 @@ if (!jsdom) {
     const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 200"><text x="10" y="20">Native label</text><foreignObject x="0" y="10" width="100" height="20"><div xmlns="http://www.w3.org/1999/xhtml">Start process<img src="x" onerror="alert(1)"/></div></foreignObject><script>alert(1)</script></svg>';
     const card = win.makeDiagramCard('flowchart TD\nA --> B', svg);
     win.document.body.append(card);
-    assert.equal(card.querySelector('svg'), null);
+    const thumbnail = card.querySelector('.diagram-preview-canvas svg');
+    assert.ok(thumbnail);
+    assert.equal(thumbnail.getAttribute('aria-hidden'), 'true');
     assert.ok(card.querySelector('[aria-label="Download SVG"]'));
     assert.equal(card.querySelector('foreignObject,script,img,[onerror]'), null);
     let viewer, close;
     win.musaUiOpenDiagram = (body, title, onClose) => { viewer = body; close = onClose; win.document.body.append(body); };
     card.querySelector('.diagram-preview').click();
+    assert.equal(viewer.querySelector('svg'), thumbnail);
+    assert.equal(card.querySelector('.diagram-preview-canvas svg'), null);
     assert.deepEqual([...viewer.querySelectorAll('svg text')].map(t => t.textContent), ['Native label', 'Start process']);
     assert.equal(viewer.querySelector('foreignObject,script,img,[onerror]'), null);
     viewer.querySelector('[aria-label="Zoom in"]').click();
@@ -204,7 +208,7 @@ if (!jsdom) {
     assert.equal(viewer.querySelector('.diagram-source').hidden, false);
     assert.match(viewer.querySelector('.diagram-source').textContent, /A --> B/);
     close();
-    assert.equal(card.querySelector('svg'), null);
+    assert.equal(card.querySelector('.diagram-preview-canvas svg'), thumbnail);
     assert.equal(viewer.querySelector('svg'), null);
     viewer.remove();
     delete win.musaUiOpenDiagram;
@@ -236,7 +240,7 @@ if (!jsdom) {
       port1 = { onmessage: null };
       port2 = { postMessage: () => queueMicrotask(() => this.port1.onmessage?.({})) };
     };
-    Object.assign(page, { TextEncoder, TextDecoder, ReadableStream });
+    Object.assign(page, { TextEncoder, TextDecoder, ReadableStream, structuredClone });
     page.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} };
     page.HTMLElement.prototype.scrollIntoView = () => {};
     page.eval(bundle.outputFiles[0].text);
@@ -351,6 +355,7 @@ if (!jsdom) {
     assert.equal(await page.musaUiMountFlow(flowHost,{title:'Architecture',direction:'TB',nodes:[{id:'a',label:'Start',detail:'',kind:'start'}],edges:[]}),true);
     assert.match(flowHost.textContent,/Architecture/);
     assert.ok(flowHost.querySelector('[aria-label="Download diagram JSON"]'));
+    assert.ok(flowHost.querySelector('.musa-flow-thumbnail'));
     assert.equal(flowHost.querySelector('.react-flow'),null);
     host.replaceChildren();
     await new Promise(resolve => setTimeout(resolve, 0));
@@ -432,11 +437,37 @@ if (!jsdom) {
       screen.setWorkspacePage(page);
       assert.equal(screen.document.querySelector('.sb-nav-on').id, link);
       assert.equal(screen.document.querySelector('[aria-current="page"]').id, link);
+      assert.equal(screen.$('chatWrap').inert, page !== 'welcome');
       for (const id of ['discoverScreen', 'libraryScreen']) {
         assert.equal(screen.$(id).classList.contains('gone'), id !== page);
       }
     }
     navigation.window.close();
+  });
+
+  test('global search can open a branch result with HTML characters in its snippet', () => {
+    const searchDom = new jsdom.JSDOM('<div id="gsResults"></div>', { runScripts: 'outside-only' });
+    const page = searchDom.window;
+    page.$ = id => page.document.getElementById(id);
+    page.eval(read('src/js/00-pure.js'));
+    const source = read('src/js/08-search-menus.js');
+    page.eval(source.slice(source.indexOf('function highlightSnippet'), source.indexOf('function openGlobalSearch')));
+    page.store = () => ({
+      chats: [{
+        id: 'main', title: 'Notes', msgs: [{ role: 'user', text: 'First prompt' }],
+        branches: [{ id: 'fork', name: 'Branch 1', msgs: [{ role: 'ai', text: 'Compare <tags> here.' }] }],
+      }],
+    });
+    let target;
+    page.closeModal = () => {};
+    page.openChatAtMessage = (...args) => { target = args; };
+    page.renderGlobalSearch('<tags>');
+    const result = page.document.querySelector('.gs-item');
+    assert.match(result.textContent, /Notes · Branch 1/);
+    assert.equal(result.querySelector('mark').textContent, '<tags>');
+    result.click();
+    assert.deepEqual(target, ['main', 0, 'fork']);
+    page.close();
   });
 
   function fragment(html) {

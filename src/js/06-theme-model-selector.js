@@ -1,4 +1,3 @@
-"use strict";
 /* ═══════════════════════════════════════
 
    THEME
@@ -198,7 +197,7 @@ function applyModelUI(model) {
     selectedModel = model;
     const e = modelEntry(model) || { name: model, provider: 'other' };
     if ($('modelLabel'))
-        $('modelLabel').textContent = !navigator.onLine ? 'Offline models' : e.name;
+        $('modelLabel').textContent = navigator.onLine || window.musaLocalModelStatus?.[model]?.cached ? e.name : 'Offline models';
     $('modelBtn')?.setAttribute('data-connectivity', navigator.onLine ? 'online' : 'offline');
     if ($('modelDot')) {
         const dot = $('modelDot');
@@ -322,7 +321,7 @@ function renderModelPicker(searchValue) {
     var models = customModels.length ? customModels : _models;
     if (offline)
         models = LOCAL_MODEL_CATALOG;
-    var activeModel = customModels.length ? (cfg.model || selectedModel) : selectedModel;
+    var activeModel = !offline && customModels.length ? (cfg.model || selectedModel) : selectedModel;
     var query = String(searchValue || '').toLowerCase().trim();
     var displayed = models.filter(function (m) {
         return !query || [m.name, m.id, m.provider, m.blurb].some(value => String(value || '').toLowerCase().includes(query));
@@ -420,10 +419,15 @@ if (modelListEl) {
             var modelId = opt.dataset.model;
             var localEntry = LOCAL_MODEL_CATALOG.find(function (m) { return m.id === modelId; });
             if (localEntry) {
-                applyModelUI(modelId);
-                setSetting('model', modelId);
                 closeModelDrop();
-                window.musaLocalPrepareModel?.(modelId).catch(function () { });
+                if (window.musaLocalModelStatus?.[modelId]?.cached) {
+                    applyModelUI(modelId);
+                    setSetting('offlineModel', modelId, false);
+                    $('modelBtn').focus();
+                }
+                else {
+                    window.musaLocalPrepareModel?.(modelId).catch(function () { });
+                }
                 return;
             }
             if (aiConfigured()) {
@@ -438,27 +442,25 @@ if (modelListEl) {
     });
 }
 function syncConnectivityModel() {
-    var localSelected = LOCAL_MODEL_CATALOG.some(function (m) { return m.id === selectedModel; });
-    if (!navigator.onLine && !localSelected) {
-        applyModelUI(LOCAL_MODEL_CATALOG[0].id);
-        setSetting('model', selectedModel);
+    if (navigator.onLine) {
+        if (isLocalModel(selectedModel)) {
+            const preferred = getSetting('model', null);
+            applyModelUI(isLocalModel(preferred) ? null : preferred);
+        }
     }
-    else if (navigator.onLine && localSelected && _models[0]) {
-        applyModelUI(_models[0].id);
-        setSetting('model', selectedModel);
+    else {
+        const cached = window.musaLocalModelStatus;
+        const preferred = getSetting('offlineModel', null);
+        const ready = LOCAL_MODEL_CATALOG.find(model => cached?.[model.id]?.cached);
+        applyModelUI(cached?.[preferred]?.cached ? preferred : ready?.id || LOCAL_MODEL_CATALOG[0].id);
     }
-    if ($('modelLabel'))
-        $('modelLabel').textContent = navigator.onLine ? modelLabel(selectedModel) : 'Offline models';
     $('modelBtn')?.setAttribute('data-connectivity', navigator.onLine ? 'online' : 'offline');
     if ($('modelDrop')?.classList.contains('on'))
-        renderModelPicker('');
-    if (!navigator.onLine)
-        window.musaLocalGetCacheStatus?.();
+        renderModelPicker($('modelSearchInput')?.value || '');
 }
 window.addEventListener('online', syncConnectivityModel);
 window.addEventListener('offline', syncConnectivityModel);
-window.addEventListener('musa-local-cache-change', function () { if ($('modelDrop')?.classList.contains('on'))
-    renderModelPicker(''); });
+window.addEventListener('musa-local-cache-change', syncConnectivityModel);
 syncConnectivityModel();
 /* ═══════════════════════════════════════
 

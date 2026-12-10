@@ -1,4 +1,3 @@
-"use strict";
 /* ═══════════════════════════════════════════════════════════════
    AGENT TOOLS — bounded, approval-gated actions for Agent Mode
 

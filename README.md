@@ -17,7 +17,7 @@ Private by design, installable, and synced across every device you sign in on.</
 
 A complete AI assistant that runs from a static page using **[Puter.js](https://puter.com)** — sign-in, model calls, file storage and cloud sync are handled by Puter. **No backend, no database, no API keys to manage.**
 
-Sign in with Google and your chats, memory, settings and usage sync live across all your devices. Everything is stored in your own Puter account.
+Sign in with Google to sync chats, memory, settings and usage through your Puter account. For on-device text chat, open **Use on-device chat** from the sign-in screen or **Tools → On-device chat**. Download a model once while connected. The standalone on-device conversation stays in the current page session.
 
 ## Features
 
@@ -28,10 +28,10 @@ Sign in with Google and your chats, memory, settings and usage sync live across 
 | **Documents** | Attach PDFs and text/code files for analysis; generate real, designed `.docx` and `.pdf` files from a prompt | **Image generation** | Text-to-image with a synced gallery |
 | **Streaming** | Replies paint live as the model types | **Mermaid** | Diagrams rendered right in the chat |
 | **Tones** | Default · Creative · Concise · Brutally Honest · Playful | **Chaos Mode** | Every message reframed as a noir detective, medieval scholar, alien anthropologist, trickster god or time-traveler |
-| **Memory** | "Remember that…" sticks across chats, cloud-synced | **Time Capsules** | Write to your future self — delivered later with an AI reflection |
+| **Memory** | "Remember that…" sticks across chats, cloud-synced | **Time Capsules** | Write to your future self and open the capsule when it is ready to get an AI reflection |
 | **Modes** | Everyday · Developer · Deep Research | **Mind Maps** | Any answer becomes an interactive canvas graphic |
 | **Follow-ups** | Smart suggestion chips under each reply | **Reactions** | React to any message |
-| **Edit & resend** | Rework a prompt and re-run the thread | **Dev Log** | Searchable, cloud-synced debug console |
+| **Edit & resend** | Rework a prompt and re-run the thread | **Dev Log** | Searchable, exportable debug console stored in this browser |
 | **Live sync** | Chats, settings, presence & usage across devices | **Export & backup** | Save a chat as Markdown, or download a restorable JSON backup of every chat and folder |
 | **Themes** | Dark / Light + adjustable font size | **Shortcuts** | Keyboard-first, with a searchable command menu |
 | **Installable** | Add to home screen — works like a native app | **Usage meter** | Daily calls & tokens with reset countdown |

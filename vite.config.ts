@@ -14,7 +14,6 @@ const root = __dirname;
  * so the generated fragments are deliberately NOT copied into dist.
  */
 const legacyAssets = [
-  'sw.js',
   'robots.txt',
   'humans.txt',
   'apple-touch-icon.png',
@@ -53,7 +52,7 @@ function injectTypeScriptEntry(): Plugin {
         const withoutClassicApp = html.replace(
           /^[ \t]*<script\b[^>]*\bsrc=["'][^"']*src\/js\/[^"']+\.js(?:\?[^"']*)?["'][^>]*>\s*<\/script>[ \t]*(?:\r?\n)?/gim,
           '',
-        );
+        ).replace(/^[ \t]*<link rel="manifest" href="\.\/manifest\.webmanifest">\r?\n/m, '');
         if (withoutClassicApp.includes('data-musa-ts-entry')) return withoutClassicApp;
         return withoutClassicApp.replace(
           '</body>',
@@ -138,7 +137,7 @@ export default defineConfig({
         // 'production' minifies with terser, whose worker cannot start on all
         // hosts (notably Termux). esbuild already minified our assets.
         mode: 'development',
-        globPatterns: ['**/*.{js,css,html,png,svg,woff2,json,webmanifest}'],
+        globPatterns: ['**/*.{js,css,html,png,svg,webp,woff2,json,webmanifest}'],
         // These are lazy-loaded on first use by the app itself (see sw.js).
         globIgnores: [
           'manifest.webmanifest', // VitePWA adds the generated manifest separately.
@@ -152,8 +151,8 @@ export default defineConfig({
         navigateFallback: 'index.html',
         runtimeCaching: [
           {
-            // Lazy vendor assets: KaTeX and font files are cached after first use.
-            urlPattern: /\/vendor\/(?:katex|fonts)\/.*/i,
+            // Keep locally loaded renderers available when the connection drops.
+            urlPattern: ({ url, sameOrigin }) => sameOrigin && /\/vendor\/(?:katex|fonts|mermaid|pdfjs)\//i.test(url.pathname),
             handler: 'CacheFirst',
             options: {
               cacheName: 'vendor-lazy-assets',
@@ -167,15 +166,6 @@ export default defineConfig({
               cacheName: 'puter-cdn',
               expiration: { maxEntries: 10, maxAgeSeconds: 60 * 60 * 24 * 7 },
               networkTimeoutSeconds: 10,
-            },
-          },
-          {
-            urlPattern: /^https:\/\/.*\.puter\.com\/.*/i,
-            handler: 'NetworkFirst',
-            options: {
-              cacheName: 'puter-api',
-              expiration: { maxEntries: 50, maxAgeSeconds: 60 * 60 * 24 * 7 },
-              networkTimeoutSeconds: 15,
             },
           },
         ],

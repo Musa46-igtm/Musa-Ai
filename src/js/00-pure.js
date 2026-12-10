@@ -1,4 +1,3 @@
-"use strict";
 /* ════════════════════════════════════════
    PURE HELPERS  (no DOM, no network)
    Kept side-effect free so tests/ can load this file on its own and exercise

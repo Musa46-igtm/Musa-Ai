@@ -6,6 +6,8 @@
    ════════════════════════════════════════ */
 function setTempChat(on) {
   if (busy) { toast('Wait for the current response to finish.', 'err'); return; }
+  undoPendingSend();
+  clearComposerAttachments();
   tempChat = !!on;
   try { on ? localStorage.setItem('musa_temp_' + (user || 'anon'), '1') : localStorage.removeItem('musa_temp_' + (user || 'anon')); } catch {}
   /* Leave any open conversation — temporary is always a clean slate. */
@@ -79,13 +81,14 @@ function openSettingsPage(key) {
 const ACCENTS = ['sand', 'ocean', 'violet', 'rose', 'emerald', 'amber'];
 function applyAccent(name) {
   const key = ACCENTS.includes(name) ? name : 'sand';
-  if (key === 'sand') document.body.removeAttribute('data-accent');
-  else document.body.setAttribute('data-accent', key);
+  const changed = document.body.dataset.accent !== key;
+  document.body.setAttribute('data-accent', key);
   document.querySelectorAll('.accent-dot').forEach(b => {
     const on = b.dataset.accent === key;
     b.classList.toggle('on', on);
     b.setAttribute('aria-checked', on ? 'true' : 'false');
   });
+  if (changed && window.mermaid) void refreshMermaid();
 }
 function openProfile() {
   const m = $('profileModal'); if (!m) return;
@@ -184,9 +187,13 @@ function syncConnectionUI() {
     ? 'Required for NVIDIA — carries your key through Corsfix'
     : 'Direct only — needs an endpoint that allows browser calls';
   const note = $('aiNote');
-  if (note) note.innerHTML = cfg.provider === 'nvidia'
-    ? 'NVIDIA NIM handles chat through the OpenAI-compatible <code>/chat/completions</code> API. Your chat history, saved name, instructions and memory are included in requests so NIM can continue your conversations. Get a key at <code>build.nvidia.com</code>. <b>Your chat data and key are sent to NVIDIA</b>; the key is stored only in this browser. Corsfix is on by default because NVIDIA blocks browser requests; it forwards your key to NVIDIA. Text-to-image uses NVIDIA FLUX.1 Schnell (4 steps; NVIDIA trial limits and terms apply). Image variations/upscaling still use Puter. Choose the free Device voice in Personalization → Voice for speech without provider usage.'
-    : 'Point the base URL at an OpenAI-compatible <code>/chat/completions</code> service. When enabled, your chat history, saved name, instructions and memory are sent with chat requests. The key stays in this browser. Image generation, speech and cloud sync still use Puter.';
+  if (note) {
+    const routing = cfg.corsProxy === 'corsfix' ? ' Corsfix forwards the authenticated request to your provider.' : '';
+    const media = cfg.provider === 'nvidia'
+      ? ' NVIDIA uses FLUX.1 Schnell for text-to-image and supports device speech. Switch to Puter for image variations and upscaling.'
+      : ' Image generation and natural speech use Puter.';
+    note.innerHTML = 'The connection uses <code>/chat/completions</code>. Chat requests include the API key and any context used in the reply, such as history, instructions, and memory. Musa saves the key in this browser.' + routing + media;
+  }
 }
 
 /* Clicking a preset fills defaults but never overwrites the user's key. */
@@ -324,6 +331,7 @@ function initProfileModal() {
   $('profNick').onchange = e => {
     const v = (e.target.value || '').trim().slice(0, 40);
     setSetting('nickname', v);
+    setGreeting();
     e.target.value = v;
     toast(v ? 'Musa will call you ' + v : 'Nickname cleared');
   };

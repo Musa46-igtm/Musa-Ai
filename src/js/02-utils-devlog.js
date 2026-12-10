@@ -1,4 +1,3 @@
-"use strict";
 /* ════════════════════════════════════════
    UTILITIES
    ════════════════════════════════════════ */
@@ -71,7 +70,8 @@ function isOverlayOpen() {
     const modal = el('modalOverlay');
     const prof = el('profileModal');
     const onboard = el('onboardOverlay');
-    return !!(modal && modal.style.display !== 'none') ||
+    return !!document.querySelector('dialog[open]') ||
+        !!(modal && modal.style.display !== 'none') ||
         !!(prof && prof.classList.contains('on')) ||
         !!(onboard && onboard.classList.contains('on'));
 }
@@ -409,10 +409,8 @@ function setMode(m) {
     if (m === 'dev' || m === 'root')
         devLog('Entered ' + m.toUpperCase() + ' mode', 'ok');
     /* Drop any pending attachments so the new mode starts from a clean slate. */
-    attachments = [];
-    renderAttachPreview();
-    if (typeof updateSendBtn === 'function')
-        updateSendBtn();
+    undoPendingSend();
+    clearComposerAttachments();
     const labels = { norm: 'Everyday mode', dev: 'Developer mode — code and systems', root: 'Deep Research mode — thorough analysis' };
     toast(labels[m] || modeLabel(m));
     closeSb();
