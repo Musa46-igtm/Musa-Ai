@@ -726,3 +726,200 @@ body[data-theme="light"] #main :is(.suggestion-chip:nth-child(4), .disc-card[dat
   body.sb-rail #sidebar .sb-section-row span, body.sb-rail #sidebar #newChatBtn span { display: none; }
   body.sb-rail #sidebar #newChatBtn { justify-content: center; }
 }
+
+
+/* Comprehensive surface system: every transient surface uses the same quiet
+   elevation, readable edge, radius scale, and accent-led interaction states. */
+body {
+  --surface-radius: 16px;
+  --surface-radius-sm: 11px;
+  --surface-edge: color-mix(in srgb, var(--product-line) 92%, var(--accent) 8%);
+  --surface-raised: color-mix(in srgb, var(--bg-1) 94%, var(--accent) 6%);
+  --surface-inset: color-mix(in srgb, var(--bg-0) 92%, var(--accent) 8%);
+  --surface-shadow: 0 22px 60px color-mix(in srgb, #000 27%, transparent), 0 6px 18px color-mix(in srgb, #000 13%, transparent);
+  --surface-shadow-soft: 0 10px 28px color-mix(in srgb, #000 13%, transparent);
+}
+
+/* Dialogs and full-window surfaces */
+#modalOverlay {
+  background: color-mix(in srgb, #06070c 68%, transparent) !important;
+  backdrop-filter: blur(16px) saturate(1.08) !important;
+  -webkit-backdrop-filter: blur(16px) saturate(1.08) !important;
+}
+#modalBox {
+  width: min(100%, 620px);
+  max-height: min(86dvh, 820px);
+  border: 1px solid var(--surface-edge);
+  border-radius: var(--surface-radius);
+  background: var(--surface-raised);
+  box-shadow: var(--surface-shadow);
+  overflow: hidden;
+}
+#modalBox .modal-heading,
+#profileModal .prof-hdr,
+#sourcesPanel .sources-header,
+#artifactPanel .artifact-hdr {
+  min-height: 60px;
+  background: color-mix(in srgb, var(--bg-1) 88%, var(--accent) 12%);
+  border-color: var(--surface-edge);
+}
+#modalBox .modal-heading { padding: 8px 10px 8px 20px; }
+#modalTitle, #sourcesPanelTitle { color: var(--text-0); letter-spacing: -.025em; }
+#modalBody { padding: clamp(16px, 3vw, 24px); background: var(--surface-raised); }
+#modalClose, .sources-close,
+#artifactPanel .artifact-acts button,
+#artifactPanel .artifact-toolbar button {
+  min-width: 40px;
+  min-height: 40px;
+  border: 1px solid transparent;
+  border-radius: var(--surface-radius-sm);
+  color: var(--text-1);
+  background: transparent;
+}
+#modalClose:hover, .sources-close:hover,
+#artifactPanel .artifact-acts button:hover,
+#artifactPanel .artifact-toolbar button:hover {
+  color: var(--text-0);
+  border-color: var(--surface-edge);
+  background: var(--accent-soft);
+}
+#profileModal {
+  background: color-mix(in srgb, var(--bg-0) 95%, var(--accent) 5%) !important;
+}
+#profileModal .prof-card { padding-bottom: max(72px, env(safe-area-inset-bottom)); }
+#profileModal .prof-hdr { box-shadow: 0 1px 0 var(--surface-edge); }
+#profileModal .prof-sec {
+  border-color: var(--surface-edge);
+  background: var(--surface-raised);
+  box-shadow: var(--surface-shadow-soft);
+}
+#profileModal .pref-row { min-height: 58px; border-color: var(--surface-edge); }
+#profileModal .pref-row:is(:hover, :focus-within) { background: color-mix(in srgb, var(--accent-soft) 60%, transparent); }
+#profileModal .seg, #profileModal .field-input, #profileModal .field-area,
+#profileModal .field-select, #profileModal .field-save, #profileModal .field-sub {
+  border-color: var(--surface-edge);
+  background: var(--surface-inset);
+}
+#profileModal .field-save { min-height: 42px; border-radius: var(--surface-radius-sm); }
+#profileModal .prof-nav { padding: 10px; border: 1px solid var(--surface-edge); border-radius: var(--surface-radius); background: var(--surface-inset); }
+#profileModal .prof-nav-btn { min-height: 44px; }
+
+/* All menu-button popups, context menus, command surfaces and enhanced menus. */
+#ctxMenu, #toolsSection, #main :is(.model-drop, .tone-drop, .hdr-menu, #slashMenu),
+#offlineStatusPanel, .musa-header-dropdown[data-slot="dropdown-menu-content"],
+.musa-chat-context[data-slot="context-menu-content"],
+.musa-command-palette[data-slot="dialog-content"],
+.musa-command-palette [cmdk-root] {
+  border: 1px solid var(--surface-edge);
+  border-radius: var(--surface-radius-sm);
+  background: var(--surface-raised);
+  box-shadow: var(--surface-shadow);
+  color: var(--text-0);
+}
+#ctxMenu, #toolsSection, #main :is(.model-drop, .tone-drop, .hdr-menu, #slashMenu) { padding: 7px; }
+#ctxMenu .ctx-opt, #toolsSection .pm-item, #main :is(.model-opt, .tone-opt, .hdr-menu-item),
+#main #slashMenu > *, #offlineStatusPanel button,
+.musa-header-dropdown [data-slot="dropdown-menu-item"],
+.musa-chat-context [data-slot="context-menu-item"],
+.musa-command-palette [cmdk-item] {
+  min-height: 40px;
+  padding: 9px 11px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  color: var(--text-1);
+}
+#ctxMenu .ctx-opt:hover, #toolsSection .pm-item:hover,
+#main :is(.model-opt, .tone-opt, .hdr-menu-item):hover,
+#main #slashMenu > *:hover, #offlineStatusPanel button:hover,
+.musa-header-dropdown [data-slot="dropdown-menu-item"][data-highlighted],
+.musa-chat-context [data-slot="context-menu-item"][data-highlighted],
+.musa-command-palette [cmdk-item][aria-selected="true"] {
+  color: var(--text-0);
+  border-color: var(--accent-line);
+  background: var(--accent-soft);
+}
+#main :is(.model-opt.selected, .tone-opt.active, .hdr-menu-item[aria-pressed="true"]) {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+#main .model-search-field, #main .model-foot { border-color: var(--surface-edge); }
+#main .model-search-field input, #devPanel input { border-color: var(--surface-edge); background: var(--surface-inset); color: var(--text-0); }
+#main .model-search-field input:focus, #devPanel input:focus { border-color: var(--accent); outline: 2px solid var(--accent-soft); }
+
+/* Side sheets, artifact preview, source browser, image/diagram viewers. */
+.musa-side-sheet, #artifactPanel, #sourcesPanel,
+:is(.diagram-native-viewer, .musa-flow-dialog, .musa-diagram-dialog[data-slot="dialog-content"]),
+.img-viewer {
+  border: 1px solid var(--surface-edge);
+  border-radius: var(--surface-radius) 0 0 var(--surface-radius);
+  background: var(--surface-raised);
+  box-shadow: var(--surface-shadow);
+}
+.musa-side-sheet .musa-side-header, #artifactPanel .artifact-hdr,
+.musa-flow-dialog .musa-flow-heading, .diagram-dialog-heading, .sources-header {
+  min-height: 58px;
+  padding: 10px 14px;
+  background: color-mix(in srgb, var(--bg-1) 88%, var(--accent) 12%);
+  border-bottom: 1px solid var(--surface-edge);
+}
+.musa-side-sheet-body, #sourcesPanel .sources-content, #artifactPanel .artifact-stage { background: var(--surface-inset); }
+#sourcesPanel { width: min(720px, calc(100vw - 24px)); max-height: min(82dvh, 760px); border-radius: var(--surface-radius); }
+#sourcesPanel .sources-list a { border: 1px solid var(--surface-edge); background: var(--surface-raised); }
+#artifactPanel { border-radius: var(--surface-radius); overflow: hidden; }
+#artifactPanel .artifact-toolbar { gap: 6px; padding: 8px 12px; background: var(--surface-raised); border-bottom: 1px solid var(--surface-edge); }
+#artifactPanel .artifact-stage { min-height: 260px; }
+.img-viewer { overflow: hidden; }
+.img-viewer .img-viewer-bar { min-height: 56px; padding: 8px 12px; background: var(--surface-raised); border-bottom: 1px solid var(--surface-edge); }
+.img-viewer .img-viewer-stage { background: #08090d; }
+
+/* Cards and generated output containers */
+#main :is(.doc-card, .agent-trail, .musa-render, .musa-diagram-file, .disc-card, .lib-row, .lib-thumb, .lib-empty, .lib-cta, .welcome-recent, .suggestion-chip),
+#chat :is(.doc-card, .agent-trail, .musa-render, .musa-diagram-file, .code-block, pre) {
+  border: 1px solid var(--surface-edge);
+  border-radius: var(--surface-radius-sm);
+  background: var(--surface-raised);
+  box-shadow: var(--surface-shadow-soft);
+}
+#main :is(.disc-card, .lib-row, .lib-thumb, .suggestion-chip, .welcome-recent):hover,
+#chat :is(.doc-card, .musa-render, .musa-diagram-file):hover {
+  border-color: var(--accent-line);
+  background: color-mix(in srgb, var(--surface-raised) 82%, var(--accent-soft));
+}
+#main .lib-cta { padding: 14px 16px; }
+#main .lib-gen { min-height: 44px; padding-inline: 14px; }
+#chat :is(.doc-card, .musa-render, .musa-diagram-file) button,
+#chat :is(.doc-btn, .msg-act, .code-act) { min-height: 40px; border-radius: 9px; }
+
+/* Offline status, onboarding, dev log and toast notifications. */
+#offlineStatusRail { z-index: 30; }
+#offlineStatusToggle { width: 44px; height: 44px; border: 1px solid var(--surface-edge); border-radius: 12px; background: var(--surface-raised); color: var(--accent); box-shadow: var(--surface-shadow-soft); }
+#offlineStatusPanel { width: min(330px, calc(100vw - 28px)); padding: 14px; }
+#offlineStatusPanel button { width: 100%; background: var(--accent-soft); color: var(--accent); }
+#onboardOverlay { background: color-mix(in srgb, #06070c 68%, transparent); backdrop-filter: blur(16px); }
+#onboardOverlay .ob-card { border: 1px solid var(--surface-edge); border-radius: var(--surface-radius); background: var(--surface-raised); box-shadow: var(--surface-shadow); }
+#onboardOverlay .ob-btn { min-height: 44px; border-radius: 10px; }
+#onboardOverlay .ob-btn.primary { background: var(--accent); color: var(--accent-on); }
+.dev-panel { border: 1px solid var(--surface-edge); border-radius: var(--surface-radius-sm); background: var(--surface-raised); box-shadow: var(--surface-shadow-soft); }
+.dev-panel .dev-hdr { border-bottom: 1px solid var(--surface-edge); }
+#toasts .toast, .toast { border: 1px solid var(--surface-edge); border-radius: 12px; background: var(--surface-raised); box-shadow: var(--surface-shadow); color: var(--text-0); }
+.toast-action { min-height: 36px; border-radius: 8px; color: var(--accent); background: var(--accent-soft); }
+
+/* Mobile and touch: preserve the existing display/open-state rules while
+   making every actionable control comfortable to tap. */
+@media (pointer: coarse) {
+  #ctxMenu .ctx-opt, #toolsSection .pm-item, #main :is(.model-opt, .tone-opt, .hdr-menu-item),
+  .musa-header-dropdown [data-slot="dropdown-menu-item"], .musa-chat-context [data-slot="context-menu-item"],
+  #offlineStatusPanel button { min-height: 44px; }
+  #modalClose, .sources-close, #artifactPanel .artifact-acts button, #artifactPanel .artifact-toolbar button { min-width: 44px; min-height: 44px; }
+}
+@media (max-width: 767px) {
+  #modalOverlay { padding: 10px !important; align-items: flex-end !important; }
+  #modalBox { width: 100%; max-height: min(88dvh, 760px); border-radius: 18px 18px 12px 12px; }
+  #profileModal .prof-card { padding-inline: 14px; }
+  #profileModal .prof-hdr { margin-inline: -14px; padding-inline: 14px; }
+  #profileModal .prof-layout { display: block; }
+  #profileModal .prof-nav { position: sticky; top: 0; z-index: 4; flex-direction: row; width: 100%; overflow-x: auto; margin-bottom: 12px; padding: 5px; }
+  #profileModal .prof-nav-btn { flex: 0 0 auto; min-height: 44px; white-space: nowrap; }
+  .musa-side-sheet, #artifactPanel { border-radius: 18px 18px 0 0; }
+  #sourcesPanel { width: calc(100vw - 20px); border-radius: 18px; }
+}

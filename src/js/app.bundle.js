@@ -5784,8 +5784,17 @@ function renderLibraryTab(tab) {
     libTab = tab || 'images';
     const tabsHost = $('libShadcnTabs');
     if (tabsHost && window.musaUiMountLibraryTabs) {
-        window.musaUiMountLibraryTabs(tabsHost, libTab, renderLibraryTab);
-        document.querySelector('.lib-tabs')?.classList.add('lib-tabs-enhanced');
+        try {
+            window.musaUiMountLibraryTabs(tabsHost, libTab, renderLibraryTab);
+            document.querySelector('.lib-tabs')?.classList.add('lib-tabs-enhanced');
+        }
+        catch (error) {
+            /* The enhanced tabs are optional; never let a React mount failure make
+               the core Library screen or its classic tabs unusable. */
+            devLog(`Library tabs enhancement unavailable: ${error?.message || error}`, 'warn');
+            tabsHost.replaceChildren();
+            document.querySelector('.lib-tabs')?.classList.remove('lib-tabs-enhanced');
+        }
     }
     document.querySelectorAll('.lib-tab').forEach(t => {
         const on = t.dataset.tab === libTab;
@@ -5812,7 +5821,18 @@ function wireScreenNav() {
         navDiscover.onclick = e => { e.preventDefault(); renderDiscoverCards(); showScreen('discoverScreen'); closeSb(); };
     const navLibrary = $('navLibrary');
     if (navLibrary)
-        navLibrary.onclick = e => { e.preventDefault(); renderLibraryTab(libTab); showScreen('libraryScreen'); closeSb(); };
+        navLibrary.onclick = e => {
+            e.preventDefault();
+            /* Switch first: optional rendering must never block navigation. */
+            showScreen('libraryScreen');
+            try {
+                renderLibraryTab(libTab);
+            }
+            catch (error) {
+                devLog(`Library render failed: ${error?.message || error}`, 'err');
+            }
+            closeSb();
+        };
     $('welcomeDiscoverBtn').onclick = () => navDiscover?.click();
     $('welcomeLibraryBtn').onclick = () => navLibrary?.click();
     const discBack = $('discBack');
