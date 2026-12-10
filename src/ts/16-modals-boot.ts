@@ -222,9 +222,6 @@ setInterval(checkCapsules, 10000);
 setInterval(updateCapsuleCountdowns, 1000);
 /* Usage meter reset-time string: update every minute */
 setInterval(renderUsageMeter, 60000);
-/* Rate limit chip countdown: update every 30 seconds */
-setInterval(updateRateLimitChip, 30000);
-
 /* Keep the wide editor linked to the active draft. */
 function expandComposer() {
   if (busy) return;

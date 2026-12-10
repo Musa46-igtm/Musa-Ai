@@ -4213,7 +4213,6 @@ function applyModelUI(model) {
         o.classList.toggle('selected', on);
         o.setAttribute('aria-selected', on ? 'true' : 'false');
     });
-    updateRateLimitChip();
 }
 function defaultModelId() {
     if (aiConfigured()) {
@@ -4512,7 +4511,7 @@ function markModelLimited(id) {
     if (next) {
         applyModelUI(next);
         setSetting('model', selectedModel);
-        toast(modelLabel(id) + ' limit reached — switched to ' + modelLabel(next), 'err', 5500, 'toast', {
+        toast(modelLabel(id) + ' is unavailable — switched to ' + modelLabel(next), 'err', 5500, 'toast', {
             label: 'Retry', handler: function () { if (!isModelLimited(id)) {
                 applyModelUI(id);
                 setSetting('model', id);
@@ -4520,13 +4519,11 @@ function markModelLimited(id) {
         });
     }
     else {
-        toast(modelLabel(id) + ' is rate-limited — try again in a few minutes', 'err', 6000);
+        toast(modelLabel(id) + ' is temporarily unavailable — try another model', 'err', 6000);
     }
-    updateRateLimitChip();
     setTimeout(function () {
         _limitedModels.delete(id);
         renderModelPicker('');
-        updateRateLimitChip();
         toast(modelLabel(id) + ' is available again', 'ok');
     }, restoreIn);
     return !!next;
@@ -4962,32 +4959,6 @@ async function callAI(userMsg, imgDataUrl, isRegen, rawWebQuery, previousSources
         learnFromExchange(userMsg, effText, chatId).catch(function () { });
         return ts;
     }
-}
-/* ═══════════════════════════════════════
-
-   RATE-LIMIT CHIP
-
-   ═══════════════════════════════════════ */
-function updateRateLimitChip() {
-    document.querySelectorAll('.rate-restore-chip').forEach(function (el) { el.remove(); });
-    if (!_limitedModels.size)
-        return;
-    var soonest = Infinity, soonestId = null;
-    _limitedModels.forEach(function (at, id) { if (at < soonest) {
-        soonest = at;
-        soonestId = id;
-    } });
-    if (!soonestId)
-        return;
-    var mins = Math.max(1, Math.ceil((soonest - Date.now()) / 60000));
-    var chip = document.createElement('span');
-    chip.className = 'rate-restore-chip';
-    chip.id = 'rateLimitChip';
-    chip.title = modelLabel(soonestId) + ' restores in about ' + mins + ' min';
-    chip.innerHTML = '<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>' + mins + 'm';
-    var modelPick = document.querySelector('.model-pick');
-    if (modelPick)
-        modelPick.appendChild(chip);
 }
 /* ═══════════════════════════════════════
 
@@ -9685,10 +9656,8 @@ function showTyping() {
     r.className = 'msg ai';
     r.id = 'typingRow';
     r.innerHTML = `<div class="msg-inner"><div class="ai-av"><svg viewBox="0 0 44 44"><path d="M22 2L38.17 11.5L38.17 30.5L22 40L5.83 30.5L5.83 11.5Z"/><path d="M14 29L14 17L22 25.5L30 17L30 29" stroke="var(--bg-0)" stroke-width="3" fill="none"/></svg></div><div class="msg-body"><div class="msg-meta"><span class="msg-name">Musa AI</span></div><div class="typing-row"><div class="dot-anim"><span></span><span></span><span></span></div></div></div></div>`;
-    const loading = document.createElement('progress');
-    loading.className = 'reply-loading';
-    loading.setAttribute('aria-label', 'Waiting for Musa AI');
-    r.querySelector('.typing-row').replaceChildren(loading);
+    r.setAttribute('role', 'status');
+    r.setAttribute('aria-label', 'Musa AI is typing');
     $('chat').appendChild(r);
     scrollBot(true);
     _typingRow = r;
@@ -12803,8 +12772,6 @@ setInterval(checkCapsules, 10000);
 setInterval(updateCapsuleCountdowns, 1000);
 /* Usage meter reset-time string: update every minute */
 setInterval(renderUsageMeter, 60000);
-/* Rate limit chip countdown: update every 30 seconds */
-setInterval(updateRateLimitChip, 30000);
 /* Keep the wide editor linked to the active draft. */
 function expandComposer() {
     if (busy)
@@ -15052,6 +15019,26 @@ function openMemoryBrowser() {
     $('memEdit').onclick = () => { closeModal(); openProfile(); openSettingsPage('personal'); };
 }
 /* ───────────────────────── Menu wiring ───────────────────────── */
+/* Keep utility navigation beside Home, Discover and Library. The markup stays
+   near the history list as a readable fallback, then moves once during boot. */
+const _sbNav = document.querySelector('.sb-nav');
+const _sbTools = $('sbTools');
+if (_sbNav && _sbTools)
+    _sbNav.after(_sbTools);
+const _hdrNewChat = $('hdrNewChatBtn');
+if (_hdrNewChat)
+    _hdrNewChat.onclick = () => startNewChat();
+const _hdrProfile = $('hdrProfileBtn');
+if (_hdrProfile)
+    _hdrProfile.onclick = () => openProfile();
+const _hdrShare = $('hdrShareBtn');
+if (_hdrShare)
+    _hdrShare.onclick = () => {
+        if (chatId && chatMsgs.length)
+            shareChat(chatId);
+        else
+            toast('Start a chat before sharing it.');
+    };
 updateAgentDot();
 const _sbToolsBtn = $('sbToolsBtn');
 if (_sbToolsBtn)

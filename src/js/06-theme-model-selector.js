@@ -211,7 +211,6 @@ function applyModelUI(model) {
         o.classList.toggle('selected', on);
         o.setAttribute('aria-selected', on ? 'true' : 'false');
     });
-    updateRateLimitChip();
 }
 function defaultModelId() {
     if (aiConfigured()) {
@@ -510,7 +509,7 @@ function markModelLimited(id) {
     if (next) {
         applyModelUI(next);
         setSetting('model', selectedModel);
-        toast(modelLabel(id) + ' limit reached — switched to ' + modelLabel(next), 'err', 5500, 'toast', {
+        toast(modelLabel(id) + ' is unavailable — switched to ' + modelLabel(next), 'err', 5500, 'toast', {
             label: 'Retry', handler: function () { if (!isModelLimited(id)) {
                 applyModelUI(id);
                 setSetting('model', id);
@@ -518,13 +517,11 @@ function markModelLimited(id) {
         });
     }
     else {
-        toast(modelLabel(id) + ' is rate-limited — try again in a few minutes', 'err', 6000);
+        toast(modelLabel(id) + ' is temporarily unavailable — try another model', 'err', 6000);
     }
-    updateRateLimitChip();
     setTimeout(function () {
         _limitedModels.delete(id);
         renderModelPicker('');
-        updateRateLimitChip();
         toast(modelLabel(id) + ' is available again', 'ok');
     }, restoreIn);
     return !!next;
@@ -960,32 +957,6 @@ async function callAI(userMsg, imgDataUrl, isRegen, rawWebQuery, previousSources
         learnFromExchange(userMsg, effText, chatId).catch(function () { });
         return ts;
     }
-}
-/* ═══════════════════════════════════════
-
-   RATE-LIMIT CHIP
-
-   ═══════════════════════════════════════ */
-function updateRateLimitChip() {
-    document.querySelectorAll('.rate-restore-chip').forEach(function (el) { el.remove(); });
-    if (!_limitedModels.size)
-        return;
-    var soonest = Infinity, soonestId = null;
-    _limitedModels.forEach(function (at, id) { if (at < soonest) {
-        soonest = at;
-        soonestId = id;
-    } });
-    if (!soonestId)
-        return;
-    var mins = Math.max(1, Math.ceil((soonest - Date.now()) / 60000));
-    var chip = document.createElement('span');
-    chip.className = 'rate-restore-chip';
-    chip.id = 'rateLimitChip';
-    chip.title = modelLabel(soonestId) + ' restores in about ' + mins + ' min';
-    chip.innerHTML = '<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>' + mins + 'm';
-    var modelPick = document.querySelector('.model-pick');
-    if (modelPick)
-        modelPick.appendChild(chip);
 }
 /* ═══════════════════════════════════════
 

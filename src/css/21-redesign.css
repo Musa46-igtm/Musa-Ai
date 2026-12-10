@@ -1,0 +1,133 @@
+/* Reference-inspired workspace refresh. Kept as the last CSS fragment so the
+   existing classic surface remains functional while the product language shifts. */
+:root { --ref-radius: 18px; --ref-radius-sm: 12px; }
+
+/* Header: quiet, centered model identity with compact utility actions. */
+#main > header {
+  position: relative;
+  min-height: 68px;
+  padding: 12px clamp(14px, 3vw, 32px);
+  background: color-mix(in srgb, var(--bg-0) 92%, var(--accent) 8%);
+  border-bottom: 1px solid color-mix(in srgb, var(--product-line) 82%, var(--accent) 18%);
+}
+#main > header .hdr-center {
+  position: absolute;
+  inset: 0;
+  justify-content: center;
+  pointer-events: none;
+}
+#main > header .hdr-center > * { pointer-events: auto; }
+#main > header .desktop-sidebar-toggle { display: none; }
+#main > header .model-btn {
+  min-height: 40px;
+  border: 0;
+  background: transparent;
+  font-size: .95rem;
+  box-shadow: none;
+}
+#main > header .model-btn:hover { background: var(--product-hover); }
+#main > header .mode-chip { display: none; }
+#main > header .hdr-actions { position: relative; z-index: 2; margin-inline-start: auto; }
+#main > header .hdr-actions .hdr-btn { min-width: 38px; min-height: 38px; border-radius: 11px; }
+#main > header .hdr-actions .hdr-btn span:not(.sr-only) { display: none; }
+#main > header .desktop-header-tools { display: none; }
+#main > header #hdrNewChatBtn { display: inline-flex; width: auto; gap: 7px; padding-inline: 12px; color: var(--text-0); border: 1px solid var(--product-line); background: var(--bg-1); }
+#main > header #hdrNewChatBtn span { display: inline; font-size: .78rem; font-weight: 650; }
+#main > header #hdrShareBtn, #main > header #hdrProfileBtn { display: inline-flex; }
+#main > header #hdrProfileBtn { width: 34px; min-width: 34px; height: 34px; padding: 0; border-radius: 50%; color: var(--accent-on); background: var(--accent); }
+#main > header #hdrProfileBtn svg { width: 16px; height: 16px; }
+
+/* Sidebar: nav tools live directly below the primary workspace links. */
+#sidebar { background: color-mix(in srgb, var(--product-rail) 92%, var(--accent) 8%); }
+#sidebar .sb-nav { padding-bottom: 4px; }
+#sidebar .sb-tools { order: initial; padding: 0 12px 8px; }
+#sidebar .sb-tools-btn { min-height: 38px; padding: 8px 10px; border: 1px solid transparent; background: transparent; }
+#sidebar .sb-tools-btn:hover, #sidebar .sb-tools-btn[aria-expanded="true"] { background: var(--product-hover); border-color: var(--product-line); }
+#sidebar .sb-tools-menu { top: calc(100% + 4px); bottom: auto; left: 12px; right: 12px; }
+#sidebar .sb-divider { margin-block: 4px 9px; }
+
+/* Home composer: broad, calm input with a distinct control rail. */
+#main #welcome { padding: clamp(24px, 7vh, 72px) clamp(15px, 4vw, 56px); }
+#main #welcome .welcome-center { width: min(100%, 860px); }
+#welcome .welcome-hero {
+  min-height: 0;
+  margin: 0 0 20px;
+  padding: clamp(22px, 4vw, 38px);
+  border: 1px solid var(--product-line);
+  border-radius: 24px;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 16%, var(--bg-1)), var(--bg-1) 62%);
+  box-shadow: 0 18px 42px color-mix(in srgb, #000 18%, transparent);
+}
+#welcome .welcome-hero-copy { width: min(100%, 650px); }
+#welcome .welcome-hero .welcome-mark { display: none; }
+#welcome .welcome-hero .welcome-headline { color: var(--text-0); font-size: clamp(30px, 5vw, 56px); letter-spacing: -.065em; }
+#main :is(.welcome-composer, .input-box) {
+  border: 1px solid color-mix(in srgb, var(--product-line) 78%, var(--accent) 22%);
+  border-radius: var(--ref-radius);
+  background: var(--bg-1);
+  box-shadow: 0 16px 38px color-mix(in srgb, #000 20%, transparent) !important;
+}
+#main .composer-inner { padding: 14px 16px 12px; gap: 10px; }
+#main .composer-input { min-height: 74px; padding: 5px 2px; font-size: 1.05rem; }
+#main .composer-actions { gap: 4px; }
+#main :is(.composer-btn, .in-btn) { width: 38px; height: 38px; border-radius: 11px; }
+#main #welcomeAttachBtn { padding-inline: 9px; }
+#main :is(.composer-send, .send-btn):enabled { width: 42px; height: 42px; border-radius: 13px; }
+#main .welcome-starters-head { margin-top: 26px; font-size: .76rem; text-transform: uppercase; letter-spacing: .08em; color: var(--text-2); }
+#main .welcome-suggestions { gap: 10px; }
+#main .welcome-suggestions .suggestion-chip { min-height: 94px; border-radius: var(--ref-radius-sm); }
+#main .welcome-tools { display: none; }
+
+/* Chat composer: use a single rounded well and hide low-value footnote noise. */
+#main > .input-zone { padding: 12px clamp(12px, 4vw, 48px) max(18px, env(safe-area-inset-bottom)); }
+#main > .input-zone .input-box { max-width: 860px; padding: 12px 14px; }
+#main > .input-zone .input-row { gap: 9px; }
+#main > .input-zone .input-left { gap: 2px; }
+#main > .input-zone .input-left #expandComposerBtn,
+#main > .input-zone .input-left #toneBtn,
+#main > .input-zone .input-left #chaosToggleBtn,
+#main > .input-zone .input-left #imageModeBtn { display: none; }
+#main > .input-zone .input-foot { max-width: 860px; margin: 7px auto 0; color: var(--text-3); }
+#main > .input-zone .input-foot .input-hint { display: none; }
+
+/* A compact, recognizable three-dot reply state. */
+#typingRow .msg-meta { display: none; }
+#typingRow .typing-row { min-height: 42px; padding: 9px 14px; width: fit-content; border: 1px solid var(--product-line); border-radius: 15px 15px 15px 4px; background: var(--bg-1); box-shadow: 0 8px 22px color-mix(in srgb, #000 12%, transparent); }
+#typingRow .dot-anim { display: inline-flex; align-items: center; gap: 5px; }
+#typingRow .dot-anim span { width: 7px; height: 7px; background: var(--accent); opacity: .42; animation: ref-dot-bounce 1.1s ease-in-out infinite; }
+#typingRow .dot-anim span:nth-child(2) { animation-delay: .14s; }
+#typingRow .dot-anim span:nth-child(3) { animation-delay: .28s; }
+@keyframes ref-dot-bounce { 0%, 70%, 100% { transform: translateY(0); opacity: .38; } 35% { transform: translateY(-7px); opacity: 1; } }
+#typingRow .reply-loading, #typingRow::after { display: none !important; }
+
+/* Skeletons are quiet placeholders, not progress bars or status copy. */
+.render-skeleton { padding: 14px; border: 1px solid var(--product-line); border-radius: var(--ref-radius-sm); background: var(--bg-1); }
+.render-skeleton-label { font-size: 0 !important; height: 10px; width: 28%; border-radius: 99px; background: var(--bg-3); }
+.render-skeleton :is(.render-skeleton-title, .render-skeleton-row) { background: linear-gradient(100deg, var(--bg-2), color-mix(in srgb, var(--accent) 18%, var(--bg-2)), var(--bg-2)); background-size: 220% 100%; animation: ref-shimmer 1.45s linear infinite; }
+@keyframes ref-shimmer { to { background-position: -220% 0; } }
+.response-activity { display: none !important; }
+.side-pending { display: flex; align-items: center; gap: 7px; color: transparent !important; min-height: 22px; }
+.side-pending::after { content: '•••'; color: var(--accent); letter-spacing: 4px; animation: ref-pulse 1.1s ease-in-out infinite; }
+@keyframes ref-pulse { 50% { opacity: .38; } }
+
+/* The old pending-send card is intentionally removed from the visual flow. */
+#pendingSend { display: none !important; }
+
+@media (max-width: 767px) {
+  #main > header { min-height: 58px; padding: 8px 9px; }
+  #main > header .hdr-center { position: absolute; }
+  #main > header #hdrNewChatBtn span { display: none; }
+  #main > header #hdrNewChatBtn { width: 38px; padding: 0; justify-content: center; }
+  #main > header #hdrShareBtn { display: none; }
+  #main > header .hdr-actions { gap: 0; }
+  #main #welcome { padding: 20px 12px 28px; }
+  #welcome .welcome-hero { padding: 23px 19px; border-radius: 19px; }
+  #welcome .welcome-hero .welcome-headline { font-size: clamp(29px, 9vw, 42px); }
+  #main .composer-input { min-height: 64px; }
+  #main .welcome-suggestions .suggestion-chip { min-height: 76px; }
+  #main > .input-zone .input-box { padding: 10px; }
+  #main > .input-zone .input-row textarea { font-size: 16px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #typingRow .dot-anim span, .render-skeleton :is(.render-skeleton-title, .render-skeleton-row) { animation: none; }
+}

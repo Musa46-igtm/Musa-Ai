@@ -144,6 +144,26 @@ function openMemoryBrowser() {
     $('memEdit').onclick = () => { closeModal(); openProfile(); openSettingsPage('personal'); };
 }
 /* ───────────────────────── Menu wiring ───────────────────────── */
+/* Keep utility navigation beside Home, Discover and Library. The markup stays
+   near the history list as a readable fallback, then moves once during boot. */
+const _sbNav = document.querySelector('.sb-nav');
+const _sbTools = $('sbTools');
+if (_sbNav && _sbTools)
+    _sbNav.after(_sbTools);
+const _hdrNewChat = $('hdrNewChatBtn');
+if (_hdrNewChat)
+    _hdrNewChat.onclick = () => startNewChat();
+const _hdrProfile = $('hdrProfileBtn');
+if (_hdrProfile)
+    _hdrProfile.onclick = () => openProfile();
+const _hdrShare = $('hdrShareBtn');
+if (_hdrShare)
+    _hdrShare.onclick = () => {
+        if (chatId && chatMsgs.length)
+            shareChat(chatId);
+        else
+            toast('Start a chat before sharing it.');
+    };
 updateAgentDot();
 const _sbToolsBtn = $('sbToolsBtn');
 if (_sbToolsBtn)
