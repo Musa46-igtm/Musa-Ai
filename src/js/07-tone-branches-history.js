@@ -640,6 +640,11 @@ function collectDocs() {
     (d.chats || []).forEach(c => {
         savedThreads(c).forEach(({ messages, branch }) => {
             messages.forEach((m, i) => {
+                if (m?.role === 'user') {
+                    for (const match of String(m.text || '').matchAll(/^Attached document: (.+)$/gm)) {
+                        out.push({ chatId: c.id, branchId: branch?.id, idx: i, title: match[1], type: 'Attachment', ts: m.ts || c.ts });
+                    }
+                }
                 if (!m || m.role !== 'ai' || !m.text)
                     return;
                 const doc = parseDocBlock(m.text);
@@ -651,12 +656,25 @@ function collectDocs() {
     out.sort((a, b) => new Date(b.ts || 0).getTime() - new Date(a.ts || 0).getTime());
     return out;
 }
-/* Conversations that were held in Deep Research mode. */
+/* Link each saved research thread back to its latest research reply. */
 function collectResearch() {
-    const d = store();
-    return (d.chats || [])
-        .filter(c => c && c.mode === 'root')
-        .sort((a, b) => new Date(b.ts || 0).getTime() - new Date(a.ts || 0).getTime());
+    const results = [];
+    for (const chat of store().chats || []) {
+        for (const { messages, branch } of savedThreads(chat)) {
+            let idx = messages.length - 1;
+            if (chat.mode !== 'root') {
+                while (idx >= 0 && !(messages[idx]?.role === 'ai' && messages[idx]?.sources?.length))
+                    idx--;
+            }
+            if (idx >= 0)
+                results.push({
+                    id: chat.id, branchId: branch?.id, idx,
+                    title: branch?.name || chat.title, ts: messages[idx].ts || chat.ts,
+                    kind: chat.mode === 'root' ? 'Deep research' : 'Web research'
+                });
+        }
+    }
+    return results.sort((a, b) => new Date(b.ts).getTime() - new Date(a.ts).getTime());
 }
 const LIB_ICON = {
     image: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>',
@@ -686,7 +704,24 @@ function sortLibrary(items, name) {
 }
 function renderLibImages(grid) {
     const query = ($('libSearch')?.value || '').trim().toLowerCase();
-    const list = getGallery().filter(g => !query || String(g.prompt || '').toLowerCase().includes(query));
+    const images = new Map();
+    for (const image of getGallery()) {
+        if (safeImgSrc(image?.url))
+            images.set(image.url, image);
+    }
+    for (const chat of store().chats || []) {
+        for (const { messages } of savedThreads(chat)) {
+            for (const message of messages) {
+                const url = safeImgSrc(message?.image?.url || message?.img);
+                if (url && !images.has(url))
+                    images.set(url, {
+                        url, prompt: message.image?.prompt || message.image?.label || chat.title || 'Chat image',
+                        ts: message.ts || chat.ts
+                    });
+            }
+        }
+    }
+    const list = [...images.values()].sort((a, b) => new Date(b.ts).getTime() - new Date(a.ts).getTime()).filter(g => !query || String(g.prompt || '').toLowerCase().includes(query));
     grid.className = 'lib-grid lib-media';
     grid.innerHTML = '';
     if (!list.length) {
@@ -697,7 +732,7 @@ function renderLibImages(grid) {
         grid.innerHTML = libEmpty(LIB_ICON.image, 'No images yet', 'Turn on Image Mode and describe something to create — your images will collect here.');
         return;
     }
-    sortLibrary(list, (g) => String(g.prompt || '')).slice(0, 24).forEach(g => {
+    sortLibrary(list, (g) => String(g.prompt || '')).forEach(g => {
         const b = document.createElement('button');
         b.type = 'button';
         b.className = 'lib-thumb';
@@ -707,12 +742,36 @@ function renderLibImages(grid) {
         grid.appendChild(b);
     });
 }
-function renderLibPages(grid) {
+function collectCreations() {
+    const items = [];
+    for (const chat of store().chats || []) {
+        for (const { branch, messages } of savedThreads(chat)) {
+            messages.forEach((msg, idx) => {
+                if (msg?.role !== 'ai' || typeof msg.text !== 'string')
+                    return;
+                const origin = { chatId: chat.id, branchId: branch?.id, idx, ts: msg.ts || chat.ts };
+                for (const card of parseRenderReply(msg.text)?.cards || []) {
+                    items.push({ ...origin, type: 'Musa Render', title: card.title || card.type });
+                }
+                for (const match of msg.text.matchAll(/^ {0,3}```(mermaid|html|css|javascript|js)\s*\r?\n[\s\S]*?^ {0,3}```/gim)) {
+                    const type = match[1].toLowerCase() === 'mermaid' ? 'Diagram' : match[1].toUpperCase() + ' preview';
+                    items.push({ ...origin, type, title: chat.title || type });
+                }
+            });
+        }
+    }
+    return items.sort((a, b) => new Date(b.ts).getTime() - new Date(a.ts).getTime());
+}
+function renderLibPages(grid, creations = false) {
     const query = ($('libSearch')?.value || '').trim().toLowerCase();
-    const docs = collectDocs().filter(d => !query || d.title.toLowerCase().includes(query));
+    const docs = (creations ? collectCreations() : collectDocs()).filter(d => !query || (d.title + ' ' + d.type).toLowerCase().includes(query));
     grid.className = 'lib-grid lib-list';
     grid.innerHTML = '';
     if (!docs.length) {
+        if (creations) {
+            grid.innerHTML = libEmpty(LIB_ICON.doc, query ? 'No matching creations' : 'No creations yet', query ? 'Try another search.' : 'Diagrams, code previews and Musa Render cards from your chats appear here.');
+            return;
+        }
         if (query) {
             grid.innerHTML = libEmpty(LIB_ICON.doc, 'No matching documents', 'Try another search.');
             return;
@@ -720,7 +779,7 @@ function renderLibPages(grid) {
         grid.innerHTML = libEmpty(LIB_ICON.doc, 'No documents yet', 'Ask Musa to write a report, letter or guide — every document you create shows up here.');
         return;
     }
-    sortLibrary(docs, (doc) => String(doc.title || '')).slice(0, 40).forEach(doc => {
+    sortLibrary(docs, (doc) => String(doc.title || '')).forEach(doc => {
         const row = document.createElement('button');
         row.type = 'button';
         row.className = 'lib-row';
@@ -735,12 +794,12 @@ function renderLibResearch(grid) {
     grid.className = 'lib-grid lib-list';
     grid.innerHTML = '';
     if (chats.length) {
-        sortLibrary(chats, (c) => String(c.title || '')).slice(0, 20).forEach(c => {
+        sortLibrary(chats, (c) => String(c.title || '')).forEach(c => {
             const row = document.createElement('button');
             row.type = 'button';
             row.className = 'lib-row';
-            row.innerHTML = `<span class="lib-row-ico">${LIB_ICON.research}</span><span class="lib-row-main"><span class="lib-row-title">${esc(c.title || 'Research')}</span><span class="lib-row-sub">Deep research · ${esc(relativeTime(c.ts || Date.now()))}</span></span>`;
-            row.onclick = () => openChatAtMessage(c.id, Math.max(0, (c.msgs || []).length - 1));
+            row.innerHTML = `<span class="lib-row-ico">${LIB_ICON.research}</span><span class="lib-row-main"><span class="lib-row-title">${esc(c.title || 'Research')}</span><span class="lib-row-sub">${c.kind} · ${esc(relativeTime(c.ts || Date.now()))}</span></span>`;
+            row.onclick = () => openChatAtMessage(c.id, c.idx, c.branchId);
             grid.appendChild(row);
         });
         return;
@@ -759,6 +818,10 @@ function updateLibCta(tab) {
     const cta = $('libCta'), text = $('libCtaText'), label = $('libCtaLabel'), btn = $('libCtaBtn');
     if (!cta || !text || !label || !btn)
         return;
+    if (tab === 'creations') {
+        cta.style.display = 'none';
+        return;
+    }
     cta.style.display = 'flex';
     if (tab === 'pages') {
         text.textContent = 'Turn an idea into a polished document';
@@ -800,8 +863,8 @@ function renderLibraryTab(tab) {
     const grid = $('libGrid');
     if (!grid)
         return;
-    if (libTab === 'pages')
-        renderLibPages(grid);
+    if (libTab === 'pages' || libTab === 'creations')
+        renderLibPages(grid, libTab === 'creations');
     else if (libTab === 'research')
         renderLibResearch(grid);
     else

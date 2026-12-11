@@ -370,6 +370,36 @@ function renderModelPicker(searchValue) {
     if (cnt)
         cnt.textContent = offline ? displayed.length + ' offline models · cache-aware' : displayed.length + ' models available';
 }
+let catalogLoading = false;
+async function refreshPickerCatalog(force = false) {
+    if (catalogLoading || aiConfigured() || !navigator.onLine || !window.puter?.ai?.listModels)
+        return;
+    if (!force && Date.now() - _modelsLoadedAt < 300000)
+        return;
+    catalogLoading = true;
+    try {
+        const response = await puter.ai.listModels();
+        const list = normalizeModels(Array.isArray(response) ? response : response?.models);
+        if (!list.length)
+            throw new Error('Empty catalog');
+        _models = list;
+        _modelsLoadedAt = Date.now();
+        try {
+            localStorage.setItem('musa_models_v1', JSON.stringify({ list }));
+        }
+        catch { }
+        if ($('modelDrop').classList.contains('on'))
+            renderModelPicker($('modelSearchInput').value);
+    }
+    catch {
+        if (force)
+            toast('Could not refresh models. Showing the saved catalog.');
+    }
+    finally {
+        catalogLoading = false;
+    }
+}
+$('modelRefreshBtn').onclick = () => refreshPickerCatalog(true);
 function openModelDrop() {
     var drop = $('modelDrop'), btn = $('modelBtn');
     if (!drop)
@@ -390,11 +420,13 @@ function openModelDrop() {
         input.setAttribute('aria-expanded', 'true');
         input.value = '';
         input.oninput = () => renderModelPicker(input.value);
-        input.focus();
+        if (matchMedia('(pointer: fine)').matches)
+            input.focus();
     }
     else if (btn)
         btn.focus();
     renderModelPicker('');
+    void refreshPickerCatalog();
 }
 function closeModelDrop() {
     var drop = $('modelDrop'), btn = $('modelBtn');

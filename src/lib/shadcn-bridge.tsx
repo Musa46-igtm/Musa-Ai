@@ -165,6 +165,7 @@ window.musaUiMountLibraryTabs = (host, value, onChange) => mount(host,
       <TabsTrigger value="images">Images</TabsTrigger>
       <TabsTrigger value="pages">Documents</TabsTrigger>
       <TabsTrigger value="research">Research</TabsTrigger>
+      <TabsTrigger value="creations">Creations</TabsTrigger>
     </TabsList>
   </Tabs>
 );

@@ -921,8 +921,8 @@ img.app-image-loading { object-position: -99999px -99999px !important; backgroun
 .musa-library-tabs { margin-bottom: 14px; min-width: 0; }
 .musa-library-tabs [data-slot="tabs-list"] {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  width: min(100%, 380px);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  width: min(100%, 480px);
   height: auto;
   gap: 8px;
   padding: 5px;

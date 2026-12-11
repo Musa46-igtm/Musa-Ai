@@ -300,6 +300,11 @@ desktopSidebarQuery.addEventListener?.('change', () => {
     syncDesktopSidebar();
 });
 syncDesktopSidebar();
+$('workspaceRail').addEventListener('click', event => {
+    const button = event.target.closest('button[data-target]');
+    if (button)
+        $(button.dataset.target)?.click();
+});
 /* Mobile drawer: a live drag that tracks the finger instead of snapping at a
    fixed threshold. The panel follows the touch, the menu button morphs into a
    direction-aware arrow while you drag (flipping if you push back), and it

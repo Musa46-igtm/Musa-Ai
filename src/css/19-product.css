@@ -1044,3 +1044,56 @@ body:not(.on-welcome) #main[data-page="welcome"]:not(:has(#branchBar.on, #pinned
   #profileModal .prof-pages { order: 3; }
   #profileModal .prof-nav-btn { white-space: normal; }
 }
+
+#workspaceRail { display: none; }
+@media (min-width: 768px) {
+  body.desktop-sidebar-collapsed #workspaceRail {
+    flex: 0 0 60px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    padding: 10px 4px;
+    background: var(--product-rail);
+    box-shadow: inset -1px 0 var(--product-line);
+  }
+  #workspaceRail button {
+    display: grid;
+    place-items: center;
+    width: 42px;
+    height: 42px;
+    border-radius: 12px;
+    border: 0;
+    color: var(--text-1);
+    background: transparent;
+    cursor: pointer;
+  }
+  #workspaceRail button:first-child { color: var(--accent-on); background: var(--accent); }
+  #workspaceRail button:last-child { margin-top: auto; }
+  #workspaceRail button:hover, #workspaceRail button:focus-visible { background: var(--accent-soft); color: var(--accent); }
+  #workspaceRail svg { width: 19px; height: 19px; }
+  #profileModal {
+    background: color-mix(in srgb, var(--bg-0) 66%, transparent) !important;
+    backdrop-filter: blur(24px) saturate(135%) !important;
+    -webkit-backdrop-filter: blur(24px) saturate(135%) !important;
+  }
+  #profileModal .settings-workspace { background: transparent; }
+  #profileModal :is(.prof-nav,.prof-page .prof-sec,.prof-identity) {
+    background: color-mix(in srgb, var(--bg-1) 64%, transparent);
+    box-shadow: var(--surface-shadow-soft);
+  }
+  #profileModal .prof-hdr { background: transparent; border: 0; box-shadow: none; }
+  @media (prefers-reduced-transparency: reduce) {
+    #profileModal { background: var(--bg-0) !important; }
+  }
+}
+@media (max-width: 767px) {
+  #main[data-page="welcome"] > header #modelDrop {
+    max-height: calc(var(--app-h, 100dvh) - 76px);
+    overflow: hidden;
+  }
+  #modelList { min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+  #modelList > * { flex-shrink: 0; }
+  #modelList .model-opt-name { white-space: normal; overflow-wrap: anywhere; }
+  #modelDrop > :not(#modelList) { flex-shrink: 0; }
+}
