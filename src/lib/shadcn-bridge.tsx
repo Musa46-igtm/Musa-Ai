@@ -195,7 +195,7 @@ window.musaUiToast = (message, type, duration, action) => {
   else notifyToast(message, options);
 };
 
-const menuIcons = [Maximize, CommandIcon, LayoutGrid, Keyboard, Image, Clock, Download];
+const menuIcons = [Maximize, CommandIcon, LayoutGrid, Keyboard, Image, Clock, Clock, Download];
 function HeaderMenu({ source }: { source: HTMLElement }) {
   const [open, setOpen] = useState(false);
   const items = Array.from(source.querySelectorAll<HTMLButtonElement>("button")).filter(b => b.style.display !== "none");
@@ -206,7 +206,9 @@ function HeaderMenu({ source }: { source: HTMLElement }) {
     <DropdownMenuContent align="end" sideOffset={10} className="musa-header-dropdown">
       {items.map((item, i) => {
         const Icon = menuIcons[i];
-        const label = item.id === "moreFocusBtn" && document.body.classList.contains("focus-mode") ? "Exit focus mode" : item.textContent?.trim();
+        const label = item.id === "moreTempBtn"
+          ? (document.getElementById("tempChatBtn")?.getAttribute("aria-pressed") === "true" ? "Leave temporary chat" : "Start temporary chat")
+          : item.id === "moreFocusBtn" && document.body.classList.contains("focus-mode") ? "Exit focus mode" : item.textContent?.trim();
         return <div key={item.id} role="none">{i === 4 && <DropdownMenuSeparator/>}<DropdownMenuItem onSelect={() => queueMicrotask(() => item.click())}><Icon size={16}/><span>{label}</span></DropdownMenuItem></div>;
       })}
     </DropdownMenuContent>

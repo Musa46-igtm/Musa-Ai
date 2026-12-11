@@ -4122,6 +4122,7 @@ function setFocusMode(on, silent = false, persist = true) {
         const on = menu.classList.toggle('on');
         btn.setAttribute('aria-expanded', on ? 'true' : 'false');
         if (on) {
+            $('moreTempBtn').textContent = tempChat ? 'Leave temporary chat' : 'Start temporary chat';
             const fl = $('focusMenuItemLabel');
             if (fl)
                 fl.textContent = document.body.classList.contains('focus-mode') ? 'Exit focus mode' : 'Focus mode';
@@ -4137,6 +4138,7 @@ function setFocusMode(on, silent = false, persist = true) {
         if (restoreFocus)
             btn.focus();
     });
+    $('moreTempBtn').onclick = () => { close(); setTempChat(!tempChat); };
     $('moreGalleryBtn').onclick = () => { close(); openGallery(); };
     $('moreCapsuleBtn').onclick = () => { close(); const b = $('sbTimeCapsuleBtn'); if (b)
         b.click(); };
