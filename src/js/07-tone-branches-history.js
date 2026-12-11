@@ -1167,6 +1167,15 @@ function startNewChat() {
     $('chat').innerHTML = '';
     showWelcome();
 }
+$('threadNew').onclick = startNewChat;
+$('threadProfile').onclick = openProfile;
+$('threadShare').onclick = () => {
+    if (tempChat || !store().chats.some(chat => chat.id === chatId)) {
+        toast('Only saved conversations can be shared.');
+        return;
+    }
+    shareChat(chatId);
+};
 $('newChatBtn').onclick = e => {
     e.stopPropagation();
     startNewChat();

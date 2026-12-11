@@ -72,7 +72,7 @@ async function authOK(id) {
     }
     catch { }
     migrateLocalUsage(); // fold old local-date usage into the new UTC key
-    $('sbAvatar').textContent = id.charAt(0).toUpperCase();
+    $('threadProfile').textContent = $('sbAvatar').textContent = id.charAt(0).toUpperCase();
     $('sbUname').textContent = id.split('@')[0];
     devLog('Signed in as ' + id, 'ok');
     /* Fresh per-account push bookkeeping (accounts can be switched). */

@@ -923,3 +923,60 @@ body {
   .musa-side-sheet, #artifactPanel { border-radius: 18px 18px 0 0; }
   #sourcesPanel { width: calc(100vw - 20px); border-radius: 18px; }
 }
+
+/* Conversation navigation. Home and the library use the standard toolbar. */
+#main > header .thread-only { display: none; }
+body:not(.on-welcome) #main[data-page="welcome"] > header {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr);
+  align-items: center;
+  justify-content: initial;
+  gap: 0 5px;
+  height: auto;
+  padding-block: 5px 2px;
+  border: 0 !important;
+  box-shadow: none;
+  background: var(--bg-0);
+  backdrop-filter: none;
+
+  & .hdr-center { display: contents !important; }
+  & :is(#menuBtn, .desktop-sidebar-toggle) { grid-area: 1 / 1; margin: 0; }
+  & .thread-only { display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+  & #threadNew {
+    grid-area: 1 / 2;
+    gap: 6px;
+    border: 0;
+    border-radius: 99px;
+    padding: 0 13px;
+    min-height: 36px;
+    background: var(--bg-2);
+    color: var(--text-0);
+    font: inherit;
+    font-size: 14px;
+    font-weight: 600;
+  }
+  & #threadNew span { font-size: 19px; font-weight: 400; }
+  & .hdr-actions { grid-area: 1 / 3; justify-content: flex-end; flex-wrap: wrap; }
+  & .desktop-header-tools { display: none; }
+  & .hdr-btn { border: 0; border-radius: 50%; box-shadow: none; }
+  & .ico-kebab { transform: rotate(90deg); }
+  & #threadProfile {
+    border: 0;
+    border-radius: 50%;
+    width: 36px;
+    height: 36px;
+    background: var(--accent-soft);
+    color: var(--text-0);
+    font-weight: 650;
+  }
+  & .model-pick { grid-area: 2 / 1 / 3 / -1; justify-self: center; max-width: 100%; }
+  & .model-btn { background: transparent; border: 0; box-shadow: none; border-radius: 99px; }
+  & .model-dot { display: none; }
+  & :is(.model-btn, #threadNew, #threadProfile):hover { background: var(--product-hover); }
+  & #modeChip { grid-area: 2 / 1 / 3 / 3; justify-self: start; }
+  & #presenceIndicator { grid-area: 2 / 3; justify-self: end; }
+  & #modelDrop { position: absolute; top: calc(100% + 4px); left: 50%; right: auto; translate: -50% 0; transform: none; animation: none; width: min(340px, calc(100vw - 24px)); max-width: none; }
+}
+@media (max-width: 520px) {
+  body:not(.on-welcome) #main[data-page="welcome"] > header #modeChip { display: none; }
+}
