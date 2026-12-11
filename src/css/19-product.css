@@ -924,9 +924,9 @@ body {
   #sourcesPanel { width: calc(100vw - 20px); border-radius: 18px; }
 }
 
-/* Conversation navigation. Home and the library use the standard toolbar. */
+/* Home and conversations share the workspace toolbar. */
 #main > header .thread-only { display: none; }
-body:not(.on-welcome) #main[data-page="welcome"] > header {
+#main[data-page="welcome"] > header {
   display: grid;
   grid-template-columns: auto auto minmax(0, 1fr) auto;
   align-items: center;
@@ -975,6 +975,15 @@ body:not(.on-welcome) #main[data-page="welcome"] > header {
   & .model-dot { display: none; }
   & :is(.model-btn, #threadNew, #threadProfile):hover { background: var(--product-hover); }
   & #modeChip { display: none; }
+  body.on-welcome & :is(#threadNew, #threadShare) { display: none; }
+  body.on-welcome & #modeChip {
+    display: inline-flex;
+    align-items: center;
+    grid-area: 1 / 2;
+    border: 0;
+    border-radius: 99px;
+    padding-inline: 10px;
+  }
   & #presenceIndicator { position: absolute; right: 10px; top: 5px; }
   & #modelDrop { position: absolute; top: calc(100% + 4px); left: 0; right: auto; translate: none; transform: none; animation: none; width: min(340px, calc(100vw - 24px)); max-width: none; }
 }
@@ -986,11 +995,12 @@ body:not(.on-welcome) #main[data-page="welcome"]:not(:has(#branchBar.on, #pinned
 }
 @media (max-width: 767px) {
   body #sidebar {
-    background: color-mix(in srgb, var(--product-rail) 86%, transparent) !important;
-    backdrop-filter: blur(14px) !important;
-    -webkit-backdrop-filter: blur(14px) !important;
+    background: color-mix(in srgb, var(--product-rail) 62%, transparent) !important;
+    backdrop-filter: blur(24px) saturate(125%) !important;
+    -webkit-backdrop-filter: blur(24px) saturate(125%) !important;
   }
-  body:not(.on-welcome) #main[data-page="welcome"] > header {
+  #sbOverlay { background: rgb(0 0 0 / 22%); }
+  body #main[data-page="welcome"] > header {
     gap: 3px;
     & #threadNew { padding-inline: 9px; white-space: nowrap; }
     & .model-pick { position: static; }
