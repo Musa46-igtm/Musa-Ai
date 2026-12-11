@@ -191,35 +191,6 @@ body.ai-busy .reaction-tray { opacity:0 !important; pointer-events:none !importa
 .slash-desc { font-size:12px; color:var(--text-2); margin-left:auto; }
 .slash-kbd { font-size:10px; color:var(--text-3); background:var(--bg-3); padding:1px 5px; border-radius:4px; font-family:var(--mono); }
 
-/* ══════ USAGE METER ══════ */
-.usage-widget {
-  margin: 0 12px 8px; padding: 10px 12px;
-  background: var(--glass-bg); border: 1px solid var(--glass-border);
-  border-radius: var(--r-md); flex-shrink: 0;
-  backdrop-filter: var(--glass-blur);
-}
-.usage-hdr {
-  display: flex; align-items: center; justify-content: space-between;
-  margin-bottom: 7px;
-}
-.usage-title { font-size: 11px; font-weight: 600; color: var(--text-2); letter-spacing: .06em; text-transform: uppercase; }
-.usage-reset { font-size: 10.5px; color: var(--text-3); }
-.usage-bar-track {
-  height: 4px; background: var(--bg-4); border-radius: 99px; overflow: hidden; margin-bottom: 6px;
-}
-.usage-bar-fill {
-  height: 100%; border-radius: 99px; background: var(--accent);
-  transition: width 0.5s var(--ease-smooth), background var(--dur-normal);
-  max-width: 100%;
-}
-.usage-bar-fill.warn  { background: var(--amber); }
-.usage-bar-fill.over  { background: var(--red); }
-.usage-stats {
-  display: flex; justify-content: space-between; align-items: center;
-}
-.usage-stat { font-size: 11px; color: var(--text-2); }
-.usage-stat strong { color: var(--text-0); font-weight: 600; }
-
 /* ══════ RATE-LIMIT COUNTDOWN ══════ */
 .rate-restore-chip {
   display: inline-flex; align-items: center; gap: 5px;

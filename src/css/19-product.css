@@ -243,9 +243,16 @@ body[data-theme] #welcome { background: var(--bg-0); }
 
 body #sidebar {
   border-radius: 0;
-  border-inline-end: 1px solid var(--product-line);
-  background: var(--product-rail);
-  box-shadow: none;
+  border-inline-end: 1px solid color-mix(in srgb, var(--product-line) 55%, transparent);
+  background:
+    radial-gradient(130% 62% at 0% 0%, color-mix(in srgb, var(--accent) 13%, transparent), transparent 58%),
+    radial-gradient(90% 50% at 100% 100%, color-mix(in srgb, var(--accent) 8%, transparent), transparent 62%),
+    linear-gradient(180deg, color-mix(in srgb, var(--bg-1) 60%, transparent), color-mix(in srgb, var(--bg-0) 46%, transparent));
+  backdrop-filter: blur(30px) saturate(170%);
+  -webkit-backdrop-filter: blur(30px) saturate(170%);
+  box-shadow:
+    inset -1px 0 0 var(--glass-border),
+    24px 0 60px -40px rgb(0 0 0 / 0.7);
 }
 #sidebar .sb-top { padding: 18px 14px 10px; }
 #sidebar .sb-brand { font-size: 17px; letter-spacing: -.04em; }
@@ -316,15 +323,9 @@ body #sidebar {
 #sidebar .sb-meta .sb-mode-tag { border: 0; background: var(--accent-soft); color: var(--accent); border-radius: 4px; }
 #sidebar .sb-item.active, #sidebar .sb-item:hover { background: var(--product-hover); color: var(--text-0); transform: none; }
 #sidebar .sb-item.active::before { display: none; }
-#sidebar :is(.sb-section, .usage-title, .sb-group) { text-transform: none; letter-spacing: 0; font-weight: 650; }
+#sidebar :is(.sb-section, .sb-group) { text-transform: none; letter-spacing: 0; font-weight: 650; }
 #sidebar .sb-section { font-size: .8125rem; }
 #sidebar .sb-group { font-size: .71rem; color: var(--text-3); }
-#sidebar :is(.usage-widget, .sb-tools-btn) {
-  background: var(--bg-1);
-  border: 1px solid var(--product-line);
-  box-shadow: none;
-}
-#sidebar .usage-widget { padding: 9px 12px; }
 #sidebar .sb-avatar { background: var(--accent-soft); color: var(--accent); box-shadow: none; }
 
 #main > header {
@@ -915,11 +916,6 @@ body {
 @media (max-width: 767px) {
   #modalOverlay { padding: 10px !important; align-items: flex-end !important; }
   #modalBox { width: 100%; max-height: min(88dvh, 760px); border-radius: 18px 18px 12px 12px; }
-  #profileModal .prof-card { padding-inline: 14px; }
-  #profileModal .prof-hdr { margin-inline: -14px; padding-inline: 14px; }
-  #profileModal .prof-layout { display: block; }
-  #profileModal .prof-nav { position: sticky; top: 0; z-index: 4; flex-direction: row; width: 100%; overflow-x: auto; margin-bottom: 12px; padding: 5px; }
-  #profileModal .prof-nav-btn { flex: 0 0 auto; min-height: 44px; white-space: nowrap; }
   .musa-side-sheet, #artifactPanel { border-radius: 18px 18px 0 0; }
   #sourcesPanel { width: calc(100vw - 20px); border-radius: 18px; }
 }
@@ -994,11 +990,6 @@ body:not(.on-welcome) #main[data-page="welcome"]:not(:has(#branchBar.on, #pinned
   & #chat { padding-top: 72px; scroll-padding-top: 64px; }
 }
 @media (max-width: 767px) {
-  body #sidebar {
-    background: color-mix(in srgb, var(--product-rail) 62%, transparent) !important;
-    backdrop-filter: blur(24px) saturate(125%) !important;
-    -webkit-backdrop-filter: blur(24px) saturate(125%) !important;
-  }
   #sbOverlay { background: rgb(0 0 0 / 22%); }
   body #main[data-page="welcome"] > header {
     gap: 3px;
@@ -1008,17 +999,48 @@ body:not(.on-welcome) #main[data-page="welcome"]:not(:has(#branchBar.on, #pinned
     & .model-btn { padding-inline: 4px; gap: 3px; }
     & #modelLabel { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   }
-  #profileModal .settings-workspace { padding-inline: var(--settings-inset); }
+  #profileModal {
+    --settings-header: 60px;
+    /* Same surface as the modal itself, so header / tabs / page have no seams. */
+    --settings-bar: color-mix(in srgb, var(--bg-0) 95%, var(--accent) 5%);
+    scrollbar-width: none;
+  }
+  #profileModal::-webkit-scrollbar { width: 0; height: 0; }
+  #profileModal .settings-workspace {
+    padding-left: max(var(--settings-inset), env(safe-area-inset-left));
+    padding-right: max(var(--settings-inset), env(safe-area-inset-right));
+  }
+  /* Bars run flush to both screen edges (and into the notch). */
   #profileModal :is(.prof-hdr, .prof-nav) {
     width: auto;
-    margin-inline: calc(-1 * var(--settings-inset));
-    padding-inline: var(--settings-inset);
+    margin-left: calc(-1 * max(var(--settings-inset), env(safe-area-inset-left)));
+    margin-right: calc(-1 * max(var(--settings-inset), env(safe-area-inset-right)));
+    padding-left: max(var(--settings-inset), env(safe-area-inset-left));
+    padding-right: max(var(--settings-inset), env(safe-area-inset-right));
+    background: var(--settings-bar);
   }
+  #profileModal .prof-hdr {
+    order: 0;
+    min-height: var(--settings-header);
+    border-bottom: 1px solid var(--glass-border);
+    box-shadow: none;
+  }
+  #profileModal .prof-back { margin-left: 0; }
   #profileModal .prof-nav {
+    order: 1;
+    align-self: stretch;
     top: var(--settings-header);
+    z-index: 11;
+    margin-bottom: 0;
     border-radius: 0;
     border-inline: 0;
-    background: var(--bg-0);
+    border-bottom: 1px solid var(--glass-border);
   }
+  /* Lift the tab bar directly under the header; the profile card becomes the
+     first piece of scrolling content instead of pushing the tabs down. */
+  #profileModal .prof-body,
+  #profileModal .prof-layout { display: contents; }
+  #profileModal .prof-identity { order: 2; margin: 12px 0 6px; }
+  #profileModal .prof-pages { order: 3; }
   #profileModal .prof-nav-btn { white-space: normal; }
 }

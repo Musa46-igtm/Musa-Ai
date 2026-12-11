@@ -154,7 +154,6 @@ body[data-theme="light"] header,
 body[data-theme="light"] .prof-hdr,
 body[data-theme="light"] .prof-sec { border-bottom-color:var(--accent-line); }
 body[data-theme="light"] #sidebar  { border-right-color:var(--accent-line); }
-body[data-theme="light"] .sb-tools-btn,
 body[data-theme="light"] .model-btn,
 body[data-theme="light"] .sb-tools-menu,
 body[data-theme="light"] .model-drop,

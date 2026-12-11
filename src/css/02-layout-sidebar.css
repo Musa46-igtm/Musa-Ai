@@ -6,12 +6,30 @@
 #sidebar {
   position:fixed; left:0; top:0; bottom:0;
   width:var(--sidebar-w);
-  background:var(--glass-bg-strong);
-  border-right:1px solid var(--glass-border);
+  background:
+    radial-gradient(120% 60% at 0% 0%, color-mix(in srgb, var(--accent) 14%, transparent), transparent 60%),
+    linear-gradient(180deg, color-mix(in srgb, var(--bg-1) 62%, transparent), color-mix(in srgb, var(--bg-0) 48%, transparent));
+  border-right:1px solid color-mix(in srgb, var(--glass-border-strong) 70%, transparent);
   display:flex; flex-direction:column; z-index:200;
   transform:translateX(-100%); transition:transform var(--dur-slow) var(--ease-smooth);
-  backdrop-filter: var(--glass-blur);
+  backdrop-filter: blur(30px) saturate(170%);
+  -webkit-backdrop-filter: blur(30px) saturate(170%);
+  overflow:hidden; isolation:isolate;
+  box-shadow: inset -1px 0 0 var(--glass-border), 24px 0 60px -40px rgb(0 0 0 / .7);
 }
+/* Frosted light-catcher so the blur reads even over a flat canvas. */
+#sidebar::before {
+  content:''; position:absolute; inset:-12% -35%;
+  background:
+    radial-gradient(38% 42% at 28% 18%, color-mix(in srgb, var(--accent) 36%, transparent), transparent 70%),
+    radial-gradient(34% 38% at 78% 12%, color-mix(in srgb, var(--accent-strong, var(--accent)) 26%, transparent), transparent 72%),
+    radial-gradient(46% 34% at 50% 98%, color-mix(in srgb, var(--accent) 20%, transparent), transparent 74%);
+  filter: blur(48px) saturate(140%);
+  opacity:.55; pointer-events:none; z-index:0;
+}
+#sidebar > * { position:relative; z-index:1; }
+/* The tools menu opens downward over the conversation list. */
+#sidebar > .sb-tools { z-index:20; }
 #sidebar.open { transform:translateX(0); }
 @media(min-width:768px) { #sidebar { position:relative; transform:none; flex-shrink:0; } }
 
@@ -285,30 +303,35 @@
   .sb-menu { display: none; }
 }
 
-/* Tools dropdown — glassy */
-.sb-tools { position:relative; flex-shrink:0; padding:0 8px 8px; }
+/* Tools dropdown — sits under Home / Discover / Library, opens downward */
+.sb-tools { position:relative; flex-shrink:0; padding:0 12px 4px; }
 .sb-tools-btn {
   width:100%; display:flex; align-items:center; gap:10px; cursor:pointer;
-  background:var(--glass-bg); border:1px solid var(--glass-border); color:var(--text-1);
-  border-radius:var(--r-sm); padding:9px 12px; font-size:14px; font-weight:600;
-  transition:background var(--dur-fast), color var(--dur-fast), border-color var(--dur-fast), transform var(--dur-instant);
-  backdrop-filter: var(--glass-blur);
+  background:transparent; border:1px solid transparent; color:var(--text-1);
+  border-radius:var(--r-sm); padding:8px 10px; min-height:38px; font-size:.83rem; font-weight:600;
+  transition:background var(--dur-fast), color var(--dur-fast), border-color var(--dur-fast);
 }
 @media (hover: hover) and (pointer: fine) {
-.sb-tools-btn:hover { background:var(--bg-hover-strong); color:var(--text-0); border-color:var(--glass-border-strong); transform:translateX(2px); }
+.sb-tools-btn:hover { background:var(--bg-hover-strong); color:var(--text-0); }
 }
 .sb-tools-btn:active { transform:scale(0.99); }
+.sb-tools-btn.open { background:var(--accent-soft); color:var(--accent); }
 .sb-tools-btn > svg:first-child { width:15px; height:15px; flex-shrink:0; }
 .sb-tools-chev { margin-left:auto; width:15px; height:15px; flex-shrink:0; transition:transform var(--dur-normal) var(--ease-smooth); }
 .sb-tools-btn.open .sb-tools-chev { transform:rotate(180deg); }
 .sb-tools-menu {
-  position:absolute; bottom:calc(100% + 6px); left:8px; right:8px;
-  background:var(--pop-bg); border:1px solid var(--glass-border-strong); border-radius:var(--r-md);
+  position:absolute; top:calc(100% + 4px); bottom:auto; left:12px; right:12px;
+  background:color-mix(in srgb, var(--pop-bg) 86%, transparent);
+  border:1px solid var(--glass-border-strong); border-radius:var(--r-md);
   padding:8px; box-shadow:var(--glass-shadow-strong);
-  display:none; flex-direction:column; gap:5px; backdrop-filter: var(--glass-blur);
+  display:none; flex-direction:column; gap:5px;
+  backdrop-filter:blur(24px) saturate(150%);
+  -webkit-backdrop-filter:blur(24px) saturate(150%);
   max-height:min(60vh, 420px); overflow-y:auto; z-index:50;
+  max-height:clamp(200px, calc(100dvh - 300px), 420px);
+  transform-origin:top center;
 }
-.sb-tools-menu.on { display:flex; animation:popIn var(--dur-normal) var(--ease-spring) both; }
+.sb-tools-menu.on { display:flex; }
 
 /* Tone Selector — glassy */
 .tone-drop {

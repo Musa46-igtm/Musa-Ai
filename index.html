@@ -35,24 +35,24 @@
 <!-- build:css -->
   <link rel="stylesheet" href="./src/css/00-base.css?v=3c9dd17b">
   <link rel="stylesheet" href="./src/css/01-auth.css?v=a8e4382b">
-  <link rel="stylesheet" href="./src/css/02-layout-sidebar.css?v=fe8a2c53">
+  <link rel="stylesheet" href="./src/css/02-layout-sidebar.css?v=e6fc2e6f">
   <link rel="stylesheet" href="./src/css/03-header.css?v=dc1e916d">
   <link rel="stylesheet" href="./src/css/04-chat-input.css?v=07f4c1c5">
   <link rel="stylesheet" href="./src/css/05-chat-extras.css?v=5e9e9ac0">
-  <link rel="stylesheet" href="./src/css/06-interactions.css?v=e4dcdc8f">
+  <link rel="stylesheet" href="./src/css/06-interactions.css?v=ddf2651a">
   <link rel="stylesheet" href="./src/css/07-images.css?v=f44f66cd">
   <link rel="stylesheet" href="./src/css/08-panels.css?v=ce97c320">
-  <link rel="stylesheet" href="./src/css/09-mobile-toasts.css?v=7daa4fa4">
+  <link rel="stylesheet" href="./src/css/09-mobile-toasts.css?v=10bc8244">
   <link rel="stylesheet" href="./src/css/10-docs-settings.css?v=2e6a987c">
   <link rel="stylesheet" href="./src/css/11-typography-motion.css?v=30ecc510">
   <link rel="stylesheet" href="./src/css/12-onboarding.css?v=499e6980">
   <link rel="stylesheet" href="./src/css/13-extras.css?v=0ba7d0db">
   <link rel="stylesheet" href="./src/css/14-mobile-overrides.css?v=d29d0f7b">
   <link rel="stylesheet" href="./src/css/15-motion.css?v=67c56dd3">
-  <link rel="stylesheet" href="./src/css/16-features.css?v=5a430402">
+  <link rel="stylesheet" href="./src/css/16-features.css?v=cf87b0db">
   <link rel="stylesheet" href="./src/css/17-workspace.css?v=5d300eff">
   <link rel="stylesheet" href="./src/css/18-local.css?v=d2c362bd">
-  <link rel="stylesheet" href="./src/css/19-product.css?v=393ed4f8">
+  <link rel="stylesheet" href="./src/css/19-product.css?v=61e4aa20">
   <link rel="stylesheet" href="./src/css/20-render-output.css?v=96524b3c">
 <!-- /build:css -->
 </head>
@@ -203,20 +203,6 @@
     </a>
   </nav>
 
-  <div class="sb-divider"></div>
-
-  <div class="sb-folderbar" id="folderBar"></div>
-
-  <div class="sb-section sb-section-row" id="histSectionLabel">
-    <span>Recents</span>
-    <button type="button" id="sbSearchAll" title="Search all messages" aria-label="Search all messages">
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="10" cy="10" r="6"/><path d="m15 15 5 5M7.5 10h5m-2.5-2.5v5"/></svg>
-    </button>
-  </div>
-  <div class="sb-list" id="histList"><div class="sb-empty">Your conversations will appear here.</div></div>
-
-  <!-- Guest sign-in nudge (only shown for guest users) -->
-
   <div class="sb-tools" id="sbTools">
     <button class="sb-tools-btn" id="sbToolsBtn" aria-expanded="false" aria-controls="toolsSection">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>
@@ -260,20 +246,19 @@
     </div>
   </div>
 
-  <!-- Usage Meter -->
-  <div class="usage-widget" id="usageWidget">
-    <div class="usage-hdr">
-      <span class="usage-title">Daily Usage</span>
-      <span class="usage-reset" id="usageResetTime"></span>
-    </div>
-    <div class="usage-bar-track">
-      <div class="usage-bar-fill" id="usageBarFill" style="width:0%"></div>
-    </div>
-    <div class="usage-stats">
-      <span class="usage-stat"><strong id="usageCallsVal">0</strong> <span id="usageCallsUnit">messages</span></span>
-      <span class="usage-stat">~<strong id="usageTokensVal">0</strong> <span id="usageTokensUnit">tokens</span></span>
-    </div>
+  <div class="sb-divider"></div>
+
+  <div class="sb-folderbar" id="folderBar"></div>
+
+  <div class="sb-section sb-section-row" id="histSectionLabel">
+    <span>Recents</span>
+    <button type="button" id="sbSearchAll" title="Search all messages" aria-label="Search all messages">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="10" cy="10" r="6"/><path d="m15 15 5 5M7.5 10h5m-2.5-2.5v5"/></svg>
+    </button>
   </div>
+  <div class="sb-list" id="histList"><div class="sb-empty">Your conversations will appear here.</div></div>
+
+  <!-- Guest sign-in nudge (only shown for guest users) -->
 
   <div class="sb-divider"></div>
 
@@ -942,10 +927,66 @@
 
 <script>
 /* Register the service worker so Musa AI can be installed as an app.
-   Skipped on file:// where service workers are unavailable. */
+   Skipped on file:// where service workers are unavailable.
+
+   Both workers (the classic sw.js and the Vite/Workbox one) call
+   skipWaiting() + clientsClaim(), so a new build takes control silently.
+   Without the controllerchange handler below, the page that is already open
+   keeps running the old HTML/CSS/JS until the user clears site data — the
+   "I don't see updates" symptom. Reload once when a new worker claims the
+   page, and re-check for updates when a resumed PWA comes back to the
+   foreground (it may never fire another navigation). */
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('./sw.js').catch(() => {});
+    let controlled = !!navigator.serviceWorker.controller;
+    let reloading = false;
+    let pendingReload = false;
+
+    const hasDraft = () => {
+      const el = document.querySelector('#inp, .input-row textarea');
+      return !!(el && el.value && el.value.trim());
+    };
+    const reloadForUpdate = () => {
+      /* don't throw away a typed message; reload once the draft is sent */
+      if (hasDraft()) {
+        pendingReload = true;
+        setTimeout(() => {
+          if (pendingReload && !hasDraft()) {
+            pendingReload = false;
+            reloading = true;
+            location.reload();
+          }
+        }, 30000);
+        return;
+      }
+      reloading = true;
+      location.reload();
+    };
+
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (!controlled) { controlled = true; return; } /* first install */
+      if (!reloading) reloadForUpdate();
+    });
+    document.addEventListener('input', () => {
+      if (pendingReload && !hasDraft()) {
+        pendingReload = false;
+        reloading = true;
+        location.reload();
+      }
+    });
+
+    navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' })
+      .then(reg => {
+        const check = () => reg.update().catch(() => {});
+        /* Instant check after load, then whenever the app is resumed. */
+        document.addEventListener('visibilitychange', () => {
+          if (document.visibilityState === 'visible') check();
+        });
+        window.addEventListener('pageshow', e => { if (e.persisted) check(); });
+        setInterval(check, 60 * 60 * 1000);
+        check();
+      })
+      .catch(() => {});
   });
 }
 </script>

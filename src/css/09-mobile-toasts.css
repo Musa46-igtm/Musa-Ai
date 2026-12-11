@@ -229,7 +229,6 @@
   body.sb-rail .sb-folderbar,
   body.sb-rail .sb-section,
   body.sb-rail .sb-list,
-  body.sb-rail .usage-widget,
   body.sb-rail .sb-uname,
   body.sb-rail .sb-tools-btn,
   body.sb-rail .sb-profile-row > svg { display: none !important; }
