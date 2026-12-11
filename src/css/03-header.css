@@ -121,6 +121,17 @@ body[data-theme="light"] header {
   cursor:pointer; text-align:left; font-family:inherit;
   font-size:13.5px; color:var(--text-0); transition:background var(--dur-fast), transform var(--dur-instant);
 }
+.model-mark {
+  width: 30px; height: 30px; flex: 0 0 30px; display: grid; place-items: center;
+  border-radius: 9px; color: var(--text-0); background: var(--bg-3);
+  box-shadow: inset 0 0 0 1px var(--glass-border);
+}
+.model-mark svg { width: 18px; height: 18px; }
+.model-mark-openai, .model-mark-gpt { color: #19c37d; background: color-mix(in srgb, #19c37d 15%, var(--bg-2)); }
+.model-mark-anthropic, .model-mark-claude { color: #d97757; background: color-mix(in srgb, #d97757 15%, var(--bg-2)); }
+.model-mark-google, .model-mark-gemini { color: #4285f4; background: color-mix(in srgb, #4285f4 15%, var(--bg-2)); }
+.model-mark-deepseek { color: #4d6bfe; background: color-mix(in srgb, #4d6bfe 15%, var(--bg-2)); }
+.model-mark-mistral { color: #ff7000; background: color-mix(in srgb, #ff7000 15%, var(--bg-2)); }
 @media (hover: hover) and (pointer: fine) {
 .model-opt:hover { background:var(--bg-hover-strong); transform:translateX(2px); }
 }

@@ -4316,6 +4316,16 @@ catch {
    MODEL SELECTOR RENDERER
 
    ════════════════════════════════════════ */
+function modelProviderMark(provider) {
+    var p = String(provider || 'other').toLowerCase();
+    var mark = p === 'openai' || p === 'gpt' ? '<path d="M12 3.5a4 4 0 0 1 3.9 3.1 4 4 0 0 1 2.2 6.9 4 4 0 0 1-4.9 5.8 4 4 0 0 1-6.4-3.2 4 4 0 0 1-2.2-6.9 4 4 0 0 1 4.9-5.8A4 4 0 0 1 12 3.5Z"/><path d="m8.4 8.2 7.2 7.6M15.6 8.2l-7.2 7.6"/>'
+        : p === 'anthropic' || p === 'claude' ? '<path d="M7 4h3l5 16h-3L7 4Zm6 0h3l-3 8h-3l3-8Z"/>'
+            : p === 'google' || p === 'gemini' ? '<path d="m12 2 1.9 6.1L20 10l-6.1 1.9L12 18l-1.9-6.1L4 10l6.1-1.9L12 2Z"/><path d="m19 16 .8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8L19 16Z"/>'
+                : p === 'deepseek' ? '<path d="M4 15.5c1.9-5.7 5.4-8.7 9.1-8.7 3.1 0 5.1 1.8 6.9 4.7-2.2-.9-4.1-.5-5.5 1.1-1.5 1.8-3.3 2.8-5.5 2.8H4Z"/><circle cx="15.5" cy="9.5" r="1"/>'
+                    : p === 'mistral' ? '<path d="m5 5 3 3 4-4 4 4 3-3v14H5V5Z"/><path d="M8 12h8M8 16h8"/>'
+                        : '<circle cx="12" cy="12" r="7"/><path d="M9 12h6M12 9v6"/>';
+    return '<span class="model-mark model-mark-' + esc(p) + '" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">' + mark + '</svg></span>';
+}
 function renderModelPicker(searchValue) {
     var cfg = getAIConfig();
     var customModels = aiConfigured() ? aiProviderModels(cfg.provider).map(function (m) {
@@ -4352,7 +4362,7 @@ function renderModelPicker(searchValue) {
         var localStatus = localState?.status === 'downloading' ? 'Downloading · ' + Math.round(localState.percent || 0) + '%' : localState?.status === 'error' ? 'Download failed · retry' : localState?.cached ? 'Downloaded · ready offline' : null;
         var sub = localStatus || (m.blurb || MODEL_BLURBS[m.id] || PROVIDER_LABEL[m.provider] || m.provider);
         var localProgress = localState && (localState.status === 'downloading' || localState.cached) ? '<span class="model-opt-progress" aria-hidden="true"><i style="width:' + Math.max(0, Math.min(100, localState.percent || (localState.cached ? 100 : 0))) + '%"></i></span>' : '';
-        items.push('<button type="button" class="model-opt' + (sel ? ' selected' : '') + (lim ? ' limited' : '') + (localState?.cached ? ' local-ready' : '') + '" data-model="' + esc(m.id) + '" role="option" aria-selected="' + (sel ? 'true' : 'false') + '" tabindex="0">' + '<span class="model-dot ' + esc(m.provider) + '" style="background: ' + providerDotColor(m.provider) + '"></span>' + '<span class="model-opt-main">' + '<span class="model-opt-name">' + esc(m.name) + '</span>' + '<span class="model-opt-sub">' + esc(sub) + (m.context ? ' · ' + contextLabel(m.context) : '') + '</span>' + localProgress + '</span>' + (sel ? '<span class="model-opt-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span>' : '') + '</button>');
+        items.push('<button type="button" class="model-opt' + (sel ? ' selected' : '') + (lim ? ' limited' : '') + (localState?.cached ? ' local-ready' : '') + '" data-model="' + esc(m.id) + '" role="option" aria-selected="' + (sel ? 'true' : 'false') + '" tabindex="0">' + modelProviderMark(m.provider) + '<span class="model-opt-main">' + '<span class="model-opt-name">' + esc(m.name) + '</span>' + '<span class="model-opt-sub">' + esc(sub) + (m.context ? ' · ' + contextLabel(m.context) : '') + '</span>' + localProgress + '</span>' + (sel ? '<span class="model-opt-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span>' : '') + '</button>');
     }
     var html = items.join('');
     var listEl = $('modelList');
