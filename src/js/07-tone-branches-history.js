@@ -1001,9 +1001,10 @@ function initWelcomeComposer() {
 }
 function renderWelcomeSuggestions() {
     const container = $('welcomeSuggestions');
-    if (!container)
+    if (!container || container.dataset.mode === currentMode)
         return;
     const chips = CHIP_DATA[currentMode] || CHIP_DATA.norm;
+    container.dataset.mode = currentMode;
     container.innerHTML = '';
     chips.forEach(chip => {
         const button = document.createElement('button');

@@ -502,6 +502,7 @@ function wireChatRowMenu(row: HTMLElement, chat: { id: string; pinned?: boolean 
     if (touchContext) held = true;
     cancelHold();
     if (alreadyHeld) return;
+    closeToolsMenu();
     if (!touchContext && window.musaUiOpenContext) {
       closeCtx();
       const items = Array.from(ctx.querySelectorAll<HTMLElement>('.ctx-opt')).map(item => ({
@@ -666,6 +667,10 @@ $('sbToolsBtn').onclick = e => {
   e.stopPropagation();
   const menu = $('toolsSection'), btn = $('sbToolsBtn');
   const on = menu.classList.toggle('on');
+  if (on) {
+    closeCtx();
+    window.musaUiCloseContext?.();
+  }
   btn.classList.toggle('open', on);
   btn.setAttribute('aria-expanded', on ? 'true' : 'false');
 };

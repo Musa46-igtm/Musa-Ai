@@ -3430,7 +3430,6 @@ async function boot() {
     /* Auth screen is visible by default — nothing more needed */
 }
 async function authOK(id) {
-    $('authScreen').classList.add('gone');
     user = id;
     localStorage.setItem('musa_user_id', id);
     undoPendingSend();
@@ -3471,6 +3470,10 @@ async function authOK(id) {
     /* Fresh per-account push bookkeeping (accounts can be switched). */
     _chatPushSigs = new Map();
     _cloudSeedTried = false;
+    // Fill Home from this account's local mode before the sign-in screen lifts.
+    restoreMode();
+    renderWelcomeSuggestions();
+    $('authScreen').classList.add('gone');
     /* Pull latest chats from cloud first so this device reflects other devices */
     const history = $('histList');
     if (history && !store().chats.length) {
@@ -6062,9 +6065,10 @@ function initWelcomeComposer() {
 }
 function renderWelcomeSuggestions() {
     const container = $('welcomeSuggestions');
-    if (!container)
+    if (!container || container.dataset.mode === currentMode)
         return;
     const chips = CHIP_DATA[currentMode] || CHIP_DATA.norm;
+    container.dataset.mode = currentMode;
     container.innerHTML = '';
     chips.forEach(chip => {
         const button = document.createElement('button');
@@ -7014,6 +7018,7 @@ function wireChatRowMenu(row, chat) {
         cancelHold();
         if (alreadyHeld)
             return;
+        closeToolsMenu();
         if (!touchContext && window.musaUiOpenContext) {
             closeCtx();
             const items = Array.from(ctx.querySelectorAll('.ctx-opt')).map(item => ({
@@ -7230,6 +7235,10 @@ $('sbToolsBtn').onclick = e => {
     e.stopPropagation();
     const menu = $('toolsSection'), btn = $('sbToolsBtn');
     const on = menu.classList.toggle('on');
+    if (on) {
+        closeCtx();
+        window.musaUiCloseContext?.();
+    }
     btn.classList.toggle('open', on);
     btn.setAttribute('aria-expanded', on ? 'true' : 'false');
 };

@@ -596,7 +596,6 @@ body[data-theme="light"] #main :is(.suggestion-chip:nth-child(4), .disc-card[dat
 #main > .input-zone { background: var(--bg-0); }
 #profileModal .settings-workspace { max-width: 1040px; margin-inline: auto; }
 #profileModal .prof-hdr { border-color: var(--product-line); }
-#profileModal .prof-nav-btn.on { background: var(--accent-soft); color: var(--accent); }
 #profileModal .prof-page-title { font-size: clamp(22px, 3vw, 29px); font-weight: 650; }
 #profileModal .prof-page .prof-sec {
   padding: 15px 16px 4px;
@@ -795,7 +794,6 @@ body {
   box-shadow: var(--surface-shadow-soft);
 }
 #profileModal .pref-row { min-height: 58px; border-color: var(--surface-edge); }
-#profileModal .pref-row:is(:hover, :focus-within) { background: color-mix(in srgb, var(--accent-soft) 60%, transparent); }
 #profileModal .seg, #profileModal .field-input, #profileModal .field-area,
 #profileModal .field-select, #profileModal .field-save, #profileModal .field-sub {
   border-color: var(--surface-edge);
@@ -1170,6 +1168,7 @@ body #main #modelDrop {
 
 body:not(.on-welcome) #main[data-page="welcome"] > header {
   background: transparent !important;
+  box-shadow: 0 12px 24px -16px rgb(0 0 0 / 48%) !important;
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
 }
@@ -1193,6 +1192,50 @@ body:not(.on-welcome) #main[data-page="welcome"] > header :is(.hdr-btn, .model-b
   gap: 10px;
   font-size: .84rem;
 }
+#sidebar #toolsSection {
+  background: var(--bg-1);
+  border-radius: 14px;
+  padding: 5px;
+  gap: 2px;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+#sidebar #toolsSection .pm-item {
+  flex-shrink: 0;
+  gap: 10px;
+  padding-inline: 10px;
+  font-size: .83rem;
+  box-shadow: none;
+  transform: none;
+}
+#sidebar #toolsSection .pm-item > svg { width: 16px; height: 16px; }
 #toolsSection .hdr-menu-sep {
   flex: none;
+  margin: 3px 6px;
+}
+#toolsSection .sb-ready:not([hidden]) {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+#profileModal :is(.prof-nav-btn, .seg-btn, .pref-click):is(.on, :hover, :active) {
+  background: transparent !important;
+  box-shadow: none;
+  transform: none;
+}
+#profileModal :is(.prof-nav-btn, .seg-btn).on {
+  color: var(--text-0) !important;
+  font-weight: 650;
+}
+#profileModal .prof-nav-btn.on svg { color: currentColor; }
+#profileModal .seg-btn.on {
+  text-decoration: underline;
+  text-underline-offset: .25em;
+}
+#profileModal button { -webkit-tap-highlight-color: transparent; }
+
+@media (max-width: 767px) {
+  body.sb-dragging #sidebar #newChatBtn { transform: none; }
 }

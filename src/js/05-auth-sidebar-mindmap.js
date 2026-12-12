@@ -37,7 +37,6 @@ async function boot() {
     /* Auth screen is visible by default — nothing more needed */
 }
 async function authOK(id) {
-    $('authScreen').classList.add('gone');
     user = id;
     localStorage.setItem('musa_user_id', id);
     undoPendingSend();
@@ -78,6 +77,10 @@ async function authOK(id) {
     /* Fresh per-account push bookkeeping (accounts can be switched). */
     _chatPushSigs = new Map();
     _cloudSeedTried = false;
+    // Fill Home from this account's local mode before the sign-in screen lifts.
+    restoreMode();
+    renderWelcomeSuggestions();
+    $('authScreen').classList.add('gone');
     /* Pull latest chats from cloud first so this device reflects other devices */
     const history = $('histList');
     if (history && !store().chats.length) {

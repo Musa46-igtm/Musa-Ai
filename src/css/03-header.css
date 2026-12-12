@@ -36,19 +36,6 @@ body[data-theme="light"] header {
 #menuBtn[data-state="arrow"][data-dir="left"] .mb-arrow { transform:scaleX(-1); }
 #menuBtn[data-state="close"] .mb-close { opacity:1; transform:none; }
 
-/* Dragging state on mobile */
-@media(max-width:767px){
-  body.sb-dragging header {
-    z-index:210; background:transparent; backdrop-filter:none; -webkit-backdrop-filter:none;
-    border-bottom-color:transparent; box-shadow:none;
-  }
-  body.sb-dragging .hdr-center,
-  body.sb-dragging .hdr-actions {
-    opacity:0; visibility:hidden; pointer-events:none;
-  }
-  body.sb-dragging #sbClose { visibility:hidden; }
-}
-
 /* Mode chip — modern pill with glow */
 .mode-chip {
   display:flex; align-items:center; gap:6px; font-size:12px; font-weight:600;

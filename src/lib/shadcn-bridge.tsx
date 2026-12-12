@@ -263,12 +263,17 @@ window.musaUiOpenSideSheet = (body, onClose) => {
 };
 
 let contextHost: HTMLElement | null = null;
+let disposeContext: (() => void) | undefined;
+window.musaUiCloseContext = () => {
+  disposeContext?.();
+  disposeContext = undefined;
+};
 window.musaUiOpenContext = (event, items, onSelect) => {
   if (!contextHost) {
     contextHost = document.createElement("div");
     document.body.append(contextHost);
   }
-  mount(contextHost, <ContextMenu modal={false}>
+  disposeContext = mount(contextHost, <ContextMenu modal={false}>
     <ContextMenuTrigger asChild><span className="musa-context-anchor" aria-hidden="true"/></ContextMenuTrigger>
     <ContextMenuContent className="musa-header-dropdown musa-chat-context">
       {items.map((item, i) => <div key={item.id} role="none">{i === items.length - 1 && <ContextMenuSeparator/>}<ContextMenuItem variant={item.id === "ctxDelete" ? "destructive" : "default"} onSelect={() => queueMicrotask(() => onSelect(item.id))}>{item.label}</ContextMenuItem></div>)}
