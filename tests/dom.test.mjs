@@ -430,14 +430,17 @@ if (!jsdom) {
     assert.equal(win.parseMusaRender(alternate.replace('"correctAnswer":"4"', '"correctAnswer":"5"')), null);
   });
 
-  test('the sidebar highlight follows Discover, Library and Home', () => {
+  test('the workspace starts on Home before boot and follows navigation', () => {
     const navigation = new jsdom.JSDOM(read('index.html'), { runScripts: 'outside-only' });
     const screen = navigation.window;
     screen.$ = id => screen.document.getElementById(id);
+    assert.ok(screen.document.body.classList.contains('on-welcome'));
+    assert.equal(screen.$('main').dataset.page, 'welcome');
     const source = read('src/js/07-tone-branches-history.js');
     screen.eval(source.slice(source.indexOf('const SCREENS'), source.indexOf('function showScreen')));
     for (const [page, link] of [['discoverScreen', 'navDiscover'], ['libraryScreen', 'navLibrary'], ['welcome', 'navHome']]) {
       screen.setWorkspacePage(page);
+      assert.equal(screen.$('main').dataset.page, page);
       assert.equal(screen.document.querySelector('.sb-nav-on').id, link);
       assert.equal(screen.document.querySelector('[aria-current="page"]').id, link);
       assert.equal(screen.$('chatWrap').inert, page !== 'welcome');

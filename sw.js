@@ -3,7 +3,7 @@
    every API call always go straight to the network. Every rendering library
    and font is same-origin (./vendor). Text, markdown, code and maths work
    offline from a fresh install; model weights remain opt-in downloads. */
-const CACHE = 'musa-ai-89f9ed432d';
+const CACHE = 'musa-ai-5a9005ef5e';
 const SHELL = [
   './',
   './index.html',
