@@ -230,6 +230,10 @@ async function sendConfirmedDraft() {
      dimmed so it can no longer be acted on. Answered cards keep their state. */
   document.querySelectorAll('#chat .render-choice-card:not(.is-submitted), #chat .render-quiz-card:not([data-quiz-answered="true"])').forEach(section => {
     section.classList.add('render-stale');
+    const send = section.querySelector('.msg-act');
+    if (send) send.setAttribute('disabled', 'true');
+    const note = section.querySelector('.render-note');
+    if (note) note.setAttribute('disabled', 'true');
   });
 
   /* ── Memory interception (held in temporary chat — nothing may persist) ── */

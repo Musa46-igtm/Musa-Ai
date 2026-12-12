@@ -331,14 +331,20 @@ body {
 .render-choice-card.is-submitted .render-primary:hover { border-color: var(--output-line); background: var(--bg-1); box-shadow: none; }
 
 /* A choice/quiz card the conversation has moved past without being answered
-   is dimmed so it can no longer be acted on. Specificity is raised so it wins
-   over the per-option rules. No highlights when greyed out. */
+   is fully inactive — no highlights, no clicks, no graded reveal. Specificity
+   is raised so it wins over per-option and per-state rules. */
 #chat .render-choice-card.render-stale .render-choice-option,
-#chat .render-quiz-card.render-stale .render-quiz-option,
-#chat .render-quiz-card.render-stale .render-quiz-action,
-#chat .render-quiz-card.render-stale .render-quiz-check {
-  opacity: .5; cursor: not-allowed; pointer-events: none; filter: grayscale(.45);
-  border-color: var(--output-line); background: var(--bg-2);
+#chat .render-quiz-card.render-stale .render-quiz-option {
+  opacity: .5; cursor: not-allowed; pointer-events: none; filter: grayscale(.5);
+  border-color: var(--output-line); background: var(--bg-2); box-shadow: none;
+}
+/* Kill any correct/wrong reveal once the card is stale. */
+#chat .render-choice-card.render-stale .render-choice-option[data-correct="true"],
+#chat .render-choice-card.render-stale .render-choice-option[data-wrong="true"],
+#chat .render-quiz-card.render-stale .render-quiz-option[data-correct="true"],
+#chat .render-quiz-card.render-stale .render-quiz-option[data-wrong="true"] {
+  opacity: .5; cursor: not-allowed; pointer-events: none; filter: grayscale(.5);
+  border-color: var(--output-line); background: var(--bg-2); box-shadow: none; color: var(--text-1);
 }
 #chat .render-choice-card.render-stale .render-choice-option:hover,
 #chat .render-quiz-card.render-stale .render-quiz-option:hover,
@@ -347,11 +353,26 @@ body {
 #chat .render-quiz-card.render-stale .render-primary:hover,
 #chat .render-choice-card.render-stale .render-primary:hover {
   border-color: var(--output-line); background: var(--bg-2); box-shadow: none;
-  opacity: .5; filter: grayscale(.45);
+  opacity: .5; filter: grayscale(.5);
 }
 #chat .render-choice-card.render-stale .render-primary,
 #chat .render-quiz-card.render-stale .render-primary {
-  opacity: .5; cursor: not-allowed; pointer-events: none; filter: grayscale(.45);
+  opacity: .5; cursor: not-allowed; pointer-events: none; filter: grayscale(.5);
+}
+/* Everything else inside a stale card — check button, prev/next, explain,
+   feedback, and the ask-about-this-question textarea — greyed out too. */
+#chat .render-quiz-card.render-stale .render-quiz-action,
+#chat .render-quiz-card.render-stale .render-quiz-check,
+#chat .render-quiz-card.render-stale .render-quiz-feedback,
+#chat .render-quiz-card.render-stale .msg-act,
+#chat .render-choice-card.render-stale .msg-act,
+#chat .render-quiz-card.render-stale .render-note {
+  opacity: .5; cursor: not-allowed; pointer-events: none; filter: grayscale(.5);
+  border-color: var(--output-line); background: var(--bg-2);
+}
+#chat .render-quiz-card.render-stale .msg-act:hover,
+#chat .render-choice-card.render-stale .msg-act:hover {
+  border-color: var(--output-line); background: var(--bg-2); box-shadow: none;
 }
 
 /* Quiz awaiting an answer selection — greyed out, no highlights, the
@@ -373,6 +394,10 @@ body {
 #chat .render-quiz-card.render-quiz-awaiting .render-quiz-action:hover,
 #chat .render-quiz-card.render-quiz-awaiting .render-quiz-check:hover {
   border-color: var(--output-line); background: var(--bg-2); box-shadow: none;
+}
+#chat .render-quiz-card.render-quiz-awaiting .render-note {
+  opacity: .5; cursor: not-allowed; pointer-events: none; filter: grayscale(.5);
+  background: var(--bg-2); border-color: var(--output-line);
 }
 
 /* Quiz cards use the same choice-card look: bordered tappable option rows

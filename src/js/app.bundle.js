@@ -7893,6 +7893,12 @@ function renderMsg(text, role, animate = true, imgDataUrl = null, msgTone = null
            acted on. Answered/submitted cards keep their state. */
         document.querySelectorAll('#chat .render-choice-card:not(.is-submitted), #chat .render-quiz-card:not([data-quiz-answered="true"])').forEach(section => {
             section.classList.add('render-stale');
+            const send = section.querySelector('.msg-act');
+            if (send)
+                send.setAttribute('disabled', 'true');
+            const note = section.querySelector('.render-note');
+            if (note)
+                note.setAttribute('disabled', 'true');
         });
         chat.appendChild(row);
         if (docData) {
@@ -9050,6 +9056,7 @@ function renderMusaComponent(target, component, interactive = true, messageId = 
                 list.append(nav);
             section.classList.toggle('is-graded', done);
             send.disabled = awaiting;
+            note.disabled = awaiting;
             send.textContent = 'Explain this question ↗';
         }
         function save() {
@@ -12719,6 +12726,12 @@ async function sendConfirmedDraft() {
        dimmed so it can no longer be acted on. Answered cards keep their state. */
     document.querySelectorAll('#chat .render-choice-card:not(.is-submitted), #chat .render-quiz-card:not([data-quiz-answered="true"])').forEach(section => {
         section.classList.add('render-stale');
+        const send = section.querySelector('.msg-act');
+        if (send)
+            send.setAttribute('disabled', 'true');
+        const note = section.querySelector('.render-note');
+        if (note)
+            note.setAttribute('disabled', 'true');
     });
     /* ── Memory interception (held in temporary chat — nothing may persist) ── */
     const memItem = tryExtractMemory(val);

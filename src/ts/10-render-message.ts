@@ -86,6 +86,10 @@ function renderMsg(text, role, animate=true, imgDataUrl=null, msgTone=null, msgI
        acted on. Answered/submitted cards keep their state. */
     document.querySelectorAll('#chat .render-choice-card:not(.is-submitted), #chat .render-quiz-card:not([data-quiz-answered="true"])').forEach(section => {
       section.classList.add('render-stale');
+      const send = section.querySelector('.msg-act');
+      if (send) send.setAttribute('disabled', 'true');
+      const note = section.querySelector('.render-note');
+      if (note) note.setAttribute('disabled', 'true');
     });
     chat.appendChild(row);
     if (docData) {
@@ -1071,6 +1075,7 @@ function renderMusaComponent(target: Element, component, interactive = true, mes
 
       section.classList.toggle('is-graded', done);
       send.disabled = awaiting;
+      note.disabled = awaiting;
       send.textContent = 'Explain this question ↗';
     }
     function save() {
