@@ -9848,12 +9848,13 @@ $('chat').addEventListener('keydown', e => {
     if (e.key === 'PageUp' || e.key === 'Home' || e.key === 'ArrowUp' || (e.key === ' ' && e.shiftKey))
         markUserScrolledUp();
 });
-/* Scroll events now only manage the button and re-arm auto-scroll when the
-   user actually returns to the bottom by themselves. */
-$('chat').addEventListener('scroll', () => {
+/* Keep the header fade in sync with the transcript and re-arm auto-scroll
+   when the user returns to the bottom. */
+$('chat').addEventListener('scroll', event => {
     const atBottom = atBot();
     if (atBottom)
         _userScrolled = false;
+    $('main').classList.toggle('chat-scrolled', event.currentTarget.scrollTop > 4);
     $('scrollToBottomBtn')?.classList.toggle('on', !atBottom);
 }, { passive: true });
 $('scrollToBottomBtn').onclick = () => { _userScrolled = false; scrollBot(true, true); };

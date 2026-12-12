@@ -981,7 +981,7 @@ body {
   & #presenceIndicator { position: absolute; right: 10px; top: 5px; }
   & #modelDrop { position: absolute; top: calc(100% + 4px); left: 0; right: auto; transform: none; width: min(340px, calc(100vw - 24px)); max-width: none; }
 }
-/* Let scrolling messages pass underneath the glass while preserving the initial inset. */
+/* Let messages scroll underneath the header fade while preserving their initial inset. */
 body:not(.on-welcome) #main[data-page="welcome"]:not(:has(#branchBar.on, #pinnedBar.on)) {
   & > header { min-height: 56px; margin-bottom: -56px; }
   & #chatWrap { padding-top: 0; }
@@ -1168,9 +1168,37 @@ body #main #modelDrop {
 
 body:not(.on-welcome) #main[data-page="welcome"] > header {
   background: transparent !important;
-  box-shadow: 0 12px 24px -16px rgb(0 0 0 / 48%) !important;
+  box-shadow: none !important;
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
+}
+/* Paint a full-width scrim behind the controls and feather it into the chat. */
+body:not(.on-welcome) #main[data-page="welcome"] > header::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 -22px;
+  z-index: -1;
+  pointer-events: none;
+  background: linear-gradient(
+    to bottom,
+    var(--bg-0) 26%,
+    color-mix(in srgb, var(--bg-0) 94%, transparent) 55%,
+    color-mix(in srgb, var(--bg-0) 48%, transparent) 79%,
+    transparent
+  );
+  opacity: .78;
+  transition: opacity 140ms var(--motion-out);
+}
+body:not(.on-welcome) #main.chat-scrolled[data-page="welcome"] > header::before { opacity: 1; }
+body:not(.on-welcome) #main[data-page="welcome"]:has(#branchBar.on, #pinnedBar.on) > header::before {
+  inset-block-end: 0;
+}
+@media (prefers-reduced-transparency: reduce), (forced-colors: active) {
+  body:not(.on-welcome) #main[data-page="welcome"] > header::before {
+    inset-block-end: 0;
+    background: var(--bg-0);
+    opacity: 1;
+  }
 }
 body:not(.on-welcome) #main[data-page="welcome"] > header :is(.hdr-btn, .model-btn, #menuBtn) {
   background: var(--surface-raised);
