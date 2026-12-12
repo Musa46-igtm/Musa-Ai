@@ -356,14 +356,12 @@
   body:not(.on-welcome) > #main[data-page="welcome"] {
     padding-bottom: var(--keyboard-inset, 0px);
   }
-  body:not(.on-welcome) > #main[data-page="welcome"] > .input-zone {
-    --composer-bottom-gap: 12px;
-  }
   .input-zone {
-    /* Let viewport geometry determine the position without an extra transition. */
+    /* The viewport handler already moves the gap on each frame. */
     transition-property: none;
     padding-bottom: max(
       var(--composer-bottom-gap, 18px),
+      min(12px, var(--keyboard-inset, 0px)),
       calc(env(safe-area-inset-bottom, 0px) - var(--keyboard-inset, 0px))
     );
   }
