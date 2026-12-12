@@ -329,15 +329,18 @@ body {
 .render-choice-card.is-submitted .render-choice-option { cursor: default; opacity: .72; }
 
 /* A choice/quiz card the conversation has moved past without being answered
-   is dimmed so it can no longer be acted on. */
-.render-choice-card.render-stale .render-choice-option,
-.render-quiz-card.render-stale .render-quiz-option,
-.render-quiz-card.render-stale .render-quiz-action,
-.render-quiz-card.render-stale .render-quiz-check {
-  opacity: .6; cursor: not-allowed; pointer-events: none;
+   is dimmed so it can no longer be acted on. Specificity is raised so it wins
+   over the per-option rules. */
+#chat .render-choice-card.render-stale .render-choice-option,
+#chat .render-quiz-card.render-stale .render-quiz-option,
+#chat .render-quiz-card.render-stale .render-quiz-action,
+#chat .render-quiz-card.render-stale .render-quiz-check {
+  opacity: .5; cursor: not-allowed; pointer-events: none; filter: grayscale(.45);
 }
-.render-choice-card.render-stale .render-primary,
-.render-quiz-card.render-stale .render-primary { opacity: .6; cursor: not-allowed; pointer-events: none; }
+#chat .render-choice-card.render-stale .render-primary,
+#chat .render-quiz-card.render-stale .render-primary {
+  opacity: .5; cursor: not-allowed; pointer-events: none; filter: grayscale(.45);
+}
 
 /* Quiz cards use the same choice-card look: bordered tappable option rows
    with a primary Check answer / Next question action. */

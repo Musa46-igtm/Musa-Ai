@@ -7889,6 +7889,12 @@ function renderMsg(text, role, animate = true, imgDataUrl = null, msgTone = null
         </div>
       </div>`;
         const target = row.querySelector('.target');
+        /* Once the conversation moves on with a new message, any unanswered
+           choice or quiz card already on screen is dimmed so it can no longer be
+           acted on. Answered/submitted cards keep their state. */
+        document.querySelectorAll('#chat .render-choice-card:not(.is-submitted), #chat .render-quiz-card:not([data-quiz-answered="true"])').forEach(section => {
+            section.classList.add('render-stale');
+        });
         chat.appendChild(row);
         if (docData) {
             /* Render the document card immediately, no typing animation. */
