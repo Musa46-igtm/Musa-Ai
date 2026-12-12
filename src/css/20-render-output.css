@@ -435,6 +435,11 @@ body {
   opacity: .5; cursor: not-allowed; pointer-events: none; filter: grayscale(.5);
   border-color: var(--output-line); background: var(--bg-2); box-shadow: none;
 }
+/* Draft selections on stale cards must not show the accent "selected" look. */
+#chat .render-choice-card.render-stale .render-choice-option:has(input:checked) {
+  border-color: var(--output-line); background: var(--bg-2); box-shadow: none;
+  opacity: .5; filter: grayscale(.5);
+}
 #chat .render-choice-card.render-stale .render-choice-option[data-correct="true"],
 #chat .render-choice-card.render-stale .render-choice-option[data-wrong="true"],
 #chat .render-quiz-card.render-stale .render-quiz-option[data-correct="true"],
