@@ -343,13 +343,22 @@
   }
 }
 
-/* Keep the app in the visible viewport, including when Safari pans it. */
+/* Keep the themed canvas full height when the visible viewport shrinks.
+   Only the chat contents move above the keyboard. */
 @media (max-width: 767px), (pointer: coarse) {
   body {
-    top: var(--app-top, 0px);
-    height: var(--app-h, 100dvh);
+    padding-top: calc(var(--safe-top) + var(--app-top, 0px));
+    padding-bottom: var(--keyboard-inset, 0px);
+  }
+  body:not(.on-welcome):has(> #main[data-page="welcome"]) {
+    padding-bottom: 0;
+  }
+  body:not(.on-welcome) > #main[data-page="welcome"] {
+    padding-bottom: var(--keyboard-inset, 0px);
   }
   .input-zone {
+    /* The viewport handler already moves the gap on each frame. */
+    transition-property: none;
     padding-bottom: max(
       var(--composer-bottom-gap, 18px),
       min(18px, var(--keyboard-inset, 0px)),

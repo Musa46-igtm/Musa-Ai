@@ -13276,46 +13276,60 @@ function _wireCapsuleModal() {
         return;
     const root = document.documentElement;
     const chat = $('chat');
-    const composerZone = document.querySelector('#main > .input-zone');
+    const main = $('main');
     const mobileViewport = matchMedia('(max-width: 767px), (pointer: coarse)');
-    const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
     let raf = 0;
     let previousHeight = null;
     let previousInset = 0;
-    let keyboardSlide;
-    const apply = () => {
+    let renderedInset = 0;
+    let glide = null;
+    const apply = (now) => {
         raf = 0;
-        const isMobileViewport = mobileViewport.matches;
-        // Keep pinch zoom from reflowing the app into the zoomed rectangle.
-        if (isMobileViewport && Math.abs(vv.scale - 1) > 0.01)
+        const mobile = mobileViewport.matches;
+        if (mobile && Math.abs(vv.scale - 1) > 0.01) {
+            glide = null;
             return;
-        const top = isMobileViewport ? Math.max(0, vv.offsetTop) : 0;
-        const height = isMobileViewport ? vv.height : null;
+        }
+        const top = mobile ? Math.max(0, vv.offsetTop) : 0;
+        const height = mobile ? vv.height : null;
         const inset = height === null ? 0 : Math.max(0, window.innerHeight - top - height);
-        const heightChanged = height !== previousHeight;
+        const inChat = main.dataset.page === 'welcome' && !document.body.classList.contains('on-welcome');
+        const step = inset - previousInset;
+        // Track continuous keyboard updates directly. Only interpolate jumps
+        // from browsers that skip frames, starting at the current visual position.
+        if (!inChat || height === null || previousHeight === null || prefersReducedMotion()) {
+            glide = null;
+        }
+        else if (step !== 0) {
+            // Keep the original clock when more reports arrive in the same direction.
+            // A reversal uses the current position so a quick re-open stays responsive.
+            const continuing = glide && (inset - glide.from) * step > 0;
+            if (!continuing) {
+                glide = Math.abs(step) > 80 ? { start: now, from: renderedInset } : null;
+            }
+        }
+        let nextInset = inset;
+        if (glide) {
+            const progress = Math.min(1, (now - glide.start) / 180);
+            // The keyboard may already cover the old position. Keep at least 8px clear.
+            const from = Math.max(glide.from, inset - 10);
+            nextInset += (from - inset) * (1 - progress) ** 3;
+            if (progress < 1)
+                raf = requestAnimationFrame(apply);
+            else
+                glide = null;
+        }
         // Allow for the space the composer takes up as it expands on focus.
-        const keepChatAtBottom = heightChanged && !_userScrolled && chat.clientHeight > 0
+        const keepChatAtBottom = inChat && (height !== previousHeight || nextInset !== renderedInset)
+            && !_userScrolled && chat.clientHeight > 0
             && chat.scrollHeight - chat.clientHeight - chat.scrollTop <= 64;
-        const keyboardStep = height !== null && previousHeight !== null
-            && Math.abs(inset - previousInset) >= 24 ? previousHeight - height : 0;
-        if (heightChanged) {
+        if (height !== previousHeight)
             root.style.setProperty('--app-h', height === null ? '' : `${height}px`);
-            keyboardSlide?.cancel();
-        }
         root.style.setProperty('--app-top', `${top}px`);
-        root.style.setProperty('--keyboard-inset', `${inset}px`);
-        // Some browsers only report a few large keyboard steps. Ease those with
-        // a transform. On the way up, leave at least 8px clear of the keyboard.
-        if (Math.abs(keyboardStep) >= 24 && !reducedMotion.matches
-            && composerZone?.animate && !document.body.classList.contains('on-welcome')) {
-            const offset = Math.max(-72, Math.min(10, inset - 8, keyboardStep));
-            keyboardSlide = composerZone.animate([
-                { translate: `0 ${offset}px` },
-                { translate: '0 0' },
-            ], { duration: 180, easing: 'cubic-bezier(.2,.75,.25,1)' });
-        }
+        root.style.setProperty('--keyboard-inset', `${nextInset}px`);
         previousHeight = height;
         previousInset = inset;
+        renderedInset = nextInset;
         if (keepChatAtBottom)
             scrollBot(false, true);
     };
@@ -13326,7 +13340,7 @@ function _wireCapsuleModal() {
     vv.addEventListener('scroll', schedule);
     window.addEventListener('orientationchange', schedule);
     window.addEventListener('resize', schedule);
-    apply();
+    apply(performance.now());
 })();
 /* ════════════════════════════════════════
    BOOT

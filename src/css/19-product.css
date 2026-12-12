@@ -1167,8 +1167,8 @@ body:not(.on-welcome) #main[data-page="welcome"] > header {
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
 }
-/* The chat's top and bottom controls share a fade into the transcript. */
-body:not(.on-welcome) #main[data-page="welcome"] > :is(header, .input-zone)::before {
+/* Fade the transcript under the header. The composer floats on the chat background. */
+body:not(.on-welcome) #main[data-page="welcome"] > header::before {
   content: '';
   position: absolute;
   z-index: -1;
@@ -1182,18 +1182,12 @@ body:not(.on-welcome) #main[data-page="welcome"] > :is(header, .input-zone)::bef
   );
   opacity: .78;
   transition: opacity 140ms var(--motion-out);
-}
-body:not(.on-welcome) #main[data-page="welcome"] > header::before {
   inset: 0 0 -22px;
 }
 body:not(.on-welcome) #main[data-page="welcome"] > .input-zone {
   background: transparent;
 }
-body:not(.on-welcome) #main[data-page="welcome"] > .input-zone::before {
-  inset: -48px 0 0;
-  background: linear-gradient(to top, var(--bg-0), color-mix(in srgb, var(--bg-0) 55%, transparent) 48%, transparent);
-}
-body:not(.on-welcome) #main.chat-scrolled[data-page="welcome"] > :is(header, .input-zone)::before {
+body:not(.on-welcome) #main.chat-scrolled[data-page="welcome"] > header::before {
   opacity: 1;
 }
 body:not(.on-welcome) #main[data-page="welcome"]:has(#branchBar.on, #pinnedBar.on) > header::before {
@@ -1289,7 +1283,7 @@ body:not(.on-welcome) #main[data-page="welcome"] > .input-zone > #inputBox {
   }
 }
 @media (prefers-reduced-transparency: reduce), (forced-colors: active) {
-  body:not(.on-welcome) #main[data-page="welcome"] > :is(header, .input-zone)::before {
+  body:not(.on-welcome) #main[data-page="welcome"] > header::before {
     inset: 0;
     background: var(--bg-0);
     opacity: 1;
