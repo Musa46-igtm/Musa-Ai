@@ -37,7 +37,7 @@
   <link rel="stylesheet" href="./src/css/01-auth.css?v=a8e4382b">
   <link rel="stylesheet" href="./src/css/02-layout-sidebar.css?v=810858ee">
   <link rel="stylesheet" href="./src/css/03-header.css?v=2da8af04">
-  <link rel="stylesheet" href="./src/css/04-chat-input.css?v=764855f7">
+  <link rel="stylesheet" href="./src/css/04-chat-input.css?v=de3331ac">
   <link rel="stylesheet" href="./src/css/05-chat-extras.css?v=5e9e9ac0">
   <link rel="stylesheet" href="./src/css/06-interactions.css?v=ddf2651a">
   <link rel="stylesheet" href="./src/css/07-images.css?v=f44f66cd">
@@ -523,6 +523,10 @@
   <div id="pinnedBar"></div>
 
   <div id="chatWrap" class="gone">
+    <div id="scrollProgress"></div>
+    <button id="scrollToTopBtn" title="Scroll to top" aria-label="Scroll to top">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><polyline points="18 6 12 12 18 18"/></svg>
+    </button>
     <div id="chat" tabindex="0" role="region" aria-label="Conversation"></div>
     <button id="scrollToBottomBtn" title="Scroll to bottom">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><polyline points="6 9 12 15 18 9"/></svg>
@@ -940,7 +944,7 @@
 </dialog>
 
 <!-- build:js -->
-  <script src="./src/js/app.bundle.js?v=11bf0be1"></script>
+  <script src="./src/js/app.bundle.js?v=1840726f"></script>
 <!-- /build:js -->
 
 <script>

@@ -3,7 +3,7 @@
    every API call always go straight to the network. Every rendering library
    and font is same-origin (./vendor). Text, markdown, code and maths work
    offline from a fresh install; model weights remain opt-in downloads. */
-const CACHE = 'musa-ai-5e5f319886';
+const CACHE = 'musa-ai-336c9b0a90';
 const SHELL = [
   './',
   './index.html',
@@ -22,7 +22,7 @@ const SHELL = [
   './src/css/01-auth.css?v=a8e4382b',
   './src/css/02-layout-sidebar.css?v=810858ee',
   './src/css/03-header.css?v=2da8af04',
-  './src/css/04-chat-input.css?v=764855f7',
+  './src/css/04-chat-input.css?v=de3331ac',
   './src/css/05-chat-extras.css?v=5e9e9ac0',
   './src/css/06-interactions.css?v=ddf2651a',
   './src/css/07-images.css?v=f44f66cd',
@@ -39,7 +39,7 @@ const SHELL = [
   './src/css/18-local.css?v=d2c362bd',
   './src/css/19-product.css?v=90edb654',
   './src/css/20-render-output.css?v=c2a69b0c',
-  './src/js/app.bundle.js?v=11bf0be1',
+  './src/js/app.bundle.js?v=1840726f',
   /* /build:src */
   /* Vendored rendering libraries — pinned in-repo, so precaching them is
      safe and keeps the text/code/maths experience complete offline. */

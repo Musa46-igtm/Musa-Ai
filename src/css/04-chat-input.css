@@ -265,6 +265,48 @@ body[data-theme="light"] .msg-prose pre { background:var(--bg-2); }
   margin-top:8px; font-size:11.5px; color:var(--text-3); text-align:center; padding:0 10px;
 }
 
+/* ══════ SCROLL PROGRESS — Thin bar showing reading position through chat ══════ */
+#scrollProgress {
+  position: absolute; top: 0; left: 0; right: 0; height: 2px;
+  background: var(--accent-soft); transform-origin: 0 0;
+  transform: scaleX(0); z-index: 60;
+  transition: transform 120ms var(--ease-smooth);
+  pointer-events: none;
+}
+#scrollProgress.on {
+  background: var(--accent);
+  box-shadow: 0 0 10px var(--accent-glow);
+}
+body[data-theme="light"] #scrollProgress {
+  background: color-mix(in oklch, var(--accent) 35%, transparent);
+}
+body[data-theme="light"] #scrollProgress.on {
+  background: var(--accent);
+}
+
+/* Scroll-to-top button — glassy, appears when scrolled down */
+#scrollToTopBtn {
+  position: absolute; top: 12px; right: 20px;
+  width: 32px; height: 32px; border-radius: 50%;
+  background: var(--glass-bg-strong); border: 1px solid var(--glass-border-strong);
+  color: var(--text-1); display: none; align-items: center; justify-content: center;
+  cursor: pointer; z-index: 50; opacity: 0; transform: translateY(10px);
+  transition: opacity var(--dur-fast) var(--ease-smooth), transform var(--dur-fast) var(--ease-spring),
+              background var(--dur-fast), color var(--dur-fast);
+  box-shadow: var(--glass-shadow-strong);
+  backdrop-filter: var(--glass-blur);
+}
+#scrollToTopBtn.on {
+  display: flex; opacity: 1; transform: translateY(0);
+}
+#scrollToTopBtn:hover {
+  background: var(--accent-soft); color: var(--accent);
+  transform: translateY(-2px) scale(1.05);
+  box-shadow: var(--glass-shadow-strong), 0 0 16px var(--accent-glow);
+}
+#scrollToTopBtn:active { transform: scale(0.95); }
+#scrollToTopBtn svg { width: 14px; height: 14px; pointer-events: none; }
+
 /* ══════ TOAST — Glassy notifications ══════ */
 .toast {
   position:fixed; top:calc(68px + env(safe-area-inset-top, 0px)); left:50%;
