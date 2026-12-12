@@ -613,6 +613,9 @@ function renderDiscoverCards() {
     });
     if (!host.children.length)
         host.innerHTML = libEmpty(LIB_ICON.doc, 'No matching prompts', 'Try another search.');
+    const count = $('discResultCount');
+    if (count)
+        count.textContent = `${host.children.length} ${host.children.length === 1 ? 'prompt' : 'prompts'}`;
 }
 /* Hand a prompt to the home composer and switch to it. */
 function startPrompt(prompt) {
@@ -848,6 +851,17 @@ function updateLibCta(tab) {
         btn.onclick = () => startPrompt('Create a serene landscape with mountains and a lake at sunset, photorealistic style.');
     }
 }
+function updateLibraryTabCounts() {
+    const counts = {
+        images: getGallery().length,
+        pages: collectDocs().length,
+        research: collectResearch().length,
+        creations: collectCreations().length,
+    };
+    document.querySelectorAll('.lib-tab-count[data-count]').forEach(el => {
+        el.textContent = String(counts[el.dataset.count] || 0);
+    });
+}
 function renderLibraryTab(tab) {
     const previousTab = libTab;
     libTab = tab || 'images';
@@ -880,6 +894,7 @@ function renderLibraryTab(tab) {
     else
         renderLibImages(grid);
     updateLibCta(libTab);
+    updateLibraryTabCounts();
     if (previousTab !== libTab && !prefersReducedMotion()) {
         grid.animate?.([{ opacity: 0.4 }, { opacity: 1 }], { duration: 160, easing: 'ease-out' });
     }

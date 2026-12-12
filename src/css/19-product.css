@@ -541,6 +541,10 @@ body[data-theme="light"] #main :is(.suggestion-chip:nth-child(4), .disc-card[dat
 #main .screen-hdr :is(.screen-back, .screen-plus) { box-shadow: none; background: var(--bg-1); border: 1px solid var(--product-line); }
 #main > .screen > .screen-body { width: min(100%, 1100px); margin-inline: auto; padding: 25px clamp(16px, 3vw, 32px) 32px; }
 #main .screen-intro { margin: 0 0 18px; font-size: .96rem; }
+.disc-results { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 28px; margin: -3px 0 8px; color: var(--text-3); font-size: .76rem; }
+.disc-results #discResultCount { color: var(--text-1); font-weight: 700; }
+#main .lib-tab-count { display: inline-grid; place-items: center; min-width: 20px; height: 20px; margin-inline-start: 4px; padding-inline: 5px; border-radius: 999px; background: var(--bg-2); color: var(--text-2); font-size: .68rem; line-height: 1; }
+#main .lib-tab.on .lib-tab-count { background: var(--accent-soft); color: var(--accent); }
 .discover-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 17px; }
 #main .discover-controls .workspace-search { flex: 1 1 240px; max-width: 410px; margin: 0; }
 .disc-filters { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -706,6 +710,8 @@ body[data-theme="light"] #main :is(.suggestion-chip:nth-child(4), .disc-card[dat
   #welcome .welcome-tool-links, #main #welcome .welcome-recent { flex-basis: 100%; }
   #main > .screen > .screen-body { padding-block-start: 18px; }
   #main .discover-controls .workspace-search { max-width: none; }
+  .disc-results { margin-top: 0; }
+  .disc-results > :last-child { display: none; }
   #main .disc-card { min-height: 100px; flex-direction: row; align-items: center; gap: 12px; padding-inline-end: 36px; }
   #main .disc-body { padding: 0; }
   #main .disc-arrow { inset-block-start: 50%; translate: 0 -50%; }

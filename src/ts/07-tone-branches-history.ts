@@ -570,6 +570,8 @@ function renderDiscoverCards() {
     el.onclick = () => startPrompt(DISCOVER_CARDS[Number(el.dataset.i)].prompt);
   });
   if (!host.children.length) host.innerHTML = libEmpty(LIB_ICON.doc,'No matching prompts','Try another search.');
+  const count = $('discResultCount');
+  if (count) count.textContent = `${host.children.length} ${host.children.length === 1 ? 'prompt' : 'prompts'}`;
 }
 
 /* Hand a prompt to the home composer and switch to it. */
@@ -786,6 +788,18 @@ function updateLibCta(tab) {
   }
 }
 
+function updateLibraryTabCounts() {
+  const counts = {
+    images: getGallery().length,
+    pages: collectDocs().length,
+    research: collectResearch().length,
+    creations: collectCreations().length,
+  };
+  document.querySelectorAll<HTMLElement>('.lib-tab-count[data-count]').forEach(el => {
+    el.textContent = String(counts[el.dataset.count as keyof typeof counts] || 0);
+  });
+}
+
 function renderLibraryTab(tab) {
   const previousTab = libTab;
   libTab = tab || 'images';
@@ -813,6 +827,7 @@ function renderLibraryTab(tab) {
   else if (libTab === 'research') renderLibResearch(grid);
   else renderLibImages(grid);
   updateLibCta(libTab);
+  updateLibraryTabCounts();
   if (previousTab !== libTab && !prefersReducedMotion()) {
     grid.animate?.([{ opacity: 0.4 }, { opacity: 1 }], { duration: 160, easing: 'ease-out' });
   }

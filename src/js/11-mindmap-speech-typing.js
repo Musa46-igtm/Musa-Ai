@@ -648,8 +648,6 @@ scrollableChat.addEventListener('scroll', () => {
     previousChatScrollTop = top;
     $('main').classList.toggle('chat-scrolled', top > 4);
     $('scrollToBottomBtn')?.classList.toggle('on', remaining > (_userScrolled ? 2 : 120));
-
-    /* Scroll progress bar + scroll-to-top button */
     const scrollHeight = scrollableChat.scrollHeight - scrollableChat.clientHeight;
     const pct = scrollHeight > 0 ? top / scrollHeight : 0;
     const prog = $('scrollProgress');
@@ -658,11 +656,9 @@ scrollableChat.addEventListener('scroll', () => {
         prog.style.transform = `scaleX(${Math.max(0, Math.min(1, pct))})`;
         prog.classList.toggle('on', pct > 0.02);
     }
-    if (topBtn) {
+    if (topBtn)
         topBtn.classList.toggle('on', top > 60);
-    }
 }, { passive: true });
-
 const topBtnEl = $('scrollToTopBtn');
 if (topBtnEl) {
     topBtnEl.onclick = () => {

@@ -52,7 +52,7 @@
   <link rel="stylesheet" href="./src/css/16-features.css?v=e8c60b68">
   <link rel="stylesheet" href="./src/css/17-workspace.css?v=5d300eff">
   <link rel="stylesheet" href="./src/css/18-local.css?v=d2c362bd">
-  <link rel="stylesheet" href="./src/css/19-product.css?v=90edb654">
+  <link rel="stylesheet" href="./src/css/19-product.css?v=0e239fcb">
   <link rel="stylesheet" href="./src/css/20-render-output.css?v=c2a69b0c">
 <!-- /build:css -->
 </head>
@@ -480,6 +480,7 @@
           <button type="button" data-category="create" aria-pressed="false">Create</button>
         </div>
       </div>
+      <div class="disc-results" aria-live="polite"><span id="discResultCount">0 prompts</span><span>Curated for your workspace</span></div>
       <div class="disc-cards" id="discCards"></div>
     </div>
   </div>
@@ -499,10 +500,10 @@
     <div class="screen-body">
       <p class="screen-intro">Your generated images, documents, and research conversations.</p>
       <div class="lib-tabs" role="tablist" aria-label="Library sections">
-        <button class="lib-tab on" id="libTabImages" data-tab="images" role="tab" aria-selected="true">Images</button>
-        <button class="lib-tab" id="libTabPages" data-tab="pages" role="tab" aria-selected="false">Documents</button>
-        <button class="lib-tab" id="libTabResearch" data-tab="research" role="tab" aria-selected="false">Research</button>
-        <button class="lib-tab" data-tab="creations" role="tab" aria-selected="false">Creations</button>
+        <button class="lib-tab on" id="libTabImages" data-tab="images" role="tab" aria-selected="true">Images <span class="lib-tab-count" data-count="images">0</span></button>
+        <button class="lib-tab" id="libTabPages" data-tab="pages" role="tab" aria-selected="false">Documents <span class="lib-tab-count" data-count="pages">0</span></button>
+        <button class="lib-tab" id="libTabResearch" data-tab="research" role="tab" aria-selected="false">Research <span class="lib-tab-count" data-count="research">0</span></button>
+        <button class="lib-tab" data-tab="creations" role="tab" aria-selected="false">Creations <span class="lib-tab-count" data-count="creations">0</span></button>
       </div>
       <div id="libShadcnTabs"></div><div class="library-filter-row"><div class="workspace-search" role="search" aria-label="Search Library"><input id="libSearch" type="search" placeholder="Search your library…" aria-label="Search Library"><button type="button" class="search-clear" aria-label="Clear search" hidden>×</button></div><div id="libSortHost"><select id="libSort" aria-label="Sort library"><option value="newest">Newest first</option><option value="oldest">Oldest first</option><option value="name">Name A–Z</option></select></div></div>
       <div class="lib-grid" id="libGrid" role="tabpanel"></div>
@@ -944,7 +945,7 @@
 </dialog>
 
 <!-- build:js -->
-  <script src="./src/js/app.bundle.js?v=1840726f"></script>
+  <script src="./src/js/app.bundle.js?v=cb6c30ef"></script>
 <!-- /build:js -->
 
 <script>
