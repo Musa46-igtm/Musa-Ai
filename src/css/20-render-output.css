@@ -372,7 +372,7 @@ body {
 }
 .render-quiz-option-item { margin: 0 0 8px; }
 /* Sleek choice-card-style quiz question header. */
-.render-quiz-header { display: flex; align-items: baseline; gap: 10px; margin: 0 0 12px; padding: 0 0 11px; border-bottom: 1px solid var(--output-line); background: transparent; }
+#chat .musa-render-items .render-quiz-header { display: flex; align-items: baseline; gap: 10px; margin: 0 0 12px; padding: 0 0 11px; border-bottom: 1px solid var(--output-line); background: transparent; }
 .render-quiz-count { font-weight: 600; letter-spacing: .02em; color: var(--text-2); font-size: .8rem; padding: 2px 8px; border: 1px solid var(--output-line); border-radius: 999px; background: var(--bg-2); white-space: nowrap; }
 .render-quiz-header strong { font-size: 1.11rem; letter-spacing: -.025em; font-weight: 600; color: var(--text-0); line-height: 1.4; }
 .render-quiz-card.is-graded .render-quiz-option[data-correct="true"] {
