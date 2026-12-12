@@ -447,6 +447,8 @@ function modelProviderMark(provider) {
   return '<span class="model-mark model-mark-' + esc(p) + '" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">' + mark + '</svg></span>';
 }
 
+let renderedModelOptions = "";
+
 function renderModelPicker(searchValue) {
 
   var cfg = getAIConfig();
@@ -491,7 +493,11 @@ function renderModelPicker(searchValue) {
 
   var listEl = $('modelList');
 
-  if (listEl) listEl.innerHTML = html || '<div class="model-empty">No models available.</div>';
+  const nextOptions = html || '<div class="model-empty">No models available.</div>';
+  if (listEl && nextOptions !== renderedModelOptions) {
+    listEl.innerHTML = nextOptions;
+    renderedModelOptions = nextOptions;
+  }
 
   var cnt = $('modelCount');
 
@@ -522,6 +528,7 @@ function openModelDrop() {
 
   var drop = $('modelDrop'), btn = $('modelBtn'); if (!drop) return;
 
+  drop.inert = false;
   drop.classList.add('on');
 
   if (btn) btn.setAttribute('aria-expanded', 'true');
@@ -539,9 +546,10 @@ function openModelDrop() {
     input.setAttribute('aria-expanded', 'true');
     input.value = '';
     input.oninput = () => renderModelPicker(input.value);
-    if (matchMedia('(pointer: fine)').matches) input.focus();
-  } else if (btn) btn.focus();
+  }
   renderModelPicker('');
+  if (input && matchMedia('(pointer: fine)').matches) input.focus({ preventScroll: true });
+  else if (!input) btn?.focus({ preventScroll: true });
   void refreshPickerCatalog();
 
 }
@@ -550,6 +558,7 @@ function closeModelDrop() {
 
   var drop = $('modelDrop'), btn = $('modelBtn'); if (!drop) return;
 
+  drop.inert = true;
   drop.classList.remove('on');
   $('modelSearchInput')?.setAttribute('aria-expanded', 'false');
 

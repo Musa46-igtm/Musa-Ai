@@ -8,7 +8,9 @@
 
 :root {
   --motion-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
-  --motion-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --motion-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --motion-menu: 150ms;
+  --motion-panel: 200ms;
   --motion-in: cubic-bezier(0.4, 0, 0.2, 1);
 }
 
@@ -65,12 +67,17 @@ header {
 
 /* ── 4. Menus pop from the edge they are anchored to ──────────── */
 .hdr-menu.on,
-.model-drop.on,
 .sb-tools-menu.on {
   animation: menuDrop 0.16s var(--motion-out) both;
   transform-origin: top right;
 }
-.model-drop.on { transform-origin: top center; }
+@media (prefers-reduced-motion: no-preference) {
+  body:not(.reduce-motion) #modelDrop.on { animation: pickerEnter var(--motion-menu) var(--motion-out); }
+}
+@keyframes pickerEnter {
+  from { opacity: .65; translate: 0 -5px; }
+  to { opacity: 1; translate: none; }
+}
 .tone-drop.on,
 #slashMenu.on {
   animation: menuRise 0.16s var(--motion-out) both;
@@ -95,8 +102,9 @@ header {
 @media (max-width: 767px) {
   #sidebar {
     visibility: hidden;
-    transition: transform 220ms var(--motion-out), visibility 0s 220ms;
+    transition: transform var(--motion-panel) var(--motion-out), visibility 0s var(--motion-panel);
   }
+  #sbOverlay { transition: opacity var(--motion-panel) var(--motion-out); }
   #sidebar.open, body.sb-dragging #sidebar { visibility: visible; transition-delay: 0s; }
   body.sb-dragging #sidebar, body.sb-dragging #sbOverlay { transition: none; }
   body.sb-dragging #sbOverlay { pointer-events: auto; }
@@ -237,10 +245,10 @@ body.reduce-motion *::after {
       translate: 0 var(--menu-offset);
       pointer-events: none;
       visibility: hidden;
-      transition: opacity 0.14s var(--motion-out),
-                  translate 0.16s var(--motion-out),
-                  visibility 0.16s allow-discrete,
-                  display 0.16s allow-discrete;
+      transition: opacity var(--motion-menu) var(--motion-out),
+                  translate var(--motion-menu) var(--motion-out),
+                  visibility var(--motion-menu) allow-discrete,
+                  display var(--motion-menu) allow-discrete;
     }
     body:not(.reduce-motion) :is(#toneDrop, #slashMenu) { --menu-offset: 6px; }
     body:not(.reduce-motion) :is(#moreMenu, #modelDrop, #toneDrop, #slashMenu).on {
@@ -252,7 +260,7 @@ body.reduce-motion *::after {
     }
     @starting-style {
       body:not(.reduce-motion) :is(#moreMenu, #modelDrop, #toneDrop, #slashMenu).on {
-        opacity: 0;
+        opacity: .55;
         translate: 0 var(--menu-offset);
       }
     }
@@ -331,8 +339,8 @@ body.reduce-motion .activity-icon { animation: none; }
     animation: skeletonIn 160ms ease 1.15s both, skeletonPulse 1.8s ease-in-out 1.31s infinite;
   }
   body:not(.reduce-motion) .msg-prose.reply-reveal { animation: surfaceEnter 160ms var(--motion-out); }
-  body:not(.reduce-motion) :is(.screen:not(.gone) > .screen-body, #welcome:not(.gone) > .welcome-center, #localChat[open]) {
-    animation: surfaceEnter 180ms var(--motion-out);
+  body:not(.reduce-motion) :is(.screen:not(.gone) > .screen-body, #welcome:not(.gone) > .welcome-center, #chatWrap:not(.gone) > #chat, #localChat[open]) {
+    animation: surfaceEnter var(--motion-panel) var(--motion-out);
   }
   body:not(.reduce-motion) :is(#offlineStatusPanel:not([hidden]), .doc-preview[open] > :not(summary), .disclose[open] > :not(summary), #localModels[open] > :not(summary)) {
     animation: vtFadeIn 160ms ease-out;

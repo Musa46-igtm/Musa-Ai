@@ -3,7 +3,7 @@
    every API call always go straight to the network. Every rendering library
    and font is same-origin (./vendor). Text, markdown, code and maths work
    offline from a fresh install; model weights remain opt-in downloads. */
-const CACHE = 'musa-ai-b367bbc26c';
+const CACHE = 'musa-ai-464533b669';
 const SHELL = [
   './',
   './index.html',
@@ -21,8 +21,8 @@ const SHELL = [
   './src/css/00-base.css?v=3c9dd17b',
   './src/css/01-auth.css?v=a8e4382b',
   './src/css/02-layout-sidebar.css?v=e6fc2e6f',
-  './src/css/03-header.css?v=dc1e916d',
-  './src/css/04-chat-input.css?v=968650d7',
+  './src/css/03-header.css?v=39048bf0',
+  './src/css/04-chat-input.css?v=764855f7',
   './src/css/05-chat-extras.css?v=5e9e9ac0',
   './src/css/06-interactions.css?v=ddf2651a',
   './src/css/07-images.css?v=f44f66cd',
@@ -30,16 +30,16 @@ const SHELL = [
   './src/css/09-mobile-toasts.css?v=10bc8244',
   './src/css/10-docs-settings.css?v=2e6a987c',
   './src/css/11-typography-motion.css?v=30ecc510',
-  './src/css/12-onboarding.css?v=499e6980',
+  './src/css/12-onboarding.css?v=be4a94e7',
   './src/css/13-extras.css?v=0ba7d0db',
   './src/css/14-mobile-overrides.css?v=d29d0f7b',
-  './src/css/15-motion.css?v=57574a8a',
-  './src/css/16-features.css?v=a4d4c5b2',
+  './src/css/15-motion.css?v=33a1b2d3',
+  './src/css/16-features.css?v=4151832b',
   './src/css/17-workspace.css?v=5d300eff',
   './src/css/18-local.css?v=d2c362bd',
-  './src/css/19-product.css?v=440efff2',
+  './src/css/19-product.css?v=b921f088',
   './src/css/20-render-output.css?v=96524b3c',
-  './src/js/app.bundle.js?v=8cee4b15',
+  './src/js/app.bundle.js?v=2d84c953',
   /* /build:src */
   /* Vendored rendering libraries — pinned in-repo, so precaching them is
      safe and keeps the text/code/maths experience complete offline. */

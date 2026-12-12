@@ -231,7 +231,7 @@ async function sendConfirmedDraft() {
   if (memItem && !tempChat) {
     inputEl.value = ''; inputEl.style.height = 'auto'; updateSendBtn();
     if (!chatId) { chatMsgs = []; $('chat').innerHTML = ''; }
-    showChat(true);
+    showChat();
     chatMsgs.push({ role:'user', text: val, img: null, ts: new Date().toISOString() });
     const userIdx = chatMsgs.length - 1;
     renderMsg(val, 'user', false, null, currentTone, userIdx, false, chatMsgs[userIdx].ts);
@@ -310,7 +310,7 @@ async function sendConfirmedDraft() {
     } catch { devLog('Chaos reframing failed', 'err'); }
   }
 
-  showChat(true);
+  showChat();
   /* Clear whichever composer actually held the text — on the welcome screen
      that's welcomeInput, not the main #inp. */
   const clearEl = isWelcome ? $('welcomeInput') : $('inp');
@@ -433,7 +433,7 @@ function openReadyCapsule(id: string) {
   setCapsules(getCapsules().filter(c => String(c.id) !== id));
   renderHistory();
   rebuildChatFromMsgs(chatMsgs, null);
-  showChat(false);
+  showChat();
   checkCapsules();
 
   const prompt = 'I just opened a Time Capsule, a message I wrote to my future self:\n\n' +

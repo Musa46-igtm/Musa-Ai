@@ -475,8 +475,7 @@ function showWelcome() {
   const sourcesPanel = document.querySelector<HTMLDialogElement>('#sourcesPanel[open]');
   sourcesPanel?.close();
   const w = $('welcome'), c = $('chatWrap');
-  if (w) w.classList.remove('out', 'gone');
-  if (c) c.classList.remove('in');
+  w?.classList.remove('gone');
   if (c) c.classList.add('gone');
   resetBranches();
   const pb = $('pinnedBar');
@@ -515,7 +514,7 @@ function setWorkspacePage(id: string) {
 }
 function showScreen(id) {
   if (id === 'welcome') {
-    if (busy) showChat(false);
+    if (busy) showChat();
     else if (chatId) startNewChat();
     else if (document.body.classList.contains('on-welcome')) $('welcomeInput').focus();
     else showWelcome();
@@ -1076,26 +1075,15 @@ function animateChatSwitch() {
     { duration: 180, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' },
   );
 }
-function showChat(anim=true) {
+function showChat() {
   setWorkspacePage('welcome');
   const sourcesPanel = document.querySelector<HTMLDialogElement>('#sourcesPanel[open]');
   sourcesPanel?.close();
-  const w = $('welcome'), c = $('chatWrap');
   document.body.classList.remove('on-welcome');
-  if (w) {
-    if (anim && !w.classList.contains('gone')) {
-      w.classList.add('out');
-      setTimeout(() => {
-        if (w.classList.contains('out')) w.classList.add('gone');
-      }, 470);
-    } else { w.classList.add('gone'); }
-  }
-  if (c) c.classList.remove('gone');
+  $('welcome')?.classList.add('gone');
+  $('chatWrap')?.classList.remove('gone');
   restoreDraftText($('inp'));
   updateSendBtn();
-  requestAnimationFrame(() => requestAnimationFrame(() => {
-    if (!document.body.classList.contains('on-welcome')) c?.classList.add('in');
-  }));
 }
 
 /* ════════════════════════════════════════

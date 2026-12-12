@@ -4331,6 +4331,7 @@ function modelProviderMark(provider) {
                         : '<circle cx="12" cy="12" r="7"/><path d="M9 12h6M12 9v6"/>';
     return '<span class="model-mark model-mark-' + esc(p) + '" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">' + mark + '</svg></span>';
 }
+let renderedModelOptions = "";
 function renderModelPicker(searchValue) {
     var cfg = getAIConfig();
     var customModels = aiConfigured() ? aiProviderModels(cfg.provider).map(function (m) {
@@ -4371,8 +4372,11 @@ function renderModelPicker(searchValue) {
     }
     var html = items.join('');
     var listEl = $('modelList');
-    if (listEl)
-        listEl.innerHTML = html || '<div class="model-empty">No models available.</div>';
+    const nextOptions = html || '<div class="model-empty">No models available.</div>';
+    if (listEl && nextOptions !== renderedModelOptions) {
+        listEl.innerHTML = nextOptions;
+        renderedModelOptions = nextOptions;
+    }
     var cnt = $('modelCount');
     if (cnt)
         cnt.textContent = offline ? displayed.length + ' offline models · cache-aware' : displayed.length + ' models available';
@@ -4411,6 +4415,7 @@ function openModelDrop() {
     var drop = $('modelDrop'), btn = $('modelBtn');
     if (!drop)
         return;
+    drop.inert = false;
     drop.classList.add('on');
     if (btn)
         btn.setAttribute('aria-expanded', 'true');
@@ -4427,18 +4432,19 @@ function openModelDrop() {
         input.setAttribute('aria-expanded', 'true');
         input.value = '';
         input.oninput = () => renderModelPicker(input.value);
-        if (matchMedia('(pointer: fine)').matches)
-            input.focus();
     }
-    else if (btn)
-        btn.focus();
     renderModelPicker('');
+    if (input && matchMedia('(pointer: fine)').matches)
+        input.focus({ preventScroll: true });
+    else if (!input)
+        btn?.focus({ preventScroll: true });
     void refreshPickerCatalog();
 }
 function closeModelDrop() {
     var drop = $('modelDrop'), btn = $('modelBtn');
     if (!drop)
         return;
+    drop.inert = true;
     drop.classList.remove('on');
     $('modelSearchInput')?.setAttribute('aria-expanded', 'false');
     if (btn)
@@ -5565,10 +5571,7 @@ function showWelcome() {
     const sourcesPanel = document.querySelector('#sourcesPanel[open]');
     sourcesPanel?.close();
     const w = $('welcome'), c = $('chatWrap');
-    if (w)
-        w.classList.remove('out', 'gone');
-    if (c)
-        c.classList.remove('in');
+    w?.classList.remove('gone');
     if (c)
         c.classList.add('gone');
     resetBranches();
@@ -5612,7 +5615,7 @@ function setWorkspacePage(id) {
 function showScreen(id) {
     if (id === 'welcome') {
         if (busy)
-            showChat(false);
+            showChat();
         else if (chatId)
             startNewChat();
         else if (document.body.classList.contains('on-welcome'))
@@ -6257,32 +6260,15 @@ function animateChatSwitch() {
         return;
     chatSwitchAnimation = thread.animate([{ opacity: .65, transform: 'translateY(4px)' }, { opacity: 1, transform: 'none' }], { duration: 180, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
 }
-function showChat(anim = true) {
+function showChat() {
     setWorkspacePage('welcome');
     const sourcesPanel = document.querySelector('#sourcesPanel[open]');
     sourcesPanel?.close();
-    const w = $('welcome'), c = $('chatWrap');
     document.body.classList.remove('on-welcome');
-    if (w) {
-        if (anim && !w.classList.contains('gone')) {
-            w.classList.add('out');
-            setTimeout(() => {
-                if (w.classList.contains('out'))
-                    w.classList.add('gone');
-            }, 470);
-        }
-        else {
-            w.classList.add('gone');
-        }
-    }
-    if (c)
-        c.classList.remove('gone');
+    $('welcome')?.classList.add('gone');
+    $('chatWrap')?.classList.remove('gone');
     restoreDraftText($('inp'));
     updateSendBtn();
-    requestAnimationFrame(() => requestAnimationFrame(() => {
-        if (!document.body.classList.contains('on-welcome'))
-            c?.classList.add('in');
-    }));
 }
 /* ════════════════════════════════════════
    NEW CHAT
@@ -6774,7 +6760,7 @@ function tempHistoryRow(title) {
       </div>
     </div>`;
     /* It is always the session you are already in — the row just takes you back. */
-    el.onclick = () => { showChat(false); closeSb(); };
+    el.onclick = () => { showChat(); closeSb(); };
     return el;
 }
 function tempGroupHeader() {
@@ -6934,9 +6920,11 @@ function openSavedChat(id, branchId) {
     else
         rebuildChatFromMsgs(chatMsgs, null);
     const thread = $('chat');
-    showChat(false);
+    const wasInChat = !$('chatWrap').classList.contains('gone') && $('main').dataset.page === 'welcome';
+    showChat();
     thread.scrollTop = savedScroll.get(JSON.stringify([user, id, activeBranch])) ?? thread.scrollHeight;
-    animateChatSwitch();
+    if (wasInChat)
+        animateChatSwitch();
     document.querySelectorAll('.sb-item[data-id]').forEach(row => {
         row.classList.toggle('active', row.dataset.id === id);
     });
@@ -12402,7 +12390,7 @@ async function sendConfirmedDraft() {
             chatMsgs = [];
             $('chat').innerHTML = '';
         }
-        showChat(true);
+        showChat();
         chatMsgs.push({ role: 'user', text: val, img: null, ts: new Date().toISOString() });
         const userIdx = chatMsgs.length - 1;
         renderMsg(val, 'user', false, null, currentTone, userIdx, false, chatMsgs[userIdx].ts);
@@ -12487,7 +12475,7 @@ async function sendConfirmedDraft() {
             devLog('Chaos reframing failed', 'err');
         }
     }
-    showChat(true);
+    showChat();
     /* Clear whichever composer actually held the text — on the welcome screen
        that's welcomeInput, not the main #inp. */
     const clearEl = isWelcome ? $('welcomeInput') : $('inp');
@@ -12623,7 +12611,7 @@ function openReadyCapsule(id) {
     setCapsules(getCapsules().filter(c => String(c.id) !== id));
     renderHistory();
     rebuildChatFromMsgs(chatMsgs, null);
-    showChat(false);
+    showChat();
     checkCapsules();
     const prompt = 'I just opened a Time Capsule, a message I wrote to my future self:\n\n' +
         capsule.text + '\n\nReflect on what I wrote and offer a brief, encouraging thought about growth.';

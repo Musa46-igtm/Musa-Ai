@@ -981,7 +981,7 @@ body {
     padding-inline: 10px;
   }
   & #presenceIndicator { position: absolute; right: 10px; top: 5px; }
-  & #modelDrop { position: absolute; top: calc(100% + 4px); left: 0; right: auto; translate: none; transform: none; animation: none; width: min(340px, calc(100vw - 24px)); max-width: none; }
+  & #modelDrop { position: absolute; top: calc(100% + 4px); left: 0; right: auto; transform: none; width: min(340px, calc(100vw - 24px)); max-width: none; }
 }
 /* Let scrolling messages pass underneath the glass while preserving the initial inset. */
 body:not(.on-welcome) #main[data-page="welcome"]:not(:has(#branchBar.on, #pinnedBar.on)) {
@@ -995,7 +995,7 @@ body:not(.on-welcome) #main[data-page="welcome"]:not(:has(#branchBar.on, #pinned
     gap: 3px;
     & #threadNew { padding-inline: 9px; white-space: nowrap; }
     & .model-pick { position: static; }
-    & #modelDrop { left: 50%; translate: -50% 0; }
+    & #modelDrop { left: 50%; transform: translateX(-50%); }
     & .model-btn { padding-inline: 4px; gap: 3px; }
     & #modelLabel { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   }
@@ -1152,4 +1152,18 @@ body:not(.on-welcome) #main[data-page="welcome"] #chatWrap {
     -webkit-backdrop-filter: none !important;
     backdrop-filter: none !important;
   }
+}
+
+/* The catalog scrolls independently over a solid, themed surface. */
+body #main #modelDrop {
+  background: var(--bg-1);
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+#modelList .model-opt {
+  content-visibility: auto;
+  contain-intrinsic-block-size: auto 32px;
+}
+@media (max-width: 767px) {
+  #sidebar::before { filter: none; }
 }

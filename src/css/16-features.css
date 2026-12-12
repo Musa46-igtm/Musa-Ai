@@ -356,13 +356,13 @@ body #sidebar {
     }
 
     /* An ancestor's blur would limit the open menu to sampling its container. */
-    #main > header:has(:is(#moreMenu, #modelDrop).on),
+    #main > header:has(#moreMenu.on),
     #main .input-box:has(:is(#toneDrop, #slashMenu).on) {
       backdrop-filter: none !important;
       -webkit-backdrop-filter: none !important;
     }
 
-    :is(#moreMenu, #modelDrop, #toneDrop, #slashMenu).on,
+    :is(#moreMenu, #toneDrop, #slashMenu).on,
     .reply-more[open] > .reply-more-panel {
       backdrop-filter: blur(16px) saturate(140%) !important;
       -webkit-backdrop-filter: blur(16px) saturate(140%) !important;

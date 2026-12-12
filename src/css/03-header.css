@@ -99,7 +99,7 @@ body[data-theme="light"] header {
   display:none; flex-direction:column; z-index:100; overflow:hidden;
   backdrop-filter:var(--glass-blur);
 }
-.model-drop.on { display:flex; animation:popIn var(--dur-normal) var(--ease-spring) both; }
+.model-drop.on { display:flex; }
 .model-search-wrap {
   display:flex; align-items:center; gap:8px; padding:9px 12px;
   border-bottom:1px solid var(--glass-border); background:var(--bg-2);

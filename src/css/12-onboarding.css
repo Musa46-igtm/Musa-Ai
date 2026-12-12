@@ -501,14 +501,6 @@ button:focus-visible,
 }
 
 #welcome.gone { display: none; }
-#welcome.out {
-  position: absolute;
-  inset: var(--header-h) 0 0;
-  z-index: 10;
-  opacity: 0;
-  visibility: hidden;
-  pointer-events: none;
-}
 body.on-welcome .input-zone { display: none; }
 
 .welcome-center {

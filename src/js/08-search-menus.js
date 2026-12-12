@@ -309,7 +309,7 @@ function tempHistoryRow(title) {
       </div>
     </div>`;
     /* It is always the session you are already in — the row just takes you back. */
-    el.onclick = () => { showChat(false); closeSb(); };
+    el.onclick = () => { showChat(); closeSb(); };
     return el;
 }
 function tempGroupHeader() {
@@ -469,9 +469,11 @@ function openSavedChat(id, branchId) {
     else
         rebuildChatFromMsgs(chatMsgs, null);
     const thread = $('chat');
-    showChat(false);
+    const wasInChat = !$('chatWrap').classList.contains('gone') && $('main').dataset.page === 'welcome';
+    showChat();
     thread.scrollTop = savedScroll.get(JSON.stringify([user, id, activeBranch])) ?? thread.scrollHeight;
-    animateChatSwitch();
+    if (wasInChat)
+        animateChatSwitch();
     document.querySelectorAll('.sb-item[data-id]').forEach(row => {
         row.classList.toggle('active', row.dataset.id === id);
     });

@@ -5,12 +5,10 @@
 /* Chat wrap — smooth enter/exit */
 #chatWrap {
   flex:1; display:flex; flex-direction:column; min-height:0; overflow:hidden;
-  opacity:0; transform:translateY(10px); width:100%;
-  transition:opacity var(--dur-slow) var(--ease-smooth), transform var(--dur-slow) var(--ease-smooth);
+  width:100%;
   padding-top:8px; position:relative;
 }
 #chatWrap.gone { display:none; }
-#chatWrap.in { opacity:1; transform:translateY(0); }
 
 #chat {
   flex:1; overflow-y:auto; overflow-x:hidden;
