@@ -336,7 +336,7 @@ body #sidebar {
   border-bottom: 1px solid var(--product-line);
   border-radius: 0;
   background: var(--bg-0);
-  box-shadow: none;
+  box-shadow: var(--glass-shadow);
 }
 #main > header .hdr-actions { gap: 6px; margin-inline-start: auto; }
 #main .desktop-header-tools { border: 0; padding: 0; }
@@ -418,8 +418,8 @@ body #sidebar {
 #main :is(.welcome-composer, .input-box) {
   border: 1px solid var(--product-line);
   border-radius: 16px;
-  background: var(--bg-1);
-  box-shadow: var(--product-shadow) !important;
+  background: transparent;
+  box-shadow: var(--glass-shadow) !important;
 }
 #main :is(.welcome-composer, .input-box):focus-within {
   border-color: var(--accent);
