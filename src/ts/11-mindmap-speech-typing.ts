@@ -551,21 +551,12 @@ scrollableChat.addEventListener('scroll', () => {
   const scrollHeight = scrollableChat.scrollHeight - scrollableChat.clientHeight;
   const pct = scrollHeight > 0 ? top / scrollHeight : 0;
   const prog = $('scrollProgress');
-  const topBtn = $('scrollToTopBtn');
   if (prog) {
       prog.style.transform = `scaleX(${Math.max(0, Math.min(1, pct))})`;
       prog.classList.toggle('on', pct > 0.02);
   }
-  if (topBtn) topBtn.classList.toggle('on', top > 60);
 }, { passive: true });
 
-const topBtnEl = $('scrollToTopBtn');
-if (topBtnEl) {
-  topBtnEl.onclick = () => {
-      scrollableChat.scrollTo({ top: 0, behavior: 'smooth' });
-      pauseChatFollow();
-  };
-}
 $('scrollToBottomBtn').onclick = () => { _userScrolled = false; scrollBot(true, true); };
 
 /* ════════════════════════════════════════
@@ -605,4 +596,3 @@ function removeStreaming() {
   if (_streamRow && _streamRow.parentNode) _streamRow.remove();
   _streamRow = null;
 }
-

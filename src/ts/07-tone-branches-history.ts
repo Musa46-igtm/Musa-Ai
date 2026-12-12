@@ -542,27 +542,61 @@ const DISCOVER_ICONS = {
 };
 let discoverCategory = 'all';
 
+function discoverIllustration(kind: string, index: number) {
+  const gradient = `discover-art-${index}`;
+  const frame = (shapes: string, start = '#e9e9ff', end = '#c9d4ff') => `
+    <svg viewBox="0 0 480 240" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">
+      <defs><linearGradient id="${gradient}" x1="0" y1="0" x2="1" y2="1"><stop stop-color="${start}"/><stop offset="1" stop-color="${end}"/></linearGradient></defs>
+      <rect width="480" height="240" rx="18" fill="url(#${gradient})"/>
+      <circle cx="400" cy="35" r="76" fill="#fff" opacity=".22"/>
+      ${shapes}
+    </svg>`;
+  switch (kind) {
+    case 'mobility':
+      return frame('<ellipse cx="243" cy="201" rx="118" ry="15" fill="#343f52" opacity=".13"/><path d="M161 184h172" stroke="#fff" stroke-width="8" stroke-linecap="round" opacity=".75"/><path d="M237 71c-9 0-17 8-17 18s8 17 17 17 17-8 17-17-8-18-17-18Z" fill="#f3a77f"/><path d="m222 111-31 34 31 16 21-29 28 23 32-1" fill="none" stroke="#264b5d" stroke-width="17" stroke-linecap="round" stroke-linejoin="round"/><path d="m191 145-24 34m104-24 37 31" fill="none" stroke="#f3a77f" stroke-width="12" stroke-linecap="round"/><path d="M205 118l-22 26m63-17 27-9" fill="none" stroke="#264b5d" stroke-width="10" stroke-linecap="round"/><path d="M332 78v42m-21-21h42" stroke="#fff" stroke-width="7" stroke-linecap="round" opacity=".8"/>', '#d2f0e5', '#8bd5c5');
+    case 'compare':
+      return frame('<path d="M240 55v130m-92-99h184M240 72l-83 20m83-20 83 20" fill="none" stroke="#34445a" stroke-width="8" stroke-linecap="round"/><path d="m157 92-37 63h74l-37-63Zm166 0-37 63h74l-37-63Z" fill="#fff" opacity=".82" stroke="#34445a" stroke-width="5" stroke-linejoin="round"/><path d="M193 187h94m-77-15h60" stroke="#34445a" stroke-width="9" stroke-linecap="round"/><circle cx="157" cy="119" r="14" fill="#72c4a4"/><path d="m150 119 5 5 10-12" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="323" cy="119" r="14" fill="#f0a184"/><path d="m318 114 10 10m0-10-10 10" stroke="#fff" stroke-width="4" stroke-linecap="round"/>', '#f7e6cc', '#eed0a6');
+    case 'writing':
+      return frame('<path d="M128 54h158l67 66v76H128z" fill="#fff" opacity=".94"/><path d="M286 54v67h67" fill="#e1e8fa"/><path d="M157 111h102m-102 24h142m-142 24h94" stroke="#9aabc7" stroke-width="8" stroke-linecap="round"/><path d="m283 170 50-57 18 16-50 57-25 9z" fill="#f3b84b"/><path d="m333 113 9-10 18 16-9 10z" fill="#e68170"/><path d="m283 170-7 25 25-9" fill="#34445a"/><path d="m102 80 7 18 18 7-18 7-7 18-7-18-18-7 18-7z" fill="#fff" opacity=".8"/>', '#f8e9c9', '#f0d7a4');
+    case 'code':
+      return frame('<rect x="107" y="55" width="266" height="142" rx="16" fill="#202c43"/><path d="M107 83h266" stroke="#52617b" stroke-width="3"/><circle cx="130" cy="69" r="5" fill="#f29b89"/><circle cx="148" cy="69" r="5" fill="#f0c56f"/><circle cx="166" cy="69" r="5" fill="#76c9aa"/><path d="m171 111-19 18 19 18m46-36 19 18-19 18m34-43-13 51" fill="none" stroke="#8bd2c4" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><circle cx="320" cy="151" r="27" fill="#f2bc66"/><path d="m339 171 19 19" stroke="#f2bc66" stroke-width="9" stroke-linecap="round"/><path d="M132 100h20m-20 79h18" stroke="#a9b5cb" stroke-width="5" stroke-linecap="round"/>', '#d9e8f4', '#bdd7e5');
+    case 'research':
+      return frame('<rect x="123" y="69" width="98" height="112" rx="13" fill="#fff" opacity=".9"/><rect x="141" y="54" width="62" height="25" rx="7" fill="#6078a6"/><path d="M141 131h62v33h-62z" fill="#f1bc64"/><path d="M151 146h42" stroke="#fff" stroke-width="6" stroke-linecap="round"/><path d="M275 73v37l-39 65a15 15 0 0 0 13 22h71a15 15 0 0 0 13-22l-39-65V73" fill="#fff" opacity=".88" stroke="#526a91" stroke-width="7" stroke-linejoin="round"/><path d="M254 158h61l17 25h-96z" fill="#86cdb8"/><circle cx="274" cy="151" r="5" fill="#fff"/><circle cx="297" cy="166" r="4" fill="#fff"/><path d="M267 73h48" stroke="#526a91" stroke-width="9" stroke-linecap="round"/><circle cx="360" cy="67" r="9" fill="#f0b857"/>', '#dde7f7', '#c5d5ef');
+    case 'image':
+      return frame('<circle cx="315" cy="82" r="35" fill="#f3c76b"/><path d="M86 181 192 82l62 61 48-43 92 81z" fill="#6ba6a0"/><path d="m159 181 95-91 74 67 33-27 56 51z" fill="#3f7781"/><path d="M86 181h354v20H86z" fill="#fff" opacity=".35"/><path d="M131 77c-18 4-27 17-24 31 3 12 14 19 26 19 13 0 22-8 22-19 0-14-10-23-24-31Z" fill="#fff" opacity=".95"/><circle cx="130" cy="97" r="6" fill="#e98b75"/><circle cx="143" cy="107" r="6" fill="#f0c76e"/><circle cx="121" cy="112" r="6" fill="#75b9a2"/>', '#f8dfc7', '#f0c5ad');
+    case 'quiz':
+      return frame('<rect x="135" y="52" width="210" height="142" rx="17" fill="#fff" opacity=".94"/><circle cx="171" cy="88" r="17" fill="#7aaed1"/><path d="M168 82a5 5 0 1 1 8 4c-4 3-5 4-5 8" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round"/><circle cx="171" cy="101" r="2.5" fill="#fff"/><path d="M205 81h105m-105 17h75" stroke="#a1aec4" stroke-width="7" stroke-linecap="round"/><rect x="158" y="128" width="164" height="22" rx="8" fill="#d9efe8"/><circle cx="174" cy="139" r="6" fill="#56ad8d"/><path d="m171 139 2 2 4-5" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round"/><path d="M189 139h112" stroke="#78bca3" stroke-width="5" stroke-linecap="round"/><rect x="158" y="159" width="164" height="18" rx="8" fill="#f4e3c9"/><circle cx="174" cy="168" r="5" fill="#dda857"/><path d="M189 168h89" stroke="#d8b576" stroke-width="5" stroke-linecap="round"/>', '#d9eff0', '#b9dfdc');
+    case 'worksheet':
+      return frame('<rect x="134" y="48" width="210" height="151" rx="14" fill="#fff" opacity=".95"/><path d="M167 83h143m-143 29h143m-143 29h106" stroke="#c1ccdc" stroke-width="6" stroke-linecap="round"/><rect x="165" y="69" width="16" height="16" rx="4" fill="#8ac4ae"/><rect x="165" y="98" width="16" height="16" rx="4" fill="#e9bd69"/><rect x="165" y="127" width="16" height="16" rx="4" fill="#91b4d7"/><path d="m271 178 39-46 17 14-39 46-22 7z" fill="#eaa766"/><path d="m310 132 9-10 17 14-9 10z" fill="#cf7c68"/><path d="m271 178-5 21 22-7" fill="#455a75"/>', '#f3e7d5', '#e7d3b9');
+    case 'chart':
+      return frame('<path d="M116 185V67m0 118h254" stroke="#52627d" stroke-width="6" stroke-linecap="round"/><rect x="151" y="135" width="39" height="50" rx="8" fill="#83b9aa"/><rect x="215" y="105" width="39" height="80" rx="8" fill="#efbf68"/><rect x="279" y="77" width="39" height="108" rx="8" fill="#7c9fce"/><path d="m149 104 60-29 61 15 70-41" fill="none" stroke="#dc826f" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><circle cx="149" cy="104" r="7" fill="#fff" stroke="#dc826f" stroke-width="5"/><circle cx="209" cy="75" r="7" fill="#fff" stroke="#dc826f" stroke-width="5"/><circle cx="270" cy="90" r="7" fill="#fff" stroke="#dc826f" stroke-width="5"/><circle cx="340" cy="49" r="7" fill="#fff" stroke="#dc826f" stroke-width="5"/>', '#e4e9f4', '#cbd9ec');
+    default:
+      return frame('<circle cx="240" cy="120" r="54" fill="#fff" opacity=".7"/>');
+  }
+}
+
 const DISCOVER_CARDS = [
-  { category: 'learn', title: 'Loosen up with a leg workout', desc: 'A quick mobility routine to start your day.', prompt: 'Give me a quick 10-minute leg mobility routine to start my day, with clear instructions for each move.' },
-  { category: 'learn', title: 'Need a pro vs. con list?', desc: 'Weigh any decision with a structured comparison.', prompt: 'Create a structured pro vs. con list for a major life decision I need to make. Ask me clarifying questions first if needed.' },
-  { category: 'write', title: 'Creative writing prompts', desc: 'Story starters for your next project.', prompt: 'Give me 5 creative writing prompts for short stories, each in a different genre with a compelling opening line.' },
-  { category: 'build', title: 'Debug this code', desc: 'Find and fix issues in your snippet.', prompt: "I'll paste a code snippet — please review it for bugs, performance issues, and suggest improvements with explanations." },
-  { category: 'learn', title: 'Build a research brief', desc: 'Map a complex topic with sources and trade-offs.', prompt: 'Build a research brief on the state of solid-state batteries: key approaches, leading players, remaining technical barriers, and what to watch over the next three years.' },
-  { category: 'create', title: 'Create an image', desc: 'Describe a scene and generate it in any style.', prompt: 'Create a serene landscape with mountains and a lake at sunset, photorealistic style.' },
-  { category: 'learn', title: 'Take an interactive quiz', desc: 'Pick an answer and see the explanation in the reply.', prompt: 'Use Musa Render to make a three-question quiz on simultaneous equations.' },
-  { category: 'write', title: 'Fill out a planning worksheet', desc: 'Write your answers in the card and send them back.', prompt: 'Use Musa Render to make a screenplay worksheet with fields for the protagonist, their goal, and the twist.' },
-  { category: 'build', title: 'Explore an interactive chart', desc: 'Select a bar and ask Musa about it.', prompt: 'Use Musa Render to show a bar chart comparing the orbital periods in Earth years of Earth, Mars and Jupiter.' },
+  { category: 'learn', art: 'mobility', title: 'Loosen up with a leg workout', desc: 'A quick mobility routine to start your day.', prompt: 'Give me a quick 10-minute leg mobility routine to start my day, with clear instructions for each move.' },
+  { category: 'learn', art: 'compare', title: 'Need a pro vs. con list?', desc: 'Weigh any decision with a structured comparison.', prompt: 'Create a structured pro vs. con list for a major life decision I need to make. Ask me clarifying questions first if needed.' },
+  { category: 'write', art: 'writing', title: 'Creative writing prompts', desc: 'Story starters for your next project.', prompt: 'Give me 5 creative writing prompts for short stories, each in a different genre with a compelling opening line.' },
+  { category: 'build', art: 'code', title: 'Debug this code', desc: 'Find and fix issues in your snippet.', prompt: "I'll paste a code snippet — please review it for bugs, performance issues, and suggest improvements with explanations." },
+  { category: 'learn', art: 'research', title: 'Build a research brief', desc: 'Map a complex topic with sources and trade-offs.', prompt: 'Build a research brief on the state of solid-state batteries: key approaches, leading players, remaining technical barriers, and what to watch over the next three years.' },
+  { category: 'create', art: 'image', title: 'Create an image', desc: 'Describe a scene and generate it in any style.', prompt: 'Create a serene landscape with mountains and a lake at sunset, photorealistic style.' },
+  { category: 'learn', art: 'quiz', title: 'Take an interactive quiz', desc: 'Pick an answer and see the explanation in the reply.', prompt: 'Use Musa Render to make a three-question quiz on simultaneous equations.' },
+  { category: 'write', art: 'worksheet', title: 'Fill out a planning worksheet', desc: 'Write your answers in the card and send them back.', prompt: 'Use Musa Render to make a screenplay worksheet with fields for the protagonist, their goal, and the twist.' },
+  { category: 'build', art: 'chart', title: 'Explore an interactive chart', desc: 'Select a bar and ask Musa about it.', prompt: 'Use Musa Render to show a bar chart comparing the orbital periods in Earth years of Earth, Mars and Jupiter.' },
 ];
 
 function renderDiscoverCards() {
   const host = $('discCards');
   if (!host) return;
   const query = ($('discSearch')?.value || '').trim().toLowerCase();
-  host.innerHTML = DISCOVER_CARDS.map((card, i) => ({ card, i }))
+  const matchingCards = DISCOVER_CARDS.map((card, i) => ({ card, i }))
     .filter(({ card }) => (discoverCategory === 'all' || card.category === discoverCategory) &&
-      (!query || [card.title, card.desc, card.prompt].some(value => value.toLowerCase().includes(query))))
+      (!query || [card.title, card.desc, card.prompt].some(value => value.toLowerCase().includes(query))));
+  host.innerHTML = matchingCards
     .map(({ card, i }) => `<button type="button" class="disc-card" data-i="${i}" data-category="${card.category}">
-      <span class="disc-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">${DISCOVER_ICONS[card.category]}</svg></span>
+      <span class="disc-reference">${discoverIllustration(card.art, i)}<span class="disc-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">${DISCOVER_ICONS[card.category]}</svg></span></span>
       <span class="disc-body"><span class="disc-title">${esc(card.title)}</span><span class="disc-desc">${esc(card.desc)}</span></span>
       <svg class="disc-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 12h12m-5-5 5 5-5 5"/></svg>
     </button>`).join('');
@@ -571,7 +605,7 @@ function renderDiscoverCards() {
   });
   if (!host.children.length) host.innerHTML = libEmpty(LIB_ICON.doc,'No matching prompts','Try another search.');
   const count = $('discResultCount');
-  if (count) count.textContent = `${host.children.length} ${host.children.length === 1 ? 'prompt' : 'prompts'}`;
+  if (count) count.textContent = `${matchingCards.length} ${matchingCards.length === 1 ? 'prompt' : 'prompts'}`;
 }
 
 /* Hand a prompt to the home composer and switch to it. */

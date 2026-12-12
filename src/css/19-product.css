@@ -565,22 +565,52 @@ body[data-theme="light"] #main :is(.suggestion-chip:nth-child(4), .disc-card[dat
 #main .disc-card {
   position: relative;
   display: flex;
-  align-items: flex-start;
+  align-items: stretch;
   flex-direction: column;
-  min-height: 138px;
+  min-height: 238px;
   border: 1px solid var(--product-line);
   border-radius: 13px;
   box-shadow: none;
   background: var(--bg-1);
-  padding: 15px;
+  padding: 0;
+  overflow: hidden;
   text-align: start;
   transform: none;
 }
+#main .disc-reference {
+  position: relative;
+  display: block;
+  height: 142px;
+  overflow: hidden;
+  background: var(--bg-2);
+}
+#main .disc-reference::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, transparent 48%, rgba(8, 10, 12, .12));
+  pointer-events: none;
+}
+#main .disc-reference > svg { display: block; width: 100%; height: 100%; }
 #main .disc-card:hover { background: var(--product-hover); border-color: var(--accent); }
-#main .disc-icon { width: 36px; height: 36px; }
+#main .disc-icon {
+  position: absolute;
+  z-index: 2;
+  left: 12px;
+  bottom: 10px;
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  border: 1px solid rgba(255,255,255,.42);
+  border-radius: 9px;
+  background: rgba(18,20,22,.78);
+  color: #fff;
+  backdrop-filter: blur(10px);
+}
 #main :is(.disc-icon svg, .disc-arrow) { width: 18px; height: 18px; }
-#main .disc-arrow { position: absolute; inset-block-start: 22px; inset-inline-end: 16px; color: var(--text-3); }
-#main .disc-body { padding: 10px 0 0; }
+#main .disc-arrow { position: absolute; z-index: 3; inset-block-start: 12px; inset-inline-end: 12px; width: 30px !important; height: 30px !important; padding: 7px; border: 1px solid rgba(255,255,255,.38); border-radius: 999px; background: rgba(18,20,22,.68); color: #fff; backdrop-filter: blur(10px); }
+#main .disc-body { padding: 13px 15px 15px; }
 #main .disc-title { color: var(--text-0); font-size: .9rem; }
 #main .disc-desc { color: var(--text-2); font-size: .8rem; }
 #main :is(.lib-row, .lib-thumb, .lib-empty) { border-color: var(--product-line); border-radius: 13px; background: var(--bg-1); box-shadow: none; }
@@ -712,9 +742,14 @@ body[data-theme="light"] #main :is(.suggestion-chip:nth-child(4), .disc-card[dat
   #main .discover-controls .workspace-search { max-width: none; }
   .disc-results { margin-top: 0; }
   .disc-results > :last-child { display: none; }
-  #main .disc-card { min-height: 100px; flex-direction: row; align-items: center; gap: 12px; padding-inline-end: 36px; }
-  #main .disc-body { padding: 0; }
-  #main .disc-arrow { inset-block-start: 50%; translate: 0 -50%; }
+  #main .disc-cards { grid-template-columns: minmax(0, 1fr); gap: 9px; }
+  #main .disc-card { min-height: 100px; flex-direction: row; align-items: stretch; gap: 0; padding-inline-end: 36px; }
+  #main .disc-reference { width: 96px; height: 100px; flex: 0 0 96px; }
+  #main .disc-icon { left: 8px; bottom: 8px; width: 32px; height: 32px; }
+  #main .disc-body { flex: 1; align-self: center; min-width: 0; padding: 12px 12px 12px 14px; }
+  #main .disc-title { font-size: .84rem; }
+  #main .disc-desc { font-size: .74rem; line-height: 1.35; }
+  #main .disc-arrow { inset-block-start: 50%; translate: 0 -50%; width: 30px !important; height: 30px !important; }
   .disc-filters button { min-height: 44px; }
   #authScreen { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(140px, 28vh) auto; gap: 7px; padding: 12px 17px 20px; }
   #authScreen .auth-art { min-height: 0; grid-row: 1; border-radius: 16px; background-position: 64% 54%; }
@@ -724,6 +759,8 @@ body[data-theme="light"] #main :is(.suggestion-chip:nth-child(4), .disc-card[dat
 @media (max-width: 360px) {
   #main .mode-chip.norm { display: none; }
   #main .welcome-suggestions .suggestion-chip { align-items: flex-start; }
+  #main .disc-reference { width: 82px; flex-basis: 82px; }
+  #main .disc-body { padding-inline-start: 10px; }
 }
 @media (min-width: 768px) {
   body:not(.sb-rail) { --sidebar-w: clamp(272px, 23vw, 310px); }
@@ -1367,4 +1404,61 @@ body:not(.on-welcome) #main[data-page="welcome"] > header :is(.hdr-btn, .model-b
 
 @media (max-width: 767px) {
   body.sb-dragging #sidebar #newChatBtn { transform: none; }
+}
+
+/* Keep the desktop Home screen within the workspace viewport by moving
+   starters beside the composer instead of stacking them below it. */
+@media (min-width: 768px) and (min-height: 620px) {
+  #main #welcome {
+    overflow: hidden;
+    padding: clamp(14px, 2.2vh, 26px) clamp(18px, 3vw, 42px);
+  }
+  #main #welcome .welcome-center {
+    display: grid;
+    grid-template-columns: minmax(0, 1.2fr) minmax(180px, .8fr);
+    grid-template-areas:
+      "hero starters-title"
+      "temp starters"
+      "composer starters"
+      "tools starters"
+      "disclaimer starters";
+    align-content: center;
+    align-items: center;
+    gap: 10px 24px;
+    width: min(100%, 1040px);
+    max-height: 100%;
+    text-align: start;
+  }
+  #main #welcome .welcome-work { display: contents; }
+  #main #welcome .welcome-hero { grid-area: hero; min-height: 150px; margin: 0; padding: 22px; }
+  #main #welcome .welcome-temp-note { grid-area: temp; width: 100%; margin: 0; }
+  #main #welcome .welcome-composer { grid-area: composer; }
+  #main #welcome .welcome-starters-head { grid-area: starters-title; align-self: end; margin: 0; }
+  #main #welcome .welcome-suggestions {
+    grid-area: starters;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-self: start;
+    gap: 8px;
+    margin: 0;
+  }
+  #main #welcome .welcome-suggestions .suggestion-chip {
+    min-height: 72px;
+    padding: 10px;
+  }
+  #main #welcome .welcome-tools { grid-area: tools; margin: 0; }
+  #main #welcome .welcome-disclaimer { grid-area: disclaimer; margin: 0; }
+}
+
+@container (max-width: 849px) {
+  #main #welcome .welcome-suggestions { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (min-width: 768px) and (max-height: 619px) {
+  #main #welcome { padding-block: 12px; }
+  #main #welcome .welcome-hero { min-height: 112px; margin-block-end: 10px; }
+  #main #welcome .welcome-hero .welcome-mark { width: 32px; height: 32px; margin-bottom: 8px; }
+  #main #welcome .welcome-hero .welcome-headline { font-size: clamp(25px, 3.5vw, 36px); }
+  #main .welcome-starters-head { margin: 12px 0 7px; }
+  #main .welcome-suggestions .suggestion-chip { min-height: 56px; padding: 8px; }
+  #main .welcome-disclaimer { margin-top: 8px; }
 }
