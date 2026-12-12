@@ -1162,9 +1162,6 @@ function renderMusaComponent(target, component, interactive = true, messageId = 
         function drawQuiz() {
             const q = component.items[page];
             list.replaceChildren();
-            const row = document.createElement('li');
-            const question = document.createElement('strong');
-            question.textContent = q.label;
             const answered = graded.filter(Boolean).length;
             const progress = window.musaUiElement?.('progress', 'render-quiz-progress', { value: answered / component.items.length * 100 }) || document.createElement('progress');
             progress.classList.add('render-quiz-progress');
@@ -1176,7 +1173,14 @@ function renderMusaComponent(target, component, interactive = true, messageId = 
             const count = document.createElement('small');
             count.className = 'render-quiz-count';
             count.textContent = 'Question ' + (page + 1) + ' of ' + component.items.length;
-            row.append(count, progress, question);
+            /* Question header stands on its own. */
+            const header = document.createElement('li');
+            header.className = 'render-quiz-header';
+            const question = document.createElement('strong');
+            question.textContent = q.label;
+            header.append(count, progress, question);
+            list.append(header);
+            /* Each answer option is independent — its own element, never bundled. */
             q.options.forEach((option, i) => {
                 const b = ui('button', 'button', 'render-quiz-option');
                 b.type = 'button';
@@ -1190,7 +1194,10 @@ function renderMusaComponent(target, component, interactive = true, messageId = 
                     else if (picks[page] >= 0 && i === picks[page])
                         b.dataset.wrong = 'true';
                 }
-                row.append(b);
+                const item = document.createElement('li');
+                item.className = 'render-quiz-option-item';
+                item.append(b);
+                list.append(item);
             });
             const done = graded[page];
             if (!done) {
@@ -1199,7 +1206,7 @@ function renderMusaComponent(target, component, interactive = true, messageId = 
                 check.textContent = 'Check answer';
                 check.disabled = picks[page] < 0;
                 check.onclick = () => { graded[page] = true; drawQuiz(); save(); };
-                row.append(check);
+                list.append(check);
             }
             else {
                 const feedback = window.musaUiElement?.('alert', 'render-quiz-feedback') || document.createElement('p');
@@ -1207,8 +1214,9 @@ function renderMusaComponent(target, component, interactive = true, messageId = 
                 feedback.classList.add('render-quiz-feedback');
                 feedback.dataset.correct = String(picks[page] === q.answer);
                 feedback.textContent = (picks[page] === q.answer ? 'Correct. ' : 'Answer: ' + q.options[q.answer] + '. ') + q.detail;
-                row.append(feedback);
+                list.append(feedback);
             }
+            /* Navigation actions stand on their own too. */
             const nav = document.createElement('div');
             nav.className = 'render-quiz-nav';
             if (page > 0) {
@@ -1226,10 +1234,9 @@ function renderMusaComponent(target, component, interactive = true, messageId = 
                 nav.append(next);
             }
             if (nav.children.length)
-                row.append(nav);
+                list.append(nav);
             section.classList.toggle('is-graded', done);
             send.textContent = 'Explain this question ↗';
-            list.append(row);
         }
         function save() {
             const snapshot = JSON.stringify({ fields: fields.map(f => f.value), checks: checks.map(c => c.checked), note: note.value, selected, sent: sent.textContent, page, picks, graded });
