@@ -86,6 +86,11 @@ function renderMsg(text, role, animate=true, imgDataUrl=null, msgTone=null, msgI
        acted on. Answered/submitted cards keep their state. */
     document.querySelectorAll('#chat .render-choice-card:not(.is-submitted), #chat .render-quiz-card:not([data-quiz-answered="true"])').forEach(section => {
       section.classList.add('render-stale');
+      section.classList.remove('is-graded');
+      section.querySelectorAll('[data-correct="true"], [data-wrong="true"]').forEach(b => {
+        b.removeAttribute('data-correct');
+        b.removeAttribute('data-wrong');
+      });
       const send = section.querySelector('.msg-act');
       if (send) send.setAttribute('disabled', 'true');
       const note = section.querySelector('.render-note');
