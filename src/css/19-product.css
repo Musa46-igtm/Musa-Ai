@@ -1267,3 +1267,23 @@ body:not(.on-welcome) #main[data-page="welcome"] > header :is(.hdr-btn, .model-b
 @media (max-width: 767px) {
   body.sb-dragging #sidebar #newChatBtn { transform: none; }
 }
+
+/* Composer — fully transparent like glass, with the same shadow as the chat
+   header. Overrides the glass backdrop from 16-features.css so nothing looks
+   frosted or solid behind the input. */
+#main .input-box,
+#main .welcome-composer {
+  background: transparent !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  box-shadow: var(--glass-shadow) !important;
+  border: 1px solid var(--product-line) !important;
+}
+#main .input-box:focus-within,
+#main .welcome-composer:focus-within {
+  background: transparent !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  box-shadow: 0 0 0 3px var(--accent-soft), var(--glass-shadow) !important;
+  border-color: var(--accent) !important;
+}
