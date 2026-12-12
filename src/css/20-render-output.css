@@ -326,20 +326,53 @@ body {
 .render-choice-response .render-primary { min-width: 118px; }
 .render-choice-response .render-primary:disabled { cursor: not-allowed; opacity: .55; }
 .render-choice-receipt { flex: 1 0 100%; margin: 0; padding-top: 8px; border-top: 1px solid var(--output-line); color: var(--text-2); font-size: .75rem; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; }
-.render-choice-card.is-submitted .render-choice-option { cursor: default; opacity: .72; }
+.render-choice-card.is-submitted .render-choice-option { cursor: default; opacity: .72; pointer-events: none; }
+.render-choice-card.is-submitted .render-choice-option:hover,
+.render-choice-card.is-submitted .render-primary:hover { border-color: var(--output-line); background: var(--bg-1); box-shadow: none; }
 
 /* A choice/quiz card the conversation has moved past without being answered
    is dimmed so it can no longer be acted on. Specificity is raised so it wins
-   over the per-option rules. */
+   over the per-option rules. No highlights when greyed out. */
 #chat .render-choice-card.render-stale .render-choice-option,
 #chat .render-quiz-card.render-stale .render-quiz-option,
 #chat .render-quiz-card.render-stale .render-quiz-action,
 #chat .render-quiz-card.render-stale .render-quiz-check {
   opacity: .5; cursor: not-allowed; pointer-events: none; filter: grayscale(.45);
+  border-color: var(--output-line); background: var(--bg-2);
+}
+#chat .render-choice-card.render-stale .render-choice-option:hover,
+#chat .render-quiz-card.render-stale .render-quiz-option:hover,
+#chat .render-quiz-card.render-stale .render-quiz-action:hover,
+#chat .render-quiz-card.render-stale .render-quiz-check:hover,
+#chat .render-quiz-card.render-stale .render-primary:hover,
+#chat .render-choice-card.render-stale .render-primary:hover {
+  border-color: var(--output-line); background: var(--bg-2); box-shadow: none;
+  opacity: .5; filter: grayscale(.45);
 }
 #chat .render-choice-card.render-stale .render-primary,
 #chat .render-quiz-card.render-stale .render-primary {
   opacity: .5; cursor: not-allowed; pointer-events: none; filter: grayscale(.45);
+}
+
+/* Quiz awaiting an answer selection — greyed out, no highlights, the
+   "Explain this question" button stays disabled until an option is chosen. */
+#chat .render-quiz-card.render-quiz-awaiting .render-quiz-option {
+  opacity: .6; cursor: default; filter: grayscale(.5);
+  border-color: var(--output-line); background: var(--bg-2);
+}
+#chat .render-quiz-card.render-quiz-awaiting .render-quiz-option:hover,
+#chat .render-quiz-card.render-quiz-awaiting .render-quiz-option:focus-visible {
+  border-color: var(--output-line); background: var(--bg-2); box-shadow: none;
+}
+#chat .render-quiz-card.render-quiz-awaiting .render-primary,
+#chat .render-quiz-card.render-quiz-awaiting .render-quiz-action,
+#chat .render-quiz-card.render-quiz-awaiting .render-quiz-check {
+  opacity: .5; cursor: not-allowed; pointer-events: none; filter: grayscale(.5);
+}
+#chat .render-quiz-card.render-quiz-awaiting .render-primary:hover,
+#chat .render-quiz-card.render-quiz-awaiting .render-quiz-action:hover,
+#chat .render-quiz-card.render-quiz-awaiting .render-quiz-check:hover {
+  border-color: var(--output-line); background: var(--bg-2); box-shadow: none;
 }
 
 /* Quiz cards use the same choice-card look: bordered tappable option rows

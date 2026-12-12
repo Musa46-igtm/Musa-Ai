@@ -1032,6 +1032,8 @@ function renderMusaComponent(target: Element, component, interactive = true, mes
       });
 
       const done = graded[page];
+      const awaiting = !done && picks[page] < 0;
+      section.classList.toggle('render-quiz-awaiting', awaiting);
       if (!done) {
         const check = ui('button', 'button', 'render-quiz-check render-primary');
         check.type = 'button';
@@ -1068,6 +1070,7 @@ function renderMusaComponent(target: Element, component, interactive = true, mes
       if (nav.children.length) list.append(nav);
 
       section.classList.toggle('is-graded', done);
+      send.disabled = awaiting;
       send.textContent = 'Explain this question ↗';
     }
     function save() {
