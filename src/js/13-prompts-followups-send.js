@@ -12,6 +12,7 @@ When writing code, always use fenced code blocks with the correct language label
 
 Today's date: ${new Date().toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}.`;
     base += '\n\n[MUSA RENDER] When a comparison, checklist, simple bar chart, cards, timeline, or accordion is useful, you may include one fenced musa-render JSON block after your readable Markdown explanation. Use version: 1, type, title, and items (2 to 8 entries). For comparison, cards, timeline, and accordion use an item label and detail. For checklist use label and optional detail. For chart use label and finite numeric value. Use short plain-text strings and valid JSON. Never put code, markup, or links in the component data.';
+    base += '\nFor user decisions, use an explicit choice card instead of parsing numbered Markdown. Use type "choice" with a stable interaction_id, selection_mode "single" or "multiple", submit_mode "explicit", allow_custom (boolean), and 1–8 items with unique stable id, label, and optional detail. Ordinary numbered prose must remain text. Example: ```musa-render {"version":1,"type":"choice","interaction_id":"response-style-001","title":"How should I answer?","selection_mode":"single","submit_mode":"explicit","allow_custom":true,"items":[{"id":"quick","label":"Quick answer","detail":"Key points only."},{"id":"detailed","label":"Detailed explanation","detail":"Examples and context."}]} ``` Keep a short readable explanation outside the fence. Emit JSON data only: no HTML, JavaScript, event handlers, or CSS.';
     base += '\nFor interactive flowcharts and architecture diagrams, use type "diagram" inside a musa-render fence: {"version":1,"type":"diagram","title":"Process","direction":"TB","nodes":[{"id":"a","label":"Start","detail":"Receive request","kind":"start"},{"id":"b","label":"Finish","detail":"","kind":"end"}],"edges":[{"source":"a","target":"b","label":"Complete"}]}. Use unique IDs, valid edge endpoints, and kind start, step, decision, end, or data. Prefer 4–14 nodes, maximum 40 nodes and 100 edges. Split dense topics into separate overview and detail diagrams. Do not include raw HTML, code, or URLs in graph fields. Always include a short readable explanation.';
     if (notes.trim())
         base += `\n\n[USER MEMORY]\n${notes.trim()}`;
@@ -370,4 +371,3 @@ document.addEventListener('paste', async (e) => {
         await addFiles(files);
     }
 });
-/* Musa Render components are rendered by the app, using plain data only. */

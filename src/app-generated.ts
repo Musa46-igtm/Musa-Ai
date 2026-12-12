@@ -8394,6 +8394,12 @@ async function repairRenderReply(text, signal, report) {
                 fields = { ...fields, options: { type: 'array', items: str }, answer: { type: 'integer' } };
             return object({ version: { type: 'integer', enum: [1] }, type: { type: 'string', enum: [type] }, title: str, items: { type: 'array', items: object(fields) } });
         });
+        variants.push(object({
+            version: { type: 'integer', enum: [1] }, type: { type: 'string', enum: ['choice'] }, title: str,
+            interaction_id: str, selection_mode: { type: 'string', enum: ['single', 'multiple'] },
+            submit_mode: { type: 'string', enum: ['explicit', 'immediate'] }, allow_custom: { type: 'boolean' },
+            items: { type: 'array', items: object({ id: str, label: str, detail: str }) }
+        }));
         variants.push(object({ version: { type: 'integer', enum: [1] }, type: { type: 'string', enum: ['diagram'] }, title: str, direction: { type: 'string', enum: ['TB', 'LR'] }, nodes: { type: 'array', items: object({ id: str, label: str, detail: str, kind: { type: 'string', enum: ['start', 'step', 'decision', 'end', 'data'] } }) }, edges: { type: 'array', items: object({ source: str, target: str, label: str }) } }));
         report('Repairing interactive card…', 'retrying');
         try {
@@ -8480,6 +8486,12 @@ function parseMusaRender(text) {
             data.version = 1;
         if (typeof data.type === 'string')
             data.type = data.type.trim().toLowerCase();
+        if (data.type === 'choice') {
+            data.selection_mode = data.selection_mode === 'multiple' ? 'multiple' : 'single';
+            data.submit_mode = data.submit_mode === 'immediate' ? 'immediate' : 'explicit';
+            data.allow_custom = data.allow_custom === true;
+            data.interaction_id ||= 'choice-' + block.index;
+        }
         if (data.type === 'quiz')
             data.items ??= data.questions;
         if (Array.isArray(data.items) && data.type === 'quiz') {
@@ -8533,10 +8545,20 @@ function parseMusaRender(text) {
         }
         return { version: 1, type: 'diagram', title: data.title, direction: data.direction === 'LR' ? 'LR' : 'TB', nodes, edges, markdown: (text.slice(0, block.index) + text.slice(block.index + block[0].length)).trim() };
     }
-    if (data?.version !== 1 || !['comparison', 'checklist', 'chart', 'cards', 'timeline', 'accordion', 'worksheet', 'progress', 'quiz', 'plan', 'file-tree'].includes(data.type) ||
+    if (data?.version !== 1 || !['comparison', 'checklist', 'chart', 'cards', 'timeline', 'accordion', 'worksheet', 'progress', 'quiz', 'plan', 'file-tree', 'choice'].includes(data.type) ||
         typeof data.title !== 'string' || !data.title.trim() || data.title.length > 100 ||
         !Array.isArray(data.items) || data.items.length < 1 || data.items.length > 8)
         return null;
+    if (data.type === 'choice') {
+        if (!['single', 'multiple'].includes(data.selection_mode) || !['explicit', 'immediate'].includes(data.submit_mode) ||
+            typeof data.interaction_id !== 'string' || !/^[a-zA-Z0-9_-]{1,80}$/.test(data.interaction_id) || typeof data.allow_custom !== 'boolean')
+            return null;
+        const ids = new Set();
+        if (!data.items.every(item => item && typeof item.id === 'string' && /^[a-zA-Z0-9_-]{1,80}$/.test(item.id) && !ids.has(item.id) && ids.add(item.id) &&
+            typeof item.label === 'string' && item.label.trim() && item.label.length <= 100 && (item.detail === undefined || typeof item.detail === 'string') && (item.detail === undefined || item.detail.length <= 320)))
+            return null;
+        return { ...data, markdown: (text.slice(0, block.index) + text.slice(block.index + block[0].length)).trim() };
+    }
     const valid = data.items.every(item => item && typeof item.label === 'string' &&
         item.label.trim() && item.label.length <= 100 && (['chart', 'progress'].includes(data.type)
         ? Number.isFinite(item.value) && item.value >= 0 && (data.type !== 'progress' || item.value <= 100)
@@ -8551,7 +8573,180 @@ function parseMusaRender(text) {
     return { ...data, markdown: (text.slice(0, block.index) + text.slice(block.index + block[0].length)).trim() };
 }
 const temporaryRenderDrafts = new Map();
+function renderMusaChoiceComponent(target, component, interactive = true, messageId = null) {
+    function ui(primitive, tag, className) {
+        if (window.musaUiElement)
+            return window.musaUiElement(primitive, className);
+        const element = document.createElement(tag);
+        element.className = className;
+        return element;
+    }
+    const section = ui('card', 'section', 'musa-render render-output render-choice-card');
+    section.setAttribute('role', 'region');
+    section.setAttribute('aria-label', component.title);
+    section.dataset.type = 'choice';
+    section.dataset.interactionId = component.interaction_id;
+    const heading = ui('header', 'div', 'render-card-header');
+    const kind = ui('badge', 'span', 'render-card-kind');
+    kind.textContent = 'Choice';
+    const title = document.createElement('h3');
+    title.textContent = component.title;
+    const titleBox = ui('title', 'div', 'render-card-title');
+    titleBox.append(title);
+    heading.append(kind, titleBox);
+    section.append(heading);
+    const content = ui('content', 'div', 'render-content');
+    const list = document.createElement('div');
+    list.className = 'render-choice-list';
+    list.setAttribute('role', component.selection_mode === 'multiple' ? 'group' : 'radiogroup');
+    list.setAttribute('aria-label', component.title);
+    const name = 'musa-choice-' + component.interaction_id.replace(/[^a-z0-9_-]/gi, '-');
+    const inputs = [];
+    for (const [index, item] of component.items.entries()) {
+        const row = document.createElement('label');
+        row.className = 'render-choice-option';
+        const input = ui('input', 'input', 'render-choice-input');
+        input.type = component.selection_mode === 'multiple' ? 'checkbox' : 'radio';
+        input.name = name;
+        input.value = item.id;
+        input.id = name + '-' + index;
+        input.setAttribute('aria-label', item.label);
+        const copy = document.createElement('span');
+        copy.className = 'render-choice-copy';
+        const label = document.createElement('strong');
+        label.textContent = item.label;
+        copy.append(label);
+        if (item.detail) {
+            const detail = document.createElement('span');
+            detail.textContent = item.detail;
+            copy.append(detail);
+        }
+        row.htmlFor = input.id;
+        row.append(input, copy);
+        list.append(row);
+        inputs.push(input);
+    }
+    let custom = null;
+    if (component.allow_custom) {
+        custom = ui('textarea', 'textarea', 'render-choice-custom');
+        custom.rows = 2;
+        custom.maxLength = 1000;
+        custom.placeholder = 'Write a different answer…';
+        custom.setAttribute('aria-label', 'Custom answer');
+        list.append(custom);
+    }
+    content.append(list);
+    const fallback = document.createElement('p');
+    fallback.className = 'render-choice-fallback';
+    fallback.textContent = 'You can also reply with: ' + component.items.map((item, i) => (i + 1) + '. ' + item.label).join('  ');
+    content.append(fallback);
+    section.append(content);
+    if (!interactive) {
+        target.append(section);
+        return;
+    }
+    const footer = ui('footer', 'div', 'render-response render-choice-response');
+    const status = document.createElement('small');
+    status.className = 'render-choice-status';
+    status.setAttribute('role', 'status');
+    const send = ui('button', 'button', 'msg-act render-primary');
+    send.type = 'button';
+    send.textContent = 'Submit choice';
+    const receipt = document.createElement('p');
+    receipt.className = 'render-choice-receipt';
+    receipt.hidden = true;
+    const key = 'musa_render_choice_' + JSON.stringify([user, chatId, messageId, component.interaction_id]);
+    const onDevice = !!user && !tempChat && !!chatId && messageId != null;
+    let submitted = false;
+    function selectedItems() { return component.items.filter((_, i) => inputs[i].checked); }
+    function refresh() {
+        section.classList.toggle('has-selection', inputs.some(input => input.checked));
+        send.disabled = submitted || !inputs.some(input => input.checked) && !custom?.value.trim();
+    }
+    function save() {
+        const snapshot = JSON.stringify({ selected: inputs.map(input => input.checked), custom: custom?.value || '', submitted, receipt: receipt.textContent || '' });
+        try {
+            if (onDevice)
+                localStorage.setItem(key, snapshot);
+            else
+                temporaryRenderDrafts.set(key, snapshot);
+            if (!submitted)
+                status.textContent = onDevice ? 'Draft saved' : 'Kept in this session';
+        }
+        catch {
+            status.textContent = 'Device storage unavailable';
+        }
+    }
+    try {
+        const raw = onDevice ? localStorage.getItem(key) : temporaryRenderDrafts.get(key);
+        if (raw) {
+            const state = JSON.parse(raw);
+            inputs.forEach((input, i) => { input.checked = state.selected?.[i] === true; });
+            if (custom)
+                custom.value = String(state.custom || '').slice(0, custom.maxLength);
+            submitted = state.submitted === true;
+            receipt.textContent = String(state.receipt || '');
+            receipt.hidden = !receipt.textContent;
+            status.textContent = submitted ? 'Submitted' : 'Draft restored';
+        }
+    }
+    catch { /* An unreadable draft leaves the card usable. */ }
+    function setDisabled(value) {
+        submitted = value;
+        inputs.forEach(input => { input.disabled = value; });
+        if (custom)
+            custom.disabled = value;
+        send.disabled = true;
+        send.textContent = value ? 'Submitted' : 'Submit choice';
+        section.classList.toggle('is-submitted', value);
+    }
+    inputs.forEach(input => input.addEventListener('change', () => { refresh(); save(); }));
+    custom?.addEventListener('input', () => { refresh(); save(); });
+    send.onclick = () => {
+        if (busy || window.__aiRunning || pendingSendTimer !== undefined) {
+            toast('Wait for the current message to finish.');
+            return;
+        }
+        const choices = selectedItems();
+        const customAnswer = custom?.value.trim() || '';
+        if (!choices.length && !customAnswer) {
+            status.textContent = 'Choose an option first.';
+            inputs[0]?.focus();
+            return;
+        }
+        const composer = $('inp');
+        if (composer.value.trim() || attachments.length) {
+            toast('Send or clear your current draft first.');
+            return;
+        }
+        const lines = ['I chose: ' + choices.map(item => item.label).join(', ')];
+        if (customAnswer)
+            lines.push('My additional answer: ' + customAnswer);
+        composer.value = component.title + '\n' + lines.join('\n');
+        composer.dispatchEvent(new Event('input', { bubbles: true }));
+        const submittedText = composer.value;
+        send.disabled = true;
+        status.textContent = 'Submitting…';
+        doSend(() => {
+            receipt.textContent = submittedText;
+            receipt.hidden = false;
+            status.textContent = 'Submitted';
+            setDisabled(true);
+            save();
+        });
+    };
+    footer.append(status, send, receipt);
+    section.append(footer);
+    refresh();
+    if (submitted)
+        setDisabled(true);
+    target.append(section);
+}
 function renderMusaComponent(target, component, interactive = true, messageId = null) {
+    if (component.type === 'choice') {
+        renderMusaChoiceComponent(target, component, interactive, messageId);
+        return;
+    }
     if (component.type === 'diagram') {
         const card = window.musaUiElement?.('card', 'musa-flow-card') || document.createElement('section');
         card.classList.add('musa-flow-card', 'render-output');
@@ -11346,6 +11541,7 @@ When writing code, always use fenced code blocks with the correct language label
 
 Today's date: ${new Date().toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}.`;
     base += '\n\n[MUSA RENDER] When a comparison, checklist, simple bar chart, cards, timeline, or accordion is useful, you may include one fenced musa-render JSON block after your readable Markdown explanation. Use version: 1, type, title, and items (2 to 8 entries). For comparison, cards, timeline, and accordion use an item label and detail. For checklist use label and optional detail. For chart use label and finite numeric value. Use short plain-text strings and valid JSON. Never put code, markup, or links in the component data.';
+    base += '\nFor user decisions, use an explicit choice card instead of parsing numbered Markdown. Use type "choice" with a stable interaction_id, selection_mode "single" or "multiple", submit_mode "explicit", allow_custom (boolean), and 1–8 items with unique stable id, label, and optional detail. Ordinary numbered prose must remain text. Example: ```musa-render {"version":1,"type":"choice","interaction_id":"response-style-001","title":"How should I answer?","selection_mode":"single","submit_mode":"explicit","allow_custom":true,"items":[{"id":"quick","label":"Quick answer","detail":"Key points only."},{"id":"detailed","label":"Detailed explanation","detail":"Examples and context."}]} ``` Keep a short readable explanation outside the fence. Emit JSON data only: no HTML, JavaScript, event handlers, or CSS.';
     base += '\nFor interactive flowcharts and architecture diagrams, use type "diagram" inside a musa-render fence: {"version":1,"type":"diagram","title":"Process","direction":"TB","nodes":[{"id":"a","label":"Start","detail":"Receive request","kind":"start"},{"id":"b","label":"Finish","detail":"","kind":"end"}],"edges":[{"source":"a","target":"b","label":"Complete"}]}. Use unique IDs, valid edge endpoints, and kind start, step, decision, end, or data. Prefer 4–14 nodes, maximum 40 nodes and 100 edges. Split dense topics into separate overview and detail diagrams. Do not include raw HTML, code, or URLs in graph fields. Always include a short readable explanation.';
     if (notes.trim())
         base += `\n\n[USER MEMORY]\n${notes.trim()}`;
@@ -11704,7 +11900,6 @@ document.addEventListener('paste', async (e) => {
         await addFiles(files);
     }
 });
-/* Musa Render components are rendered by the app, using plain data only. */
 
 /* ════════════════════════════════════════
    KEYBOARD SHORTCUTS

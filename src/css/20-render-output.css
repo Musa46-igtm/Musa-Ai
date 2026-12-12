@@ -294,3 +294,42 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .render-output, .render-output * { animation: none !important; transition: none !important; }
 }
+
+/* Explicit Intelligent UI choice cards. */
+#chat .render-choice-card { overflow: hidden; }
+.render-choice-card .render-content { display: grid; gap: 12px; padding: var(--output-inset); }
+.render-choice-list { display: grid; gap: 8px; }
+.render-choice-option {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  min-width: 0;
+  padding: 11px 12px;
+  border: 1px solid var(--output-line);
+  border-radius: 12px;
+  background: var(--bg-1);
+  color: var(--text-1);
+  cursor: pointer;
+  transition: border-color .16s ease, background .16s ease;
+}
+.render-choice-option:hover,
+.render-choice-option:has(input:focus-visible) { border-color: var(--accent); background: var(--accent-soft); }
+.render-choice-option:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent); }
+.render-choice-input { flex: 0 0 auto; width: 18px; height: 18px; margin-top: 2px; accent-color: var(--accent); }
+.render-choice-copy { display: grid; gap: 3px; min-width: 0; }
+.render-choice-copy strong { color: var(--text-0); font-size: .86rem; line-height: 1.35; overflow-wrap: anywhere; }
+.render-choice-copy span { color: var(--text-2); font-size: .78rem; line-height: 1.45; overflow-wrap: anywhere; }
+.render-choice-custom { width: 100%; min-height: 66px; resize: vertical; }
+.render-choice-fallback { margin: 0; color: var(--text-2); font-size: .76rem; line-height: 1.45; }
+.render-choice-response { align-items: center; flex-wrap: wrap; gap: 8px; }
+.render-choice-status { flex: 1 1 120px; min-width: 0; color: var(--text-2); font-size: .74rem; }
+.render-choice-response .render-primary { min-width: 118px; }
+.render-choice-response .render-primary:disabled { cursor: not-allowed; opacity: .55; }
+.render-choice-receipt { flex: 1 0 100%; margin: 0; padding-top: 8px; border-top: 1px solid var(--output-line); color: var(--text-2); font-size: .75rem; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; }
+.render-choice-card.is-submitted .render-choice-option { cursor: default; opacity: .78; }
+.render-choice-card.is-submitted .render-choice-option:has(input:checked) { opacity: 1; }
+@media (max-width: 520px) {
+  .render-choice-card .render-content { padding: 12px; }
+  .render-choice-option { padding: 10px; }
+  .render-choice-response .render-primary { flex: 1 1 100%; }
+}
