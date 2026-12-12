@@ -13267,79 +13267,93 @@ function _wireCapsuleModal() {
 /* NOTE: delete-all lives in Settings → Data controls → Danger zone. */
 /* ════════════════════════════════════════
    ON-SCREEN KEYBOARD AWARENESS
-   Follow the keyboard's reported viewport geometry once per frame.
+   Follow the edge of the software keyboard when the browser exposes it.
    ════════════════════════════════════════ */
 (function setupKeyboardAwareViewport() {
-    const vv = window.visualViewport;
-    if (!vv)
+    const viewport = window.visualViewport;
+    const keyboard = navigator.virtualKeyboard;
+    if (!viewport && !keyboard)
         return;
     const root = document.documentElement;
-    const chat = $('chat');
     const main = $('main');
+    const chat = $('chat');
+    const composer = $('inp');
     const mobileViewport = matchMedia('(max-width: 767px), (pointer: coarse)');
     let raf = 0;
-    let previousHeight = null;
+    let previousHeight;
+    let previousTop = 0;
     let previousInset = 0;
-    let renderedInset = 0;
-    let glide = null;
-    const apply = (now) => {
-        raf = 0;
+    const apply = () => {
         const mobile = mobileViewport.matches;
-        if (mobile && Math.abs(vv.scale - 1) > 0.01) {
-            glide = null;
+        // Pinch-zoom changes the visual viewport without opening a keyboard.
+        if (mobile && viewport && Math.abs(viewport.scale - 1) > 0.01)
             return;
+        const layoutBottom = window.innerHeight;
+        const top = mobile ? Math.max(0, viewport?.offsetTop ?? 0) : 0;
+        let bottom = mobile ? Math.min(layoutBottom, top + (viewport?.height ?? layoutBottom)) : layoutBottom;
+        const bounds = mobile && keyboard?.overlaysContent ? keyboard.boundingRect : null;
+        if (bounds && bounds.height > 0 && bounds.bottom >= layoutBottom - 1) {
+            // Use whichever edge gives less room if the browser also pans or shrinks.
+            bottom = Math.min(bottom, bounds.top);
         }
-        const top = mobile ? Math.max(0, vv.offsetTop) : 0;
-        const height = mobile ? vv.height : null;
-        const inset = height === null ? 0 : Math.max(0, window.innerHeight - top - height);
+        const height = mobile ? Math.max(0, bottom - top) : undefined;
+        const inset = Math.max(0, layoutBottom - bottom);
+        if (height === previousHeight && top === previousTop && inset === previousInset)
+            return;
         const inChat = main.dataset.page === 'welcome' && !document.body.classList.contains('on-welcome');
-        const step = inset - previousInset;
-        // Track continuous keyboard updates directly. Only interpolate jumps
-        // from browsers that skip frames, starting at the current visual position.
-        if (!inChat || height === null || previousHeight === null || prefersReducedMotion()) {
-            glide = null;
-        }
-        else if (step !== 0) {
-            // Keep the original clock when more reports arrive in the same direction.
-            // A reversal uses the current position so a quick re-open stays responsive.
-            const continuing = glide && (inset - glide.from) * step > 0;
-            if (!continuing) {
-                glide = Math.abs(step) > 80 ? { start: now, from: renderedInset } : null;
-            }
-        }
-        let nextInset = inset;
-        if (glide) {
-            const progress = Math.min(1, (now - glide.start) / 180);
-            // The keyboard may already cover the old position. Keep at least 8px clear.
-            const from = Math.max(glide.from, inset - 10);
-            nextInset += (from - inset) * (1 - progress) ** 3;
-            if (progress < 1)
-                raf = requestAnimationFrame(apply);
-            else
-                glide = null;
-        }
-        // Allow for the space the composer takes up as it expands on focus.
-        const keepChatAtBottom = inChat && (height !== previousHeight || nextInset !== renderedInset)
+        // Allow for the height the composer adds while it expands on focus.
+        const keepChatAtBottom = inChat && (height !== previousHeight || inset !== previousInset)
             && !_userScrolled && chat.clientHeight > 0
             && chat.scrollHeight - chat.clientHeight - chat.scrollTop <= 64;
         if (height !== previousHeight)
-            root.style.setProperty('--app-h', height === null ? '' : `${height}px`);
-        root.style.setProperty('--app-top', `${top}px`);
-        root.style.setProperty('--keyboard-inset', `${nextInset}px`);
+            root.style.setProperty('--app-h', height === undefined ? '' : `${height}px`);
+        if (top !== previousTop)
+            root.style.setProperty('--app-top', `${top}px`);
+        if (inset !== previousInset)
+            root.style.setProperty('--keyboard-inset', `${inset}px`);
         previousHeight = height;
+        previousTop = top;
         previousInset = inset;
-        renderedInset = nextInset;
         if (keepChatAtBottom)
             scrollBot(false, true);
     };
-    const schedule = () => { if (!raf)
-        raf = requestAnimationFrame(apply); };
-    mobileViewport.addEventListener('change', schedule);
-    vv.addEventListener('resize', schedule);
-    vv.addEventListener('scroll', schedule);
+    const schedule = () => {
+        if (!raf)
+            raf = requestAnimationFrame(() => { raf = 0; apply(); });
+    };
+    const setOverlay = (enabled) => {
+        if (keyboard && keyboard.overlaysContent !== enabled)
+            keyboard.overlaysContent = enabled;
+    };
+    const updateViewportMode = () => {
+        setOverlay(mobileViewport.matches && document.activeElement === composer);
+        schedule();
+    };
+    if (keyboard) {
+        // Enable overlay mode before the keyboard opens. Other editors still get
+        // the browser's usual keyboard behavior. Keep the mode through dismissal.
+        document.addEventListener('focusin', ({ target }) => {
+            if (target === composer || target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement
+                || (target instanceof HTMLElement && target.isContentEditable)) {
+                setOverlay(mobileViewport.matches && target === composer);
+                schedule();
+            }
+        });
+        keyboard.addEventListener('geometrychange', () => {
+            // Commit this edge before paint instead of waiting for a second frame.
+            if (raf)
+                cancelAnimationFrame(raf);
+            raf = 0;
+            apply();
+        });
+        setOverlay(mobileViewport.matches && document.activeElement === composer);
+    }
+    mobileViewport.addEventListener('change', updateViewportMode);
+    viewport?.addEventListener('resize', schedule);
+    viewport?.addEventListener('scroll', schedule);
     window.addEventListener('orientationchange', schedule);
     window.addEventListener('resize', schedule);
-    apply(performance.now());
+    apply();
 })();
 /* ════════════════════════════════════════
    BOOT
