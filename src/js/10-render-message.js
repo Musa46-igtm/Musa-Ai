@@ -3,11 +3,13 @@
    ════════════════════════════════════════ */
 /* msgIndex: the index of this message in the effective list (used for branch fork point)
    isShared: true when rendering a shared-root message in a branch view (dimmed, no retry/branch) */
-function renderMsg(text, role, animate = true, imgDataUrl = null, msgTone = null, msgIndex = null, isShared = false, msgTs = null, msgModel = null, msgImage = null, msgSources, searchQueries) {
+function renderMsg(text, role, animate = true, imgDataUrl = null, msgTone = null, msgIndex = null, isShared = false, msgTs = null, msgModel = null, msgImage = null, msgSources, searchQueries, fromHistory = false) {
     const activeTone = msgTone || (role === 'ai' ? currentTone : null);
     const chat = $('chat');
     const row = document.createElement('div');
     row.className = 'msg ' + role + (isShared ? ' shared-root' : '');
+    if (fromHistory)
+        row.classList.add('msg-restored');
     row.dataset.ts = msgTs || '';
     row.dataset.role = role;
     const isPinned = msgIndex !== null && !!(chatMsgs[msgIndex] && chatMsgs[msgIndex].pinned);
@@ -90,15 +92,13 @@ function renderMsg(text, role, animate = true, imgDataUrl = null, msgTone = null
             target.innerHTML = renderMarkdown(cleanPartialDoc(text));
             applyCode(target);
         }
-        // @ts-ignore legacy classic-script port
-        else if (animate) {
-            typeText(target, text, () => addResponseOutline(target));
-        }
         else {
             target.innerHTML = renderMarkdown(text);
             applyCode(target);
+            if (animate)
+                target.classList.add('reply-reveal');
         }
-        if (!animate || component)
+        if (!animate || component || (!isDoc && !docLike && !isImage))
             addResponseOutline(target);
         if (msgSources?.length)
             addSourcesButton(row, msgSources, searchQueries, msgTs);
@@ -261,9 +261,11 @@ function renderMsg(text, role, animate = true, imgDataUrl = null, msgTone = null
         // @ts-ignore legacy classic-script port
         if (ocrEl)
             ocrEl.onclick = () => runOcr(imgDataUrl);
-        scrollBot();
+        if (!fromHistory)
+            scrollBot();
     }
-    updatePinnedBar();
+    if (!fromHistory)
+        updatePinnedBar();
 }
 /* ════════════════════════════════════════
    PINNED MESSAGES
@@ -524,7 +526,8 @@ function openEditMessage(index) {
 function applyEditAndResend(index, text, img) {
     chatMsgs = chatMsgs.slice(0, index);
     $('chat').innerHTML = '';
-    chatMsgs.forEach((m, i) => renderMsg(m.text, m.role, false, m.img, m.tone, i, false, m.ts || null, m.model || null, m.image || null, m.sources, m.searchQueries));
+    renderSavedMessages(chatMsgs);
+    updatePinnedBar();
     if (typeof loadBranchesFromStore === 'function')
         loadBranchesFromStore();
     attachments = img ? [{ file: null, dataUrl: img, name: 'image.png' }] : [];

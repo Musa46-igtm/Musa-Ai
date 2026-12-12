@@ -337,6 +337,12 @@ function deleteBranch(brId) {
   broadcastToast('Branch deleted', 'ok');
 }
 
+function renderSavedMessages(msgs, shared = false) {
+  msgs.forEach((m, i) => {
+    renderMsg(m.text, m.role, false, m.img || null, m.tone || null, i, shared, m.ts || null, m.model || null, m.image || null, m.sources, m.searchQueries, true);
+  });
+}
+
 /* Rebuild the chat area to show shared prefix + branch-specific messages */
 function rebuildChatForBranch(br) {
   const chat = $('chat');
@@ -345,9 +351,7 @@ function rebuildChatForBranch(br) {
   const sharedMsgs = mainMsgs.slice(0, br.forkIndex + 1);
 
   // Render shared messages (dimmed to show they are the common root)
-  sharedMsgs.forEach((m, i) => {
-    renderMsg(m.text, m.role, false, m.img || null, m.tone || null, i, true, m.ts || null, m.model || null, m.image || null, m.sources, m.searchQueries);
-  });
+  renderSavedMessages(sharedMsgs, true);
 
   // Fork point marker
   const marker = document.createElement('div');
@@ -363,9 +367,8 @@ function rebuildChatForBranch(br) {
 
   // Render branch-specific messages
   chatMsgs = [...br.msgs];
-  br.msgs.forEach((m, i) => {
-    renderMsg(m.text, m.role, false, m.img || null, m.tone || null, i, false, m.ts || null, m.model || null, m.image || null, m.sources, m.searchQueries);
-  });
+  renderSavedMessages(br.msgs);
+  updatePinnedBar();
 
   scrollBot(false);
 }
@@ -374,9 +377,8 @@ function rebuildChatForBranch(br) {
 function rebuildChatFromMsgs(msgs, brId) {
   const chat = $('chat');
   chat.innerHTML = '';
-  msgs.forEach((m, i) => {
-    renderMsg(m.text, m.role, false, m.img || null, m.tone || null, i, false, m.ts || null, m.model || null, m.image || null, m.sources, m.searchQueries);
-  });
+  renderSavedMessages(msgs);
+  updatePinnedBar();
   scrollBot(false);
 }
 
@@ -388,12 +390,21 @@ function setGreeting() {
   $('wGreet').textContent = name ? 'What are you working on, ' + name + '?' : 'What would you like to work on?';
 }
 
-function renderWelcomeRecent() {
+function renderWelcomeRecent(chats) {
   const button = $('welcomeRecent');
   if (!button) return;
-  const recent = user && !tempChat && [...store().chats]
-    .filter(chat => chat.msgs?.length)
-    .sort((a, b) => (b.updatedAt || Date.parse(b.ts) || 0) - (a.updatedAt || Date.parse(a.ts) || 0))[0];
+  let recent;
+  let latestTime = -Infinity;
+  if (user && !tempChat) {
+    for (const chat of chats) {
+      if (!chat.msgs?.length) continue;
+      const time = chat.updatedAt || Date.parse(chat.ts) || 0;
+      if (time > latestTime) {
+        recent = chat;
+        latestTime = time;
+      }
+    }
+  }
   button.hidden = !recent;
   $('welcomeRecentTitle').textContent = recent ? titleText(recent.title) : '';
   button.onclick = recent ? () => {
@@ -469,7 +480,11 @@ function showWelcome() {
   if (c) c.classList.add('gone');
   resetBranches();
   const pb = $('pinnedBar');
-  if (pb) { pb.classList.remove('on'); pb.innerHTML = ''; }
+  if (pb) {
+    pb.classList.remove('on');
+    pb.innerHTML = '';
+    delete pb.dataset.pinnedSig;
+  }
   setGreeting();
   syncWelcomeTempNote();
   renderHistory();
@@ -1120,10 +1135,9 @@ $('newChatBtn').onclick = e => {
 function getFolders() { const d = store(); if (!Array.isArray(d.folders)) d.folders = []; return d.folders; }
 function folderName(id) { return (getFolders().find(f => f.id === id) || {}).name || ''; }
 
-function renderFolderBar() {
+function renderFolderBar(folders) {
   const bar = $('folderBar');
   if (!bar) return;
-  const folders = getFolders();
   bar.innerHTML = '';
   const add = (label, id, del) => {
     const wrap = document.createElement('span'); wrap.className = 'sb-folder-wrap';

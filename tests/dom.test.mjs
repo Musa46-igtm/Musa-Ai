@@ -111,7 +111,7 @@ if (!jsdom) {
     const form=page.document.querySelector('.side-composer');const input=form.querySelector('textarea');
     input.value='First';const request=form.onsubmit({preventDefault(){}});
     assert.equal(page.document.querySelectorAll('.side-thread .reply-dots i').length,3);
-    assert.equal(page.document.querySelectorAll('.side-thread .reply-lines i').length,3);
+    assert.equal(page.document.querySelectorAll('.side-thread .reply-lines [data-slot="skeleton"]').length,3);
     form.querySelector('.side-stop').click();await request;
     assert.equal(page.document.querySelector('.side-thread .reply-pending'),null);
     assert.equal(input.value,'First');

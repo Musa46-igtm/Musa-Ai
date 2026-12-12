@@ -334,11 +334,12 @@ function showEmptyHistory(list, message) {
     list.replaceChildren(empty);
 }
 function renderHistory() {
-    renderWelcomeRecent();
+    const d = store();
+    renderWelcomeRecent(d.chats);
     const list = $('histList');
     if (!list)
         return;
-    renderFolderBar();
+    renderFolderBar(Array.isArray(d.folders) ? d.folders : []);
     /* The Temporary group sits above everything else while a session is running,
        and survives search — it is a special area, not a saved conversation. */
     const tempEl = tempChat ? tempHistoryRow(tempSessionTitle()) : null;
@@ -350,7 +351,6 @@ function renderHistory() {
         }
         return;
     }
-    const d = store();
     if (!d.chats.length && !tempEl) {
         showEmptyHistory(list, 'Your conversations will appear here.');
         return;
@@ -375,7 +375,7 @@ function renderHistory() {
         list.appendChild(tempEl);
     }
     let lastGroup = '';
-    sorted.forEach((c, i) => {
+    sorted.forEach(c => {
         const group = chatGroup(c);
         if (group !== lastGroup) {
             const h = document.createElement('div');
@@ -388,7 +388,6 @@ function renderHistory() {
         el.className = 'sb-item' + (c.id === chatId ? ' active' : '') + (c.pinned ? ' pinned' : '');
         el.dataset.id = c.id;
         el.title = c.title;
-        el.style.animationDelay = (i * 20) + 'ms';
         const msgCount = c.msgs ? c.msgs.length : 0;
         /* A chat's mode is stamped at creation; untagged/legacy chats count as norm.
            Only non-default modes get a tag — "Everyday" is the norm and the noise
@@ -530,7 +529,8 @@ function renderActiveChat() {
         return;
     chatMsgs = [...msgs];
     $('chat').innerHTML = '';
-    msgs.forEach((m, i) => renderMsg(m.text, m.role, false, m.img, m.tone, i, false, m.ts || null, m.model || null, m.image || null, m.sources, m.searchQueries));
+    renderSavedMessages(msgs);
+    updatePinnedBar();
     requestAnimationFrame(() => { $('chat').scrollTop = $('chat').scrollHeight; });
     if (typeof loadBranchesFromStore === 'function')
         loadBranchesFromStore();

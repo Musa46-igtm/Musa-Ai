@@ -386,7 +386,7 @@ test('streaming auto-scroll does not drag the view back down', () => {
   assert.match(src, /addEventListener\('touchmove'/, 'touch-drag intent must be read directly');
   assert.match(src, /addEventListener\('keydown'/);
   assert.match(src, /e\.key === 'PageUp' \|\| e\.key === 'Home' \|\| e\.key === 'ArrowUp'/);
-  assert.match(src, /if \(atBot\(\)\) _userScrolled = false;/,
+  assert.match(src, /const atBottom = atBot\(\);\s*if \(atBottom\) _userScrolled = false;/,
     'returning to the bottom by hand must re-arm auto-scroll');
   assert.match(src, /scrollBot\(true, true\)/,
     'the scroll-to-bottom button is the one place allowed to force');

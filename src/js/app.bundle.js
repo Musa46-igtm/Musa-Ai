@@ -5424,6 +5424,11 @@ function deleteBranch(brId) {
     toast('Branch deleted', 'ok');
     broadcastToast('Branch deleted', 'ok');
 }
+function renderSavedMessages(msgs, shared = false) {
+    msgs.forEach((m, i) => {
+        renderMsg(m.text, m.role, false, m.img || null, m.tone || null, i, shared, m.ts || null, m.model || null, m.image || null, m.sources, m.searchQueries, true);
+    });
+}
 /* Rebuild the chat area to show shared prefix + branch-specific messages */
 function rebuildChatForBranch(br) {
     const chat = $('chat');
@@ -5431,9 +5436,7 @@ function rebuildChatForBranch(br) {
     const mainMsgs = getMainMsgs();
     const sharedMsgs = mainMsgs.slice(0, br.forkIndex + 1);
     // Render shared messages (dimmed to show they are the common root)
-    sharedMsgs.forEach((m, i) => {
-        renderMsg(m.text, m.role, false, m.img || null, m.tone || null, i, true, m.ts || null, m.model || null, m.image || null, m.sources, m.searchQueries);
-    });
+    renderSavedMessages(sharedMsgs, true);
     // Fork point marker
     const marker = document.createElement('div');
     marker.className = 'fork-marker';
@@ -5447,18 +5450,16 @@ function rebuildChatForBranch(br) {
     chat.appendChild(marker);
     // Render branch-specific messages
     chatMsgs = [...br.msgs];
-    br.msgs.forEach((m, i) => {
-        renderMsg(m.text, m.role, false, m.img || null, m.tone || null, i, false, m.ts || null, m.model || null, m.image || null, m.sources, m.searchQueries);
-    });
+    renderSavedMessages(br.msgs);
+    updatePinnedBar();
     scrollBot(false);
 }
 /* Rebuild chat area from a flat msg array (used when switching back to main) */
 function rebuildChatFromMsgs(msgs, brId) {
     const chat = $('chat');
     chat.innerHTML = '';
-    msgs.forEach((m, i) => {
-        renderMsg(m.text, m.role, false, m.img || null, m.tone || null, i, false, m.ts || null, m.model || null, m.image || null, m.sources, m.searchQueries);
-    });
+    renderSavedMessages(msgs);
+    updatePinnedBar();
     scrollBot(false);
 }
 /* ════════════════════════════════════════
@@ -5468,13 +5469,23 @@ function setGreeting() {
     const name = String(getSetting('nickname', '') || '').trim();
     $('wGreet').textContent = name ? 'What are you working on, ' + name + '?' : 'What would you like to work on?';
 }
-function renderWelcomeRecent() {
+function renderWelcomeRecent(chats) {
     const button = $('welcomeRecent');
     if (!button)
         return;
-    const recent = user && !tempChat && [...store().chats]
-        .filter(chat => chat.msgs?.length)
-        .sort((a, b) => (b.updatedAt || Date.parse(b.ts) || 0) - (a.updatedAt || Date.parse(a.ts) || 0))[0];
+    let recent;
+    let latestTime = -Infinity;
+    if (user && !tempChat) {
+        for (const chat of chats) {
+            if (!chat.msgs?.length)
+                continue;
+            const time = chat.updatedAt || Date.parse(chat.ts) || 0;
+            if (time > latestTime) {
+                recent = chat;
+                latestTime = time;
+            }
+        }
+    }
     button.hidden = !recent;
     $('welcomeRecentTitle').textContent = recent ? titleText(recent.title) : '';
     button.onclick = recent ? () => {
@@ -5565,6 +5576,7 @@ function showWelcome() {
     if (pb) {
         pb.classList.remove('on');
         pb.innerHTML = '';
+        delete pb.dataset.pinnedSig;
     }
     setGreeting();
     syncWelcomeTempNote();
@@ -6311,11 +6323,10 @@ $('newChatBtn').onclick = e => {
 function getFolders() { const d = store(); if (!Array.isArray(d.folders))
     d.folders = []; return d.folders; }
 function folderName(id) { return (getFolders().find(f => f.id === id) || {}).name || ''; }
-function renderFolderBar() {
+function renderFolderBar(folders) {
     const bar = $('folderBar');
     if (!bar)
         return;
-    const folders = getFolders();
     bar.innerHTML = '';
     const add = (label, id, del) => {
         const wrap = document.createElement('span');
@@ -6788,11 +6799,12 @@ function showEmptyHistory(list, message) {
     list.replaceChildren(empty);
 }
 function renderHistory() {
-    renderWelcomeRecent();
+    const d = store();
+    renderWelcomeRecent(d.chats);
     const list = $('histList');
     if (!list)
         return;
-    renderFolderBar();
+    renderFolderBar(Array.isArray(d.folders) ? d.folders : []);
     /* The Temporary group sits above everything else while a session is running,
        and survives search — it is a special area, not a saved conversation. */
     const tempEl = tempChat ? tempHistoryRow(tempSessionTitle()) : null;
@@ -6804,7 +6816,6 @@ function renderHistory() {
         }
         return;
     }
-    const d = store();
     if (!d.chats.length && !tempEl) {
         showEmptyHistory(list, 'Your conversations will appear here.');
         return;
@@ -6829,7 +6840,7 @@ function renderHistory() {
         list.appendChild(tempEl);
     }
     let lastGroup = '';
-    sorted.forEach((c, i) => {
+    sorted.forEach(c => {
         const group = chatGroup(c);
         if (group !== lastGroup) {
             const h = document.createElement('div');
@@ -6842,7 +6853,6 @@ function renderHistory() {
         el.className = 'sb-item' + (c.id === chatId ? ' active' : '') + (c.pinned ? ' pinned' : '');
         el.dataset.id = c.id;
         el.title = c.title;
-        el.style.animationDelay = (i * 20) + 'ms';
         const msgCount = c.msgs ? c.msgs.length : 0;
         /* A chat's mode is stamped at creation; untagged/legacy chats count as norm.
            Only non-default modes get a tag — "Everyday" is the norm and the noise
@@ -6984,7 +6994,8 @@ function renderActiveChat() {
         return;
     chatMsgs = [...msgs];
     $('chat').innerHTML = '';
-    msgs.forEach((m, i) => renderMsg(m.text, m.role, false, m.img, m.tone, i, false, m.ts || null, m.model || null, m.image || null, m.sources, m.searchQueries));
+    renderSavedMessages(msgs);
+    updatePinnedBar();
     requestAnimationFrame(() => { $('chat').scrollTop = $('chat').scrollHeight; });
     if (typeof loadBranchesFromStore === 'function')
         loadBranchesFromStore();
@@ -7741,11 +7752,13 @@ async function saveChat() {
    ════════════════════════════════════════ */
 /* msgIndex: the index of this message in the effective list (used for branch fork point)
    isShared: true when rendering a shared-root message in a branch view (dimmed, no retry/branch) */
-function renderMsg(text, role, animate = true, imgDataUrl = null, msgTone = null, msgIndex = null, isShared = false, msgTs = null, msgModel = null, msgImage = null, msgSources, searchQueries) {
+function renderMsg(text, role, animate = true, imgDataUrl = null, msgTone = null, msgIndex = null, isShared = false, msgTs = null, msgModel = null, msgImage = null, msgSources, searchQueries, fromHistory = false) {
     const activeTone = msgTone || (role === 'ai' ? currentTone : null);
     const chat = $('chat');
     const row = document.createElement('div');
     row.className = 'msg ' + role + (isShared ? ' shared-root' : '');
+    if (fromHistory)
+        row.classList.add('msg-restored');
     row.dataset.ts = msgTs || '';
     row.dataset.role = role;
     const isPinned = msgIndex !== null && !!(chatMsgs[msgIndex] && chatMsgs[msgIndex].pinned);
@@ -7828,15 +7841,13 @@ function renderMsg(text, role, animate = true, imgDataUrl = null, msgTone = null
             target.innerHTML = renderMarkdown(cleanPartialDoc(text));
             applyCode(target);
         }
-        // @ts-ignore legacy classic-script port
-        else if (animate) {
-            typeText(target, text, () => addResponseOutline(target));
-        }
         else {
             target.innerHTML = renderMarkdown(text);
             applyCode(target);
+            if (animate)
+                target.classList.add('reply-reveal');
         }
-        if (!animate || component)
+        if (!animate || component || (!isDoc && !docLike && !isImage))
             addResponseOutline(target);
         if (msgSources?.length)
             addSourcesButton(row, msgSources, searchQueries, msgTs);
@@ -7999,9 +8010,11 @@ function renderMsg(text, role, animate = true, imgDataUrl = null, msgTone = null
         // @ts-ignore legacy classic-script port
         if (ocrEl)
             ocrEl.onclick = () => runOcr(imgDataUrl);
-        scrollBot();
+        if (!fromHistory)
+            scrollBot();
     }
-    updatePinnedBar();
+    if (!fromHistory)
+        updatePinnedBar();
 }
 /* ════════════════════════════════════════
    PINNED MESSAGES
@@ -8262,7 +8275,8 @@ function openEditMessage(index) {
 function applyEditAndResend(index, text, img) {
     chatMsgs = chatMsgs.slice(0, index);
     $('chat').innerHTML = '';
-    chatMsgs.forEach((m, i) => renderMsg(m.text, m.role, false, m.img, m.tone, i, false, m.ts || null, m.model || null, m.image || null, m.sources, m.searchQueries));
+    renderSavedMessages(chatMsgs);
+    updatePinnedBar();
     if (typeof loadBranchesFromStore === 'function')
         loadBranchesFromStore();
     attachments = img ? [{ file: null, dataUrl: img, name: 'image.png' }] : [];
@@ -9771,35 +9785,12 @@ $('chat').addEventListener('keydown', e => {
 /* Scroll events now only manage the button and re-arm auto-scroll when the
    user actually returns to the bottom by themselves. */
 $('chat').addEventListener('scroll', () => {
-    if (atBot())
+    const atBottom = atBot();
+    if (atBottom)
         _userScrolled = false;
-    const btn = $('scrollToBottomBtn');
-    if (btn)
-        btn.classList.toggle('on', !atBot());
-});
+    $('scrollToBottomBtn')?.classList.toggle('on', !atBottom);
+}, { passive: true });
 $('scrollToBottomBtn').onclick = () => { _userScrolled = false; scrollBot(true, true); };
-/* ════════════════════════════════════════
-   TYPING ANIMATION
-   ════════════════════════════════════════ */
-function typeText(el, text, cb) {
-    let i = 0;
-    function tick() {
-        const chunk = text.length > 800 ? 8 : 3;
-        i = Math.min(i + chunk, text.length);
-        el.innerHTML = renderMarkdown(text.substring(0, i)) + '<span class="cursor"></span>';
-        if (i < text.length) {
-            requestAnimationFrame(tick);
-        }
-        else {
-            el.innerHTML = renderMarkdown(text);
-            applyCode(el);
-            scrollBot(true);
-            if (cb)
-                cb();
-        }
-    }
-    requestAnimationFrame(tick);
-}
 /* ════════════════════════════════════════
    TYPING INDICATOR
    ════════════════════════════════════════ */

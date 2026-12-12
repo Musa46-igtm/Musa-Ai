@@ -633,35 +633,12 @@ $('chat').addEventListener('keydown', e => {
 /* Scroll events now only manage the button and re-arm auto-scroll when the
    user actually returns to the bottom by themselves. */
 $('chat').addEventListener('scroll', () => {
-    if (atBot())
+    const atBottom = atBot();
+    if (atBottom)
         _userScrolled = false;
-    const btn = $('scrollToBottomBtn');
-    if (btn)
-        btn.classList.toggle('on', !atBot());
-});
+    $('scrollToBottomBtn')?.classList.toggle('on', !atBottom);
+}, { passive: true });
 $('scrollToBottomBtn').onclick = () => { _userScrolled = false; scrollBot(true, true); };
-/* ════════════════════════════════════════
-   TYPING ANIMATION
-   ════════════════════════════════════════ */
-function typeText(el, text, cb) {
-    let i = 0;
-    function tick() {
-        const chunk = text.length > 800 ? 8 : 3;
-        i = Math.min(i + chunk, text.length);
-        el.innerHTML = renderMarkdown(text.substring(0, i)) + '<span class="cursor"></span>';
-        if (i < text.length) {
-            requestAnimationFrame(tick);
-        }
-        else {
-            el.innerHTML = renderMarkdown(text);
-            applyCode(el);
-            scrollBot(true);
-            if (cb)
-                cb();
-        }
-    }
-    requestAnimationFrame(tick);
-}
 /* ════════════════════════════════════════
    TYPING INDICATOR
    ════════════════════════════════════════ */
