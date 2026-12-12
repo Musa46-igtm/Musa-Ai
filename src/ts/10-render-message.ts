@@ -836,6 +836,7 @@ function renderMusaComponent(target: Element, component, interactive = true, mes
   section.setAttribute('role', 'region');
   section.setAttribute('aria-label', component.title);
   section.dataset.type = component.type;
+  if (component.type === 'quiz') section.classList.add('render-quiz-card');
   const heading = ui('header', 'div', 'render-card-header');
   const kind = ui('badge', 'span', 'render-card-kind');
   kind.textContent = component.type === 'cards' ? 'Overview' : component.type === 'file-tree' ? 'File tree' : component.type[0].toUpperCase() + component.type.slice(1);
@@ -1002,25 +1003,57 @@ function renderMusaComponent(target: Element, component, interactive = true, mes
       count.className = 'render-quiz-count';
       count.textContent = 'Question ' + (page + 1) + ' of ' + component.items.length;
       row.append(count, progress, question);
-      function control(label, run) {
+      q.options.forEach((option, i) => {
         const b = ui('button', 'button', 'render-quiz-option');
-        b.type = 'button'; b.textContent = label; b.onclick = run; row.append(b); return b;
-      }
-      q.options.forEach((option,i) => {
-        const b = control(option, () => { picks[page] = i; drawQuiz(); save(); });
-        b.setAttribute('aria-pressed', String(picks[page] === i)); b.disabled = graded[page];
+        b.type = 'button';
+        b.textContent = option;
+        b.onclick = () => { picks[page] = i; drawQuiz(); save(); };
+        b.setAttribute('aria-pressed', String(picks[page] === i));
+        b.disabled = graded[page];
+        if (graded[page]) {
+          if (i === q.answer) b.dataset.correct = 'true';
+          else if (picks[page] >= 0 && i === picks[page]) b.dataset.wrong = 'true';
+        }
+        row.append(b);
       });
-      if (!graded[page]) control('Check answer', () => { graded[page] = true; drawQuiz(); save(); }).disabled = picks[page] < 0;
-      else {
+
+      const done = graded[page];
+      if (!done) {
+        const check = ui('button', 'button', 'render-quiz-check render-primary');
+        check.type = 'button';
+        check.textContent = 'Check answer';
+        check.disabled = picks[page] < 0;
+        check.onclick = () => { graded[page] = true; drawQuiz(); save(); };
+        row.append(check);
+      } else {
         const feedback = window.musaUiElement?.('alert', 'render-quiz-feedback') || document.createElement('p');
-        feedback.setAttribute('role','status');
+        feedback.setAttribute('role', 'status');
         feedback.classList.add('render-quiz-feedback');
         feedback.dataset.correct = String(picks[page] === q.answer);
-        feedback.textContent = (picks[page] === q.answer ? 'Correct. ' : 'Answer: ' + q.options[q.answer] + '. ') + q.detail; row.append(feedback);
+        feedback.textContent = (picks[page] === q.answer ? 'Correct. ' : 'Answer: ' + q.options[q.answer] + '. ') + q.detail;
+        row.append(feedback);
       }
-      if (page > 0) control('Previous', () => { page--; drawQuiz(); save(); });
-      if (graded[page] && page + 1 < component.items.length) control('Next question', () => { page++; drawQuiz(); save(); });
-      send.textContent = 'Explain this step ↗';
+
+      const nav = document.createElement('div');
+      nav.className = 'render-quiz-nav';
+      if (page > 0) {
+        const prev = ui('button', 'button', 'render-quiz-action');
+        prev.type = 'button';
+        prev.textContent = 'Previous';
+        prev.onclick = () => { page--; drawQuiz(); save(); };
+        nav.append(prev);
+      }
+      if (done && page + 1 < component.items.length) {
+        const next = ui('button', 'button', 'render-quiz-action render-primary');
+        next.type = 'button';
+        next.textContent = 'Next question';
+        next.onclick = () => { page++; drawQuiz(); save(); };
+        nav.append(next);
+      }
+      if (nav.children.length) row.append(nav);
+
+      section.classList.toggle('is-graded', done);
+      send.textContent = 'Explain this question ↗';
       list.append(row);
     }
     function save() {
