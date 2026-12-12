@@ -596,48 +596,58 @@ $('stopVoiceBtn').onclick = stopSpeech;
 /* ════════════════════════════════════════
    SCROLL TO BOTTOM
    ════════════════════════════════════════ */
-function atBot() { const c = $('chat'); return c.scrollHeight - c.clientHeight <= c.scrollTop + 120; }
-/* Auto-scroll. The user may scroll up mid-answer to re-read something — while
-   they're up there, streaming tokens / code / the typing indicator must NOT
-   drag the view back down. Set force=true only for explicit navigation (the
-   scroll-to-bottom button), never for per-token updates. */
+/* Only follow new output while the reader is at the end of the conversation. */
 let _userScrolled = false;
+const scrollableChat = $('chat');
+let previousChatScrollTop = scrollableChat.scrollTop;
 function scrollBot(smooth = true, force = false) {
     if (_userScrolled && !force)
         return;
-    $('chat').scrollTo({ top: $('chat').scrollHeight, behavior: smooth ? 'smooth' : 'instant' });
+    // A smooth scroll started during streaming can keep pulling against a swipe.
+    scrollableChat.scrollTo({
+        top: scrollableChat.scrollHeight,
+        behavior: smooth && (!busy || force) ? 'smooth' : 'instant',
+    });
 }
-/* Direct user-intent signals are far more reliable than diffing scrollTop in
-   a scroll handler: smooth streaming scrolls and content growth constantly
-   fire scroll events, which made scroll-position-diffing heuristics flaky.
-   Wheel, touch and keys are genuine input — programmatic scrolling never
-   emits them. */
-function markUserScrolledUp() { if (busy)
-    _userScrolled = true; }
-$('chat').addEventListener('wheel', e => { if (e.deltaY < 0)
-    markUserScrolledUp(); }, { passive: true });
-let _touchStartY = 0;
-$('chat').addEventListener('touchstart', e => {
-    _touchStartY = (e.touches[0] && e.touches[0].clientY) || 0;
+function pauseChatFollow() {
+    if (!busy || _userScrolled)
+        return;
+    _userScrolled = true;
+    // Stop any smooth movement already in flight before the browser scrolls up.
+    scrollableChat.scrollTo({ top: scrollableChat.scrollTop, behavior: 'instant' });
+}
+scrollableChat.addEventListener('wheel', event => {
+    if (event.deltaY < 0 && scrollableChat.scrollTop > 0)
+        pauseChatFollow();
 }, { passive: true });
-$('chat').addEventListener('touchmove', e => {
-    const y = (e.touches[0] && e.touches[0].clientY) || 0;
-    /* Finger dragging DOWN reveals content above = scrolling up. */
-    if (y > _touchStartY + 6)
-        markUserScrolledUp();
+let chatTouchStartY = 0;
+scrollableChat.addEventListener('touchstart', event => {
+    chatTouchStartY = event.touches[0]?.clientY ?? 0;
 }, { passive: true });
-$('chat').addEventListener('keydown', e => {
-    if (e.key === 'PageUp' || e.key === 'Home' || e.key === 'ArrowUp' || (e.key === ' ' && e.shiftKey))
-        markUserScrolledUp();
+scrollableChat.addEventListener('touchmove', event => {
+    const touch = event.touches[0];
+    // A finger moving down reveals earlier messages.
+    if (touch && touch.clientY > chatTouchStartY + 6 && scrollableChat.scrollTop > 0)
+        pauseChatFollow();
+}, { passive: true });
+scrollableChat.addEventListener('keydown', event => {
+    if (scrollableChat.scrollTop > 0 && (event.key === 'PageUp' || event.key === 'Home'
+        || event.key === 'ArrowUp' || (event.key === ' ' && event.shiftKey))) {
+        pauseChatFollow();
+    }
 });
-/* Keep the header fade in sync with the transcript and re-arm auto-scroll
-   when the user returns to the bottom. */
-$('chat').addEventListener('scroll', event => {
-    const atBottom = atBot();
-    if (atBottom)
+scrollableChat.addEventListener('scroll', () => {
+    const top = scrollableChat.scrollTop;
+    const remaining = scrollableChat.scrollHeight - scrollableChat.clientHeight - top;
+    // Also catch scrollbar drags, which don't dispatch a wheel or touch event.
+    if (top < previousChatScrollTop && remaining > 2)
+        pauseChatFollow();
+    // A small move away from the bottom still counts as leaving it.
+    if (top > previousChatScrollTop && remaining <= 2)
         _userScrolled = false;
-    $('main').classList.toggle('chat-scrolled', event.currentTarget.scrollTop > 4);
-    $('scrollToBottomBtn')?.classList.toggle('on', !atBottom);
+    previousChatScrollTop = top;
+    $('main').classList.toggle('chat-scrolled', top > 4);
+    $('scrollToBottomBtn')?.classList.toggle('on', remaining > (_userScrolled ? 2 : 120));
 }, { passive: true });
 $('scrollToBottomBtn').onclick = () => { _userScrolled = false; scrollBot(true, true); };
 /* ════════════════════════════════════════

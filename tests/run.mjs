@@ -376,22 +376,51 @@ test('dev log is retractable with a locally persisted toggle', () => {
   assert.match(toggleInit, /btn\.onclick/);
 });
 
-test('streaming auto-scroll does not drag the view back down', () => {
-  const src = read('../src/ts/11-mindmap-speech-typing.ts');
+test('streaming auto-scroll pauses even slightly above the bottom and can resume', () => {
+  const chat = Object.assign(new EventTarget(), {
+    clientHeight: 500,
+    scrollHeight: 1500,
+    scrollTop: 1000,
+    scrollTo({ top }) { this.scrollTop = Math.min(top, this.scrollHeight - this.clientHeight); },
+  });
+  const jump = { classList: { toggle() {} } };
+  const main = { classList: { toggle() {} } };
+  const script = read('../src/js/11-mindmap-speech-typing.js');
+  const scrollSource = script.slice(script.indexOf('let _userScrolled'), script.indexOf('   TYPING INDICATOR'));
+  const vmContext = vm.createContext({
+    $: id => ({ chat, main, scrollToBottomBtn: jump }[id]),
+    busy: true,
+  });
+  // The section ends just before the next banner comment.
+  vm.runInContext(scrollSource.slice(0, scrollSource.lastIndexOf('/*')), vmContext);
+  const moveTo = top => {
+    chat.scrollTop = top;
+    chat.dispatchEvent(new Event('scroll'));
+  };
+  const growReply = () => {
+    chat.scrollHeight += 30;
+    vmContext.scrollBot(false);
+  };
 
-  assert.match(src, /function scrollBot\(smooth=true, force=false\)/);
-  assert.match(src, /if \(_userScrolled && !force\) return;/,
-    'per-token scrolls must respect that the user scrolled up');
-  assert.match(src, /addEventListener\('wheel'/, 'wheel intent must be read directly');
-  assert.match(src, /addEventListener\('touchmove'/, 'touch-drag intent must be read directly');
-  assert.match(src, /addEventListener\('keydown'/);
-  assert.match(src, /e\.key === 'PageUp' \|\| e\.key === 'Home' \|\| e\.key === 'ArrowUp'/);
-  assert.match(src, /const atBottom = atBot\(\);\s*if \(atBottom\) _userScrolled = false;/,
-    'returning to the bottom by hand must re-arm auto-scroll');
-  assert.match(src, /scrollBot\(true, true\)/,
-    'the scroll-to-bottom button is the one place allowed to force');
-  assert.doesNotMatch(src, /_scrollLock/,
-    'the fragile programmatic-scroll lock heuristic must be gone');
+  const wheel = Object.assign(new Event('wheel'), { deltaY: -20 });
+  chat.dispatchEvent(wheel);
+  moveTo(980);
+  growReply();
+  assert.equal(chat.scrollTop, 980, 'a short upward gesture must interrupt follow');
+
+  moveTo(chat.scrollHeight - chat.clientHeight);
+  growReply();
+  assert.equal(chat.scrollTop, 1060, 'scrolling back down resumes follow');
+
+  moveTo(1010);
+  growReply();
+  assert.equal(chat.scrollTop, 1010, 'scrollbar movement also interrupts follow');
+  vmContext.busy = false;
+  vmContext.scrollBot();
+  assert.equal(chat.scrollTop, 1010, 'the completed response must preserve the reading position');
+
+  jump.onclick();
+  assert.equal(chat.scrollTop, 1090, 'the jump button returns to the latest output');
 });
 
 test('message action buttons remain visible while a reply generates', () => {
