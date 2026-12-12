@@ -384,7 +384,8 @@ form.addEventListener('submit', async event => {
   question.className = 'local-user';
   question.textContent = prompt;
   const reply = document.createElement('p');
-  reply.textContent = 'Preparing reply…';
+  const template = document.querySelector('#replyPendingTemplate');
+  reply.append(template.content.cloneNode(true));
   thread.append(question, reply);
   thread.scrollTop = thread.scrollHeight;
   input.value = '';

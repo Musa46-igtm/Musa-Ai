@@ -1115,7 +1115,10 @@ function openSideConversation(reply: string, index, timestamp) {
     input.value = '';
     const userLine = addLine('You', question);
     const turn = { role: 'user', content: question };
-    const pending = window.musaUiElement?.('skeleton','side-pending') || document.createElement('div'); pending.classList.add('side-pending'); pending.setAttribute('role','status'); pending.textContent = 'Musa AI is responding…'; thread.append(pending);
+    const template = document.querySelector<HTMLTemplateElement>('#replyPendingTemplate');
+    const pending = template.content.firstElementChild.cloneNode(true) as HTMLElement;
+    thread.append(pending);
+    thread.scrollTop = thread.scrollHeight;
     const stop = window.musaUiElement?.('button','side-stop') || document.createElement('button'); stop.classList.add('side-stop'); stop.setAttribute('type','button'); stop.textContent='Stop'; stop.onclick=()=>request.abort(); send.after(stop);
     try {
       const result = await aiChat([...messages, turn], { model: selectedModel, signal: request.signal });

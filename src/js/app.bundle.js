@@ -1639,7 +1639,7 @@ function syncProfileUI() {
     if (nm)
         nm.textContent = display;
     if (ac)
-        ac.textContent = user || 'Signed out';
+        ac.textContent = user === display ? 'Signed in' : user || 'Signed out';
     if (av)
         av.textContent = (display.trim()[0] || 'U').toUpperCase();
     ringSeg('profMode', 'seg-btn', data => data.dataset.mode, currentMode);
@@ -4872,7 +4872,8 @@ async function callAI(userMsg, imgDataUrl, isRegen, rawWebQuery, previousSources
         removeTyping();
         removeStreaming();
         if (activeToolList().length && fullText.trim() && !abortRequested) {
-            showTyping();
+            if (parseToolCalls(fullText).length)
+                showTyping();
             try {
                 var agent = await runAgentLoop({
                     messages: messages,
@@ -5893,6 +5894,7 @@ function updateLibCta(tab) {
     }
 }
 function renderLibraryTab(tab) {
+    const previousTab = libTab;
     libTab = tab || 'images';
     const tabsHost = $('libShadcnTabs');
     if (tabsHost && window.musaUiMountLibraryTabs) {
@@ -5923,6 +5925,9 @@ function renderLibraryTab(tab) {
     else
         renderLibImages(grid);
     updateLibCta(libTab);
+    if (previousTab !== libTab && !prefersReducedMotion()) {
+        grid.animate?.([{ opacity: 0.4 }, { opacity: 1 }], { duration: 160, easing: 'ease-out' });
+    }
 }
 function wireScreenNav() {
     const nav = (id, btn) => { if (btn)
@@ -9076,11 +9081,10 @@ function openSideConversation(reply, index, timestamp) {
         input.value = '';
         const userLine = addLine('You', question);
         const turn = { role: 'user', content: question };
-        const pending = window.musaUiElement?.('skeleton', 'side-pending') || document.createElement('div');
-        pending.classList.add('side-pending');
-        pending.setAttribute('role', 'status');
-        pending.textContent = 'Musa AI is responding…';
+        const template = document.querySelector('#replyPendingTemplate');
+        const pending = template.content.firstElementChild.cloneNode(true);
         thread.append(pending);
+        thread.scrollTop = thread.scrollHeight;
         const stop = window.musaUiElement?.('button', 'side-stop') || document.createElement('button');
         stop.classList.add('side-stop');
         stop.setAttribute('type', 'button');
@@ -9805,11 +9809,9 @@ function showTyping() {
     const r = document.createElement('div');
     r.className = 'msg ai';
     r.id = 'typingRow';
-    r.innerHTML = `<div class="msg-inner"><div class="ai-av"><svg viewBox="0 0 44 44"><path d="M22 2L38.17 11.5L38.17 30.5L22 40L5.83 30.5L5.83 11.5Z"/><path d="M14 29L14 17L22 25.5L30 17L30 29" stroke="var(--bg-0)" stroke-width="3" fill="none"/></svg></div><div class="msg-body"><div class="msg-meta"><span class="msg-name">Musa AI</span></div><div class="typing-row"><div class="dot-anim"><span></span><span></span><span></span></div></div></div></div>`;
-    const loading = document.createElement('progress');
-    loading.className = 'reply-loading';
-    loading.setAttribute('aria-label', 'Waiting for Musa AI');
-    r.querySelector('.typing-row').replaceChildren(loading);
+    r.innerHTML = `<div class="msg-inner"><div class="ai-av"><svg viewBox="0 0 44 44"><path d="M22 2L38.17 11.5L38.17 30.5L22 40L5.83 30.5L5.83 11.5Z"/><path d="M14 29L14 17L22 25.5L30 17L30 29" stroke="var(--bg-0)" stroke-width="3" fill="none"/></svg></div><div class="msg-body"><div class="msg-meta"><span class="msg-name">Musa AI</span></div><div class="typing-row"></div></div></div>`;
+    const template = document.querySelector('#replyPendingTemplate');
+    r.querySelector('.typing-row').append(template.content.cloneNode(true));
     $('chat').appendChild(r);
     scrollBot(true);
     _typingRow = r;

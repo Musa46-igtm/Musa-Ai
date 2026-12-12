@@ -114,7 +114,7 @@ function syncProfileUI() {
   const uname = $('sbUname');
   const display = (uname && uname.textContent && uname.textContent !== 'Loading…') ? uname.textContent : (user || 'Guest');
   if (nm) nm.textContent = display;
-  if (ac) ac.textContent = user || 'Signed out';
+  if (ac) ac.textContent = user === display ? 'Signed in' : user || 'Signed out';
   if (av) av.textContent = (display.trim()[0] || 'U').toUpperCase();
   ringSeg('profMode', 'seg-btn', data => data.dataset.mode, currentMode);
   ringSeg('profDensity', 'seg-btn', data => data.dataset.density, getSetting('density', 'comfortable'));

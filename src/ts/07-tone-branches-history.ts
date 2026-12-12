@@ -773,6 +773,7 @@ function updateLibCta(tab) {
 }
 
 function renderLibraryTab(tab) {
+  const previousTab = libTab;
   libTab = tab || 'images';
   const tabsHost = $('libShadcnTabs');
   if (tabsHost && window.musaUiMountLibraryTabs) {
@@ -798,6 +799,9 @@ function renderLibraryTab(tab) {
   else if (libTab === 'research') renderLibResearch(grid);
   else renderLibImages(grid);
   updateLibCta(libTab);
+  if (previousTab !== libTab && !prefersReducedMotion()) {
+    grid.animate?.([{ opacity: 0.4 }, { opacity: 1 }], { duration: 160, easing: 'ease-out' });
+  }
 }
 
 function wireScreenNav() {

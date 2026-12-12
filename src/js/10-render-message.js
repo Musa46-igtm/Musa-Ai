@@ -1343,11 +1343,10 @@ function openSideConversation(reply, index, timestamp) {
         input.value = '';
         const userLine = addLine('You', question);
         const turn = { role: 'user', content: question };
-        const pending = window.musaUiElement?.('skeleton', 'side-pending') || document.createElement('div');
-        pending.classList.add('side-pending');
-        pending.setAttribute('role', 'status');
-        pending.textContent = 'Musa AI is responding…';
+        const template = document.querySelector('#replyPendingTemplate');
+        const pending = template.content.firstElementChild.cloneNode(true);
         thread.append(pending);
+        thread.scrollTop = thread.scrollHeight;
         const stop = window.musaUiElement?.('button', 'side-stop') || document.createElement('button');
         stop.classList.add('side-stop');
         stop.setAttribute('type', 'button');

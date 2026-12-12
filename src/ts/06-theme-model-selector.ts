@@ -1116,7 +1116,7 @@ async function callAI(userMsg, imgDataUrl, isRegen, rawWebQuery?: string, previo
 
     if (activeToolList().length && fullText.trim() && !abortRequested) {
 
-      showTyping();
+      if (parseToolCalls(fullText).length) showTyping();
 
       try {
 

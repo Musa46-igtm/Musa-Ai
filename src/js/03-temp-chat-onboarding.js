@@ -152,7 +152,7 @@ function syncProfileUI() {
     if (nm)
         nm.textContent = display;
     if (ac)
-        ac.textContent = user || 'Signed out';
+        ac.textContent = user === display ? 'Signed in' : user || 'Signed out';
     if (av)
         av.textContent = (display.trim()[0] || 'U').toUpperCase();
     ringSeg('profMode', 'seg-btn', data => data.dataset.mode, currentMode);

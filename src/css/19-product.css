@@ -1046,6 +1046,26 @@ body:not(.on-welcome) #main[data-page="welcome"]:not(:has(#branchBar.on, #pinned
 }
 
 #workspaceRail { display: none; }
+body.on-welcome #sidebar #newChatBtn,
+body.on-welcome #workspaceRail [data-target="newChatBtn"] { display: none; }
+
+#profileModal .prof-identity {
+  box-sizing: border-box;
+  align-self: flex-start;
+  width: min(100%, 28rem);
+  margin-block: 12px 18px;
+  padding: 12px 16px;
+  gap: 12px;
+  border: 1px solid var(--surface-edge);
+  border-radius: 16px;
+}
+#profileModal .prof-avatar { width: 42px; height: 42px; font-size: 18px; }
+#profileModal .prof-meta { flex: 1; }
+#profileModal :is(.prof-name, .prof-acct) { white-space: normal; overflow-wrap: anywhere; }
+#profileModal .prof-name { font-size: 1rem; line-height: 1.35; }
+@media (max-width: 767px) {
+  #profileModal .prof-identity { width: 100%; margin-block: 12px 6px; }
+}
 @media (min-width: 768px) {
   body.desktop-sidebar-collapsed #workspaceRail {
     flex: 0 0 60px;
@@ -1078,9 +1098,13 @@ body:not(.on-welcome) #main[data-page="welcome"]:not(:has(#branchBar.on, #pinned
     -webkit-backdrop-filter: blur(24px) saturate(135%) !important;
   }
   #profileModal .settings-workspace { background: transparent; }
-  #profileModal :is(.prof-nav,.prof-page .prof-sec,.prof-identity) {
+  #profileModal :is(.prof-nav,.prof-page .prof-sec) {
     background: color-mix(in srgb, var(--bg-1) 64%, transparent);
     box-shadow: var(--surface-shadow-soft);
+  }
+  #profileModal .prof-identity {
+    background: color-mix(in srgb, var(--bg-1) 70%, transparent);
+    box-shadow: none;
   }
   #profileModal .prof-hdr { background: transparent; border: 0; box-shadow: none; }
   @media (prefers-reduced-transparency: reduce) {
@@ -1096,4 +1120,23 @@ body:not(.on-welcome) #main[data-page="welcome"]:not(:has(#branchBar.on, #pinned
   #modelList > * { flex-shrink: 0; }
   #modelList .model-opt-name { white-space: normal; overflow-wrap: anywhere; }
   #modelDrop > :not(#modelList) { flex-shrink: 0; }
+}
+
+body:not(.on-welcome) #main[data-page="welcome"] {
+  background:
+    radial-gradient(ellipse at 100% 0%, color-mix(in srgb, var(--accent) 11%, transparent), transparent 58%),
+    radial-gradient(ellipse at 0% 100%, color-mix(in srgb, var(--accent) 7%, transparent), transparent 52%),
+    var(--bg-0);
+}
+body:not(.on-welcome) #main[data-page="welcome"] #chatWrap {
+  background: color-mix(in srgb, var(--bg-1) 18%, transparent);
+  -webkit-backdrop-filter: blur(8px) saturate(110%) !important;
+  backdrop-filter: blur(8px) saturate(110%) !important;
+}
+@media (prefers-reduced-transparency: reduce) {
+  body:not(.on-welcome) #main[data-page="welcome"] #chatWrap {
+    background: var(--bg-0);
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
 }

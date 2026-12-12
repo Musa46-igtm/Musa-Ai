@@ -100,7 +100,7 @@ if (!jsdom) {
   });
 
   test('side conversation stop restores draft and next request can render Markdown', async () => {
-    const d=new jsdom.JSDOM('<body></body>',{runScripts:'outside-only'});
+    const d=new jsdom.JSDOM(read('index.html'),{runScripts:'outside-only'});
     const page=d.window;
     page.chatMsgs=[];page.selectedModel='test';page.renderMarkdown=text=>'<strong>'+text+'</strong>';
     page.musaUiOpenSideSheet=body=>page.document.body.append(body);
@@ -108,9 +108,12 @@ if (!jsdom) {
     page.eval(js.slice(js.indexOf('function openSideConversation')));
     page.aiChat=(_,opts)=>new Promise((resolve,reject)=>opts.signal.addEventListener('abort',()=>reject(new Error('aborted'))));
     page.openSideConversation('Original context',0,null);
-    const form=page.document.querySelector('form');const input=form.querySelector('textarea');
+    const form=page.document.querySelector('.side-composer');const input=form.querySelector('textarea');
     input.value='First';const request=form.onsubmit({preventDefault(){}});
+    assert.equal(page.document.querySelectorAll('.side-thread .reply-dots i').length,3);
+    assert.equal(page.document.querySelectorAll('.side-thread .reply-lines i').length,3);
     form.querySelector('.side-stop').click();await request;
+    assert.equal(page.document.querySelector('.side-thread .reply-pending'),null);
     assert.equal(input.value,'First');
     assert.equal(page.document.querySelector('.side-user'),null);
     page.aiChat=async()=> 'Answer';

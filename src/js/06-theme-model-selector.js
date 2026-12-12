@@ -865,7 +865,8 @@ async function callAI(userMsg, imgDataUrl, isRegen, rawWebQuery, previousSources
         removeTyping();
         removeStreaming();
         if (activeToolList().length && fullText.trim() && !abortRequested) {
-            showTyping();
+            if (parseToolCalls(fullText).length)
+                showTyping();
             try {
                 var agent = await runAgentLoop({
                     messages: messages,

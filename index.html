@@ -37,7 +37,7 @@
   <link rel="stylesheet" href="./src/css/01-auth.css?v=a8e4382b">
   <link rel="stylesheet" href="./src/css/02-layout-sidebar.css?v=e6fc2e6f">
   <link rel="stylesheet" href="./src/css/03-header.css?v=dc1e916d">
-  <link rel="stylesheet" href="./src/css/04-chat-input.css?v=07f4c1c5">
+  <link rel="stylesheet" href="./src/css/04-chat-input.css?v=dc08d5c0">
   <link rel="stylesheet" href="./src/css/05-chat-extras.css?v=5e9e9ac0">
   <link rel="stylesheet" href="./src/css/06-interactions.css?v=ddf2651a">
   <link rel="stylesheet" href="./src/css/07-images.css?v=f44f66cd">
@@ -48,16 +48,23 @@
   <link rel="stylesheet" href="./src/css/12-onboarding.css?v=499e6980">
   <link rel="stylesheet" href="./src/css/13-extras.css?v=0ba7d0db">
   <link rel="stylesheet" href="./src/css/14-mobile-overrides.css?v=d29d0f7b">
-  <link rel="stylesheet" href="./src/css/15-motion.css?v=67c56dd3">
-  <link rel="stylesheet" href="./src/css/16-features.css?v=07fc8e10">
+  <link rel="stylesheet" href="./src/css/15-motion.css?v=e216d50b">
+  <link rel="stylesheet" href="./src/css/16-features.css?v=a4d4c5b2">
   <link rel="stylesheet" href="./src/css/17-workspace.css?v=5d300eff">
   <link rel="stylesheet" href="./src/css/18-local.css?v=d2c362bd">
-  <link rel="stylesheet" href="./src/css/19-product.css?v=8e5a45dd">
+  <link rel="stylesheet" href="./src/css/19-product.css?v=8f5018af">
   <link rel="stylesheet" href="./src/css/20-render-output.css?v=96524b3c">
 <!-- /build:css -->
 </head>
 <!-- on-welcome controls which composer is available. -->
 <body data-theme="dark" data-accent="sand" class="on-welcome" style="overflow-anchor: none;">
+<template id="replyPendingTemplate">
+  <span class="reply-pending" role="status">
+    <span class="sr-only">Musa AI is typing</span>
+    <span class="reply-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+    <span class="reply-lines" aria-hidden="true"><i></i><i></i><i></i></span>
+  </span>
+</template>
 <script>/* Apply saved theme instantly — prevents flash of wrong theme */
 (function(){
   var t='dark', found=false, newest=-1;
@@ -932,7 +939,7 @@
 </dialog>
 
 <!-- build:js -->
-  <script src="./src/js/app.bundle.js?v=e5003d0e"></script>
+  <script src="./src/js/app.bundle.js?v=c1571abd"></script>
 <!-- /build:js -->
 
 <script>

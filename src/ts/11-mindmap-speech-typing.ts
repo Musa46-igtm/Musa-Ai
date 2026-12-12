@@ -564,11 +564,9 @@ let _typingRow = null;
 function showTyping() {
   removeTyping();
   const r = document.createElement('div'); r.className = 'msg ai'; r.id = 'typingRow';
-  r.innerHTML = `<div class="msg-inner"><div class="ai-av"><svg viewBox="0 0 44 44"><path d="M22 2L38.17 11.5L38.17 30.5L22 40L5.83 30.5L5.83 11.5Z"/><path d="M14 29L14 17L22 25.5L30 17L30 29" stroke="var(--bg-0)" stroke-width="3" fill="none"/></svg></div><div class="msg-body"><div class="msg-meta"><span class="msg-name">Musa AI</span></div><div class="typing-row"><div class="dot-anim"><span></span><span></span><span></span></div></div></div></div>`;
-  const loading = document.createElement('progress');
-  loading.className = 'reply-loading';
-  loading.setAttribute('aria-label', 'Waiting for Musa AI');
-  r.querySelector('.typing-row').replaceChildren(loading);
+  r.innerHTML = `<div class="msg-inner"><div class="ai-av"><svg viewBox="0 0 44 44"><path d="M22 2L38.17 11.5L38.17 30.5L22 40L5.83 30.5L5.83 11.5Z"/><path d="M14 29L14 17L22 25.5L30 17L30 29" stroke="var(--bg-0)" stroke-width="3" fill="none"/></svg></div><div class="msg-body"><div class="msg-meta"><span class="msg-name">Musa AI</span></div><div class="typing-row"></div></div></div>`;
+  const template = document.querySelector<HTMLTemplateElement>('#replyPendingTemplate');
+  r.querySelector('.typing-row').append(template.content.cloneNode(true));
   $('chat').appendChild(r); scrollBot(true); _typingRow = r; return r;
 }
 function removeTyping() {
