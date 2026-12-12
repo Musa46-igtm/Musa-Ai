@@ -792,13 +792,12 @@ function renderMusaChoiceComponent(target: Element, component, interactive = tru
     composer.value = component.title + '\n' + lines.join('\n');
     composer.dispatchEvent(new Event('input', { bubbles: true }));
     const submittedText = composer.value;
-    send.disabled = true;
+    setDisabled(true);
     status.textContent = 'Submitting…';
     doSend(() => {
       receipt.textContent = submittedText;
       receipt.hidden = false;
       status.textContent = 'Submitted';
-      setDisabled(true);
       save();
     });
   };
@@ -1032,7 +1031,7 @@ function renderMusaComponent(target: Element, component, interactive = true, mes
         check.type = 'button';
         check.textContent = 'Check answer';
         check.disabled = picks[page] < 0;
-        check.onclick = () => { graded[page] = true; drawQuiz(); save(); };
+        check.onclick = () => { graded[page] = true; section.dataset.quizAnswered = 'true'; section.classList.remove('render-stale'); drawQuiz(); save(); };
         list.append(check);
       } else {
         const feedback = window.musaUiElement?.('alert', 'render-quiz-feedback') || document.createElement('p');

@@ -226,6 +226,12 @@ async function sendConfirmedDraft() {
   saveDraftText('');
   _userScrolled = false;
 
+  /* Once the conversation moves on, any unanswered choice or quiz card is
+     dimmed so it can no longer be acted on. Answered cards keep their state. */
+  document.querySelectorAll('#chat .render-choice-card:not(.is-submitted), #chat .render-quiz-card:not([data-quiz-answered="true"])').forEach(section => {
+    section.classList.add('render-stale');
+  });
+
   /* ── Memory interception (held in temporary chat — nothing may persist) ── */
   const memItem = tryExtractMemory(val);
   if (memItem && !tempChat) {

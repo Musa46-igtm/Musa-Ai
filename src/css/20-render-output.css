@@ -326,8 +326,18 @@ body {
 .render-choice-response .render-primary { min-width: 118px; }
 .render-choice-response .render-primary:disabled { cursor: not-allowed; opacity: .55; }
 .render-choice-receipt { flex: 1 0 100%; margin: 0; padding-top: 8px; border-top: 1px solid var(--output-line); color: var(--text-2); font-size: .75rem; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; }
-.render-choice-card.is-submitted .render-choice-option { cursor: default; opacity: .78; }
-.render-choice-card.is-submitted .render-choice-option:has(input:checked) { opacity: 1; }
+.render-choice-card.is-submitted .render-choice-option { cursor: default; opacity: .72; }
+
+/* A choice/quiz card the conversation has moved past without being answered
+   is dimmed so it can no longer be acted on. */
+.render-choice-card.render-stale .render-choice-option,
+.render-quiz-card.render-stale .render-quiz-option,
+.render-quiz-card.render-stale .render-quiz-action,
+.render-quiz-card.render-stale .render-quiz-check {
+  opacity: .6; cursor: not-allowed; pointer-events: none;
+}
+.render-choice-card.render-stale .render-primary,
+.render-quiz-card.render-stale .render-primary { opacity: .6; cursor: not-allowed; pointer-events: none; }
 
 /* Quiz cards use the same choice-card look: bordered tappable option rows
    with a primary Check answer / Next question action. */

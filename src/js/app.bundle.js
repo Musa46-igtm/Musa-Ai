@@ -8744,13 +8744,12 @@ function renderMusaChoiceComponent(target, component, interactive = true, messag
         composer.value = component.title + '\n' + lines.join('\n');
         composer.dispatchEvent(new Event('input', { bubbles: true }));
         const submittedText = composer.value;
-        send.disabled = true;
+        setDisabled(true);
         status.textContent = 'Submitting…';
         doSend(() => {
             receipt.textContent = submittedText;
             receipt.hidden = false;
             status.textContent = 'Submitted';
-            setDisabled(true);
             save();
         });
     };
@@ -9011,7 +9010,7 @@ function renderMusaComponent(target, component, interactive = true, messageId = 
                 check.type = 'button';
                 check.textContent = 'Check answer';
                 check.disabled = picks[page] < 0;
-                check.onclick = () => { graded[page] = true; drawQuiz(); save(); };
+                check.onclick = () => { graded[page] = true; section.dataset.quizAnswered = 'true'; section.classList.remove('render-stale'); drawQuiz(); save(); };
                 list.append(check);
             }
             else {
@@ -12707,6 +12706,11 @@ async function sendConfirmedDraft() {
         return;
     saveDraftText('');
     _userScrolled = false;
+    /* Once the conversation moves on, any unanswered choice or quiz card is
+       dimmed so it can no longer be acted on. Answered cards keep their state. */
+    document.querySelectorAll('#chat .render-choice-card:not(.is-submitted), #chat .render-quiz-card:not([data-quiz-answered="true"])').forEach(section => {
+        section.classList.add('render-stale');
+    });
     /* ── Memory interception (held in temporary chat — nothing may persist) ── */
     const memItem = tryExtractMemory(val);
     if (memItem && !tempChat) {
