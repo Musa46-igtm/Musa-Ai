@@ -336,7 +336,7 @@ body #sidebar {
   border-bottom: 1px solid var(--product-line);
   border-radius: 0;
   background: var(--bg-0);
-  box-shadow: var(--glass-shadow);
+  box-shadow: none;
 }
 #main > header .hdr-actions { gap: 6px; margin-inline-start: auto; }
 #main .desktop-header-tools { border: 0; padding: 0; }
@@ -418,8 +418,8 @@ body #sidebar {
 #main :is(.welcome-composer, .input-box) {
   border: 1px solid var(--product-line);
   border-radius: 16px;
-  background: transparent;
-  box-shadow: var(--glass-shadow) !important;
+  background: var(--bg-1);
+  box-shadow: var(--product-shadow) !important;
 }
 #main :is(.welcome-composer, .input-box):focus-within {
   border-color: var(--accent);
@@ -1266,23 +1266,4 @@ body:not(.on-welcome) #main[data-page="welcome"] > header :is(.hdr-btn, .model-b
 
 @media (max-width: 767px) {
   body.sb-dragging #sidebar #newChatBtn { transform: none; }
-}
-
-/* Composer — fully transparent container, nothing visible around the input. */
-#main .input-box,
-#main .welcome-composer {
-  background: transparent !important;
-  backdrop-filter: none !important;
-  -webkit-backdrop-filter: none !important;
-  box-shadow: none !important;
-  border: none !important;
-}
-#main .input-box:focus-within,
-#main .welcome-composer:focus-within {
-  background: transparent !important;
-  backdrop-filter: none !important;
-  -webkit-backdrop-filter: none !important;
-  box-shadow: none !important;
-  border: none !important;
-  outline: none !important;
 }
