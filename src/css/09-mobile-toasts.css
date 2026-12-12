@@ -343,7 +343,6 @@
   }
 }
 
-
 /* Keep the app in the visible viewport, including when Safari pans it. */
 @media (max-width: 767px), (pointer: coarse) {
   body {
@@ -351,6 +350,10 @@
     height: var(--app-h, 100dvh);
   }
   .input-zone {
-    padding-bottom: max(var(--composer-bottom-gap, 18px), calc(env(safe-area-inset-bottom, 0px) - var(--keyboard-inset, 0px)));
+    padding-bottom: max(
+      var(--composer-bottom-gap, 18px),
+      min(18px, var(--keyboard-inset, 0px)),
+      calc(env(safe-area-inset-bottom, 0px) - var(--keyboard-inset, 0px))
+    );
   }
 }

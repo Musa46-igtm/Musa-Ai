@@ -13275,28 +13275,46 @@ function _wireCapsuleModal() {
         return;
     const root = document.documentElement;
     const chat = $('chat');
+    const composerZone = document.querySelector('#main > .input-zone');
     const mobileViewport = matchMedia('(max-width: 767px), (pointer: coarse)');
+    const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
     let raf = 0;
-    let previousHeight = '';
+    let previousHeight = null;
+    let previousInset = 0;
+    let keyboardSlide;
     const apply = () => {
         raf = 0;
-        // A pinch zoom also shrinks the visual viewport. Let it magnify the
-        // existing layout without reflowing the app into the zoomed rectangle.
-        if (mobileViewport.matches && Math.abs(vv.scale - 1) > 0.01)
+        const isMobileViewport = mobileViewport.matches;
+        // Keep pinch zoom from reflowing the app into the zoomed rectangle.
+        if (isMobileViewport && Math.abs(vv.scale - 1) > 0.01)
             return;
-        const top = mobileViewport.matches ? Math.max(0, vv.offsetTop) : 0;
-        const height = mobileViewport.matches ? `${vv.height}px` : '';
-        const inset = mobileViewport.matches ? Math.max(0, window.innerHeight - top - vv.height) : 0;
+        const top = isMobileViewport ? Math.max(0, vv.offsetTop) : 0;
+        const height = isMobileViewport ? vv.height : null;
+        const inset = height === null ? 0 : Math.max(0, window.innerHeight - top - height);
         const heightChanged = height !== previousHeight;
         // Allow for the space the composer takes up as it expands on focus.
         const keepChatAtBottom = heightChanged && !_userScrolled && chat.clientHeight > 0
             && chat.scrollHeight - chat.clientHeight - chat.scrollTop <= 64;
+        const keyboardStep = height !== null && previousHeight !== null
+            && Math.abs(inset - previousInset) >= 24 ? previousHeight - height : 0;
         if (heightChanged) {
-            root.style.setProperty('--app-h', height);
-            previousHeight = height;
+            root.style.setProperty('--app-h', height === null ? '' : `${height}px`);
+            keyboardSlide?.cancel();
         }
         root.style.setProperty('--app-top', `${top}px`);
         root.style.setProperty('--keyboard-inset', `${inset}px`);
+        // Some browsers only report a few large keyboard steps. Ease those with
+        // a transform. On the way up, leave at least 8px clear of the keyboard.
+        if (Math.abs(keyboardStep) >= 24 && !reducedMotion.matches
+            && composerZone?.animate && !document.body.classList.contains('on-welcome')) {
+            const offset = Math.max(-72, Math.min(10, inset - 8, keyboardStep));
+            keyboardSlide = composerZone.animate([
+                { translate: `0 ${offset}px` },
+                { translate: '0 0' },
+            ], { duration: 180, easing: 'cubic-bezier(.2,.75,.25,1)' });
+        }
+        previousHeight = height;
+        previousInset = inset;
         if (keepChatAtBottom)
             scrollBot(false, true);
     };
