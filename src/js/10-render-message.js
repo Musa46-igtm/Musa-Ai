@@ -3,6 +3,14 @@
    ════════════════════════════════════════ */
 /* msgIndex: the index of this message in the effective list (used for branch fork point)
    isShared: true when rendering a shared-root message in a branch view (dimmed, no retry/branch) */
+// Delegate dismissal so saved conversations need no document listener per reply.
+document.addEventListener('click', event => {
+    const active = event.target instanceof Element ? event.target.closest('.reply-more') : null;
+    document.querySelectorAll('.reply-more[open]').forEach(menu => {
+        if (menu !== active)
+            menu.open = false;
+    });
+}, true);
 function renderMsg(text, role, animate = true, imgDataUrl = null, msgTone = null, msgIndex = null, isShared = false, msgTs = null, msgModel = null, msgImage = null, msgSources, searchQueries, fromHistory = false) {
     const activeTone = msgTone || (role === 'ai' ? currentTone : null);
     const chat = $('chat');
@@ -64,6 +72,7 @@ function renderMsg(text, role, animate = true, imgDataUrl = null, msgTone = null
               <div class="reply-more-panel">
             ${(isImage || isDoc) ? '' : `<button class="msg-act act-speak"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>Speak</button>
             <button class="msg-act mm-btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 9V3M12 21v-6M9 12H3M21 12h-6M18.36 5.64l-4.24 4.24M9.88 14.12l-4.24 4.24M18.36 18.36l-4.24-4.24M9.88 9.88l-4.24-4.24"/></svg>Mind Map</button>`}
+            ${!isShared && !isImage && !isDoc ? '<div class="hdr-menu-sep" role="separator"></div>' : ''}
             ${!isShared && msgIndex !== null ? `<button class="msg-act act-pin${isPinned ? ' active' : ''}">${ICON_PIN}${isPinned ? 'Unpin' : 'Pin'}</button>` : ''}
                 ${!isShared ? '<button type="button" class="msg-act act-side">Side conversation</button>' : ''}
                 ${branchBtn}

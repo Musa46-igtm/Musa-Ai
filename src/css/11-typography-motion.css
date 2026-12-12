@@ -61,8 +61,6 @@ body.theme-switching *::after { transition: none !important; }
 .hdr-btn:active { transform:scale(.96); }
 .in-btn { transition:background var(--dur), color var(--dur), transform var(--dur-fast) var(--ease); }
 .in-btn:active { transform:scale(.96); }
-.sb-dots { transition:opacity var(--dur), background var(--dur), transform var(--dur-fast) var(--ease); }
-.sb-dots:active { transform:scale(.94); }
 .prof-back { transition:background var(--dur), transform var(--dur-fast) var(--ease); }
 .prof-back:active { transform:scale(.98); }
 .seg-btn { transition:background var(--dur), color var(--dur), transform var(--dur-fast) var(--ease); }

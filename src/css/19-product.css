@@ -624,7 +624,7 @@ body[data-theme="light"] #main :is(.suggestion-chip:nth-child(4), .disc-card[dat
   background: var(--workspace-menu);
   box-shadow: 0 16px 36px color-mix(in srgb, #000 24%, transparent), 0 3px 8px color-mix(in srgb, #000 16%, transparent);
 }
-#ctxMenu .ctx-opt, #toolsSection .pm-item, #main :is(.model-opt, .tone-opt, .hdr-menu-item),
+#ctxMenu .ctx-opt, #toolsSection .pm-item, #main :is(.model-opt, .tone-opt, .hdr-menu-item, .reply-more-panel .msg-act),
 .musa-header-dropdown [data-slot="dropdown-menu-item"],
 .musa-chat-context [data-slot="context-menu-item"] {
   min-height: 38px;
@@ -806,7 +806,7 @@ body {
 #profileModal .prof-nav-btn { min-height: 44px; }
 
 /* All menu-button popups, context menus, command surfaces and enhanced menus. */
-#ctxMenu, #toolsSection, #main :is(.model-drop, .tone-drop, .hdr-menu, #slashMenu),
+#ctxMenu, #toolsSection, #main :is(.model-drop, .tone-drop, .hdr-menu, #slashMenu, .reply-more-panel),
 #offlineStatusPanel, .musa-header-dropdown[data-slot="dropdown-menu-content"],
 .musa-chat-context[data-slot="context-menu-content"],
 .musa-command-palette[data-slot="dialog-content"],
@@ -817,8 +817,8 @@ body {
   box-shadow: var(--surface-shadow);
   color: var(--text-0);
 }
-#ctxMenu, #toolsSection, #main :is(.model-drop, .tone-drop, .hdr-menu, #slashMenu) { padding: 7px; }
-#ctxMenu .ctx-opt, #toolsSection .pm-item, #main :is(.model-opt, .tone-opt, .hdr-menu-item),
+#ctxMenu, #toolsSection, #main :is(.model-drop, .tone-drop, .hdr-menu, #slashMenu, .reply-more-panel) { padding: 7px; }
+#ctxMenu .ctx-opt, #toolsSection .pm-item, #main :is(.model-opt, .tone-opt, .hdr-menu-item, .reply-more-panel .msg-act),
 #main #slashMenu > *, #offlineStatusPanel button,
 .musa-header-dropdown [data-slot="dropdown-menu-item"],
 .musa-chat-context [data-slot="context-menu-item"],
@@ -830,7 +830,7 @@ body {
   color: var(--text-1);
 }
 #ctxMenu .ctx-opt:hover, #toolsSection .pm-item:hover,
-#main :is(.model-opt, .tone-opt, .hdr-menu-item):hover,
+#main :is(.model-opt, .tone-opt, .hdr-menu-item, .reply-more-panel .msg-act):hover,
 #main #slashMenu > *:hover, #offlineStatusPanel button:hover,
 .musa-header-dropdown [data-slot="dropdown-menu-item"][data-highlighted],
 .musa-chat-context [data-slot="context-menu-item"][data-highlighted],
@@ -908,7 +908,7 @@ body {
 /* Mobile and touch: preserve the existing display/open-state rules while
    making every actionable control comfortable to tap. */
 @media (pointer: coarse) {
-  #ctxMenu .ctx-opt, #toolsSection .pm-item, #main :is(.model-opt, .tone-opt, .hdr-menu-item),
+  #ctxMenu .ctx-opt, #toolsSection .pm-item, #main :is(.model-opt, .tone-opt, .hdr-menu-item, .reply-more-panel .msg-act),
   .musa-header-dropdown [data-slot="dropdown-menu-item"], .musa-chat-context [data-slot="context-menu-item"],
   #offlineStatusPanel button { min-height: 44px; }
   #modalClose, .sources-close, #artifactPanel .artifact-acts button, #artifactPanel .artifact-toolbar button { min-width: 44px; min-height: 44px; }
@@ -1166,4 +1166,33 @@ body #main #modelDrop {
 }
 @media (max-width: 767px) {
   #sidebar::before { filter: none; }
+}
+
+body:not(.on-welcome) #main[data-page="welcome"] > header {
+  background: transparent !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+body:not(.on-welcome) #main[data-page="welcome"] > header :is(.hdr-btn, .model-btn, #menuBtn) {
+  background: var(--surface-raised);
+}
+#sidebar .sb-item[data-id] {
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+#sidebar .sb-rename-input { user-select: text; }
+#sidebar .sb-item:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+#main .reply-more-panel {
+  min-width: min(190px, 62vw);
+}
+#main .reply-more-panel .msg-act {
+  justify-content: flex-start;
+  gap: 10px;
+  font-size: .84rem;
+}
+#toolsSection .hdr-menu-sep {
+  flex: none;
 }

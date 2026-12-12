@@ -149,18 +149,6 @@
   display:flex; align-items:center; gap:4px; margin-top:3px;
   font-size:11px; color:var(--text-3); white-space:nowrap; overflow:hidden;
 }
-.sb-dots {
-  flex-shrink:0; background:transparent; border:none; color:var(--text-2);
-  padding:3px 5px; border-radius:6px; cursor:pointer; opacity:0;
-  transition:opacity var(--dur-fast), background var(--dur-fast), transform var(--dur-instant); display:flex; align-items:center;
-}
-.sb-item.active .sb-dots,
-.sb-item:focus-within .sb-dots { opacity:1; }
-@media (hover: hover) and (pointer: fine) {
-.sb-item:hover .sb-dots { opacity:1; }
-.sb-dots:hover { background:var(--bg-hover-strong); color:var(--text-0); transform:scale(1.1); }
-}
-.sb-dots:active { transform:scale(0.9); }
 .sb-rename-input {
   flex:1; background:transparent; border:none; outline:1px solid var(--accent);
   border-radius:4px; color:var(--text-0); font-size:14px; font-weight:600; padding:0 2px; min-width:0;
@@ -181,7 +169,8 @@
 #ctxMenu.on { display:flex; animation:popIn var(--dur-normal) var(--ease-spring) both; }
 @keyframes popIn { from { opacity:0; transform:scale(0.93) translateY(-4px); } to { opacity:1; transform:scale(1); } }
 .ctx-opt {
-  padding:11px 14px; border-radius:var(--r-xs); cursor:pointer; font-size:13.5px;
+  padding:11px 14px; border-radius:var(--r-xs); cursor:pointer; font:inherit; font-size:13.5px;
+  background: transparent; border: 0; text-align: start;
   color:var(--text-0); display:flex; align-items:center; gap:10px;
   transition:background var(--dur-fast), color var(--dur-fast); white-space:nowrap;
 }

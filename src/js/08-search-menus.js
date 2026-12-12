@@ -406,30 +406,12 @@ function renderHistory() {
       <div class="sb-titles">
         <div class="sb-title">${esc(titleText(c.title))}</div>
         <div class="sb-meta"><span>${relativeTime(c.ts)}</span>${msgCount ? '<span>' + msgCount + ' msgs</span>' : ''}${modeTag}${localTag}</div>
-      </div>
-      <button class="sb-dots" title="Options">
-        <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg>
-      </button>`;
-        el.querySelector('.sb-dots').onclick = e => openCtx(e, c.id);
-        el.addEventListener('contextmenu', e => {
-            e.preventDefault();
-            e.stopPropagation();
-            if (window.musaUiOpenContext) {
-                closeCtx();
-                const items = Array.from(document.querySelectorAll('#ctxMenu .ctx-opt')).map(item => ({
-                    id: item.id, label: item.id === 'ctxPin' ? (c.pinned ? 'Unpin chat' : 'Pin chat') : item.textContent.trim()
-                }));
-                window.musaUiOpenContext(e, items, id => { ctxTarget = c.id; $(id)?.click(); });
-            }
-            else {
-                openCtx(e, c.id);
-            }
-        });
-        el.onclick = e => {
-            if (e.target.closest('.sb-dots'))
-                return;
-            openSavedChat(c.id);
-        };
+      </div>`;
+        el.tabIndex = 0;
+        el.setAttribute('role', 'button');
+        el.setAttribute('aria-haspopup', 'menu');
+        el.setAttribute('aria-keyshortcuts', 'Shift+F10');
+        wireChatRowMenu(el, c);
         list.appendChild(el);
     });
 }
@@ -541,25 +523,102 @@ function renderActiveChat() {
    CONTEXT MENU
    ════════════════════════════════════════ */
 const ctx = $('ctxMenu');
-function openCtx(e, id) {
-    e.stopPropagation();
+function wireChatRowMenu(row, chat) {
+    let timer;
+    let start;
+    let held = false;
+    function cancelHold() {
+        clearTimeout(timer);
+        start = undefined;
+    }
+    row.addEventListener('pointerdown', event => {
+        held = false;
+        cancelHold();
+        if (event.pointerType !== 'touch' || !event.isPrimary || event.target instanceof HTMLInputElement)
+            return;
+        start = event;
+        timer = setTimeout(() => {
+            if (row.isConnected)
+                row.dispatchEvent(new MouseEvent('contextmenu', {
+                    bubbles: true, cancelable: true, button: 2, clientX: event.clientX, clientY: event.clientY,
+                }));
+        }, 500);
+    });
+    row.addEventListener('pointermove', event => {
+        if (start && Math.hypot(event.clientX - start.clientX, event.clientY - start.clientY) > 10)
+            cancelHold();
+    });
+    for (const type of ['pointerup', 'pointercancel', 'pointerleave'])
+        row.addEventListener(type, cancelHold);
+    row.addEventListener('contextmenu', event => {
+        if (event.target instanceof HTMLInputElement)
+            return;
+        event.preventDefault();
+        event.stopPropagation();
+        const alreadyHeld = held && event.clientX !== 0 && event.clientY !== 0;
+        const touchContext = !!start || (event instanceof PointerEvent && event.pointerType === 'touch');
+        if (touchContext)
+            held = true;
+        cancelHold();
+        if (alreadyHeld)
+            return;
+        if (!touchContext && window.musaUiOpenContext) {
+            closeCtx();
+            const items = Array.from(ctx.querySelectorAll('.ctx-opt')).map(item => ({
+                id: item.id, label: item.id === 'ctxPin' ? (chat.pinned ? 'Unpin chat' : 'Pin chat') : item.textContent.trim(),
+            }));
+            window.musaUiOpenContext(event, items, id => { ctxTarget = chat.id; $(id)?.click(); });
+        }
+        else {
+            openCtx(event, chat.id);
+        }
+    });
+    row.addEventListener('click', event => {
+        if (held) {
+            held = false;
+            event.stopPropagation();
+            return;
+        }
+        if (!(event.target instanceof HTMLInputElement))
+            openSavedChat(chat.id);
+    });
+    row.addEventListener('keydown', event => {
+        if (event.target !== row)
+            return;
+        if (event.key === 'Enter' || event.key === ' ') {
+            event.preventDefault();
+            openSavedChat(chat.id);
+        }
+        else if (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10')) {
+            event.preventDefault();
+            held = false;
+            const bounds = row.getBoundingClientRect();
+            row.dispatchEvent(new MouseEvent('contextmenu', {
+                bubbles: true, cancelable: true, clientX: bounds.left + 12, clientY: bounds.bottom - 4,
+            }));
+            ctx.querySelector('.ctx-opt')?.focus();
+        }
+    });
+}
+function openCtx(event, id) {
     ctxTarget = id;
-    const r = e.currentTarget.getBoundingClientRect();
-    const mw = 178, mh = 225;
-    let left = r.right + 6, top = r.top;
-    if (left + mw > window.innerWidth - 8)
-        left = r.left - mw - 6;
-    if (top + mh > window.innerHeight - 8)
-        top = window.innerHeight - mh - 8;
-    ctx.style.left = left + 'px';
-    ctx.style.top = Math.max(8, top) + 'px';
     ctx.classList.add('on');
+    const left = Math.max(8, Math.min(event.clientX, window.innerWidth - ctx.offsetWidth - 8));
+    const top = Math.max(8, Math.min(event.clientY, window.innerHeight - ctx.offsetHeight - 8));
+    ctx.style.left = left + 'px';
+    ctx.style.top = top + 'px';
 }
 function closeCtx() { ctx.classList.remove('on'); ctxTarget = null; }
-document.addEventListener('click', e => { if (!ctx.contains(e.target))
+document.addEventListener('click', e => { if (e.target instanceof Node && !ctx.contains(e.target))
     closeCtx(); });
-document.addEventListener('keydown', e => { if (e.key === 'Escape')
-    closeCtx(); });
+document.addEventListener('keydown', event => {
+    if (event.key !== 'Escape' || !ctx.classList.contains('on'))
+        return;
+    if (ctxTarget && ctx.contains(document.activeElement)) {
+        document.querySelector(`.sb-item[data-id="${CSS.escape(ctxTarget)}"]`)?.focus();
+    }
+    closeCtx();
+});
 $('ctxPin').onclick = () => {
     if (!ctxTarget) {
         closeCtx();
@@ -606,6 +665,7 @@ $('ctxRename').onclick = () => {
             inp.blur();
         }
         if (e.key === 'Escape') {
+            e.stopPropagation();
             inp.value = old;
             inp.blur();
         }

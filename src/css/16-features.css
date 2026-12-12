@@ -1016,10 +1016,6 @@ body [data-sonner-toaster] { z-index: 10001; font-family: var(--font); }
 #chat .msg.ai .msg-actions > .msg-act { opacity: .88; }
 #chat .msg.ai .msg-actions > .msg-act:is(:hover, :focus-visible) { opacity: 1; }
 #main > .input-zone { background: var(--bg-0); position: relative; z-index: 5; }
-#main > .input-zone::before {
-  content: ''; position: absolute; inset-inline: 0; bottom: 100%; height: 20px;
-  background: linear-gradient(to top, var(--bg-0), transparent); pointer-events: none;
-}
 #main .input-box {
   border-radius: 22px;
   background: var(--workspace-panel-strong);

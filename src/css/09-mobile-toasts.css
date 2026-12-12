@@ -31,7 +31,6 @@
   #sidebar .sb-list { overscroll-behavior-y: contain; }
   #sidebar .sb-item { min-height: 48px; padding-block: 4px; animation: none; }
   #sidebar .sb-item.out { animation: slideOut var(--dur-fast) var(--ease-smooth) forwards; }
-  #sidebar .sb-dots { opacity: 1; min-width: 44px; min-height: 44px; justify-content: center; }
 
   #chatWrap { padding-top: 2px; }
   #chat {
@@ -67,11 +66,6 @@
     padding-left: max(10px, env(safe-area-inset-left, 10px));
     padding-right: max(10px, env(safe-area-inset-right, 10px));
     padding-bottom: max(10px, env(safe-area-inset-bottom, 10px));
-  }
-  .input-zone::before {
-    content: ''; position: absolute; left: 0; right: 0; top: -30px; height: 30px;
-    background: linear-gradient(to top, var(--bg-0), transparent);
-    pointer-events: none;
   }
   .input-box { padding: 8px 10px; }
 

@@ -35,24 +35,24 @@
 <!-- build:css -->
   <link rel="stylesheet" href="./src/css/00-base.css?v=3c9dd17b">
   <link rel="stylesheet" href="./src/css/01-auth.css?v=a8e4382b">
-  <link rel="stylesheet" href="./src/css/02-layout-sidebar.css?v=e6fc2e6f">
+  <link rel="stylesheet" href="./src/css/02-layout-sidebar.css?v=810858ee">
   <link rel="stylesheet" href="./src/css/03-header.css?v=39048bf0">
   <link rel="stylesheet" href="./src/css/04-chat-input.css?v=764855f7">
   <link rel="stylesheet" href="./src/css/05-chat-extras.css?v=5e9e9ac0">
   <link rel="stylesheet" href="./src/css/06-interactions.css?v=ddf2651a">
   <link rel="stylesheet" href="./src/css/07-images.css?v=f44f66cd">
   <link rel="stylesheet" href="./src/css/08-panels.css?v=ce97c320">
-  <link rel="stylesheet" href="./src/css/09-mobile-toasts.css?v=10bc8244">
+  <link rel="stylesheet" href="./src/css/09-mobile-toasts.css?v=f84bd17a">
   <link rel="stylesheet" href="./src/css/10-docs-settings.css?v=2e6a987c">
-  <link rel="stylesheet" href="./src/css/11-typography-motion.css?v=30ecc510">
+  <link rel="stylesheet" href="./src/css/11-typography-motion.css?v=de128fe9">
   <link rel="stylesheet" href="./src/css/12-onboarding.css?v=be4a94e7">
   <link rel="stylesheet" href="./src/css/13-extras.css?v=0ba7d0db">
   <link rel="stylesheet" href="./src/css/14-mobile-overrides.css?v=d29d0f7b">
   <link rel="stylesheet" href="./src/css/15-motion.css?v=33a1b2d3">
-  <link rel="stylesheet" href="./src/css/16-features.css?v=4151832b">
+  <link rel="stylesheet" href="./src/css/16-features.css?v=e8c60b68">
   <link rel="stylesheet" href="./src/css/17-workspace.css?v=5d300eff">
   <link rel="stylesheet" href="./src/css/18-local.css?v=d2c362bd">
-  <link rel="stylesheet" href="./src/css/19-product.css?v=b921f088">
+  <link rel="stylesheet" href="./src/css/19-product.css?v=2bf7f179">
   <link rel="stylesheet" href="./src/css/20-render-output.css?v=96524b3c">
 <!-- /build:css -->
 </head>
@@ -150,35 +150,35 @@
 </aside>
 
 <!-- CONTEXT MENU -->
-<div id="ctxMenu">
-  <div class="ctx-opt" id="ctxPin">
+<div id="ctxMenu" role="group" aria-label="Chat actions">
+  <button type="button" class="ctx-opt" id="ctxPin">
     <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
     Pin / Unpin
-  </div>
-  <div class="ctx-opt" id="ctxRename">
+  </button>
+  <button type="button" class="ctx-opt" id="ctxRename">
     <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
     Rename
-  </div>
-  <div class="ctx-opt" id="ctxDuplicate">
+  </button>
+  <button type="button" class="ctx-opt" id="ctxDuplicate">
     <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
     Duplicate
-  </div>
-  <div class="ctx-opt" id="ctxMove">
+  </button>
+  <button type="button" class="ctx-opt" id="ctxMove">
     <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
     Move to folder
-  </div>
-  <div class="ctx-opt" id="ctxShare">
+  </button>
+  <button type="button" class="ctx-opt" id="ctxShare">
     <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
     Share chat
-  </div>
-  <div class="ctx-opt" id="ctxExport">
+  </button>
+  <button type="button" class="ctx-opt" id="ctxExport">
     <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
     Export chat
-  </div>
-  <div class="ctx-opt red" id="ctxDelete">
+  </button>
+  <button type="button" class="ctx-opt red" id="ctxDelete">
     <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>
     Delete
-  </div>
+  </button>
 </div>
 
 <div id="sbOverlay"></div>
@@ -233,6 +233,7 @@
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2"/><path d="M9 6h6M9 11h.01M15 11h.01M9 15h.01M15 15h.01M9 19h.01M15 19h.01"/></svg>
       Quick Calculator
     </button>
+    <div class="hdr-menu-sep" role="separator"></div>
     <button type="button" class="pm-item" id="sbMemoryBtn">
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5"/><path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg>
       Memory Browser
@@ -943,7 +944,7 @@
 </dialog>
 
 <!-- build:js -->
-  <script src="./src/js/app.bundle.js?v=2d84c953"></script>
+  <script src="./src/js/app.bundle.js?v=2ea24da5"></script>
 <!-- /build:js -->
 
 <script>
