@@ -1172,15 +1172,14 @@ body:not(.on-welcome) #main[data-page="welcome"] > header {
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
 }
-/* Paint a full-width scrim behind the controls and feather it into the chat. */
-body:not(.on-welcome) #main[data-page="welcome"] > header::before {
+/* The chat's top and bottom controls share a fade into the transcript. */
+body:not(.on-welcome) #main[data-page="welcome"] > :is(header, .input-zone)::before {
   content: '';
   position: absolute;
-  inset: 0 0 -22px;
   z-index: -1;
   pointer-events: none;
   background: linear-gradient(
-    to bottom,
+    var(--chat-fade-direction),
     var(--bg-0) 26%,
     color-mix(in srgb, var(--bg-0) 94%, transparent) 55%,
     color-mix(in srgb, var(--bg-0) 48%, transparent) 79%,
@@ -1189,13 +1188,93 @@ body:not(.on-welcome) #main[data-page="welcome"] > header::before {
   opacity: .78;
   transition: opacity 140ms var(--motion-out);
 }
-body:not(.on-welcome) #main.chat-scrolled[data-page="welcome"] > header::before { opacity: 1; }
+body:not(.on-welcome) #main[data-page="welcome"] > header::before {
+  --chat-fade-direction: to bottom;
+  inset: 0 0 -22px;
+}
+body:not(.on-welcome) #main[data-page="welcome"] > .input-zone {
+  background: transparent;
+}
+body:not(.on-welcome) #main[data-page="welcome"] > .input-zone::before {
+  --chat-fade-direction: to top;
+  inset: -24px 0 0;
+}
+body:not(.on-welcome) #main.chat-scrolled[data-page="welcome"] > :is(header, .input-zone)::before {
+  opacity: 1;
+}
 body:not(.on-welcome) #main[data-page="welcome"]:has(#branchBar.on, #pinnedBar.on) > header::before {
   inset-block-end: 0;
 }
+body:not(.on-welcome) #main[data-page="welcome"] > .input-zone > .input-box {
+  background: transparent !important;
+  border-color: transparent;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+#main #inputBox .input-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px;
+}
+#main #inputBox #inp {
+  grid-area: 1 / 1 / 2 / -1;
+  min-height: 56px;
+}
+#main #inputBox .input-left {
+  grid-area: 2 / 1;
+  min-width: 0;
+  width: auto;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+#main #inputBox #sendBtn { grid-area: 2 / 2; align-self: center; }
+
+/* Keep one input and let its focus, draft and send state drive the layout. */
+body:not(.on-welcome) #main[data-page="welcome"] > .input-zone >
+#inputBox:not(:has(#inp:focus, #inp:not(:placeholder-shown), #attachPreview.has, #sendBtn:enabled, #micBtn:is(.listening, .transcribing), #toneDrop.on, #slashMenu.on)) {
+  border-radius: 999px;
+  border-color: var(--surface-edge);
+  padding: 5px;
+  background: var(--surface-raised) !important;
+  box-shadow: var(--surface-shadow-soft) !important;
+
+  & .input-row { grid-template-columns: auto minmax(0, 1fr) auto; gap: 5px; }
+  & .input-left { display: contents; }
+  & #inp {
+    grid-area: 1 / 2;
+    min-height: 44px;
+    max-height: 44px;
+    padding: 10px 5px;
+    overflow: hidden;
+  }
+  & :is(#attachBtn, .musa-composer-tools-host) { grid-area: 1 / 1; }
+  & :is(#attachBtn, .musa-composer-tools-host > button, #micBtn) {
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+  }
+  & #micBtn {
+    grid-area: 1 / 3;
+    background: var(--accent);
+    color: var(--accent-on);
+  }
+  & :is(#expandComposerBtn, #chaosToggleBtn, #imageModeBtn, #sendBtn, .input-left > :has(> #toneBtn)) {
+    display: none;
+  }
+}
+body:not(.on-welcome) #main[data-page="welcome"] > .input-zone #inp:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
 @media (prefers-reduced-transparency: reduce), (forced-colors: active) {
-  body:not(.on-welcome) #main[data-page="welcome"] > header::before {
-    inset-block-end: 0;
+  body:not(.on-welcome) #main[data-page="welcome"] > :is(header, .input-zone)::before {
+    inset: 0;
     background: var(--bg-0);
     opacity: 1;
   }

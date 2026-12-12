@@ -52,7 +52,7 @@
   <link rel="stylesheet" href="./src/css/16-features.css?v=e8c60b68">
   <link rel="stylesheet" href="./src/css/17-workspace.css?v=5d300eff">
   <link rel="stylesheet" href="./src/css/18-local.css?v=d2c362bd">
-  <link rel="stylesheet" href="./src/css/19-product.css?v=5ef5f39d">
+  <link rel="stylesheet" href="./src/css/19-product.css?v=f399bd49">
   <link rel="stylesheet" href="./src/css/20-render-output.css?v=c2a69b0c">
 <!-- /build:css -->
 </head>
@@ -588,16 +588,12 @@
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
           </button>
         </div>
-        <textarea id="inp" rows="1" placeholder="Message Musa AI…"></textarea>
+        <textarea id="inp" rows="1" aria-label="Message Musa AI" placeholder="Message Musa AI…"></textarea>
         <button class="send-btn" id="sendBtn" type="button" aria-label="Send message" title="Send message" disabled>
           <span class="send-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M12 4v16M12 4L6 10M12 4l6 6"/></svg></span>
           <span class="stop-icon" style="display:none"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor" stroke="none"/></svg></span>
         </button>
       </div>
-    </div>
-    <div class="input-foot">
-      <span class="input-hint">Type <kbd>/</kbd> for command suggestions</span>
-      <span>Musa AI can make mistakes. Verify important info.</span>
     </div>
     <input type="file" id="fileInput" accept="image/*,.pdf,.txt,.md,.markdown,.csv,.json,.js,.jsx,.ts,.tsx,.html,.css,.py,.java,.c,.cpp,.cs,.go,.rs,.rb,.php,.sh,.sql,.xml,.yml,.yaml,.log,.ini,.toml,.env" multiple style="display:none">
   </div>
