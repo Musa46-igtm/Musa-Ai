@@ -13267,24 +13267,42 @@ function _wireCapsuleModal() {
 /* NOTE: delete-all lives in Settings → Data controls → Danger zone. */
 /* ════════════════════════════════════════
    ON-SCREEN KEYBOARD AWARENESS
-   Size the app to the VISIBLE viewport so the composer's bottom edge rides
-   along with the soft keyboard (WhatsApp-style) instead of hiding behind it.
-   visualViewport is the only thing that reports the keyboard across iOS and
-   Android, so we drive a --app-h variable from it on every change.
+   Follow the keyboard's reported viewport geometry once per frame.
    ════════════════════════════════════════ */
 (function setupKeyboardAwareViewport() {
     const vv = window.visualViewport;
     if (!vv)
         return;
     const root = document.documentElement;
+    const chat = $('chat');
+    const mobileViewport = matchMedia('(max-width: 767px), (pointer: coarse)');
     let raf = 0;
+    let previousHeight = '';
     const apply = () => {
         raf = 0;
-        root.style.setProperty('--app-h', Math.round(vv.height) + 'px');
-        document.body.classList.toggle('kb-open', window.innerHeight - vv.height > 80);
+        // A pinch zoom also shrinks the visual viewport. Let it magnify the
+        // existing layout without reflowing the app into the zoomed rectangle.
+        if (mobileViewport.matches && Math.abs(vv.scale - 1) > 0.01)
+            return;
+        const top = mobileViewport.matches ? Math.max(0, vv.offsetTop) : 0;
+        const height = mobileViewport.matches ? `${vv.height}px` : '';
+        const inset = mobileViewport.matches ? Math.max(0, window.innerHeight - top - vv.height) : 0;
+        const heightChanged = height !== previousHeight;
+        // Allow for the space the composer takes up as it expands on focus.
+        const keepChatAtBottom = heightChanged && !_userScrolled && chat.clientHeight > 0
+            && chat.scrollHeight - chat.clientHeight - chat.scrollTop <= 64;
+        if (heightChanged) {
+            root.style.setProperty('--app-h', height);
+            previousHeight = height;
+        }
+        root.style.setProperty('--app-top', `${top}px`);
+        root.style.setProperty('--keyboard-inset', `${inset}px`);
+        if (keepChatAtBottom)
+            scrollBot(false, true);
     };
     const schedule = () => { if (!raf)
         raf = requestAnimationFrame(apply); };
+    mobileViewport.addEventListener('change', schedule);
     vv.addEventListener('resize', schedule);
     vv.addEventListener('scroll', schedule);
     window.addEventListener('orientationchange', schedule);
