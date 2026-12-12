@@ -1167,8 +1167,8 @@ body:not(.on-welcome) #main[data-page="welcome"] > header {
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
 }
-/* Fade the transcript under the header. The composer floats on the chat background. */
-body:not(.on-welcome) #main[data-page="welcome"] > header::before {
+/* The chat's top and bottom controls share a fade into the transcript. */
+body:not(.on-welcome) #main[data-page="welcome"] > :is(header, .input-zone)::before {
   content: '';
   position: absolute;
   z-index: -1;
@@ -1182,12 +1182,18 @@ body:not(.on-welcome) #main[data-page="welcome"] > header::before {
   );
   opacity: .78;
   transition: opacity 140ms var(--motion-out);
+}
+body:not(.on-welcome) #main[data-page="welcome"] > header::before {
   inset: 0 0 -22px;
 }
 body:not(.on-welcome) #main[data-page="welcome"] > .input-zone {
   background: transparent;
 }
-body:not(.on-welcome) #main.chat-scrolled[data-page="welcome"] > header::before {
+body:not(.on-welcome) #main[data-page="welcome"] > .input-zone::before {
+  inset: -48px 0 0;
+  background: linear-gradient(to top, var(--bg-0), color-mix(in srgb, var(--bg-0) 55%, transparent) 48%, transparent);
+}
+body:not(.on-welcome) #main.chat-scrolled[data-page="welcome"] > :is(header, .input-zone)::before {
   opacity: 1;
 }
 body:not(.on-welcome) #main[data-page="welcome"]:has(#branchBar.on, #pinnedBar.on) > header::before {
@@ -1195,15 +1201,20 @@ body:not(.on-welcome) #main[data-page="welcome"]:has(#branchBar.on, #pinnedBar.o
 }
 body:not(.on-welcome) #main[data-page="welcome"] > .input-zone > #inputBox {
   --composer-motion: 160ms cubic-bezier(.2,.8,.2,1);
+  --composer-tint: color-mix(in srgb, var(--surface-raised) 55%, transparent);
   padding: 6px;
   border-color: transparent;
   border-radius: 24px;
-  background: transparent !important;
-  box-shadow: none !important;
+  background: var(--composer-tint) !important;
+  box-shadow: 0 6px 26px -6px rgb(0 0 0 / 14%), 0 0 16px rgb(0 0 0 / 5%) !important;
   transition: border-radius var(--composer-motion);
   -webkit-backdrop-filter: none !important;
   backdrop-filter: none !important;
 
+  &:has(#inp:focus-visible) {
+    box-shadow: 0 5px 28px -5px color-mix(in srgb, var(--accent) 26%, transparent),
+                0 0 16px rgb(0 0 0 / 6%) !important;
+  }
   & .input-row {
     display: grid;
     grid-template-columns: minmax(0, 1fr) 48px;
@@ -1270,12 +1281,15 @@ body:not(.on-welcome) #main[data-page="welcome"] > .input-zone > #inputBox {
   @media (prefers-reduced-motion: reduce) {
     &, & .input-row, & #inp, & #micBtn { transition: none; }
   }
+  @media (prefers-reduced-transparency: reduce), (forced-colors: active) {
+    --composer-tint: var(--bg-1);
+  }
   @media (forced-colors: active) {
     & #inp:focus-visible { outline: 2px solid Highlight; }
   }
 }
 @media (prefers-reduced-transparency: reduce), (forced-colors: active) {
-  body:not(.on-welcome) #main[data-page="welcome"] > header::before {
+  body:not(.on-welcome) #main[data-page="welcome"] > :is(header, .input-zone)::before {
     inset: 0;
     background: var(--bg-0);
     opacity: 1;

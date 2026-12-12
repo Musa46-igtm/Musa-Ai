@@ -13268,90 +13268,26 @@ function _wireCapsuleModal() {
 /* NOTE: delete-all lives in Settings → Data controls → Danger zone. */
 /* ════════════════════════════════════════
    ON-SCREEN KEYBOARD AWARENESS
-   Follow the edge of the software keyboard when the browser exposes it.
+   Size the app to the VISIBLE viewport so the composer's bottom edge rides
+   along with the soft keyboard (WhatsApp-style) instead of hiding behind it.
+   visualViewport is the only thing that reports the keyboard across iOS and
+   Android, so we drive a --app-h variable from it on every change.
    ════════════════════════════════════════ */
 (function setupKeyboardAwareViewport() {
-    const viewport = window.visualViewport;
-    const keyboard = navigator.virtualKeyboard;
-    if (!viewport && !keyboard)
+    const vv = window.visualViewport;
+    if (!vv)
         return;
     const root = document.documentElement;
-    const main = $('main');
-    const chat = $('chat');
-    const composer = $('inp');
-    const mobileViewport = matchMedia('(max-width: 767px), (pointer: coarse)');
     let raf = 0;
-    let previousHeight;
-    let previousTop = 0;
-    let previousInset = 0;
     const apply = () => {
-        const mobile = mobileViewport.matches;
-        // Pinch-zoom changes the visual viewport without opening a keyboard.
-        if (mobile && viewport && Math.abs(viewport.scale - 1) > 0.01)
-            return;
-        const layoutBottom = window.innerHeight;
-        const top = mobile ? Math.max(0, viewport?.offsetTop ?? 0) : 0;
-        let bottom = mobile ? Math.min(layoutBottom, top + (viewport?.height ?? layoutBottom)) : layoutBottom;
-        const bounds = mobile && keyboard?.overlaysContent ? keyboard.boundingRect : null;
-        if (bounds && bounds.height > 0 && bounds.bottom >= layoutBottom - 1) {
-            // Use whichever edge gives less room if the browser also pans or shrinks.
-            bottom = Math.min(bottom, bounds.top);
-        }
-        const height = mobile ? Math.max(0, bottom - top) : undefined;
-        const inset = Math.max(0, layoutBottom - bottom);
-        if (height === previousHeight && top === previousTop && inset === previousInset)
-            return;
-        const inChat = main.dataset.page === 'welcome' && !document.body.classList.contains('on-welcome');
-        // Allow for the height the composer adds while it expands on focus.
-        const keepChatAtBottom = inChat && (height !== previousHeight || inset !== previousInset)
-            && !_userScrolled && chat.clientHeight > 0
-            && chat.scrollHeight - chat.clientHeight - chat.scrollTop <= 64;
-        if (height !== previousHeight)
-            root.style.setProperty('--app-h', height === undefined ? '' : `${height}px`);
-        if (top !== previousTop)
-            root.style.setProperty('--app-top', `${top}px`);
-        if (inset !== previousInset)
-            root.style.setProperty('--keyboard-inset', `${inset}px`);
-        previousHeight = height;
-        previousTop = top;
-        previousInset = inset;
-        if (keepChatAtBottom)
-            scrollBot(false, true);
+        raf = 0;
+        root.style.setProperty('--app-h', Math.round(vv.height) + 'px');
+        document.body.classList.toggle('kb-open', window.innerHeight - vv.height > 80);
     };
-    const schedule = () => {
-        if (!raf)
-            raf = requestAnimationFrame(() => { raf = 0; apply(); });
-    };
-    const setOverlay = (enabled) => {
-        if (keyboard && keyboard.overlaysContent !== enabled)
-            keyboard.overlaysContent = enabled;
-    };
-    const updateViewportMode = () => {
-        setOverlay(mobileViewport.matches && document.activeElement === composer);
-        schedule();
-    };
-    if (keyboard) {
-        // Enable overlay mode before the keyboard opens. Other editors still get
-        // the browser's usual keyboard behavior. Keep the mode through dismissal.
-        document.addEventListener('focusin', ({ target }) => {
-            if (target === composer || target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement
-                || (target instanceof HTMLElement && target.isContentEditable)) {
-                setOverlay(mobileViewport.matches && target === composer);
-                schedule();
-            }
-        });
-        keyboard.addEventListener('geometrychange', () => {
-            // Commit this edge before paint instead of waiting for a second frame.
-            if (raf)
-                cancelAnimationFrame(raf);
-            raf = 0;
-            apply();
-        });
-        setOverlay(mobileViewport.matches && document.activeElement === composer);
-    }
-    mobileViewport.addEventListener('change', updateViewportMode);
-    viewport?.addEventListener('resize', schedule);
-    viewport?.addEventListener('scroll', schedule);
+    const schedule = () => { if (!raf)
+        raf = requestAnimationFrame(apply); };
+    vv.addEventListener('resize', schedule);
+    vv.addEventListener('scroll', schedule);
     window.addEventListener('orientationchange', schedule);
     window.addEventListener('resize', schedule);
     apply();
