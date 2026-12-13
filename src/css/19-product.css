@@ -296,7 +296,6 @@ body[data-theme="dark"] #sidebar { --sidebar-tint-top: 78%; --sidebar-tint-botto
   border: 1px solid transparent;
   box-shadow: none;
 }
-#sidebar #newChatBtn:hover { background: var(--accent-strong); transform: none; }
 #sidebar .sb-divider { margin: 6px 16px; background: var(--product-line); }
 #sidebar .sb-divider:has(+ .sb-profile) { display: none; }
 #sidebar .sb-section-row {
@@ -1831,12 +1830,6 @@ body:not(.on-welcome) #main[data-page="welcome"] > header :is(.hdr-btn, .model-b
   transition: background var(--dur-fast), transform var(--dur-instant);
 }
 
-#sidebar .sb-action-new:hover {
-  background: var(--accent-strong);
-  transform: translateY(-1px);
-  box-shadow: 0 7px 22px color-mix(in srgb, var(--accent) 28%, transparent);
-}
-
 #sidebar .sb-action-new:active,
 #sidebar .sb-action-icon:active { transform: scale(.96); }
 
@@ -2070,7 +2063,7 @@ body:not(.on-welcome) #main[data-page="welcome"] > header :is(.hdr-btn, .model-b
 #sidebar .sb-primary .sb-tools-btn { border: 1px solid transparent; color: var(--text-1); }
 #sidebar .sb-primary .sb-tools-btn.open,
 #sidebar .sb-primary .sb-tools-btn:hover {
-  background: var(--product-hover);
+  background: transparent;
   color: var(--text-0);
 }
 
@@ -2170,9 +2163,7 @@ body.on-welcome #sidebar .sb-actions #newChatBtn { display: inline-flex; }
   font-weight: 750;
 }
 #sidebar #newChatBtn.sb-action-new:hover {
-  background: color-mix(in srgb, var(--text-0) 9%, transparent);
   color: var(--text-0);
-  box-shadow: none;
 }
 #sidebar .sb-action-new > svg { width: 21px; height: 21px; flex: none; }
 #sidebar .sb-action-group {
@@ -2301,10 +2292,27 @@ body #sidebar {
   #sbOverlay::after { display: none; }
 }
 
-/* The drawer and its trailing edge use the same accent tint. Keep the blur
-   fixed behind the drawer so a swipe only moves the panel. */
+/* Use text and icons for sidebar states, with a ring for keyboard focus. */
+#sidebar { -webkit-tap-highlight-color: transparent; }
+#sidebar :is(.sb-nav-item, .sb-tools-btn, .sb-item, .sb-profile-row, .sb-action-icon, .sb-folder-chip, .sb-folder-new, .sb-folder-remove):is(:hover, :active, .active, .open, .sb-nav-on),
+#sidebar #toolsSection .pm-item:is(:hover, :active, :focus-visible) {
+  background: transparent;
+  box-shadow: none;
+}
+#sidebar #toolsSection .pm-item:is(:hover, :active, :focus-visible) { border-color: transparent; }
+#sidebar .sb-folder-chip.active { border-color: var(--glass-border); font-weight: 700; }
+#sidebar :is(.sb-item, .sb-folder-chip, .sb-folder-new, .sb-folder-remove, .pm-item):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+/* The drawer and its trailing edge use the same tint. The workspace is
+   blurred separately so the drawer labels stay sharp. */
 @media (max-width: 767px) {
-  body { --mobile-drawer-tint: color-mix(in srgb, var(--bg-0) 92%, var(--accent)); }
+  body {
+    --mobile-drawer-tint: color-mix(in srgb, var(--bg-0) 92%, var(--accent));
+    --mobile-drawer-blur: 16px;
+  }
   body #sidebar {
     width: 100vw;
     max-width: 100vw;
@@ -2339,12 +2347,11 @@ body #sidebar {
   }
   #sbOverlay {
     transition: none;
-    background: color-mix(in srgb, var(--mobile-drawer-tint) 54%, transparent);
-    -webkit-backdrop-filter: blur(12px) !important;
-    backdrop-filter: blur(12px) !important;
+    background: color-mix(in srgb, var(--mobile-drawer-tint) 46%, transparent);
   }
+  #sbOverlay.on ~ #main { filter: blur(var(--mobile-drawer-blur)); }
   @media (prefers-reduced-transparency: reduce), (forced-colors: active) {
     #sidebar::before { inset: 0; background: var(--bg-1); }
-    #sbOverlay { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+    #main { filter: none !important; }
   }
 }

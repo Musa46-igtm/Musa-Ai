@@ -244,19 +244,25 @@ const desktopSidebarQuery = window.matchMedia('(min-width: 768px)');
 const sidebar = $('sidebar');
 const sidebarTrigger = $('menuBtn');
 const sidebarOverlay = $('sbOverlay');
+const sidebarWorkspace = $('main');
 /* Drag paints once per frame. After release the browser owns the transform
-   and opacity animation, so settling does not compete with chat rendering. */
+   and workspace effects. */
 let sidebarMotionProgress = 0;
 let sidebarMotionTarget = 0;
 let sidebarSlide = null;
 let sidebarFade = null;
+let sidebarBlur = null;
 const sidebarMotionReduced = () => document.body.classList.contains('reduce-motion') ||
     !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 const sidebarTransform = (progress) => `translate3d(${(progress - 1) * 100}%, 0, 0)`;
+const sidebarBackdropRamp = 0.45;
+const sidebarBackdropOpacity = (progress) => Math.min(1, progress / sidebarBackdropRamp);
+const sidebarWorkspaceFilter = (progress) => `blur(calc(var(--mobile-drawer-blur) * ${sidebarBackdropOpacity(progress)}))`;
 function paintSidebarMotion(progress) {
     sidebarMotionProgress = Math.max(0, Math.min(1, progress));
     sidebar.style.transform = sidebarTransform(sidebarMotionProgress);
-    sidebarOverlay.style.opacity = String(sidebarMotionProgress);
+    sidebarOverlay.style.opacity = String(sidebarBackdropOpacity(sidebarMotionProgress));
+    sidebarWorkspace.style.filter = sidebarWorkspaceFilter(sidebarMotionProgress);
 }
 function stopSidebarMotion() {
     if (!sidebarSlide)
@@ -265,7 +271,8 @@ function stopSidebarMotion() {
     paintSidebarMotion(sidebarMotionProgress + (sidebarMotionTarget - sidebarMotionProgress) * progress);
     sidebarSlide.cancel();
     sidebarFade?.cancel();
-    sidebarSlide = sidebarFade = null;
+    sidebarBlur?.cancel();
+    sidebarSlide = sidebarFade = sidebarBlur = null;
 }
 function finishSidebarMotion() {
     const opening = sidebarMotionTarget > 0.5;
@@ -287,6 +294,7 @@ function finishSidebarMotion() {
     }
     sidebar.style.removeProperty('transform');
     sidebarOverlay.style.removeProperty('opacity');
+    sidebarWorkspace.style.removeProperty('filter');
 }
 function animateSidebarTo(target) {
     stopSidebarMotion();
@@ -305,7 +313,18 @@ function animateSidebarTo(target) {
     const slide = sidebarSlide = sidebar.animate([
         { transform: sidebarTransform(sidebarMotionProgress) }, { transform: sidebarTransform(target) },
     ], timing);
-    sidebarFade = sidebarOverlay.animate([{ opacity: sidebarMotionProgress }, { opacity: target }], timing);
+    // Blur the actual workspace so a crisp copy of its text never shows through.
+    const backdropFrames = [{ opacity: sidebarBackdropOpacity(sidebarMotionProgress) }];
+    const blurFrames = [{ filter: sidebarWorkspaceFilter(sidebarMotionProgress) }];
+    const rampOffset = (sidebarBackdropRamp - sidebarMotionProgress) / (target - sidebarMotionProgress);
+    if (rampOffset > 0 && rampOffset < 1) {
+        backdropFrames.push({ opacity: 1, offset: rampOffset });
+        blurFrames.push({ filter: sidebarWorkspaceFilter(1), offset: rampOffset });
+    }
+    backdropFrames.push({ opacity: sidebarBackdropOpacity(target) });
+    blurFrames.push({ filter: sidebarWorkspaceFilter(target) });
+    sidebarFade = sidebarOverlay.animate(backdropFrames, timing);
+    sidebarBlur = sidebarWorkspace.animate(blurFrames, timing);
     slide.onfinish = () => {
         if (sidebarSlide !== slide)
             return;
@@ -313,7 +332,8 @@ function animateSidebarTo(target) {
         finishSidebarMotion();
         slide.cancel();
         sidebarFade?.cancel();
-        sidebarSlide = sidebarFade = null;
+        sidebarBlur?.cancel();
+        sidebarSlide = sidebarFade = sidebarBlur = null;
     };
 }
 function openSb() {
