@@ -1,5 +1,4 @@
 import { defineConfig, type Plugin } from 'vite';
-import { VitePWA } from 'vite-plugin-pwa';
 import { cpSync, existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import tailwindcss from '@tailwindcss/vite';
@@ -20,6 +19,8 @@ const legacyAssets = [
   'icon-192.png',
   'icon-512.png',
   'icon-maskable-512.png',
+  'manifest.webmanifest',
+  'sw.js',
   'vendor',
 ];
 
@@ -88,94 +89,5 @@ export default defineConfig({
     tailwindcss(),
     copyLegacyAssets(),
     injectTypeScriptEntry(),
-    VitePWA({
-      registerType: 'autoUpdate',
-      // index.html already registers ./sw.js for the static deployment.
-      injectRegister: null,
-      includeAssets: [
-        'apple-touch-icon.png',
-        'icon-192.png',
-        'icon-512.png',
-        'icon-maskable-512.png',
-      ],
-      manifest: {
-        name: 'Musa AI',
-        short_name: 'Musa AI',
-        description:
-          'A fast, private AI assistant for writing, research, images and code — with memory that syncs across your devices.',
-        theme_color: '#121212',
-        background_color: '#121212',
-        display: 'standalone',
-        orientation: 'portrait-primary',
-        scope: '/',
-        start_url: '/',
-        icons: [
-          {
-            src: '/icon-192.png',
-            sizes: '192x192',
-            type: 'image/png',
-            purpose: 'any maskable',
-          },
-          {
-            src: '/icon-512.png',
-            sizes: '512x512',
-            type: 'image/png',
-            purpose: 'any maskable',
-          },
-        ],
-        categories: ['productivity', 'utilities'],
-        shortcuts: [
-          {
-            name: 'New Chat',
-            short_name: 'New Chat',
-            description: 'Start a new conversation',
-            url: '/?new=true',
-            icons: [{ src: '/icon-192.png', sizes: '192x192' }],
-          },
-        ],
-      },
-      workbox: {
-        // 'production' minifies with terser, whose worker cannot start on all
-        // hosts (notably Termux). esbuild already minified our assets.
-        mode: 'development',
-        globPatterns: ['**/*.{js,css,html,png,svg,webp,woff2,json,webmanifest}'],
-        // These are lazy-loaded on first use by the app itself (see sw.js).
-        globIgnores: [
-          'manifest.webmanifest', // VitePWA adds the generated manifest separately.
-          '**/src/js/**',
-          '**/vendor/katex/**',
-          '**/vendor/fonts/files/**',
-          '**/mermaid.min.js',
-          '**/pdf*.js',
-          '**/*.map',
-        ],
-        navigateFallback: 'index.html',
-        runtimeCaching: [
-          {
-            // Keep locally loaded renderers available when the connection drops.
-            urlPattern: ({ url, sameOrigin }) => sameOrigin && /\/vendor\/(?:katex|fonts|mermaid|pdfjs)\//i.test(url.pathname),
-            handler: 'CacheFirst',
-            options: {
-              cacheName: 'vendor-lazy-assets',
-              expiration: { maxEntries: 60, maxAgeSeconds: 60 * 60 * 24 * 30 },
-            },
-          },
-          {
-            urlPattern: /^https:\/\/js\.puter\.com\/.*/i,
-            handler: 'NetworkFirst',
-            options: {
-              cacheName: 'puter-cdn',
-              expiration: { maxEntries: 10, maxAgeSeconds: 60 * 60 * 24 * 7 },
-              networkTimeoutSeconds: 10,
-            },
-          },
-        ],
-        skipWaiting: true,
-        clientsClaim: true,
-      },
-      devOptions: {
-        enabled: false,
-      },
-    }),
   ],
 });
