@@ -285,14 +285,7 @@ function openChatAtMessage(cid, idx, branchId?: string) {
 /* Bucket a chat by age for the sidebar's date sections. */
 function chatGroup(c) {
   if (c.pinned) return 'Pinned';
-  const t = new Date(c.ts).getTime();
-  const now = new Date();
-  const startToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
-  const DAY = 86400000;
-  if (t >= startToday) return 'Today';
-  if (t >= startToday - DAY) return 'Yesterday';
-  if (t >= startToday - 7 * DAY) return 'Previous 7 days';
-  return 'Older';
+  return 'Chats';
 }
 
 /* ── Temporary: a live-only section ──────────────────────────────────────────
