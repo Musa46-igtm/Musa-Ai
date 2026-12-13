@@ -58,8 +58,6 @@
 }
 .sb-logo svg { width:16px; height:16px; fill:var(--bg-0); }
 .sb-brand { font-size:15px; font-weight:700; flex:1; letter-spacing:-0.02em; color:var(--text-0); }
-#sbClose { display:none; background:transparent; border:none; color:var(--text-2); cursor:pointer; padding:4px; }
-@media(max-width:767px) { #sbClose { display:block; } }
 
 .sb-new {
   margin:8px 12px;

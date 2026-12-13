@@ -2301,9 +2301,10 @@ body #sidebar {
   #sbOverlay::after { display: none; }
 }
 
-/* Mobile drawer tint fades across its trailing edge. The workspace blur is
-   fixed in place so the moving panel only animates its transform. */
+/* The drawer and its trailing edge use the same accent tint. Keep the blur
+   fixed behind the drawer so a swipe only moves the panel. */
 @media (max-width: 767px) {
+  body { --mobile-drawer-tint: color-mix(in srgb, var(--bg-0) 92%, var(--accent)); }
   body #sidebar {
     width: 100vw;
     max-width: 100vw;
@@ -2325,23 +2326,10 @@ body #sidebar {
     pointer-events: none;
     opacity: 1;
     background: linear-gradient(90deg,
-      color-mix(in srgb, var(--bg-0) 86%, transparent),
-      color-mix(in srgb, var(--bg-0) 76%, transparent) calc(100% - clamp(48px, 18vw, 88px)),
+      color-mix(in srgb, var(--mobile-drawer-tint) 78%, transparent) calc(100% - clamp(48px, 18vw, 88px)),
       transparent);
   }
   #sidebar::after, #sbOverlay::after { display: none; }
-  #sidebar #sbClose {
-    position: absolute;
-    inset: max(12px, env(safe-area-inset-top)) 12px auto auto;
-    z-index: 3;
-    display: grid;
-    place-items: center;
-    width: 44px;
-    height: 44px;
-    border-radius: 50%;
-    background: color-mix(in srgb, var(--bg-1) 78%, transparent);
-    color: var(--text-1);
-  }
   #sidebar :is(.sb-scroll, .sb-list) { scrollbar-width: none; }
   #sidebar :is(.sb-scroll, .sb-list)::-webkit-scrollbar { display: none; }
   #sidebar #newChatBtn.sb-action-new {
@@ -2351,9 +2339,9 @@ body #sidebar {
   }
   #sbOverlay {
     transition: none;
-    background: color-mix(in srgb, var(--bg-0) 54%, transparent);
-    -webkit-backdrop-filter: blur(9px) !important;
-    backdrop-filter: blur(9px) !important;
+    background: color-mix(in srgb, var(--mobile-drawer-tint) 54%, transparent);
+    -webkit-backdrop-filter: blur(12px) !important;
+    backdrop-filter: blur(12px) !important;
   }
   @media (prefers-reduced-transparency: reduce), (forced-colors: active) {
     #sidebar::before { inset: 0; background: var(--bg-1); }

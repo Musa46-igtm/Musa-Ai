@@ -22,11 +22,6 @@
   }
   .sb-new { padding: 13px 14px; }
   #sidebar .sb-top { padding: 12px 12px 8px; }
-  #sbClose {
-    display: grid; place-items: center; width: 44px; height: 44px;
-    border: 1px solid var(--glass-border); border-radius: var(--r-sm);
-    background: var(--bg-2); color: var(--text-1);
-  }
   #sidebar .sb-search input { font-size: 16px; backdrop-filter: none; }
   #sidebar .sb-list { overscroll-behavior-y: contain; }
   #sidebar .sb-item { min-height: 48px; padding-block: 4px; animation: none; }

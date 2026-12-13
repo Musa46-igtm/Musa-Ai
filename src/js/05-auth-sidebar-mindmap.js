@@ -343,7 +343,6 @@ function closeSb() {
     animateSidebarTo(0);
 }
 sidebarTrigger.onclick = () => sidebarMotionTarget === 1 ? closeSb() : openSb();
-$('sbClose')?.addEventListener('click', closeSb);
 sidebarOverlay.onclick = closeSb;
 sidebar.addEventListener('keydown', event => {
     if (event.key !== 'Escape' || event.defaultPrevented || sidebarMotionTarget !== 1)
