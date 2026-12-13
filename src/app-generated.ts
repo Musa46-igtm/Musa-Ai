@@ -208,6 +208,7 @@ const USAGE_DAILY_LIMIT = 100; /* soft visual limit — Puter free tier is ~100 
 /* Some Puter SDK builds don't expose ai.getLimits() at all. Detect that once
    instead of throwing "is not a function" on every usage refresh. */
 let _limitsApiMissing = false;
+let _limitRefreshPromise = null;
 function usageKey() {
     if (!user)
         return null;
@@ -363,6 +364,61 @@ function trackUsage(inputChars, outputChars) {
         renderUsageMeter();
     })();
 }
+function puterLimitForModel(limits, model) {
+    return limits && model && typeof limits === 'object' ? limits[model] : null;
+}
+async function refreshPuterLimitCache(force = false) {
+    if (!user || !window.puter || !puter.ai || _limitsApiMissing)
+        return;
+    if (typeof puter.ai.getLimits !== 'function') {
+        _limitsApiMissing = true;
+        devLog('getLimits unavailable in this Puter build — using local usage estimate', 'warn');
+        return;
+    }
+    if (!force && Date.now() - _limitCacheTs < LIMIT_NET_MIN_MS)
+        return;
+    if (_limitRefreshPromise) {
+        await _limitRefreshPromise;
+        return;
+    }
+    _limitInFlight = true;
+    _limitRefreshPromise = (async () => {
+        try {
+            _limitCache = await puter.ai.getLimits();
+        }
+        catch (error) {
+            devLog('getLimits failed: ' + (error?.message || error), 'warn');
+        }
+        finally {
+            _limitCacheTs = Date.now();
+            _limitInFlight = false;
+            _limitRefreshPromise = null;
+        }
+    })();
+    await _limitRefreshPromise;
+}
+async function assertPuterModelAvailable(model) {
+    if (aiConfigured() || !model)
+        return;
+    let modelLimit = puterLimitForModel(_limitCache, model);
+    if (modelLimit && Number(modelLimit.remaining) <= 2) {
+        await refreshPuterLimitCache(true);
+        modelLimit = puterLimitForModel(_limitCache, model);
+    }
+    else {
+        await refreshPuterLimitCache();
+        modelLimit = puterLimitForModel(_limitCache, model);
+    }
+    if (modelLimit && Number(modelLimit.remaining) <= 0) {
+        throw new Error('Puter usage limit reached for the selected model.');
+    }
+}
+function isPuterUsageLimitError(error) {
+    const message = String(error?.message || error || '');
+    return /puter.{0,30}(?:usage|model).{0,30}limit reached/i.test(message) ||
+        /(?:usage|daily|quota).{0,30}(?:limit|allowance|quota).{0,20}(?:reach|exhaust|exceed|used up)?/i.test(message) ||
+        /(?:quota|allowance).{0,20}(?:exhaust|exceed|used up)/i.test(message);
+}
 /* Pull a remote day's usage and merge it with local (max of each field
    so concurrent device usage is additive without double-counting). */
 async function syncUsageFromCloud() {
@@ -423,36 +479,16 @@ async function renderUsageMeter(force = false) {
                is always rate-limited to LIMIT_NET_MIN_MS and never runs twice at
                once — see the note where LIMIT_NET_MIN_MS is declared. */
             /* Puter quotas say nothing about a custom endpoint's usage. */
-            const wantNet = !aiConfigured() && !cloudSuspended() && !_limitsApiMissing && !_limitInFlight && (now - _limitCacheTs >= LIMIT_NET_MIN_MS);
-            if (wantNet) {
-                _limitInFlight = true;
-                try {
-                    if (typeof puter.ai.getLimits !== 'function') {
-                        _limitsApiMissing = true;
-                        devLog('getLimits unavailable in this Puter build — using local usage estimate', 'warn');
-                    }
-                    else {
-                        _limitCache = await puter.ai.getLimits();
-                    }
-                }
-                catch (e) {
-                    /* Stamp the clock even on failure so a dead endpoint is retried at
-                       the normal 30s cadence instead of on every 3s tick. */
-                    devLog('getLimits failed: ' + (e && e.message || e), 'warn');
-                }
-                finally {
-                    _limitCacheTs = Date.now();
-                    _limitInFlight = false;
-                }
-            }
+            if (!aiConfigured() && !cloudSuspended() && !_limitsApiMissing && !_limitInFlight && (now - _limitCacheTs >= LIMIT_NET_MIN_MS))
+                await refreshPuterLimitCache();
             const limits = _limitCache;
-            const modelLimit = limits ? limits[selectedModel] : null;
+            const modelLimit = puterLimitForModel(limits, selectedModel);
             if (modelLimit) {
                 pct = Math.min(100, (1 - (modelLimit.remaining / modelLimit.limit)) * 100);
                 /* If the currently-selected model is out of quota, trigger the fallback
                    — but never yank the model out from under an in-flight response. */
-                if (modelLimit.remaining === 0 && !busy)
-                    markModelLimited(selectedModel);
+                if (Number(modelLimit.remaining) <= 0 && !busy)
+                    markModelLimited(selectedModel, true);
             }
         }
         catch (e) { /* fallback to local count */ }
@@ -648,11 +684,10 @@ const AI_PROVIDERS = {
            so selecting the preset just works, with the key handling explained in
            the Connections note. */
         corsProxy: 'corsfix',
-        model: 'nvidia/nemotron-3.5-bolt-e4b',
-        utilityModel: 'nvidia/nemotron-3.5-bolt-e4b',
+        model: 'nvidia/nemotron-3.5-lightning-30b-a3b',
+        utilityModel: 'nvidia/nemotron-3.5-lightning-30b-a3b',
         keyPlaceholder: 'nvapi-…',
         models: [
-            { id: 'nvidia/nemotron-3.5-bolt-e4b', name: 'Nemotron 3.5 Bolt E4B', context: 65536 },
             { id: 'nvidia/nemotron-3.5-lightning-30b-a3b', name: 'Nemotron 3.5 Lightning', context: 1048576 },
             { id: 'nvidia/nemotron-3-ultra-550b-a55b', name: 'Nemotron 3 Ultra', context: 1048576 },
             { id: 'mistralai/mistral-large-4-1t-a52b', name: 'Mistral Large 4', context: 262144 },
@@ -685,6 +720,11 @@ function aiProviderModels(provider) {
 function defaultAIConfig() {
     return { enabled: false, provider: 'custom', baseUrl: '', apiKey: '', model: '', utilityModel: '', corsProxy: 'direct' };
 }
+function currentNvidiaModel(model) {
+    return model === 'nvidia/nemotron-3.5-bolt-e4b'
+        ? 'nvidia/nemotron-3.5-lightning-30b-a3b'
+        : String(model || '').trim();
+}
 /* Deliberately NOT getSetting/setSetting: setSetting calls cloudPush. */
 function getAIConfig() {
     const fallback = defaultAIConfig();
@@ -711,8 +751,8 @@ function getAIConfig() {
             provider,
             baseUrl,
             apiKey: String(cfg.apiKey || '').trim(),
-            model: String(cfg.model || '').trim(),
-            utilityModel: String(cfg.utilityModel || '').trim(),
+            model: provider === 'nvidia' ? currentNvidiaModel(cfg.model) : String(cfg.model || '').trim(),
+            utilityModel: provider === 'nvidia' ? currentNvidiaModel(cfg.utilityModel) : String(cfg.utilityModel || '').trim(),
             corsProxy,
         };
     }
@@ -730,6 +770,10 @@ function setAIConfig(cfg) {
     next.provider = AI_PROVIDERS[next.provider]
         ? next.provider
         : (inferAIProvider(next.baseUrl) || 'custom');
+    if (next.provider === 'nvidia') {
+        next.model = currentNvidiaModel(next.model);
+        next.utilityModel = currentNvidiaModel(next.utilityModel);
+    }
     next.corsProxy = !suppliedProxy
         ? ((AI_PROVIDERS[next.provider] || AI_PROVIDERS.custom).corsProxy || 'direct')
         : (next.corsProxy === 'corsfix' || next.corsProxy === 'direct'
@@ -994,6 +1038,9 @@ async function* openAiStream(body, signal, nvidia = false) {
 async function aiChat(messages, opts = {}) {
     const cfg = getAIConfig();
     if (!cfg.enabled || !cfg.baseUrl || !cfg.apiKey) {
+        if (typeof assertPuterModelAvailable === 'function') {
+            await assertPuterModelAvailable(opts.model || selectedModel);
+        }
         return puter.ai.chat(messages, opts);
     }
     const base = cfg.baseUrl.replace(/\/+$/, '');
@@ -1905,7 +1952,7 @@ function syncConnectionUI() {
     const modelHint = $('aiModelHint');
     if (modelHint)
         modelHint.textContent = cfg.provider === 'nvidia'
-            ? 'Example: nvidia/nemotron-3.5-bolt-e4b'
+            ? 'Example: nvidia/nemotron-3.5-lightning-30b-a3b'
             : cfg.provider === 'openai'
                 ? 'Example: gpt-4o-mini'
                 : 'The model id sent to your endpoint';
@@ -4887,17 +4934,37 @@ function pickFallbackModel(exclude) {
     }
     return null;
 }
-function markModelLimited(id) {
+let _puterLimitNoticeAt = 0;
+function openConnectionsFromLimit() {
+    openProfile();
+    openSettingsPage('connection');
+}
+function markModelLimited(id, dailyQuota = false) {
     id = id || selectedModel;
     if (!id || _limitedModels.has(id))
         return false;
-    var restoreIn = 5 * 60 * 1000;
+    var restoreIn = dailyQuota
+        ? Math.max(60 * 1000, (typeof getUsage === 'function' ? getUsage().resetAt : nextMidnight()) - Date.now())
+        : 5 * 60 * 1000;
     _limitedModels.set(id, Date.now() + restoreIn);
     renderModelPicker('');
     var next = pickFallbackModel(id);
     if (next) {
         applyModelUI(next);
         setSetting('model', selectedModel);
+    }
+    if (dailyQuota) {
+        if (Date.now() - _puterLimitNoticeAt > 60000) {
+            _puterLimitNoticeAt = Date.now();
+            var resetLabel = typeof resetTimeStr === 'function' ? resetTimeStr() : 'after your usage reset';
+            var nextLabel = next ? ' Switched to ' + modelLabel(next) + '.' : '';
+            toast('Puter usage for ' + modelLabel(id) + ' is used up.' + nextLabel + ' Your allowance ' + resetLabel.toLowerCase() + '. Use another connection in Settings → Connections to keep going.', 'warn', 10000, 'toast', {
+                label: 'Connections',
+                handler: openConnectionsFromLimit,
+            });
+        }
+    }
+    else if (next) {
         toast(modelLabel(id) + ' limit reached — switched to ' + modelLabel(next), 'err', 5500, 'toast', {
             label: 'Retry', handler: function () { if (!isModelLimited(id)) {
                 applyModelUI(id);
@@ -5265,7 +5332,8 @@ async function callAI(userMsg, imgDataUrl, isRegen, rawWebQuery, previousSources
             return;
         }
         if (isRateLimitError(err && err.message)) {
-            var switched = aiConfigured() ? false : markModelLimited(selectedModel);
+            var dailyQuota = typeof isPuterUsageLimitError === 'function' && isPuterUsageLimitError(err);
+            var switched = aiConfigured() ? false : markModelLimited(selectedModel, dailyQuota);
             _modelRetryDepth++;
             if (!switched || _modelRetryDepth > 3) {
                 _modelRetryDepth = 0;
@@ -5367,11 +5435,12 @@ function updateRateLimitChip() {
     if (!soonestId)
         return;
     var mins = Math.max(1, Math.ceil((soonest - Date.now()) / 60000));
+    var eta = mins >= 60 ? Math.ceil(mins / 60) + 'h' : mins + 'm';
     var chip = document.createElement('span');
     chip.className = 'rate-restore-chip';
     chip.id = 'rateLimitChip';
-    chip.title = modelLabel(soonestId) + ' restores in about ' + mins + ' min';
-    chip.innerHTML = '<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>' + mins + 'm';
+    chip.title = modelLabel(soonestId) + ' restores in about ' + (mins >= 60 ? Math.ceil(mins / 60) + ' hours' : mins + ' min');
+    chip.innerHTML = '<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>' + eta;
     var modelPick = document.querySelector('.model-pick');
     if (modelPick)
         modelPick.appendChild(chip);
@@ -5385,7 +5454,9 @@ function isRateLimitError(msg) {
     var m = String(msg || '').toLowerCase();
     return m.includes('rate limit') || m.includes('rate_limit') || m.includes('rate-limited') ||
         m.includes('rate_limit_error') || m.includes('too many requests') ||
-        m.includes('limit exceeded') || m.includes('insufficient_quota') ||
+        m.includes('usage limit') || m.includes('usage quota') ||
+        m.includes('resource exhausted') || m.includes('limit exceeded') ||
+        m.includes('insufficient_quota') || m.includes('quota exceeded') ||
         /\b429\b/.test(m);
 }
 
@@ -12032,7 +12103,8 @@ Today's date: ${new Date().toLocaleDateString('en-US', { weekday: 'long', year: 
     base += '\nFor interactive exercises or planning briefs use type "worksheet" with label (question) and detail (input hint). For known percentages use type "progress" with label and numeric value 0–100. These types support 1 to 8 items. Never invent progress for live tasks.';
     base += '\nFor project plans use type "plan" with label (step) and detail (deliverable). The user can check off each step. For a proposed project file structure use type "file-tree" with label (relative path, directory paths end in /) and detail (purpose). Never represent proposed files as real accessible files. These cards accept 1–8 items. Musa Render is an interactive response display, not image generation.';
     if (nick)
-        base += `\n\n[USER] The user's name is ${nick}. Address them by name occasionally and naturally — do not overuse it.`;
+        base += `\n\n[USER] The user's preferred name is ${nick}. Never greet them by name on every reply. Do not add a greeting unless this is the first assistant turn in a new conversation or the user greeted you first. Use the preferred name at most once in a conversation, only when it feels natural; if an earlier assistant reply already used it, do not repeat it.`;
+    base += `\n[GREETING STYLE] Do not begin routine replies with "Hey" or another greeting. Answer the user's request directly. Keep greetings and names out of repeated conversational replies.`;
     /* Long-term facts the assistant learned from earlier conversations. */
     const learned = getAutoMem().items.slice(-120).map(m => '• ' + m.text).join('\n');
     if (learned.trim())

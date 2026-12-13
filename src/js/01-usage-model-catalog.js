@@ -5,6 +5,7 @@ const USAGE_DAILY_LIMIT = 100; /* soft visual limit — Puter free tier is ~100 
 /* Some Puter SDK builds don't expose ai.getLimits() at all. Detect that once
    instead of throwing "is not a function" on every usage refresh. */
 let _limitsApiMissing = false;
+let _limitRefreshPromise = null;
 function usageKey() {
     if (!user)
         return null;
@@ -160,6 +161,61 @@ function trackUsage(inputChars, outputChars) {
         renderUsageMeter();
     })();
 }
+function puterLimitForModel(limits, model) {
+    return limits && model && typeof limits === 'object' ? limits[model] : null;
+}
+async function refreshPuterLimitCache(force = false) {
+    if (!user || !window.puter || !puter.ai || _limitsApiMissing)
+        return;
+    if (typeof puter.ai.getLimits !== 'function') {
+        _limitsApiMissing = true;
+        devLog('getLimits unavailable in this Puter build — using local usage estimate', 'warn');
+        return;
+    }
+    if (!force && Date.now() - _limitCacheTs < LIMIT_NET_MIN_MS)
+        return;
+    if (_limitRefreshPromise) {
+        await _limitRefreshPromise;
+        return;
+    }
+    _limitInFlight = true;
+    _limitRefreshPromise = (async () => {
+        try {
+            _limitCache = await puter.ai.getLimits();
+        }
+        catch (error) {
+            devLog('getLimits failed: ' + (error?.message || error), 'warn');
+        }
+        finally {
+            _limitCacheTs = Date.now();
+            _limitInFlight = false;
+            _limitRefreshPromise = null;
+        }
+    })();
+    await _limitRefreshPromise;
+}
+async function assertPuterModelAvailable(model) {
+    if (aiConfigured() || !model)
+        return;
+    let modelLimit = puterLimitForModel(_limitCache, model);
+    if (modelLimit && Number(modelLimit.remaining) <= 2) {
+        await refreshPuterLimitCache(true);
+        modelLimit = puterLimitForModel(_limitCache, model);
+    }
+    else {
+        await refreshPuterLimitCache();
+        modelLimit = puterLimitForModel(_limitCache, model);
+    }
+    if (modelLimit && Number(modelLimit.remaining) <= 0) {
+        throw new Error('Puter usage limit reached for the selected model.');
+    }
+}
+function isPuterUsageLimitError(error) {
+    const message = String(error?.message || error || '');
+    return /puter.{0,30}(?:usage|model).{0,30}limit reached/i.test(message) ||
+        /(?:usage|daily|quota).{0,30}(?:limit|allowance|quota).{0,20}(?:reach|exhaust|exceed|used up)?/i.test(message) ||
+        /(?:quota|allowance).{0,20}(?:exhaust|exceed|used up)/i.test(message);
+}
 /* Pull a remote day's usage and merge it with local (max of each field
    so concurrent device usage is additive without double-counting). */
 async function syncUsageFromCloud() {
@@ -220,36 +276,16 @@ async function renderUsageMeter(force = false) {
                is always rate-limited to LIMIT_NET_MIN_MS and never runs twice at
                once — see the note where LIMIT_NET_MIN_MS is declared. */
             /* Puter quotas say nothing about a custom endpoint's usage. */
-            const wantNet = !aiConfigured() && !cloudSuspended() && !_limitsApiMissing && !_limitInFlight && (now - _limitCacheTs >= LIMIT_NET_MIN_MS);
-            if (wantNet) {
-                _limitInFlight = true;
-                try {
-                    if (typeof puter.ai.getLimits !== 'function') {
-                        _limitsApiMissing = true;
-                        devLog('getLimits unavailable in this Puter build — using local usage estimate', 'warn');
-                    }
-                    else {
-                        _limitCache = await puter.ai.getLimits();
-                    }
-                }
-                catch (e) {
-                    /* Stamp the clock even on failure so a dead endpoint is retried at
-                       the normal 30s cadence instead of on every 3s tick. */
-                    devLog('getLimits failed: ' + (e && e.message || e), 'warn');
-                }
-                finally {
-                    _limitCacheTs = Date.now();
-                    _limitInFlight = false;
-                }
-            }
+            if (!aiConfigured() && !cloudSuspended() && !_limitsApiMissing && !_limitInFlight && (now - _limitCacheTs >= LIMIT_NET_MIN_MS))
+                await refreshPuterLimitCache();
             const limits = _limitCache;
-            const modelLimit = limits ? limits[selectedModel] : null;
+            const modelLimit = puterLimitForModel(limits, selectedModel);
             if (modelLimit) {
                 pct = Math.min(100, (1 - (modelLimit.remaining / modelLimit.limit)) * 100);
                 /* If the currently-selected model is out of quota, trigger the fallback
                    — but never yank the model out from under an in-flight response. */
-                if (modelLimit.remaining === 0 && !busy)
-                    markModelLimited(selectedModel);
+                if (Number(modelLimit.remaining) <= 0 && !busy)
+                    markModelLimited(selectedModel, true);
             }
         }
         catch (e) { /* fallback to local count */ }

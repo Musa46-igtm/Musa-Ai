@@ -417,7 +417,7 @@ function syncConnectionUI() {
     const modelHint = $('aiModelHint');
     if (modelHint)
         modelHint.textContent = cfg.provider === 'nvidia'
-            ? 'Example: nvidia/nemotron-3.5-bolt-e4b'
+            ? 'Example: nvidia/nemotron-3.5-lightning-30b-a3b'
             : cfg.provider === 'openai'
                 ? 'Example: gpt-4o-mini'
                 : 'The model id sent to your endpoint';

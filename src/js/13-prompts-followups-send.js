@@ -29,7 +29,8 @@ Today's date: ${new Date().toLocaleDateString('en-US', { weekday: 'long', year: 
     base += '\nFor interactive exercises or planning briefs use type "worksheet" with label (question) and detail (input hint). For known percentages use type "progress" with label and numeric value 0–100. These types support 1 to 8 items. Never invent progress for live tasks.';
     base += '\nFor project plans use type "plan" with label (step) and detail (deliverable). The user can check off each step. For a proposed project file structure use type "file-tree" with label (relative path, directory paths end in /) and detail (purpose). Never represent proposed files as real accessible files. These cards accept 1–8 items. Musa Render is an interactive response display, not image generation.';
     if (nick)
-        base += `\n\n[USER] The user's name is ${nick}. Address them by name occasionally and naturally — do not overuse it.`;
+        base += `\n\n[USER] The user's preferred name is ${nick}. Never greet them by name on every reply. Do not add a greeting unless this is the first assistant turn in a new conversation or the user greeted you first. Use the preferred name at most once in a conversation, only when it feels natural; if an earlier assistant reply already used it, do not repeat it.`;
+    base += `\n[GREETING STYLE] Do not begin routine replies with "Hey" or another greeting. Answer the user's request directly. Keep greetings and names out of repeated conversational replies.`;
     /* Long-term facts the assistant learned from earlier conversations. */
     const learned = getAutoMem().items.slice(-120).map(m => '• ' + m.text).join('\n');
     if (learned.trim())

@@ -41,11 +41,10 @@ const AI_PROVIDERS = {
            so selecting the preset just works, with the key handling explained in
            the Connections note. */
         corsProxy: 'corsfix',
-        model: 'nvidia/nemotron-3.5-bolt-e4b',
-        utilityModel: 'nvidia/nemotron-3.5-bolt-e4b',
+        model: 'nvidia/nemotron-3.5-lightning-30b-a3b',
+        utilityModel: 'nvidia/nemotron-3.5-lightning-30b-a3b',
         keyPlaceholder: 'nvapi-…',
         models: [
-            { id: 'nvidia/nemotron-3.5-bolt-e4b', name: 'Nemotron 3.5 Bolt E4B', context: 65536 },
             { id: 'nvidia/nemotron-3.5-lightning-30b-a3b', name: 'Nemotron 3.5 Lightning', context: 1048576 },
             { id: 'nvidia/nemotron-3-ultra-550b-a55b', name: 'Nemotron 3 Ultra', context: 1048576 },
             { id: 'mistralai/mistral-large-4-1t-a52b', name: 'Mistral Large 4', context: 262144 },
@@ -78,6 +77,11 @@ function aiProviderModels(provider) {
 function defaultAIConfig() {
     return { enabled: false, provider: 'custom', baseUrl: '', apiKey: '', model: '', utilityModel: '', corsProxy: 'direct' };
 }
+function currentNvidiaModel(model) {
+    return model === 'nvidia/nemotron-3.5-bolt-e4b'
+        ? 'nvidia/nemotron-3.5-lightning-30b-a3b'
+        : String(model || '').trim();
+}
 /* Deliberately NOT getSetting/setSetting: setSetting calls cloudPush. */
 function getAIConfig() {
     const fallback = defaultAIConfig();
@@ -104,8 +108,8 @@ function getAIConfig() {
             provider,
             baseUrl,
             apiKey: String(cfg.apiKey || '').trim(),
-            model: String(cfg.model || '').trim(),
-            utilityModel: String(cfg.utilityModel || '').trim(),
+            model: provider === 'nvidia' ? currentNvidiaModel(cfg.model) : String(cfg.model || '').trim(),
+            utilityModel: provider === 'nvidia' ? currentNvidiaModel(cfg.utilityModel) : String(cfg.utilityModel || '').trim(),
             corsProxy,
         };
     }
@@ -123,6 +127,10 @@ function setAIConfig(cfg) {
     next.provider = AI_PROVIDERS[next.provider]
         ? next.provider
         : (inferAIProvider(next.baseUrl) || 'custom');
+    if (next.provider === 'nvidia') {
+        next.model = currentNvidiaModel(next.model);
+        next.utilityModel = currentNvidiaModel(next.utilityModel);
+    }
     next.corsProxy = !suppliedProxy
         ? ((AI_PROVIDERS[next.provider] || AI_PROVIDERS.custom).corsProxy || 'direct')
         : (next.corsProxy === 'corsfix' || next.corsProxy === 'direct'
@@ -387,6 +395,9 @@ async function* openAiStream(body, signal, nvidia = false) {
 async function aiChat(messages, opts = {}) {
     const cfg = getAIConfig();
     if (!cfg.enabled || !cfg.baseUrl || !cfg.apiKey) {
+        if (typeof assertPuterModelAvailable === 'function') {
+            await assertPuterModelAvailable(opts.model || selectedModel);
+        }
         return puter.ai.chat(messages, opts);
     }
     const base = cfg.baseUrl.replace(/\/+$/, '');

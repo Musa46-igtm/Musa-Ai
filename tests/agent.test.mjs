@@ -138,11 +138,10 @@ test('NVIDIA NIM preset and legacy URL inference stay local-only', () => {
   /* Top-level `const` lives in the VM's global lexical scope, not on ctx. */
   const nim = vm.runInContext('AI_PROVIDERS.nvidia', ctx);
   assert.equal(nim.baseUrl, 'https://integrate.api.nvidia.com/v1');
-  assert.equal(nim.model, 'nvidia/nemotron-3.5-bolt-e4b');
+  assert.equal(nim.model, 'nvidia/nemotron-3.5-lightning-30b-a3b');
   assert.equal(nim.keyPlaceholder, 'nvapi-…');
   assert.equal(nim.corsProxy, 'corsfix', 'NIM needs a relay because NVIDIA sends no CORS headers');
   assert.deepEqual([...ctx.aiProviderModels('nvidia')].map(m => String(m.id)), [
-    'nvidia/nemotron-3.5-bolt-e4b',
     'nvidia/nemotron-3.5-lightning-30b-a3b',
     'nvidia/nemotron-3-ultra-550b-a55b',
     'mistralai/mistral-large-4-1t-a52b',
@@ -190,8 +189,8 @@ test('a NIM model picked from the header actually goes to the API', async () => 
   const cfg = ctx.getAIConfig();
   assert.equal(ctx.customApiModel('nvidia/nemotron-3-ultra-550b-a55b', cfg), 'nvidia/nemotron-3-ultra-550b-a55b');
   assert.equal(ctx.customApiModel('gpt-5.4-nano', cfg), 'nvidia/nemotron-3.5-lightning-30b-a3b');
-  assert.equal(ctx.customApiModel('', cfg), 'nvidia/nemotron-3.5-bolt-e4b');
-  assert.equal(ctx.customApiModel('unlisted-id', cfg), 'nvidia/nemotron-3.5-bolt-e4b');
+  assert.equal(ctx.customApiModel('', cfg), 'nvidia/nemotron-3.5-lightning-30b-a3b');
+  assert.equal(ctx.customApiModel('unlisted-id', cfg), 'nvidia/nemotron-3.5-lightning-30b-a3b');
 
   let captured = null;
   ctx.fetch = async (url, opts) => {
@@ -208,6 +207,39 @@ test('a NIM model picked from the header actually goes to the API', async () => 
   assert.equal(captured.opts.headers.Authorization, 'Bearer nvapi-1');
   assert.equal(JSON.parse(captured.opts.body).model, 'nvidia/nemotron-3.5-lightning-30b-a3b');
   assert.equal(res.text, 'nim reply');
+});
+
+test('legacy NIM Bolt settings migrate to Lightning', () => {
+  const ctx = loadDispatch();
+  ctx.__store.set('musa_aiConnection_testuser', JSON.stringify({
+    enabled: true,
+    provider: 'nvidia',
+    baseUrl: 'https://integrate.api.nvidia.com/v1',
+    apiKey: 'nvapi-old',
+    model: 'nvidia/nemotron-3.5-bolt-e4b',
+    utilityModel: 'nvidia/nemotron-3.5-bolt-e4b',
+  }));
+  assert.equal(ctx.getAIConfig().model, 'nvidia/nemotron-3.5-lightning-30b-a3b');
+  assert.equal(ctx.getAIConfig().utilityModel, 'nvidia/nemotron-3.5-lightning-30b-a3b');
+  assert.equal(ctx.setAIConfig({ provider: 'nvidia', model: 'nvidia/nemotron-3.5-bolt-e4b' }).model,
+    'nvidia/nemotron-3.5-lightning-30b-a3b');
+});
+
+test('Puter model quota is checked before invoking the SDK', async () => {
+  let checkedModel = '';
+  let sdkCalls = 0;
+  const ctx = loadDispatch({
+    selectedModel: 'gpt-5.4-nano',
+    assertPuterModelAvailable: async model => { checkedModel = model; },
+    puter: { ai: { chat: async () => { sdkCalls++; return { via: 'puter' }; } } },
+  });
+  await ctx.aiChat([{ role: 'user', content: 'hello' }]);
+  assert.equal(checkedModel, 'gpt-5.4-nano');
+  assert.equal(sdkCalls, 1);
+
+  ctx.assertPuterModelAvailable = async () => { throw new Error('Puter usage limit reached.'); };
+  await assert.rejects(() => ctx.aiChat([{ role: 'user', content: 'hello' }]), /Puter usage limit reached/);
+  assert.equal(sdkCalls, 1, 'an exhausted model must not trigger the SDK limit dialog');
 });
 
 test('NVIDIA FLUX image generation uses NIM and returns a usable data URL', async () => {

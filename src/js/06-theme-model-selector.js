@@ -549,17 +549,37 @@ function pickFallbackModel(exclude) {
     }
     return null;
 }
-function markModelLimited(id) {
+let _puterLimitNoticeAt = 0;
+function openConnectionsFromLimit() {
+    openProfile();
+    openSettingsPage('connection');
+}
+function markModelLimited(id, dailyQuota = false) {
     id = id || selectedModel;
     if (!id || _limitedModels.has(id))
         return false;
-    var restoreIn = 5 * 60 * 1000;
+    var restoreIn = dailyQuota
+        ? Math.max(60 * 1000, (typeof getUsage === 'function' ? getUsage().resetAt : nextMidnight()) - Date.now())
+        : 5 * 60 * 1000;
     _limitedModels.set(id, Date.now() + restoreIn);
     renderModelPicker('');
     var next = pickFallbackModel(id);
     if (next) {
         applyModelUI(next);
         setSetting('model', selectedModel);
+    }
+    if (dailyQuota) {
+        if (Date.now() - _puterLimitNoticeAt > 60000) {
+            _puterLimitNoticeAt = Date.now();
+            var resetLabel = typeof resetTimeStr === 'function' ? resetTimeStr() : 'after your usage reset';
+            var nextLabel = next ? ' Switched to ' + modelLabel(next) + '.' : '';
+            toast('Puter usage for ' + modelLabel(id) + ' is used up.' + nextLabel + ' Your allowance ' + resetLabel.toLowerCase() + '. Use another connection in Settings → Connections to keep going.', 'warn', 10000, 'toast', {
+                label: 'Connections',
+                handler: openConnectionsFromLimit,
+            });
+        }
+    }
+    else if (next) {
         toast(modelLabel(id) + ' limit reached — switched to ' + modelLabel(next), 'err', 5500, 'toast', {
             label: 'Retry', handler: function () { if (!isModelLimited(id)) {
                 applyModelUI(id);
@@ -927,7 +947,8 @@ async function callAI(userMsg, imgDataUrl, isRegen, rawWebQuery, previousSources
             return;
         }
         if (isRateLimitError(err && err.message)) {
-            var switched = aiConfigured() ? false : markModelLimited(selectedModel);
+            var dailyQuota = typeof isPuterUsageLimitError === 'function' && isPuterUsageLimitError(err);
+            var switched = aiConfigured() ? false : markModelLimited(selectedModel, dailyQuota);
             _modelRetryDepth++;
             if (!switched || _modelRetryDepth > 3) {
                 _modelRetryDepth = 0;
@@ -1029,11 +1050,12 @@ function updateRateLimitChip() {
     if (!soonestId)
         return;
     var mins = Math.max(1, Math.ceil((soonest - Date.now()) / 60000));
+    var eta = mins >= 60 ? Math.ceil(mins / 60) + 'h' : mins + 'm';
     var chip = document.createElement('span');
     chip.className = 'rate-restore-chip';
     chip.id = 'rateLimitChip';
-    chip.title = modelLabel(soonestId) + ' restores in about ' + mins + ' min';
-    chip.innerHTML = '<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>' + mins + 'm';
+    chip.title = modelLabel(soonestId) + ' restores in about ' + (mins >= 60 ? Math.ceil(mins / 60) + ' hours' : mins + ' min');
+    chip.innerHTML = '<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>' + eta;
     var modelPick = document.querySelector('.model-pick');
     if (modelPick)
         modelPick.appendChild(chip);
@@ -1047,6 +1069,8 @@ function isRateLimitError(msg) {
     var m = String(msg || '').toLowerCase();
     return m.includes('rate limit') || m.includes('rate_limit') || m.includes('rate-limited') ||
         m.includes('rate_limit_error') || m.includes('too many requests') ||
-        m.includes('limit exceeded') || m.includes('insufficient_quota') ||
+        m.includes('usage limit') || m.includes('usage quota') ||
+        m.includes('resource exhausted') || m.includes('limit exceeded') ||
+        m.includes('insufficient_quota') || m.includes('quota exceeded') ||
         /\b429\b/.test(m);
 }

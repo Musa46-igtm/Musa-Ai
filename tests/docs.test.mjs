@@ -19,12 +19,13 @@ function loadFragment(rel, extra = {}) {
 }
 
 /* Pull pure helpers out of a DOM-heavy fragment without booting the app. */
-function loadHelpers(rel, names) {
+function loadHelpers(rel, names, extra = {}) {
   const src = read(rel);
   let code = '';
   for (const name of names) {
-    const start = src.indexOf('function ' + name + '(');
+    let start = src.indexOf('function ' + name + '(');
     assert.ok(start >= 0, name + ' is missing from ' + rel);
+    if (src.slice(Math.max(0, start - 6), start) === 'async ') start -= 6;
     let i = src.indexOf('{', start), depth = 0;
     for (; i < src.length; i++) {
       if (src[i] === '{') depth++;
@@ -32,7 +33,7 @@ function loadHelpers(rel, names) {
     }
     code += src.slice(start, i) + '\n';
   }
-  const ctx = { console };
+  const ctx = { console, ...extra };
   vm.createContext(ctx);
   vm.runInContext(code, ctx);
   return ctx;
@@ -184,6 +185,52 @@ test('project prompt context keeps instructions scoped and reference text bounde
   assert.equal(ctx.projectIdForPrompt({ projectId: null }, 'p2'), null);
   assert.equal(ctx.projectIdForPrompt(null, 'p1'), 'p1');
   assert.equal(ctx.projectIdForPrompt(null, null), null);
+});
+
+test('Puter quota preflight blocks exhausted models before SDK dispatch', async () => {
+  const ctx = loadHelpers('src/js/01-usage-model-catalog.js', [
+    'puterLimitForModel', 'refreshPuterLimitCache', 'assertPuterModelAvailable', 'isPuterUsageLimitError',
+  ]);
+  ctx.window = ctx;
+  ctx.user = 'test-user';
+  ctx.puter = { ai: { getLimits: async () => ctx._limitCache } };
+  ctx.aiConfigured = () => false;
+  ctx.LIMIT_NET_MIN_MS = 30000;
+  ctx._limitsApiMissing = false;
+  ctx._limitRefreshPromise = null;
+  ctx._limitInFlight = false;
+  ctx._limitCacheTs = Date.now();
+  ctx._limitCache = { 'gpt-test': { remaining: 0, limit: 10 } };
+  await assert.rejects(() => ctx.assertPuterModelAvailable('gpt-test'), /Puter usage limit reached/);
+  assert.equal(ctx.isPuterUsageLimitError(new Error('Puter usage limit reached for the selected model.')), true);
+  assert.equal(ctx.isPuterUsageLimitError(new Error('Daily quota exceeded.')), true);
+  ctx._limitCache['gpt-test'].remaining = 1;
+  await assert.doesNotReject(() => ctx.assertPuterModelAvailable('gpt-test'));
+});
+
+test('provider quota responses stay classified as rate limits', () => {
+  const ctx = loadHelpers('src/js/06-theme-model-selector.js', ['isRateLimitError']);
+  assert.equal(ctx.isRateLimitError('limit exceeded'), true);
+  assert.equal(ctx.isRateLimitError('insufficient_quota'), true);
+  assert.equal(ctx.isRateLimitError('quota exceeded'), true);
+});
+
+test('mobile settings keep General first and expose every section in document order', () => {
+  const css = read('src/css/14-mobile-overrides.css');
+  const html = read('index.html');
+  assert.doesNotMatch(css, /#pg-account\s*\{\s*order\s*:\s*-1/,
+    'Account must not be forced ahead of General on mobile');
+  const order = ['general', 'personal', 'data', 'account', 'connection']
+    .map(page => html.indexOf(`id="pg-${page}"`));
+  assert.ok(order.every((position, index) => position >= 0 && (!index || position > order[index - 1])),
+    'settings pages must stay in the same order as their section navigation');
+});
+
+test('assistant prompt discourages repeated greetings and name usage', () => {
+  const prompt = read('src/ts/13-prompts-followups-send.ts');
+  assert.match(prompt, /Do not add a greeting unless this is the first assistant turn/);
+  assert.match(prompt, /Use the preferred name at most once in a conversation/);
+  assert.match(prompt, /Do not begin routine replies with "Hey"/);
 });
 
 test('profile date validation rejects impossible and future dates', () => {
