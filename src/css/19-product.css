@@ -2225,23 +2225,23 @@ body #sidebar {
   -webkit-backdrop-filter: blur(34px) saturate(155%) !important;
   backdrop-filter: blur(34px) saturate(155%) !important;
   box-shadow:
-    18px 0 42px -26px color-mix(in srgb, #000 68%, transparent),
-    8px 0 24px -20px color-mix(in srgb, var(--accent) 42%, transparent);
+    8px 0 28px -18px oklch(0 0 0 / 0.2),
+    1px 0 5px -2px oklch(0 0 0 / 0.08);
 }
 #sidebar::before { opacity: .24; }
 #sidebar .sb-top {
   background: transparent;
-  box-shadow: 0 16px 24px -24px color-mix(in srgb, #000 76%, transparent);
+  box-shadow: 0 4px 24px oklch(0 0 0 / 0.08), 0 1px 3px oklch(0 0 0 / 0.05);
 }
 #sidebar .sb-top::after {
   background: linear-gradient(180deg, color-mix(in srgb, var(--bg-0) 8%, transparent), transparent 78%);
-  filter: drop-shadow(0 8px 12px color-mix(in srgb, #000 14%, transparent));
+  filter: none;
 }
 #sidebar :is(.sb-scroll, .sb-primary, .sb-nav, .sb-profile) { background: transparent; }
 #sidebar .sb-profile { border-top-color: transparent; }
 #sidebar .sb-actions {
   background: transparent;
-  box-shadow: 0 -16px 24px -24px color-mix(in srgb, #000 68%, transparent);
+  box-shadow: 0 -4px 24px oklch(0 0 0 / 0.08), 0 -1px 3px oklch(0 0 0 / 0.05);
 }
 #sidebar .sb-action-group {
   padding: 0;
@@ -2254,6 +2254,13 @@ body #sidebar {
 #sidebar .sb-empty {
   border: 0;
   background: transparent;
+}
+#sidebar #toolsSection {
+  border-color: transparent;
+  background: color-mix(in srgb, var(--bg-1) 54%, transparent);
+  box-shadow: 0 8px 26px -16px oklch(0 0 0 / 0.16), 0 1px 3px oklch(0 0 0 / 0.06);
+  -webkit-backdrop-filter: blur(26px) saturate(150%) !important;
+  backdrop-filter: blur(26px) saturate(150%) !important;
 }
 
 /* Let the workspace remain visible around the mobile drawer. */
@@ -2280,9 +2287,15 @@ body #sidebar {
 
 @supports not ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
   body #sidebar { background: color-mix(in srgb, var(--bg-1) 96%, var(--accent) 4%); }
+  #sidebar #toolsSection { background: var(--bg-1); }
 }
 @media (prefers-reduced-transparency: reduce), (forced-colors: active) {
   body #sidebar {
+    background: var(--bg-1);
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+  #sidebar #toolsSection {
     background: var(--bg-1);
     -webkit-backdrop-filter: none !important;
     backdrop-filter: none !important;
