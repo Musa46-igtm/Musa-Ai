@@ -145,11 +145,45 @@ test('follow-up JSON accepts fences, prose and nested brackets', () => {
   assert.equal(ctx.parseFollowupJson(cases[4]), null);
 });
 
-test('profile names use only the first full-name token in the sidebar', () => {
+test('profile sidebar shows the full name and falls back to username', () => {
   const ctx = loadHelpers('src/js/03-temp-chat-onboarding.js', ['profileSidebarName']);
-  assert.equal(ctx.profileSidebarName({ fullName: '  Musa   Musa46  ', username: 'musa46' }, 'account@example.com'), 'Musa');
+  assert.equal(ctx.profileSidebarName({ fullName: '  Musa   Musa46  ', username: 'musa46' }, 'account@example.com'), 'Musa Musa46');
   assert.equal(ctx.profileSidebarName({ fullName: '', username: 'musa46' }, 'account@example.com'), 'musa46');
   assert.equal(ctx.profileSidebarName({ fullName: '', username: '' }, 'account@example.com'), 'account');
+});
+
+test('project sync merges edits while project deletions stay deleted', () => {
+  const ctx = loadHelpers('src/js/18-projects.js', ['normalizeProjectIndex', 'mergeProjectIndex']);
+  ctx.PROJECT_FILE_LIMIT = 5;
+  const merged = ctx.mergeProjectIndex(
+    { projects: [{ id: 'keep', name: 'Local edit', updatedAt: 20 }, { id: 'remove', name: 'Old', updatedAt: 30 }], deleted: ['deleted-locally'] },
+    { projects: [{ id: 'keep', name: 'Cloud copy', updatedAt: 10 }, { id: 'deleted-locally', name: 'Old copy', updatedAt: 40 }], deleted: ['remove'] },
+  );
+  assert.equal(merged.projects.find(project => project.id === 'keep').name, 'Local edit');
+  assert.equal(merged.projects.some(project => project.id === 'remove'), false);
+  assert.equal(merged.projects.some(project => project.id === 'deleted-locally'), false);
+  assert.ok(merged.deleted.includes('remove') && merged.deleted.includes('deleted-locally'));
+});
+
+test('project prompt context keeps instructions scoped and reference text bounded', () => {
+  const ctx = loadHelpers('src/js/18-projects.js', ['projectContextText', 'projectIdForPrompt']);
+  ctx.PROJECT_CONTEXT_CHARS = 36000;
+  ctx.PROJECT_INSTRUCTION_CHARS = 3000;
+  const context = ctx.projectContextText({
+    name: 'Biology',
+    instructions: 'Use plain language.',
+    files: [{ name: 'notes.txt', text: 'abcdefghij' }],
+  }, 5);
+  assert.match(context, /PROJECT WORKSPACE: Biology/);
+  assert.match(context, /Use plain language\./);
+  assert.match(context, /PROJECT REFERENCE MATERIAL/);
+  assert.match(context, /abcde/);
+  assert.doesNotMatch(context, /fghij/);
+  assert.equal(ctx.projectContextText(null), '');
+  assert.equal(ctx.projectIdForPrompt({ projectId: 'p1' }, 'p2'), 'p1');
+  assert.equal(ctx.projectIdForPrompt({ projectId: null }, 'p2'), null);
+  assert.equal(ctx.projectIdForPrompt(null, 'p1'), 'p1');
+  assert.equal(ctx.projectIdForPrompt(null, null), null);
 });
 
 test('profile date validation rejects impossible and future dates', () => {

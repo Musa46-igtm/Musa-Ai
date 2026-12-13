@@ -517,13 +517,17 @@ async function pollCloud() {
 }
 async function _pollCloudBody() {
   const rev = await cloudRev();
-  if (rev === null) return;
+  if (rev === null) {
+    if (typeof syncProjectsFromCloud === 'function') await syncProjectsFromCloud();
+    return;
+  }
   if (rev !== _localRev) { _localRev = rev; await cloudSyncUser(true); }
   /* Settings + usage mirror are lightweight per-key pulls — run them on
      every tick so Memory / System Prompt / Capsules / Usage limits stay
      live across devices too (they push on every edit, now they pull live). */
   await pullSettingsUsage();
   await syncProfileFromCloud(true);
+  if (typeof syncProjectsFromCloud === 'function') await syncProjectsFromCloud();
   /* Re-render the usage meter every tick so the "Resets in" countdown
      ticks down live (it's backed by the cloud-synced resetAt now). */
   if (typeof renderUsageMeter === 'function') renderUsageMeter(true);

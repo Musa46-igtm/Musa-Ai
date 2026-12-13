@@ -508,6 +508,8 @@ for (const input of [$('inp'), $('welcomeInput')]) {
 }
 function showWelcome() {
     setWorkspacePage('welcome');
+    if (typeof updateProjectContextUI === 'function')
+        updateProjectContextUI();
     const sourcesPanel = document.querySelector('#sourcesPanel[open]');
     sourcesPanel?.close();
     const w = $('welcome'), c = $('chatWrap');
@@ -531,7 +533,7 @@ function showWelcome() {
 /* ═══════════════════════════════════════════════════════════════════
    SCREEN NAVIGATION — Home / Discover / Library (reference ui-2, ui-4, ui-5)
    ═══════════════════════════════════════════════════════════════════ */
-const SCREENS = ['welcome', 'discoverScreen', 'libraryScreen'];
+const SCREENS = ['welcome', 'discoverScreen', 'libraryScreen', 'projectsScreen'];
 function setWorkspacePage(id) {
     const workspace = document.getElementById('main');
     if (workspace)
@@ -539,7 +541,7 @@ function setWorkspacePage(id) {
     workspace?.querySelectorAll(':scope > header, #chatWrap, .input-zone, #branchBar, #pinnedBar, #devPanel').forEach(el => {
         el.inert = id !== 'welcome';
     });
-    for (const [name, page] of [['navHome', 'welcome'], ['navDiscover', 'discoverScreen'], ['navLibrary', 'libraryScreen']]) {
+    for (const [name, page] of [['navHome', 'welcome'], ['navDiscover', 'discoverScreen'], ['navLibrary', 'libraryScreen'], ['navProjects', 'projectsScreen']]) {
         const link = $(name);
         if (!link)
             continue;
@@ -656,6 +658,9 @@ function startPrompt(prompt) {
         toast('Wait for the current response to finish.');
         return;
     }
+    activeProjectId = null;
+    if (typeof updateProjectContextUI === 'function')
+        updateProjectContextUI();
     showScreen('welcome');
     const input = $('welcomeInput');
     if (input && prompt) {
@@ -1251,6 +1256,8 @@ function animateChatSwitch() {
 }
 function showChat() {
     setWorkspacePage('welcome');
+    if (typeof updateProjectContextUI === 'function')
+        updateProjectContextUI();
     const sourcesPanel = document.querySelector('#sourcesPanel[open]');
     sourcesPanel?.close();
     document.body.classList.remove('on-welcome');
@@ -1262,7 +1269,7 @@ function showChat() {
 /* ════════════════════════════════════════
    NEW CHAT
    ════════════════════════════════════════ */
-function startNewChat() {
+function startNewChat(projectId = null) {
     if (busy) {
         toast('Wait for generation to finish.');
         return;
@@ -1273,6 +1280,9 @@ function startNewChat() {
     chatId = null;
     chatMsgs = [];
     $('chat').innerHTML = '';
+    activeProjectId = projectId && readProjectRecord(projectId) ? projectId : null;
+    if (typeof updateProjectContextUI === 'function')
+        updateProjectContextUI();
     showWelcome();
 }
 $('threadNew').onclick = startNewChat;

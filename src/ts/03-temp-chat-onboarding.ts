@@ -188,8 +188,8 @@ function getUserProfile(): UserProfile {
   }
 }
 function profileSidebarName(profile: UserProfile, accountId: string): string {
-  const fullName = profile.fullName.trim();
-  if (fullName) return fullName.split(/\s+/)[0];
+  const fullName = profile.fullName.trim().replace(/\s+/g, ' ');
+  if (fullName) return fullName;
   return profile.username || accountId.split('@')[0] || 'Guest';
 }
 function isValidProfileDate(value: string, today = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10)): boolean {
@@ -253,7 +253,11 @@ function applyProfileIdentity(profile = profileForDisplay()) {
     el.style.backgroundPosition = photo ? 'center' : '';
   }
   const sidebarName = $('sbUname');
-  if (sidebarName) sidebarName.textContent = profileSidebarName(profile, user || '');
+  if (sidebarName) {
+    const sidebarDisplayName = profileSidebarName(profile, user || '');
+    sidebarName.textContent = sidebarDisplayName;
+    sidebarName.title = sidebarDisplayName;
+  }
 }
 function syncProfileFields(profile = getUserProfile()) {
   const username = $('profUsername');

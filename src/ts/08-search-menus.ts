@@ -394,6 +394,7 @@ function openSavedChat(id, branchId?: string) {
   undoPendingSend();
   if (chatId !== id || activeBranch !== (branchId || null)) clearComposerAttachments();
   chatId = chat.id;
+  activeProjectId = chat.projectId || null;
   activeBranch = branch?.id || null;
   chatMsgs = [...(chat.msgs || [])];
   const chatMode = ['norm', 'dev', 'root'].includes(chat.mode) ? chat.mode : 'norm';

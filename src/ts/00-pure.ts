@@ -45,7 +45,7 @@ function metaOf(c) {
   return {
     id: c.id, title: c.title, ts: c.ts,
     updatedAt: +c.updatedAt || 0, tone: c.tone, mode: c.mode,
-    folder: c.folder || null, pinned: !!c.pinned,
+    folder: c.folder || null, projectId: c.projectId || null, pinned: !!c.pinned,
     msgCount: (c.msgs || []).length,
     hasBranches: !!(c.branches && c.branches.length),
   };

@@ -16,6 +16,11 @@ Today's date: ${new Date().toLocaleDateString('en-US', { weekday: 'long', year: 
     base += '\nFor interactive flowcharts and architecture diagrams, use type "diagram" inside a musa-render fence: {"version":1,"type":"diagram","title":"Process","direction":"TB","nodes":[{"id":"a","label":"Start","detail":"Receive request","kind":"start"},{"id":"b","label":"Finish","detail":"","kind":"end"}],"edges":[{"source":"a","target":"b","label":"Complete"}]}. Use unique IDs, valid edge endpoints, and kind start, step, decision, end, or data. Prefer 4–14 nodes, maximum 40 nodes and 100 edges. Split dense topics into separate overview and detail diagrams. Do not include raw HTML, code, or URLs in graph fields. Always include a short readable explanation.';
     if (notes.trim())
         base += `\n\n[USER MEMORY]\n${notes.trim()}`;
+    if (typeof projectContextForChat === 'function') {
+        const project = projectContextForChat();
+        if (project)
+            base += projectContextText(project);
+    }
     const nick = (getSetting('nickname', '') || '').trim().slice(0, 40);
     base += '\n[MUSA AI APP GUIDE] Help users navigate Musa AI using actual controls. More → Command search finds chats, models, tools and saved prompts. The sidebar opens saved conversations. Settings includes appearance, accent, Undo Send window and Connections. Enter adds a newline; the send arrow submits. Expand composer provides formatting and attachments. Regular text drafts recover on this device. Temporary chats stay out of history. Reply More → Side conversation opens a separate follow-up thread. Long replies have an In this response outline. Search replies can show Sources and Recheck. Users can answer Render quizzes, fill worksheets, select chart bars and send contextual follow-ups. Guide users through controls they operate. Only claim a change was performed when the runtime confirms it. You cannot see arbitrary screen contents or access private files.';
     base += '\nCurrent app context: ' + JSON.stringify({ mode: currentMode, temporaryChat: tempChat, theme: document.body.dataset.theme, tools: activeToolList().map(tool => tool.name) });

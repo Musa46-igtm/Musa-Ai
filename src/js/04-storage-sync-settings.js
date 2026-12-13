@@ -620,8 +620,11 @@ async function pollCloud() {
 }
 async function _pollCloudBody() {
     const rev = await cloudRev();
-    if (rev === null)
+    if (rev === null) {
+        if (typeof syncProjectsFromCloud === 'function')
+            await syncProjectsFromCloud();
         return;
+    }
     if (rev !== _localRev) {
         _localRev = rev;
         await cloudSyncUser(true);
@@ -631,6 +634,8 @@ async function _pollCloudBody() {
        live across devices too (they push on every edit, now they pull live). */
     await pullSettingsUsage();
     await syncProfileFromCloud(true);
+    if (typeof syncProjectsFromCloud === 'function')
+        await syncProjectsFromCloud();
     /* Re-render the usage meter every tick so the "Resets in" countdown
        ticks down live (it's backed by the cloud-synced resetAt now). */
     if (typeof renderUsageMeter === 'function')

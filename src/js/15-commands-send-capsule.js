@@ -330,7 +330,7 @@ async function sendConfirmedDraft() {
             if (!chatId) {
                 chatId = Date.now().toString();
                 const d = store();
-                d.chats.push({ id: chatId, title: 'Memory saved', msgs: [...chatMsgs], ts: new Date().toISOString(), updatedAt: Date.now(), tone: currentTone, mode: currentMode });
+                d.chats.push({ id: chatId, title: 'Memory saved', msgs: [...chatMsgs], ts: new Date().toISOString(), updatedAt: Date.now(), tone: currentTone, mode: currentMode, projectId: activeProjectId || null });
                 save(d);
                 renderHistory();
             }
@@ -410,7 +410,7 @@ async function sendConfirmedDraft() {
         else {
             chatId = Date.now().toString();
             const d = store();
-            d.chats.push({ id: chatId, title: cleanTitle('', showVal), msgs: [...chatMsgs], ts: new Date().toISOString(), updatedAt: Date.now(), tone: currentTone, mode: currentMode });
+            d.chats.push({ id: chatId, title: cleanTitle('', showVal), msgs: [...chatMsgs], ts: new Date().toISOString(), updatedAt: Date.now(), tone: currentTone, mode: currentMode, projectId: activeProjectId || null });
             save(d);
             renderHistory();
         }

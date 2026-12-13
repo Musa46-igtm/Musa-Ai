@@ -53,6 +53,7 @@
   <link rel="stylesheet" href="./src/css/17-workspace.css?v=5d300eff">
   <link rel="stylesheet" href="./src/css/18-local.css?v=d2c362bd">
   <link rel="stylesheet" href="./src/css/19-product.css?v=0a578d5d">
+  <link rel="stylesheet" href="./src/css/20-projects.css?v=990df521">
   <link rel="stylesheet" href="./src/css/20-render-output.css?v=c2a69b0c">
 <!-- /build:css -->
 </head>
@@ -212,6 +213,10 @@
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
       <span>Library</span>
     </a>
+    <a class="sb-nav-item" href="#" id="navProjects">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M9 9v11"/></svg>
+      <span>Projects</span>
+    </a>
   </nav>
 
   <div class="sb-tools" id="sbTools">
@@ -330,6 +335,7 @@
         </div>
       </div>
       <div class="mode-chip norm" id="modeChip" title="Everyday mode">Everyday</div>
+      <span class="active-project-badge" id="activeProjectBadge" hidden></span>
       <span id="presenceIndicator" class="presence-dot" title="No remote activity" style="display:none"></span>
     </div>
     <div class="hdr-actions">
@@ -516,6 +522,59 @@
       </div>
     </div>
   </div>
+
+  <div id="projectsScreen" class="screen gone" role="main" aria-label="Projects">
+    <header class="screen-hdr">
+      <button class="screen-back" id="projectBack" title="Back to projects">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+      </button>
+      <h1 class="screen-title" tabindex="-1">Projects</h1>
+      <button type="button" class="screen-back desktop-sidebar-toggle" aria-controls="sidebar" aria-expanded="true"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/><path class="sidebar-collapse-arrow" d="m15 9-3 3 3 3"/></svg><span class="sr-only">Hide sidebar</span></button>
+      <button class="screen-plus" id="projectCreateBtn" title="Create project" aria-label="Create project">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+      </button>
+    </header>
+    <div class="screen-body project-screen-body">
+      <section id="projectListView">
+        <div class="project-list-heading">
+          <div><h2>Your work, organized</h2><p class="screen-intro">Keep project chats, reference files, and instructions together. Project context is only used in chats started inside that project.</p></div>
+          <button type="button" class="project-primary-btn" id="projectCreateCta">New project</button>
+        </div>
+        <div class="project-grid" id="projectGrid"></div>
+      </section>
+      <section id="projectDetailView" hidden>
+        <div class="project-detail-head">
+          <div class="project-detail-copy">
+            <button type="button" class="project-back-link" id="projectDetailBack">All projects</button>
+            <h2 id="projectDetailName"></h2>
+            <p id="projectDetailDescription"></p>
+          </div>
+          <div class="project-detail-actions">
+            <button type="button" class="project-secondary-btn" id="projectDeleteBtn">Delete project</button>
+            <button type="button" class="project-primary-btn" id="projectNewChatBtn">New project chat</button>
+          </div>
+        </div>
+        <div class="project-tabs" role="tablist" aria-label="Project sections">
+          <button type="button" class="project-tab on" data-project-tab="overview" role="tab" aria-selected="true">Overview</button>
+          <button type="button" class="project-tab" data-project-tab="chats" role="tab" aria-selected="false">Chats</button>
+          <button type="button" class="project-tab" data-project-tab="files" role="tab" aria-selected="false">Files</button>
+          <button type="button" class="project-tab" data-project-tab="instructions" role="tab" aria-selected="false">Instructions</button>
+        </div>
+        <div class="project-tab-panel" id="projectTabPanel" role="tabpanel"></div>
+      </section>
+    </div>
+  </div>
+
+  <dialog class="project-dialog" id="projectCreateDialog" aria-labelledby="projectDialogTitle">
+    <form id="projectCreateForm">
+      <div class="project-dialog-head"><h2 id="projectDialogTitle">Create a project</h2><button type="button" class="project-dialog-close" id="projectDialogClose" aria-label="Close">×</button></div>
+      <label class="project-form-label" for="projectNameInput">Project name</label>
+      <input class="project-form-input" id="projectNameInput" name="name" maxlength="60" required autocomplete="off" placeholder="e.g. Biology revision">
+      <label class="project-form-label" for="projectDescriptionInput">What are you working on? <span>Optional</span></label>
+      <textarea class="project-form-input project-form-area" id="projectDescriptionInput" name="description" maxlength="300" rows="3" placeholder="A short note to help you recognize this project"></textarea>
+      <div class="project-dialog-actions"><button type="button" class="project-secondary-btn" id="projectDialogCancel">Cancel</button><button type="submit" class="project-primary-btn">Create project</button></div>
+    </form>
+  </dialog>
 
   <div id="branchBar">
     <span class="branch-label"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="6" y1="3" x2="6" y2="15"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M18 9a9 9 0 0 1-9 9"/></svg> Branches:</span>
@@ -984,7 +1043,7 @@
 </dialog>
 
 <!-- build:js -->
-  <script src="./src/js/app.bundle.js?v=80dd5f58"></script>
+  <script src="./src/js/app.bundle.js?v=c6a913f1"></script>
 <!-- /build:js -->
 
 <script>
