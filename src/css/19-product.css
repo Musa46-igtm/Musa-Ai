@@ -2218,6 +2218,8 @@ body.on-welcome #sidebar .sb-actions #newChatBtn { display: inline-flex; }
 
 /* Keep the drawer as a blurred glass surface, with shadow rather than a hard edge. */
 body #sidebar {
+  display: flex;
+  flex-direction: column;
   border-inline-end: 0;
   background:
     radial-gradient(125% 58% at 0% 0%, color-mix(in srgb, var(--accent) 10%, transparent), transparent 62%),
@@ -2255,6 +2257,37 @@ body #sidebar {
   border: 0;
   background: transparent;
 }
+#sidebar > .sb-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding-bottom: calc(66px + env(safe-area-inset-bottom, 0px));
+}
+#sidebar .sb-actions,
+#sidebar .sb-action-group { display: contents; }
+#sidebar #newChatBtn {
+  position: absolute;
+  inset-inline-start: 14px;
+  bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+  z-index: 2;
+  margin: 0;
+}
+#sidebar #sbBottomSearch,
+#sidebar #sbBottomSettings {
+  position: absolute;
+  bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+  z-index: 2;
+  width: 42px;
+  min-width: 42px;
+  height: 42px;
+  min-height: 42px;
+  padding: 0;
+  margin: 0;
+  flex: none;
+}
+#sidebar #sbBottomSearch { inset-inline-end: 64px; }
+#sidebar #sbBottomSettings {
+  inset-inline-end: 14px;
+}
 #sidebar #toolsSection {
   border-color: transparent;
   background: color-mix(in srgb, var(--bg-1) 54%, transparent);
@@ -2271,6 +2304,7 @@ body #sidebar {
     padding: 0;
     border-radius: 0 20px 20px 0;
   }
+  #sidebar .sb-scroll { padding-top: max(12px, env(safe-area-inset-top, 0px)); }
 }
 
 #sbOverlay {
