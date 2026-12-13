@@ -221,7 +221,10 @@ function setFocusMode(on, silent = false, persist = true) {
   }, true);
 
   $('moreNewBtn').onclick = () => startNewChat();
-  $('mobileNewChatBtn')?.addEventListener('click', () => startNewChat());
+  $('mobileShareBtn')?.addEventListener('click', () => {
+    const chat = savedChat();
+    if (chat) shareChat(chat.id);
+  });
   const chatActions = {
     moreShareBtn: shareChat,
     morePinBtn: toggleChatPin,
