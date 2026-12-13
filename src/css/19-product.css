@@ -2364,7 +2364,30 @@ body #sidebar {
     border: 0 !important;
     border-radius: 0;
     box-shadow: none !important;
+    outline: 0 !important;
     transition: none;
+  }
+  /* The history scroller's native track/thumb starts at the chat-title area
+     and reads as a false drawer edge on mobile. Keep scrolling, hide its paint. */
+  #sidebar .sb-scroll,
+  #sidebar .sb-list {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+    scrollbar-color: transparent transparent;
+  }
+  #sidebar .sb-scroll::-webkit-scrollbar,
+  #sidebar .sb-list::-webkit-scrollbar {
+    width: 0;
+    height: 0;
+    display: none;
+    background: transparent;
+  }
+  #sidebar .sb-scroll::-webkit-scrollbar-track,
+  #sidebar .sb-scroll::-webkit-scrollbar-thumb,
+  #sidebar .sb-list::-webkit-scrollbar-track,
+  #sidebar .sb-list::-webkit-scrollbar-thumb {
+    background: transparent;
+    border: 0;
   }
   /* Backdrop blur + theme-aware tint. This pseudo-element is below every
      existing sidebar child, so labels, icons and buttons stay fully sharp. */
