@@ -1891,21 +1891,25 @@ body:not(.on-welcome) #main[data-page="welcome"] > header :is(.hdr-btn, .model-b
 
 
 /* Reference-image treatment: text-first mobile navigation and quiet chat rows. */
-#sidebar .sb-brand-wrap { display: none; }
+#sidebar .sb-brand-wrap { display: flex; align-items: center; gap: 10px; position: relative; z-index: 1; }
 #sidebar .sb-top {
-  min-height: 30px;
-  justify-content: flex-end;
-  padding: 10px 16px 0;
+  min-height: 56px;
+  justify-content: flex-start;
+  padding: max(14px, env(safe-area-inset-top, 0px)) 16px 8px;
+  background: transparent;
+  box-shadow: none;
+  isolation: isolate;
+  z-index: 3;
 }
-#sidebar #sbClose {
-  width: 34px;
-  height: 34px;
-  display: grid;
-  place-items: center;
-  border-radius: 999px;
-  color: var(--text-2);
+#sidebar .sb-top::after {
+  content: "";
+  position: absolute;
+  inset: 0 0 -26px;
+  z-index: 0;
+  pointer-events: none;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--bg-0) 16%, transparent), color-mix(in srgb, var(--bg-0) 8%, transparent) 45%, transparent 100%);
+  filter: drop-shadow(0 8px 10px color-mix(in srgb, #000 18%, transparent));
 }
-#sidebar #sbClose:hover { background: color-mix(in srgb, var(--text-0) 8%, transparent); color: var(--text-0); }
 
 #sidebar .sb-nav {
   display: flex;
@@ -2156,15 +2160,19 @@ body.on-welcome #sidebar .sb-actions #newChatBtn { display: inline-flex; }
   justify-content: center;
   gap: 10px;
   padding-inline: 16px;
-  background: var(--accent);
-  color: var(--accent-on);
-  box-shadow: 0 5px 18px var(--accent-glow);
+  border: 1px solid color-mix(in srgb, var(--text-0) 10%, transparent);
+  background: color-mix(in srgb, var(--bg-1) 62%, transparent);
+  color: var(--text-1);
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+  box-shadow: none;
   font-size: 1.05rem;
   font-weight: 750;
 }
 #sidebar #newChatBtn.sb-action-new:hover {
-  background: var(--accent-strong);
-  box-shadow: 0 7px 22px var(--accent-glow);
+  background: color-mix(in srgb, var(--text-0) 9%, transparent);
+  color: var(--text-0);
+  box-shadow: none;
 }
 #sidebar .sb-action-new > svg { width: 21px; height: 21px; flex: none; }
 #sidebar .sb-action-group {
@@ -2182,3 +2190,28 @@ body.on-welcome #sidebar .sb-actions #newChatBtn { display: inline-flex; }
 }
 #sidebar .sb-action-icon > svg { width: 22px; height: 22px; stroke-width: 2.2; }
 #sidebar .sb-action-icon > span { display: none; }
+
+/* The backdrop follows swipe progress; its feathered blur tracks the drawer edge. */
+#sbOverlay {
+  background: linear-gradient(90deg, color-mix(in srgb, var(--bg-0) 16%, transparent), color-mix(in srgb, var(--bg-0) 42%, transparent));
+  -webkit-backdrop-filter: blur(6px) saturate(1.08) !important;
+  backdrop-filter: blur(6px) saturate(1.08) !important;
+}
+#sbOverlay::after {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  left: var(--sb-edge-x, 100vw);
+  width: 32px;
+  z-index: 1;
+  pointer-events: none;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--bg-0) 12%, transparent), transparent);
+  -webkit-backdrop-filter: blur(16px) saturate(1.12) !important;
+  backdrop-filter: blur(16px) saturate(1.12) !important;
+  -webkit-mask-image: linear-gradient(90deg, #000 0%, transparent 100%);
+  mask-image: linear-gradient(90deg, #000 0%, transparent 100%);
+}
+@media (prefers-reduced-transparency: reduce), (forced-colors: active) {
+  #sbOverlay { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+  #sbOverlay::after { display: none; }
+}

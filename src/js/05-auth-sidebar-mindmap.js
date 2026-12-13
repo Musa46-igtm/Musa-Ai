@@ -243,31 +243,27 @@ function setMenuIcon(state, dir) {
 const desktopSidebarQuery = window.matchMedia('(min-width: 768px)');
 const sidebar = $('sidebar');
 const sidebarTrigger = $('menuBtn');
-const originalSidebarClose = $('sbClose');
-const sidebarClose = window.musaUiElement?.('button', 'sb-close', {
-    id: 'sbClose', 'aria-label': 'Close sidebar'
-}) || originalSidebarClose;
-if (sidebarClose !== originalSidebarClose) {
-    sidebarClose.append(...originalSidebarClose.childNodes);
-    originalSidebarClose.replaceWith(sidebarClose);
-}
 function openSb() {
     if (desktopSidebarQuery.matches || sidebar.classList.contains('open'))
         return;
     sidebar.classList.add('open');
-    $('sbOverlay').classList.add('on');
+    const overlay = $('sbOverlay');
+    overlay.classList.add('on');
+    overlay.style.setProperty('--sb-edge-x', sidebar.offsetWidth + 'px');
     sidebar.inert = false;
     setMenuIcon('close', undefined);
     if (tempChat) {
         const row = $('histList').querySelector('.sb-item.temp');
         row?.replaceWith(tempHistoryRow(tempSessionTitle()));
     }
-    sidebarClose.focus({ preventScroll: true });
+    sidebar.querySelector('.sb-nav-item')?.focus({ preventScroll: true });
 }
 function closeSb() {
     const wasOpen = sidebar.classList.contains('open');
     sidebar.classList.remove('open');
-    $('sbOverlay').classList.remove('on');
+    const overlay = $('sbOverlay');
+    overlay.classList.remove('on');
+    overlay.style.removeProperty('--sb-edge-x');
     setMenuIcon('menu', undefined);
     if (wasOpen && sidebar.contains(document.activeElement) && !desktopSidebarQuery.matches) {
         sidebarTrigger.focus({ preventScroll: true });
@@ -275,7 +271,6 @@ function closeSb() {
     sidebar.inert = desktopSidebarQuery.matches ? desktopSidebarCollapsed : true;
 }
 sidebarTrigger.onclick = () => sidebar.classList.contains('open') ? closeSb() : openSb();
-sidebarClose.onclick = closeSb;
 $('sbOverlay').onclick = closeSb;
 sidebar.addEventListener('keydown', event => {
     if (event.key !== 'Escape' || event.defaultPrevented || !sidebar.classList.contains('open'))
@@ -350,6 +345,7 @@ $('sbBottomSettings')?.addEventListener('click', () => openProfile());
         frame = 0;
         sb.style.transform = 'translateX(' + ((prog - 1) * 100).toFixed(3) + '%)';
         ov.style.opacity = prog.toFixed(3);
+        ov.style.setProperty('--sb-edge-x', Math.max(0, Math.min(w, prog * w)) + 'px');
         /* Fully extended reads as "close"; otherwise the arrow tracks direction. */
         // @ts-ignore legacy classic-script port
         if (prog >= 0.995)
