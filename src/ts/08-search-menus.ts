@@ -735,7 +735,8 @@ function doDelete(id) {
 /* ════════════════════════════════════════
    PROFILE MENU — the sidebar row opens the profile/settings modal
    ════════════════════════════════════════ */
-$('profileRow').onclick = e => { e.stopPropagation(); closeSb(); openProfile(); };
+const profileRowEl = $('profileRow');
+if (profileRowEl) profileRowEl.onclick = e => { e.stopPropagation(); closeSb(); openProfile(); };
 
 /* ════════════════════════════════════════
    TOOLS DROPDOWN

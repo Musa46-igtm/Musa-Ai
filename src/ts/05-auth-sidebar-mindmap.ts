@@ -61,8 +61,12 @@ async function authOK(id, email = '') {
     setFocusMode(!!getSetting('focusmode', false), true, false);
   } catch {}
   migrateLocalUsage(); // fold old local-date usage into the new UTC key
-  $('threadProfile').textContent = $('sbAvatar').textContent = id.charAt(0).toUpperCase();
-  $('sbUname').textContent = id.split('@')[0];
+  const initial = id.charAt(0).toUpperCase();
+  $('threadProfile').textContent = initial;
+  const avatarEl = $('sbAvatar');
+  if (avatarEl) avatarEl.textContent = initial;
+  const unameEl = $('sbUname');
+  if (unameEl) unameEl.textContent = id.split('@')[0];
   applyProfileIdentity();
   devLog('Signed in as ' + id, 'ok');
   /* Fresh per-account push bookkeeping (accounts can be switched). */
@@ -280,7 +284,8 @@ $('workspaceRail').addEventListener('click', event => {
 
 /* Fixed mobile sidebar actions delegate to the canonical controls below. */
 $('sbBottomSearch')?.addEventListener('click', () => $('sbSearchAll')?.click());
-$('sbBottomSettings')?.addEventListener('click', () => $('profileRow')?.click());
+$('sbBottomSettings')?.addEventListener('click', () => openProfile());
+$('sbTopSettings')?.addEventListener('click', () => openProfile());
 
 /* Mobile drawer: a live drag that tracks the finger instead of snapping at a
    fixed threshold. The panel follows the touch, the menu button morphs into a

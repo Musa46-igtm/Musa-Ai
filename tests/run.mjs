@@ -301,7 +301,7 @@ test('model picker from settings does not leave the sidebar drawer open', () => 
   assert.match(modelOpen, /closeSb\(\)/,
     'the mobile drawer must close before the header picker is revealed on home');
 
-  assert.match(menus, /\$\('profileRow'\)\.onclick[\s\S]{0,120}closeSb\(\)/,
+  assert.match(menus, /profileRowEl\.onclick[\s\S]{0,120}closeSb\(\)/,
     'opening settings from the sidebar should close the drawer behind it');
 });
 

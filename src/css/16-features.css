@@ -286,9 +286,11 @@ body.on-welcome {
 #welcome { background: transparent; }
 
 body #sidebar {
-  background: var(--workspace-panel-strong);
-  border-right-color: var(--glass-border);
+  background: color-mix(in srgb, var(--bg-1) 30%, transparent);
+  border-right-color: color-mix(in srgb, var(--glass-border) 50%, transparent);
   border-radius: 0 18px 18px 0;
+  backdrop-filter: blur(16px) saturate(110%);
+  -webkit-backdrop-filter: blur(16px) saturate(110%);
 }
 
 #main > header,

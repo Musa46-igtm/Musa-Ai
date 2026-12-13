@@ -1799,10 +1799,10 @@ body:not(.on-welcome) #main[data-page="welcome"] > header :is(.hdr-btn, .model-b
 #sidebar .sb-actions {
   flex: 0 0 auto;
   display: flex;
+  flex-direction: column;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 10px 14px calc(12px + env(safe-area-inset-bottom, 0px));
+  gap: 10px;
+  padding: 12px 14px calc(14px + env(safe-area-inset-bottom, 0px));
   background: linear-gradient(180deg, transparent, color-mix(in srgb, var(--bg-0) 28%, transparent) 30%);
 }
 
@@ -1811,12 +1811,14 @@ body:not(.on-welcome) #main[data-page="welcome"] > header :is(.hdr-btn, .model-b
   font: inherit;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
+  width: 100%;
 }
 
 #sidebar .sb-action-new {
   min-height: 44px;
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 8px;
   padding: 0 17px;
   border: 0;
@@ -1838,25 +1840,13 @@ body:not(.on-welcome) #main[data-page="welcome"] > header :is(.hdr-btn, .model-b
 #sidebar .sb-action-new:active,
 #sidebar .sb-action-icon:active { transform: scale(.96); }
 
-#sidebar .sb-action-group {
+#sidebar .sb-action-icon {
+  min-height: 44px;
   display: inline-flex;
   align-items: center;
-  gap: 2px;
-  padding: 4px;
-  border: 1px solid color-mix(in srgb, var(--text-0) 10%, transparent);
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--bg-1) 62%, transparent);
-  -webkit-backdrop-filter: blur(16px);
-  backdrop-filter: blur(16px);
-  box-shadow: 0 4px 20px rgb(0 0 0 / .12);
-}
-
-#sidebar .sb-action-icon {
-  width: 40px;
-  height: 40px;
-  display: inline-grid;
-  place-items: center;
-  padding: 0;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 17px;
   border: 0;
   border-radius: 999px;
   background: transparent;
@@ -1869,7 +1859,7 @@ body:not(.on-welcome) #main[data-page="welcome"] > header :is(.hdr-btn, .model-b
   color: var(--text-0);
 }
 
-#sidebar :is(.sb-action-new, .sb-action-icon, .sb-nav-item, .sb-tools-btn, .sb-item, .sb-profile-row):focus-visible {
+#sidebar :is(.sb-action-new, .sb-action-icon, .sb-nav-item, .sb-tools-btn, .sb-item):focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
