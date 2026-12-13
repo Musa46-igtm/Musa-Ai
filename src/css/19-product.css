@@ -533,11 +533,12 @@ body[data-theme="light"] #main :is(.suggestion-chip:nth-child(4), .disc-card[dat
 /* Discover and Library share the same header, controls and card surfaces. */
 #main > .screen > .screen-hdr {
   min-height: 64px;
+  column-gap: 12px;
   padding: 10px clamp(14px, 2.65vw, 28px);
   background: var(--bg-0);
   border-color: var(--product-line);
 }
-#main .screen-title { font-size: 1.13rem; font-weight: 660; letter-spacing: -.03em; }
+#main .screen-title { margin-inline-start: 4px; font-size: 1.13rem; font-weight: 660; letter-spacing: -.03em; }
 #main .screen-hdr :is(.screen-back, .screen-plus) { box-shadow: none; background: var(--bg-1); border: 1px solid var(--product-line); }
 #main > .screen > .screen-body { width: min(100%, 1100px); margin-inline: auto; padding: 25px clamp(16px, 3vw, 32px) 32px; }
 #main .screen-intro { margin: 0 0 18px; font-size: .96rem; }
@@ -740,7 +741,7 @@ body[data-theme="light"] #main :is(.suggestion-chip:nth-child(4), .disc-card[dat
 #authScreen .auth-art {
   min-height: min(530px, 75vh);
   border-radius: 24px;
-  background: var(--product-art) 68% center / cover no-repeat, var(--art-surface);
+  background: url('../media/auth-illustration.svg') 68% center / cover no-repeat, var(--art-surface);
   background-blend-mode: var(--art-blend);
 }
 
@@ -835,6 +836,42 @@ body {
   box-shadow: var(--surface-shadow);
   overflow: hidden;
 }
+#projectCreateDialog {
+  width: min(620px, calc(100vw - 28px));
+  max-width: none;
+  max-height: min(86dvh, 820px);
+  padding: 0;
+  overflow: auto;
+  border: 1px solid var(--surface-edge);
+  border-radius: var(--surface-radius);
+  color: var(--text-0);
+  background: var(--surface-raised);
+  box-shadow: var(--surface-shadow);
+}
+#projectCreateDialog::backdrop {
+  background: color-mix(in srgb, #06070c 68%, transparent);
+  backdrop-filter: blur(16px) saturate(1.08);
+  -webkit-backdrop-filter: blur(16px) saturate(1.08);
+}
+#projectCreateDialog form { padding: clamp(16px, 3vw, 24px); }
+#projectCreateDialog .project-dialog-head {
+  min-height: 60px;
+  margin: calc(clamp(16px, 3vw, 24px) * -1) calc(clamp(16px, 3vw, 24px) * -1) 18px;
+  padding: 8px 10px 8px 20px;
+  border-bottom: 1px solid var(--surface-edge);
+  background: color-mix(in srgb, var(--bg-1) 88%, var(--accent) 12%);
+}
+#projectCreateDialog .project-dialog-head h2 { color: var(--text-0); font-size: 1rem; }
+#projectCreateDialog .project-dialog-close {
+  width: 40px;
+  height: 40px;
+  border: 1px solid transparent;
+  border-radius: var(--surface-radius-sm);
+  color: var(--text-1);
+}
+#projectCreateDialog .project-dialog-close:hover { border-color: var(--surface-edge); background: var(--accent-soft); }
+#projectCreateDialog .project-form-input { border-color: var(--surface-edge); background: var(--surface-inset); }
+#projectCreateDialog .project-secondary-btn { border-color: var(--surface-edge); background: var(--surface-inset); }
 #modalBox .modal-heading,
 #profileModal .prof-hdr,
 #sourcesPanel .sources-header,
@@ -996,7 +1033,44 @@ body {
   #modalBox { width: 100%; max-height: min(88dvh, 760px); border-radius: 18px 18px 12px 12px; }
   .musa-side-sheet, #artifactPanel { border-radius: 18px 18px 0 0; }
   #sourcesPanel { width: calc(100vw - 20px); border-radius: 18px; }
+  #projectCreateDialog {
+    position: fixed;
+    inset: auto 0 0;
+    width: 100%;
+    max-height: min(88dvh, 760px);
+    margin: 0;
+    border-radius: 18px 18px 12px 12px;
+  }
 }
+
+@media (min-width: 768px) {
+  #sourcesPanel {
+    position: fixed;
+    inset: 50% auto auto 50%;
+    width: min(720px, calc(100vw - 48px));
+    max-height: min(82dvh, 760px);
+    margin: 0;
+    border-radius: var(--surface-radius);
+    transform: translate(-50%, -50%);
+  }
+  body:has(#sourcesPanel[open]) { padding-inline-end: 0; }
+  #sidebar .sb-item[data-id] { min-height: 47px; margin-bottom: 4px; padding-block: 11px; }
+}
+
+#main[data-page="welcome"] > header #threadProfile {
+  display: inline-flex;
+  width: 36px;
+  height: 36px;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  color: var(--text-0);
+  font-weight: 650;
+  cursor: pointer;
+}
+#main[data-page="welcome"] > header #threadProfile:hover { background: var(--product-hover); }
 
 /* Home and conversations share the workspace toolbar. */
 #main > header .thread-only { display: none; }

@@ -11,6 +11,12 @@ import { fileURLToPath } from 'node:url';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = rel => fs.readFileSync(path.join(root, rel), 'utf8');
 
+test('flowchart wording consistently maps to the interactive diagram card', () => {
+  const prompt = read('src/ts/13-prompts-followups-send.ts');
+  assert.match(prompt, /"flow chart", "flow-chart", and "flowchart" requests as the same request/);
+  assert.match(prompt, /create a Musa Render type "diagram" card/);
+});
+
 function loadFragment(rel, extra = {}) {
   const ctx = { Blob, TextEncoder, console, ...extra };
   vm.createContext(ctx);

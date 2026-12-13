@@ -412,8 +412,16 @@ function rebuildChatFromMsgs(msgs, brId) {
    GREETING & CHIPS
    ════════════════════════════════════════ */
 function setGreeting() {
-    const name = String(getSetting('nickname', '') || '').trim();
-    $('wGreet').textContent = name ? 'What are you working on, ' + name + '?' : 'What would you like to work on?';
+    const profile = typeof getUserProfile === 'function' ? getUserProfile() : null;
+    const nickname = String(getSetting('nickname', '') || '').trim();
+    const fullName = profile?.fullName?.trim();
+    const name = (fullName || nickname || profile?.username || (user ? user.split('@')[0] : ''))
+        .trim().split(/\s+/)[0];
+    const hour = new Date().getHours();
+    const greeting = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
+    $('wGreet').textContent = name
+        ? greeting + ', ' + name + '. What are we working on today?'
+        : 'What are you working on today?';
 }
 function renderWelcomeRecent(chats) {
     const button = $('welcomeRecent');
@@ -512,6 +520,7 @@ function showWelcome() {
         updateProjectContextUI();
     const sourcesPanel = document.querySelector('#sourcesPanel[open]');
     sourcesPanel?.close();
+    setGreeting();
     const w = $('welcome'), c = $('chatWrap');
     w?.classList.remove('gone');
     if (c)
@@ -523,7 +532,6 @@ function showWelcome() {
         pb.innerHTML = '';
         delete pb.dataset.pinnedSig;
     }
-    setGreeting();
     syncWelcomeTempNote();
     renderHistory();
     document.body.classList.add('on-welcome');

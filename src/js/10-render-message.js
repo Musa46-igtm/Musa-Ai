@@ -29,6 +29,39 @@ function markUnansweredRenderCardsStale(except) {
         });
     });
 }
+function afterReplyReveal(target, callback) {
+    const style = getComputedStyle(target);
+    const toMilliseconds = (value) => {
+        const time = parseFloat(value);
+        return time * (value.trim().endsWith('ms') ? 1 : 1000);
+    };
+    const duration = toMilliseconds(style.animationDuration);
+    const delay = toMilliseconds(style.animationDelay);
+    const reduceMotion = document.body.classList.contains('reduce-motion')
+        || !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    if (reduceMotion || !Number.isFinite(duration) || duration <= 0) {
+        callback();
+        return;
+    }
+    let finished = false;
+    let fallback;
+    const finish = () => {
+        if (finished)
+            return;
+        finished = true;
+        clearTimeout(fallback);
+        target.removeEventListener('animationend', onAnimationEnd);
+        target.removeEventListener('animationcancel', finish);
+        callback();
+    };
+    const onAnimationEnd = (event) => {
+        if (event.target === target)
+            finish();
+    };
+    fallback = setTimeout(finish, duration + (Number.isFinite(delay) ? delay : 0) + 80);
+    target.addEventListener('animationend', onAnimationEnd);
+    target.addEventListener('animationcancel', finish);
+}
 function renderMsg(text, role, animate = true, imgDataUrl = null, msgTone = null, msgIndex = null, isShared = false, msgTs = null, msgModel = null, msgImage = null, msgSources, searchQueries, fromHistory = false) {
     const activeTone = msgTone || (role === 'ai' ? currentTone : null);
     const chat = $('chat');
@@ -102,32 +135,42 @@ function renderMsg(text, role, animate = true, imgDataUrl = null, msgTone = null
         const target = row.querySelector('.target');
         markUnansweredRenderCardsStale();
         chat.appendChild(row);
-        if (docData) {
-            /* Render the document card immediately, no typing animation. */
-            target.innerHTML = buildDocCard(docData);
-            wireDocCard(target, docData);
-        }
-        else if (component) {
+        if (docData)
+            target.innerHTML = renderMarkdown(docData.content);
+        else if (component)
             target.innerHTML = renderMarkdown(component.markdown);
-            component.cards.forEach((card, i) => renderMusaComponent(target, card, !isShared, i ? JSON.stringify([msgTs || msgIndex, i]) : msgTs || msgIndex));
-            applyCode(target);
-        }
         else if (isImage) {
             target.innerHTML = buildImageCard(msgImage);
             wireImageCard(target, msgImage);
         }
-        else if (docLike) {
+        else if (docLike)
             target.innerHTML = renderMarkdown(cleanPartialDoc(text));
-            applyCode(target);
-        }
-        else {
+        else
             target.innerHTML = renderMarkdown(text);
-            applyCode(target);
-            if (animate)
-                target.classList.add('reply-reveal');
-        }
-        if (!animate || component || (!isDoc && !docLike && !isImage))
+        const renderReplyArtifacts = () => {
+            if (!target.isConnected)
+                return;
+            if (docData) {
+                target.innerHTML = buildDocCard(docData);
+                wireDocCard(target, docData);
+            }
+            else if (component) {
+                component.cards.forEach((card, i) => renderMusaComponent(target, card, !isShared, i ? JSON.stringify([msgTs || msgIndex, i]) : msgTs || msgIndex));
+            }
+            if (!isImage)
+                applyCode(target);
             addResponseOutline(target);
+        };
+        if (isImage) {
+            if (!animate)
+                addResponseOutline(target);
+        }
+        else if (animate) {
+            target.classList.add('reply-reveal');
+            afterReplyReveal(target, renderReplyArtifacts);
+        }
+        else
+            renderReplyArtifacts();
         if (msgSources?.length)
             addSourcesButton(row, msgSources, searchQueries, msgTs);
         const q = s => row.querySelector(s);

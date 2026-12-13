@@ -52,7 +52,7 @@
   <link rel="stylesheet" href="./src/css/16-features.css?v=e8c60b68">
   <link rel="stylesheet" href="./src/css/17-workspace.css?v=5d300eff">
   <link rel="stylesheet" href="./src/css/18-local.css?v=d2c362bd">
-  <link rel="stylesheet" href="./src/css/19-product.css?v=0a578d5d">
+  <link rel="stylesheet" href="./src/css/19-product.css?v=288e76b3">
   <link rel="stylesheet" href="./src/css/20-projects.css?v=990df521">
   <link rel="stylesheet" href="./src/css/20-render-output.css?v=0a39af21">
 <!-- /build:css -->
@@ -322,7 +322,7 @@
       <div class="model-pick">
         <button class="model-btn" id="modelBtn" aria-haspopup="listbox" aria-controls="modelDrop" aria-expanded="false" title="Choose model">
           <span class="model-dot gpt" id="modelDot"></span>
-          <span id="modelLabel">GPT-5.4 Nano</span>
+          <span id="modelLabel" aria-busy="true">Loading model…</span>
           <svg class="model-chevron" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><polyline points="6 9 12 15 18 9"/></svg>
         </button>
         <div class="model-drop" id="modelDrop" inert role="dialog" aria-label="Choose a model">
@@ -1043,7 +1043,7 @@
 </dialog>
 
 <!-- build:js -->
-  <script src="./src/js/app.bundle.js?v=08fc945c"></script>
+  <script src="./src/js/app.bundle.js?v=d7eb5539"></script>
 <!-- /build:js -->
 
 <script>

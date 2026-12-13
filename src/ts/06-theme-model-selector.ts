@@ -269,7 +269,10 @@ function applyModelUI(model) {
 
   const e = modelEntry(model) || { name: model, provider: 'other' };
 
-	  if ($('modelLabel')) $('modelLabel').textContent = navigator.onLine || window.musaLocalModelStatus?.[model]?.cached ? e.name : 'Offline models';
+	  if ($('modelLabel')) {
+      $('modelLabel').textContent = navigator.onLine || window.musaLocalModelStatus?.[model]?.cached ? e.name : 'Offline models';
+      $('modelLabel').removeAttribute('aria-busy');
+    }
 	  $('modelBtn')?.setAttribute('data-connectivity', navigator.onLine ? 'online' : 'offline');
 
   if ($('modelDot')) {

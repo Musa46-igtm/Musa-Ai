@@ -310,6 +310,8 @@ function applyProfileIdentity(profile = profileForDisplay()) {
         sidebarName.textContent = sidebarDisplayName;
         sidebarName.title = sidebarDisplayName;
     }
+    if (typeof setGreeting === 'function')
+        setGreeting();
 }
 function syncProfileFields(profile = getUserProfile()) {
     const username = $('profUsername');

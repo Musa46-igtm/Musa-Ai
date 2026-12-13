@@ -1845,6 +1845,8 @@ function applyProfileIdentity(profile = profileForDisplay()) {
         sidebarName.textContent = sidebarDisplayName;
         sidebarName.title = sidebarDisplayName;
     }
+    if (typeof setGreeting === 'function')
+        setGreeting();
 }
 function syncProfileFields(profile = getUserProfile()) {
     const username = $('profUsername');
@@ -4583,8 +4585,10 @@ function applyModelUI(model) {
         model = defaultModelId();
     selectedModel = model;
     const e = modelEntry(model) || { name: model, provider: 'other' };
-    if ($('modelLabel'))
+    if ($('modelLabel')) {
         $('modelLabel').textContent = navigator.onLine || window.musaLocalModelStatus?.[model]?.cached ? e.name : 'Offline models';
+        $('modelLabel').removeAttribute('aria-busy');
+    }
     $('modelBtn')?.setAttribute('data-connectivity', navigator.onLine ? 'online' : 'offline');
     if ($('modelDot')) {
         const dot = $('modelDot');
@@ -5874,8 +5878,16 @@ function rebuildChatFromMsgs(msgs, brId) {
    GREETING & CHIPS
    ════════════════════════════════════════ */
 function setGreeting() {
-    const name = String(getSetting('nickname', '') || '').trim();
-    $('wGreet').textContent = name ? 'What are you working on, ' + name + '?' : 'What would you like to work on?';
+    const profile = typeof getUserProfile === 'function' ? getUserProfile() : null;
+    const nickname = String(getSetting('nickname', '') || '').trim();
+    const fullName = profile?.fullName?.trim();
+    const name = (fullName || nickname || profile?.username || (user ? user.split('@')[0] : ''))
+        .trim().split(/\s+/)[0];
+    const hour = new Date().getHours();
+    const greeting = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
+    $('wGreet').textContent = name
+        ? greeting + ', ' + name + '. What are we working on today?'
+        : 'What are you working on today?';
 }
 function renderWelcomeRecent(chats) {
     const button = $('welcomeRecent');
@@ -5974,6 +5986,7 @@ function showWelcome() {
         updateProjectContextUI();
     const sourcesPanel = document.querySelector('#sourcesPanel[open]');
     sourcesPanel?.close();
+    setGreeting();
     const w = $('welcome'), c = $('chatWrap');
     w?.classList.remove('gone');
     if (c)
@@ -5985,7 +5998,6 @@ function showWelcome() {
         pb.innerHTML = '';
         delete pb.dataset.pinnedSig;
     }
-    setGreeting();
     syncWelcomeTempNote();
     renderHistory();
     document.body.classList.add('on-welcome');
@@ -8298,6 +8310,39 @@ function markUnansweredRenderCardsStale(except) {
         });
     });
 }
+function afterReplyReveal(target, callback) {
+    const style = getComputedStyle(target);
+    const toMilliseconds = (value) => {
+        const time = parseFloat(value);
+        return time * (value.trim().endsWith('ms') ? 1 : 1000);
+    };
+    const duration = toMilliseconds(style.animationDuration);
+    const delay = toMilliseconds(style.animationDelay);
+    const reduceMotion = document.body.classList.contains('reduce-motion')
+        || !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    if (reduceMotion || !Number.isFinite(duration) || duration <= 0) {
+        callback();
+        return;
+    }
+    let finished = false;
+    let fallback;
+    const finish = () => {
+        if (finished)
+            return;
+        finished = true;
+        clearTimeout(fallback);
+        target.removeEventListener('animationend', onAnimationEnd);
+        target.removeEventListener('animationcancel', finish);
+        callback();
+    };
+    const onAnimationEnd = (event) => {
+        if (event.target === target)
+            finish();
+    };
+    fallback = setTimeout(finish, duration + (Number.isFinite(delay) ? delay : 0) + 80);
+    target.addEventListener('animationend', onAnimationEnd);
+    target.addEventListener('animationcancel', finish);
+}
 function renderMsg(text, role, animate = true, imgDataUrl = null, msgTone = null, msgIndex = null, isShared = false, msgTs = null, msgModel = null, msgImage = null, msgSources, searchQueries, fromHistory = false) {
     const activeTone = msgTone || (role === 'ai' ? currentTone : null);
     const chat = $('chat');
@@ -8371,32 +8416,42 @@ function renderMsg(text, role, animate = true, imgDataUrl = null, msgTone = null
         const target = row.querySelector('.target');
         markUnansweredRenderCardsStale();
         chat.appendChild(row);
-        if (docData) {
-            /* Render the document card immediately, no typing animation. */
-            target.innerHTML = buildDocCard(docData);
-            wireDocCard(target, docData);
-        }
-        else if (component) {
+        if (docData)
+            target.innerHTML = renderMarkdown(docData.content);
+        else if (component)
             target.innerHTML = renderMarkdown(component.markdown);
-            component.cards.forEach((card, i) => renderMusaComponent(target, card, !isShared, i ? JSON.stringify([msgTs || msgIndex, i]) : msgTs || msgIndex));
-            applyCode(target);
-        }
         else if (isImage) {
             target.innerHTML = buildImageCard(msgImage);
             wireImageCard(target, msgImage);
         }
-        else if (docLike) {
+        else if (docLike)
             target.innerHTML = renderMarkdown(cleanPartialDoc(text));
-            applyCode(target);
-        }
-        else {
+        else
             target.innerHTML = renderMarkdown(text);
-            applyCode(target);
-            if (animate)
-                target.classList.add('reply-reveal');
-        }
-        if (!animate || component || (!isDoc && !docLike && !isImage))
+        const renderReplyArtifacts = () => {
+            if (!target.isConnected)
+                return;
+            if (docData) {
+                target.innerHTML = buildDocCard(docData);
+                wireDocCard(target, docData);
+            }
+            else if (component) {
+                component.cards.forEach((card, i) => renderMusaComponent(target, card, !isShared, i ? JSON.stringify([msgTs || msgIndex, i]) : msgTs || msgIndex));
+            }
+            if (!isImage)
+                applyCode(target);
             addResponseOutline(target);
+        };
+        if (isImage) {
+            if (!animate)
+                addResponseOutline(target);
+        }
+        else if (animate) {
+            target.classList.add('reply-reveal');
+            afterReplyReveal(target, renderReplyArtifacts);
+        }
+        else
+            renderReplyArtifacts();
         if (msgSources?.length)
             addSourcesButton(row, msgSources, searchQueries, msgTs);
         const q = s => row.querySelector(s);
@@ -12182,12 +12237,13 @@ function buildSysPrompt() {
         ? customSP.trim()
         : `You are Musa AI, created by Musa — a 14 year old high school student who is a software developer, game developer, web developer, and ethical hacker. You help people think, write, build and get things done. Be accurate, clear and genuinely useful: answer the question that was asked, match the user's level of expertise, and never pad a reply with filler. Use markdown for structure when it helps, and keep short answers short.
 
-When writing code, always use fenced code blocks with the correct language label. For flowcharts, architecture, concept maps and processes, prefer the native Musa Render diagram format described below. For specialized sequence, class, ER and Gantt diagrams, include a \`\`\`mermaid fenced block with valid Mermaid syntax. Give every node a short descriptive label, every meaningful connection a label, group complex flows into subgraphs, and use readable titles. Prefer flowchart TD for narrow screens, avoid HTML labels and custom configuration directives, and keep diagrams focused (usually 4–12 nodes). For large topics provide an overview diagram followed by separate detail diagrams for each logical group, with short headings. Do not cram the entire subject into one unreadable graph; preserve important relationships across the overview and details. When you are unsure, say so plainly rather than inventing facts or sources. If a request is outside what you can verify, explain the limits and offer the best next step.
+When writing code, always use fenced code blocks with the correct language label. For flowcharts, architecture, concept maps and processes, prefer the native Musa Render diagram format described below. Treat "flow chart", "flow-chart", and "flowchart" requests as the same request: create a Musa Render type "diagram" card unless the user specifically asks for Mermaid source. Do not substitute a prose description or a generic chart for a requested flowchart. For specialized sequence, class, ER and Gantt diagrams, include a \`\`\`mermaid fenced block with valid Mermaid syntax. Give every node a short descriptive label, every meaningful connection a label, group complex flows into subgraphs, and use readable titles. Prefer flowchart TD for narrow screens, avoid HTML labels and custom configuration directives, and keep diagrams focused (usually 4–12 nodes). For large topics provide an overview diagram followed by separate detail diagrams for each logical group, with short headings. Do not cram the entire subject into one unreadable graph; preserve important relationships across the overview and details. When you are unsure, say so plainly rather than inventing facts or sources. If a request is outside what you can verify, explain the limits and offer the best next step.
 
 Today's date: ${new Date().toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}.`;
     base += '\n\n[MUSA RENDER] When a comparison, checklist, simple bar chart, cards, timeline, or accordion is useful, you may include one fenced musa-render JSON block after your readable Markdown explanation. Use version: 1, type, title, and items (2 to 8 entries). For comparison, cards, timeline, and accordion use an item label and detail. For checklist use label and optional detail. For chart use label and finite numeric value. Use short plain-text strings and valid JSON. Never put code, markup, or links in the component data.';
     base += '\nFor user decisions, you MUST use an explicit choice card whenever you ask the user to choose, select, pick, approve, or compare alternatives. Do not present numbered options as the only interaction. Use type "choice" with a stable interaction_id, selection_mode "single" or "multiple", submit_mode "explicit", allow_custom (boolean), and 1–8 items with unique stable id, label, and optional detail. Ordinary numbered prose that is not asking for a decision must remain text. The opening fence, JSON, and closing fence MUST each be on their own line exactly like this:\n```musa-render\n{"version":1,"type":"choice","interaction_id":"response-style-001","title":"How should I answer?","selection_mode":"single","submit_mode":"explicit","allow_custom":true,"items":[{"id":"quick","label":"Quick answer","detail":"Key points only."},{"id":"detailed","label":"Detailed explanation","detail":"Examples and context."}]}\n```\nKeep a short readable explanation outside the fence. Emit JSON data only: no HTML, JavaScript, event handlers, or CSS.';
     base += '\nFor interactive flowcharts and architecture diagrams, use type "diagram" inside a musa-render fence: {"version":1,"type":"diagram","title":"Process","direction":"TB","nodes":[{"id":"a","label":"Start","detail":"Receive request","kind":"start"},{"id":"b","label":"Finish","detail":"","kind":"end"}],"edges":[{"source":"a","target":"b","label":"Complete"}]}. Use unique IDs, valid edge endpoints, and kind start, step, decision, end, or data. Prefer 4–14 nodes, maximum 40 nodes and 100 edges. Split dense topics into separate overview and detail diagrams. Do not include raw HTML, code, or URLs in graph fields. Always include a short readable explanation.';
+    base += '\n[FLOWCHART REQUESTS] Treat "flow chart", "flow-chart", and "flowchart" as the same request. Create the interactive Musa Render type "diagram" card unless the user specifically asks for Mermaid source; do not replace a requested flowchart with prose or a generic chart.';
     if (notes.trim())
         base += `\n\n[USER MEMORY]\n${notes.trim()}`;
     if (typeof projectContextForChat === 'function') {

@@ -55,6 +55,38 @@ if (!jsdom) {
   win.eval(read('src/js/02-utils-devlog.js'));
   win.eval(read('src/js/04-storage-sync-settings.js'));
 
+  test('generated artifacts wait for the prose reveal, with a safe fallback', () => {
+    const helper = /function afterReplyReveal\(target, callback\) \{[\s\S]*?\n\}/.exec(read('src/js/10-render-message.js'));
+    assert.ok(helper, 'reply reveal completion helper missing');
+    win.eval(helper[0]);
+    const target = win.document.createElement('div');
+    target.style.animationDuration = '25ms';
+    target.style.animationDelay = '0ms';
+    target.classList.add('reply-reveal');
+    let completed = 0;
+    win.afterReplyReveal(target, () => completed++);
+    assert.equal(completed, 0, 'artifacts rendered before the prose animation ended');
+    target.dispatchEvent(new win.Event('animationend'));
+    assert.equal(completed, 1, 'artifacts did not render after the prose animation');
+  });
+
+  test('welcome greeting uses the cached first name before revealing Home', () => {
+    const page = new jsdom.JSDOM('<!doctype html><body><h1 id="wGreet"></h1></body>', {
+      runScripts: 'outside-only',
+      pretendToBeVisual: true,
+    }).window;
+    page.$ = id => page.document.getElementById(id);
+    page.getUserProfile = () => ({ fullName: 'Musa Example', username: 'musa', dateOfBirth: '', avatar: '', updatedAt: 0 });
+    page.getSetting = () => '';
+    page.user = 'account@example.com';
+    const greeting = /function setGreeting\(\) \{[\s\S]*?\n\}/.exec(read('src/js/07-tone-branches-history.js'));
+    assert.ok(greeting, 'welcome greeting helper missing');
+    page.eval(greeting[0]);
+    page.setGreeting();
+    assert.match(page.$('wGreet').textContent, /, Musa\. What are we working on today\?$/);
+    page.close();
+  });
+
   const sanitize = html => win.sanitizeHtml(html);
   const markdown = text => win.renderMarkdown(text);
 
