@@ -2215,3 +2215,78 @@ body.on-welcome #sidebar .sb-actions #newChatBtn { display: inline-flex; }
   #sbOverlay { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
   #sbOverlay::after { display: none; }
 }
+
+/* Keep the drawer as a blurred glass surface, with shadow rather than a hard edge. */
+body #sidebar {
+  border-inline-end: 0;
+  background:
+    radial-gradient(125% 58% at 0% 0%, color-mix(in srgb, var(--accent) 10%, transparent), transparent 62%),
+    linear-gradient(180deg, color-mix(in srgb, var(--bg-1) 36%, transparent), color-mix(in srgb, var(--bg-0) 28%, transparent));
+  -webkit-backdrop-filter: blur(34px) saturate(155%) !important;
+  backdrop-filter: blur(34px) saturate(155%) !important;
+  box-shadow:
+    18px 0 42px -26px color-mix(in srgb, #000 68%, transparent),
+    8px 0 24px -20px color-mix(in srgb, var(--accent) 42%, transparent);
+}
+#sidebar::before { opacity: .24; }
+#sidebar .sb-top {
+  background: transparent;
+  box-shadow: 0 16px 24px -24px color-mix(in srgb, #000 76%, transparent);
+}
+#sidebar .sb-top::after {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--bg-0) 8%, transparent), transparent 78%);
+  filter: drop-shadow(0 8px 12px color-mix(in srgb, #000 14%, transparent));
+}
+#sidebar :is(.sb-scroll, .sb-primary, .sb-nav, .sb-profile) { background: transparent; }
+#sidebar .sb-profile { border-top-color: transparent; }
+#sidebar .sb-actions {
+  background: transparent;
+  box-shadow: 0 -16px 24px -24px color-mix(in srgb, #000 68%, transparent);
+}
+#sidebar .sb-action-group {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: none;
+}
+#sidebar .sb-empty {
+  border: 0;
+  background: transparent;
+}
+
+/* Let the workspace remain visible around the mobile drawer. */
+@media (max-width: 767px) {
+  #sidebar {
+    width: min(88vw, 360px);
+    max-width: 100vw;
+    padding: 0;
+    border-radius: 0 20px 20px 0;
+  }
+}
+
+#sbOverlay {
+  background: color-mix(in srgb, var(--bg-0) 8%, transparent);
+  -webkit-backdrop-filter: blur(18px) saturate(1.05) !important;
+  backdrop-filter: blur(18px) saturate(1.05) !important;
+}
+#sbOverlay::after {
+  width: 40px;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--bg-0) 8%, transparent), transparent);
+  -webkit-backdrop-filter: blur(20px) saturate(1.08) !important;
+  backdrop-filter: blur(20px) saturate(1.08) !important;
+}
+
+@supports not ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
+  body #sidebar { background: color-mix(in srgb, var(--bg-1) 96%, var(--accent) 4%); }
+}
+@media (prefers-reduced-transparency: reduce), (forced-colors: active) {
+  body #sidebar {
+    background: var(--bg-1);
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+  #sbOverlay { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+  #sbOverlay::after { display: none; }
+}
