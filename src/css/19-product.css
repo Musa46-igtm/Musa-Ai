@@ -2347,7 +2347,7 @@ body #sidebar {
     --sidebar-material-blur: blur(22px) saturate(155%);
     --sidebar-edge-blur: blur(30px) saturate(135%);
     --sidebar-edge-width: 34px;
-    --sidebar-material-tint: color-mix(in srgb, var(--bg-1) 92%, var(--accent) 8%);
+    --sidebar-material-tint: transparent;
     --sidebar-material-highlight: color-mix(in srgb, var(--accent) 9%, transparent);
   }
 
@@ -2373,12 +2373,9 @@ body #sidebar {
     z-index: 0;
     pointer-events: none;
     border-radius: inherit;
-    background:
-      radial-gradient(120% 60% at 0% 0%, var(--sidebar-material-highlight), transparent 64%),
-      var(--sidebar-material-tint);
-    -webkit-backdrop-filter: var(--sidebar-material-blur);
-    backdrop-filter: var(--sidebar-material-blur);
-    box-shadow: inset -1px 0 color-mix(in srgb, var(--glass-border-strong) 70%, transparent);
+    background: transparent;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
   }
   /* Progressive 34px edge blur. It is a child of the transformed shell, so
      it follows both direct finger movement and the settling spring. */
@@ -2402,16 +2399,17 @@ body #sidebar {
 
   #sbOverlay {
     transition: none;
-    background: color-mix(in srgb, var(--bg-0) 10%, transparent);
-    -webkit-backdrop-filter: blur(18px) saturate(1.05) !important;
-    backdrop-filter: blur(18px) saturate(1.05) !important;
+    background: transparent;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
   }
   /* The overlay feather remains as a second, wider safety gradient outside
      the shell; --sb-edge-x is painted by the same motion value. */
   #sbOverlay::after {
     width: var(--sidebar-edge-width);
-    -webkit-backdrop-filter: blur(24px) saturate(1.08) !important;
-    backdrop-filter: blur(24px) saturate(1.08) !important;
+    -webkit-backdrop-filter: blur(28px) saturate(1.08) !important;
+    backdrop-filter: blur(28px) saturate(1.08) !important;
+    background: linear-gradient(90deg, color-mix(in srgb, var(--bg-1) 10%, transparent), transparent 100%);
   }
 
   /* Android devices with limited compositor headroom keep the tint and edge

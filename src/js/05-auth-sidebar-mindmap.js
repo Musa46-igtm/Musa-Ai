@@ -312,8 +312,8 @@ function animateSidebarTo(target, finish) {
         animateSidebarTo._last = now;
         /* A critically damped-ish spring: no blur/layout interpolation, only the
            compositor-friendly transform and the values derived from progress. */
-        sidebarMotionVelocity += distance * (dt / 1000) * 82;
-        sidebarMotionVelocity *= Math.pow(0.58, dt / 16);
+        sidebarMotionVelocity += distance * (dt / 1000) * 118;
+        sidebarMotionVelocity *= Math.pow(0.46, dt / 16);
         paintSidebarMotion(sidebarMotionProgress + sidebarMotionVelocity * (dt / 1000));
         if (Math.abs(distance) < 0.001 && Math.abs(sidebarMotionVelocity) < 0.01) {
             paintSidebarMotion(sidebarMotionTarget);
@@ -423,7 +423,7 @@ $('sbBottomSettings')?.addEventListener('click', () => openProfile());
        keeps edge swipes comfortable without making the reveal feel twitchy. */
     const dragScale = 0.82;
     let active = false, horizontal = false, sx = 0, sy = 0;
-    let startOpen = false, w = 264, prog = 0;
+    let startOpen = false, w = 264, prog = 0, dragStartProgress = 0;
     let dir = 'right', dirX = 0, lastX = 0, lastT = 0, vel = 0;
     let frame = 0;
     function paint() {
@@ -461,7 +461,8 @@ $('sbBottomSettings')?.addEventListener('click', () => openProfile());
         lastX = t.clientX;
         lastT = performance.now();
         vel = 0;
-        prog = sidebarMotionProgress;
+        dragStartProgress = sidebarMotionProgress;
+        prog = dragStartProgress;
     }, { passive: true });
     document.addEventListener('touchmove', e => {
         if (!active || e.touches.length !== 1)
@@ -494,7 +495,9 @@ $('sbBottomSettings')?.addEventListener('click', () => openProfile());
             dir = t.clientX > dirX ? 'right' : 'left';
             dirX = t.clientX;
         }
-        prog = band(sidebarMotionProgress + (dx / w) * dragScale);
+        /* dx is measured from touchstart, so every frame maps directly to the
+           finger instead of adding the same travel repeatedly after each paint. */
+        prog = band(dragStartProgress + (dx / w) * dragScale);
         if (!frame)
             frame = requestAnimationFrame(paint);
     }, { passive: false });
