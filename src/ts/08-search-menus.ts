@@ -35,8 +35,10 @@ async function runOcr(imgDataUrl, sourceMessageText) {
    Puter drive and hands back a long-lived signed URL.
    ════════════════════════════════════════ */
 async function shareChat(id) {
+  const account = user;
   const chat = store().chats.find(c => c.id === id);
   if (!chat) return;
+  if (chat.sharePath && chat.shareUrl) { openShareModal(chat.title, chat.shareUrl, id); return; }
   if (!window.puter || typeof puter.fs?.write !== 'function') { toast('Sharing needs Puter — sign in again.'); return; }
   toast('Creating share link…');
   const mdToHtml = t => {
@@ -82,22 +84,58 @@ footer{text-align:center;color:#6b727c;font-size:12px;padding:28px 20px;border-t
 </body></html>`;
   try {
     const blob = new Blob([html], { type: 'text/html' });
-    const key = 'share_' + String(id).slice(0, 12) + '_' + Date.now().toString(36);
+    const key = 'share_' + projectCreateId();
     const path = `musa-ai/shares/${key}.html`;
     await puter.fs.write(path, blob, { createMissingParents: true });
-    let url = await puter.fs.getReadURL(path, '365d');
-    if (!url) url = path;
+    let url;
+    try {
+      url = await puter.fs.getReadURL(path, '365d');
+      if (!url) throw new Error('A share link could not be created.');
+    } catch (error) {
+      await Promise.resolve(puter.fs.delete?.(path)).catch(() => {});
+      throw error;
+    }
     const dd = store();
     const cc = dd.chats.find(x => x.id === id);
-    if (cc) { cc.shareUrl = url; cc.updatedAt = Date.now(); save(dd); }
-    openShareModal(chat.title, url);
+    if (account !== user || !cc || cc.sharePath) {
+      if (account === user) {
+        await puter.fs.delete?.(path);
+        if (cc?.sharePath && cc.shareUrl) openShareModal(cc.title, cc.shareUrl, id);
+      }
+      return;
+    }
+    cc.shareUrl = url;
+    cc.sharePath = path;
+    cc.updatedAt = Date.now();
+    save(dd);
+    openShareModal(chat.title, url, id);
   } catch (e) {
     devLog('Share failed: ' + e.message, 'err');
     toast('Share failed: ' + e.message);
   }
 }
 
-function openShareModal(title, url) {
+async function revokeChatShare(id) {
+  const account = user;
+  const chat = store().chats.find(item => item.id === id);
+  const path = chat?.sharePath;
+  if (!path) return;
+  if (!/^musa-ai\/shares\/share_[a-zA-Z0-9_-]+\.html$/.test(path) || typeof window.puter?.fs?.delete !== 'function') {
+    throw new Error('Could not revoke this share link.');
+  }
+  await puter.fs.delete(path);
+  if (account !== user) return;
+  const data = store();
+  const latest = data.chats.find(item => item.id === id);
+  if (latest?.sharePath === path) {
+    delete latest.sharePath;
+    delete latest.shareUrl;
+    latest.updatedAt = Date.now();
+    save(data);
+  }
+}
+
+function openShareModal(title, url, id) {
   openModal('Share chat', `
     <div class="share-box">
       <p class="share-note">Anyone with this link can view a read-only copy of “${esc(title)}”. The link stays valid for 365 days.</p>
@@ -105,10 +143,26 @@ function openShareModal(title, url) {
       <div class="share-actions">
         <button class="share-btn" id="shareCopyBtn">Copy link</button>
         <button class="share-btn ghost" id="shareOpenBtn">Open</button>
+        <button class="share-btn ghost" id="shareRevokeBtn">Revoke link</button>
       </div>
     </div>`);
-  $('shareCopyBtn').onclick = async () => { await navigator.clipboard.writeText(url).catch(() => {}); toast('Link copied!', 'ok'); };
+  $('shareCopyBtn').onclick = async () => {
+    try { await navigator.clipboard.writeText(url); toast('Link copied!', 'ok'); }
+    catch { $('shareUrlInput').select(); toast('Select and copy the link manually.', 'warn'); }
+  };
   $('shareOpenBtn').onclick = () => window.open(url, '_blank', 'noopener');
+  $('shareRevokeBtn').onclick = async event => {
+    const button = event.currentTarget;
+    button.disabled = true;
+    try {
+      await revokeChatShare(id);
+      if (button.isConnected) closeModal();
+      toast('Share link revoked', 'ok');
+    } catch (error) {
+      button.disabled = false;
+      toast(error?.message || 'Could not revoke the link.', 'err');
+    }
+  };
 }
 
 
@@ -374,6 +428,7 @@ function renderHistory() {
     el.setAttribute('role', 'button');
     el.setAttribute('aria-haspopup', 'menu');
     el.setAttribute('aria-keyshortcuts', 'Shift+F10');
+    if (c.id === chatId) el.setAttribute('aria-current', 'true');
     wireChatRowMenu(el, c);
     list.appendChild(el);
   });
@@ -392,7 +447,7 @@ function openSavedChat(id, branchId?: string) {
   if (tempChat) setTempChat(false);
 
   undoPendingSend();
-  if (chatId !== id || activeBranch !== (branchId || null)) clearComposerAttachments();
+  if (chatId !== id || activeBranch !== (branchId || null)) parkComposerAttachments();
   chatId = chat.id;
   activeProjectId = chat.projectId || null;
   activeBranch = branch?.id || null;
@@ -407,7 +462,10 @@ function openSavedChat(id, branchId?: string) {
   thread.scrollTop = savedScroll.get(JSON.stringify([user, id, activeBranch])) ?? thread.scrollHeight;
   if (wasInChat) animateChatSwitch();
   document.querySelectorAll<HTMLElement>('.sb-item[data-id]').forEach(row => {
-    row.classList.toggle('active', row.dataset.id === id);
+    const current = row.dataset.id === id;
+    row.classList.toggle('active', current);
+    if (current) row.setAttribute('aria-current', 'true');
+    else row.removeAttribute('aria-current');
   });
   loadBranchesFromStore();
   closeSb();
@@ -599,6 +657,8 @@ $('ctxDuplicate').onclick = () => {
   copy.id = String(Date.now()) + Math.random().toString(36).slice(2, 5);
   copy.title = (src.title || 'Chat') + ' (copy)';
   copy.pinned = false;
+  delete copy.sharePath;
+  delete copy.shareUrl;
   copy.ts = new Date().toISOString();
   copy.updatedAt = Date.now();
   d.chats.unshift(copy);
@@ -610,6 +670,10 @@ $('ctxDuplicate').onclick = () => {
 $('ctxMove').onclick = () => {
   const id = ctxTarget; closeCtx(); if (!id) return;
   openFolderPicker(id);
+};
+
+$('ctxMoveProject').onclick = () => {
+  const id = ctxTarget; closeCtx(); if (id) openProjectPicker(id);
 };
 
 $('ctxShare').onclick = () => {
@@ -639,11 +703,36 @@ $('ctxExport').onclick = () => {
 };
 
 $('ctxDelete').onclick = () => {
-  const id = ctxTarget; closeCtx(); if (!id) return;
-  const item = document.querySelector(`.sb-item[data-id="${id}"]`);
-  if (item) { item.classList.add('out'); setTimeout(() => doDelete(id), 320); } else doDelete(id);
+  const id = ctxTarget;
+  const account = user;
+  const chat = store().chats.find(item => item.id === id);
+  closeCtx();
+  if (!chat) return;
+  if (busy && chatId === id) { toast('Wait for the current reply to finish.', 'warn'); return; }
+  const suffix = chat.sharePath ? ' Its managed share link will also be revoked.' : '';
+  openModal('Delete chat?', `<p>Delete “${esc(chat.title || 'Untitled chat')}” from your devices?${suffix}</p>
+    <div class="share-actions"><button type="button" class="share-btn ghost" id="chatDeleteCancel">Cancel</button><button type="button" class="share-btn" id="chatDeleteConfirm">Delete chat</button></div>`);
+  $('chatDeleteCancel').onclick = closeModal;
+  $('chatDeleteConfirm').onclick = async event => {
+    if (busy && chatId === id) { toast('Wait for the current reply to finish.', 'warn'); return; }
+    const button = event.currentTarget;
+    button.disabled = true;
+    try {
+      await revokeChatShare(id);
+      if (account !== user) return;
+      if (button.isConnected) closeModal();
+      doDelete(id);
+    } catch {
+      button.disabled = false;
+      toast('The share link could not be revoked. The chat was kept.', 'err');
+    }
+  };
 };
 function doDelete(id) {
+  for (const key of draftAttachments.keys()) {
+    if (JSON.parse(key.replace('musa_draft_', ''))[1] === id) draftAttachments.delete(key);
+  }
+  if (chatId === id) { clearComposerAttachments(); saveDraftText(''); }
   tombstoneChat(id); // marks deleted everywhere + pushes to cloud
   if (chatId === id) { _modeLocked = false; chatId = null; chatMsgs = []; $('chat').innerHTML = ''; showWelcome(); }
   renderHistory(); devLog('Deleted chat ' + id);
@@ -690,6 +779,7 @@ async function signOutUser() {
   stopLiveSync(); // halt the live-sync loop on sign-out
   undoPendingSend();
   clearComposerAttachments();
+  draftAttachments.clear();
   try { await puter.auth.signOut(); } catch {}
   localStorage.removeItem('musa_user_id');
   _modeLocked = false;
@@ -735,15 +825,14 @@ $('importFile').onchange = async e => {
   if (file.size > 50 * 1024 * 1024) { toast('Backup is too large (limit 50 MB)', 'err'); return; }
   try {
     const data = parseBackup(await file.text());
-    const ok = confirm('Merge ' + data.chats.length + ' chat' + (data.chats.length === 1 ? '' : 's')
-      + ' from this backup? Existing chats are kept; the newest copy of each chat wins.');
+    const ok = confirm(`Merge ${data.chats.length} chats, ${data.folders.length} folders, and ${data.projects.length} projects? Newer copies are kept.`);
     if (!ok) return;
     const res = applyBackup(data);
     renderHistory();
     loadBranchesFromStore();
     renderActiveChat();
     refreshStorageUsage();
-    toast('Restored ' + res.chats + ' chat' + (res.chats === 1 ? '' : 's'), 'ok');
+    toast(`Imported ${res.chats} chats and restored ${res.projects} projects${res.skippedProjects ? ` · ${res.skippedProjects} projects skipped` : ''}.`, 'ok');
   } catch (err) {
     toast(err && err.message ? err.message : 'Import failed', 'err');
   }

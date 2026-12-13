@@ -360,13 +360,14 @@ function setMode(m) {
   /* Switching modes starts a fresh chat (matches the original behaviour).
      The open chat keeps its own mode stamped in storage, so re-opening it
      later auto-restores that mode — it is never hijacked by the active one. */
+  undoPendingSend();
+  parkComposerAttachments();
+  activeBranch = null;
+  activeProjectId = null;
   applyMode(m, { resetChat: true, persist: true });
   /* One log entry per actual mode switch (kept out of updateModeUI, which
      runs on boot/sync/chat-open and would spam the log). */
   if (m === 'dev' || m === 'root') devLog('Entered ' + m.toUpperCase() + ' mode', 'ok');
-  /* Drop any pending attachments so the new mode starts from a clean slate. */
-  undoPendingSend();
-  clearComposerAttachments();
   const labels = { norm:'Everyday mode', dev:'Developer mode — code and systems', root:'Deep Research mode — thorough analysis' };
   toast(labels[m] || modeLabel(m));
   closeSb();

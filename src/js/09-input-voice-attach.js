@@ -5,6 +5,21 @@ const DOC_TEXT_EXTS = ['txt', 'md', 'markdown', 'csv', 'json', 'js', 'jsx', 'ts'
 const MAX_DOC_CHARS = 24000; /* per document */
 const MAX_DOCS = 5;
 let attachmentRevision = 0;
+const draftAttachments = new Map();
+function parkComposerAttachments() {
+    const key = draftKey();
+    if (key && attachments.length)
+        draftAttachments.set(key, attachments.slice());
+    clearComposerAttachments();
+}
+function restoreComposerAttachments() {
+    const key = draftKey();
+    if (!key || !draftAttachments.has(key))
+        return;
+    attachments = draftAttachments.get(key);
+    draftAttachments.delete(key);
+    renderAttachPreview();
+}
 function clearComposerAttachments() {
     attachmentRevision++;
     attachments = [];

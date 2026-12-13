@@ -180,6 +180,56 @@ test('project sync merges edits while project deletions stay deleted', () => {
   assert.ok(merged.deleted.includes('remove') && merged.deleted.includes('deleted-locally'));
 });
 
+test('project sync publishes an index only after a successful read and body write', async () => {
+  const indexKey = 'musa_projects_test-user';
+  const bodyKey = 'musa_project_test-user_demo';
+  const local = new Map([
+    ['musa_projects_local_test-user', JSON.stringify({ projects: [{ id: 'demo', name: 'Demo', updatedAt: 40, createdAt: 30 }] })],
+    ['musa_project_local_test-user_demo', JSON.stringify({ id: 'demo', name: 'Demo', updatedAt: 40, createdAt: 30 })],
+  ]);
+  const writes = [];
+  let readAvailable = false;
+  let bodyAvailable = false;
+  const puter = { kv: { async get() {
+    if (!readAvailable) throw new Error('Temporary connection failure');
+    return null;
+  } } };
+  const context = vm.createContext({
+    user: 'test-user',
+    window: { puter },
+    puter,
+    navigator: { onLine: true },
+    localStorage: {
+      getItem: key => local.get(key),
+      setItem: (key, value) => local.set(key, value),
+    },
+    $: () => null,
+    cloudSuspended: () => false,
+    markCloudLowBalance() {},
+    devLog() {},
+    bumpCloudVersion() {},
+    async cloudPush(key) {
+      writes.push(key);
+      return key !== bodyKey || bodyAvailable;
+    },
+  });
+  const storage = read('src/js/04-storage-sync-settings.js');
+  vm.runInContext(storage.slice(storage.indexOf('async function cloudPull('), storage.indexOf('async function cloudDel(')), context);
+  const projects = read('src/js/18-projects.js');
+  vm.runInContext(projects.slice(0, projects.lastIndexOf('wireProjects();')), context);
+
+  await context.syncProjectsFromCloud();
+  assert.deepEqual(writes, []);
+
+  readAvailable = true;
+  await context.syncProjectsFromCloud();
+  assert.deepEqual(writes.splice(0), [bodyKey]);
+
+  bodyAvailable = true;
+  await context.syncProjectsFromCloud();
+  assert.deepEqual(writes, [bodyKey, indexKey]);
+});
+
 test('project prompt context keeps instructions scoped and reference text bounded', () => {
   const ctx = loadHelpers('src/js/18-projects.js', ['projectContextText', 'projectIdForPrompt']);
   ctx.PROJECT_CONTEXT_CHARS = 36000;

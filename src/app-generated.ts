@@ -1035,8 +1035,7 @@ async function* openAiStream(body, signal, nvidia = false) {
         catch { }
     }
 }
-async function aiChat(messages, opts = {}) {
-    const cfg = getAIConfig();
+async function aiChat(messages, opts = {}, cfg = getAIConfig()) {
     if (!cfg.enabled || !cfg.baseUrl || !cfg.apiKey) {
         if (typeof assertPuterModelAvailable === 'function') {
             await assertPuterModelAvailable(opts.model || selectedModel);
@@ -1101,14 +1100,13 @@ async function aiChat(messages, opts = {}) {
     return normalizeOpenAiReply(json);
 }
 /* Cheap connectivity check used by the Settings → Connections page. */
-async function testAIConnection() {
-    const cfg = getAIConfig();
-    if (!cfg.enabled || !cfg.baseUrl || !cfg.apiKey)
-        throw new Error('Enable the connection and fill in every field first.');
+async function testAIConnection(cfg = getAIConfig()) {
+    if (!cfg.baseUrl || !cfg.apiKey)
+        throw new Error('Enter a base URL and API key first.');
     const res = await aiChat([
         { role: 'system', content: 'Reply with exactly the word: ready' },
         { role: 'user', content: 'Connection test' },
-    ], { model: UTILITY_MODEL });
+    ], { model: UTILITY_MODEL }, { ...cfg, enabled: true });
     const text = (res && (res.text || (res.message && res.message.content))) || '';
     if (!text)
         throw new Error('The endpoint returned an empty response.');
@@ -1520,14 +1518,15 @@ function setMode(m) {
     /* Switching modes starts a fresh chat (matches the original behaviour).
        The open chat keeps its own mode stamped in storage, so re-opening it
        later auto-restores that mode — it is never hijacked by the active one. */
+    undoPendingSend();
+    parkComposerAttachments();
+    activeBranch = null;
+    activeProjectId = null;
     applyMode(m, { resetChat: true, persist: true });
     /* One log entry per actual mode switch (kept out of updateModeUI, which
        runs on boot/sync/chat-open and would spam the log). */
     if (m === 'dev' || m === 'root')
         devLog('Entered ' + m.toUpperCase() + ' mode', 'ok');
-    /* Drop any pending attachments so the new mode starts from a clean slate. */
-    undoPendingSend();
-    clearComposerAttachments();
     const labels = { norm: 'Everyday mode', dev: 'Developer mode — code and systems', root: 'Deep Research mode — thorough analysis' };
     toast(labels[m] || modeLabel(m));
     closeSb();
@@ -2001,11 +2000,11 @@ function applyAIProviderPreset(provider) {
     syncConnectionUI();
     return saved;
 }
-/* Read the Connections page into the local-only config store. */
-function saveConnectionFromUI() {
+/* Read the current form without changing the active connection. */
+function readConnectionFromUI() {
     const active = $('aiProvider') && $('aiProvider').querySelector('.seg-btn.on');
     const relay = $('aiCors') && $('aiCors').querySelector('.seg-btn.on');
-    const cfg = setAIConfig({
+    return {
         enabled: !!($('swCustomAI') && $('swCustomAI').classList.contains('on')),
         provider: active ? active.dataset.provider : getAIConfig().provider,
         baseUrl: (($('aiBaseUrl') || {}).value || '').trim(),
@@ -2013,7 +2012,10 @@ function saveConnectionFromUI() {
         model: (($('aiModel') || {}).value || '').trim(),
         utilityModel: (($('aiUtilityModel') || {}).value || '').trim(),
         corsProxy: relay ? relay.dataset.proxy : getAIConfig().corsProxy,
-    });
+    };
+}
+function saveConnectionFromUI() {
+    const cfg = setAIConfig(readConnectionFromUI());
     syncConnectionUI();
     if (aiConfigured())
         applyModelUI(cfg.model || defaultModelId());
@@ -2454,12 +2456,12 @@ function initProfileModal() {
     if (testApi)
         testApi.onclick = async () => {
             const b = testApi, old = b.textContent;
-            saveConnectionFromUI();
+            const draft = readConnectionFromUI();
             b.disabled = true;
             b.textContent = 'Testing…';
             try {
-                const reply = await testAIConnection();
-                toast('Connected: ' + reply, 'ok');
+                const reply = await testAIConnection(draft);
+                toast('Connected: ' + reply + ' · Save connection to apply.', 'ok');
             }
             catch (e) {
                 toast('Connection failed: ' + ((e && e.message) || e), 'err');
@@ -2831,23 +2833,26 @@ function backupPayload() {
     const d = store();
     return {
         app: 'musa-ai',
-        schema: 1,
+        schema: 2,
         exportedAt: new Date().toISOString(),
         data: {
-            chats: d.chats || [],
+            chats: (d.chats || []).map(({ sharePath, shareUrl, ...chat }) => chat),
             folders: d.folders || [],
+            projects: typeof projectRecords === 'function'
+                ? projectRecords().map(project => readProjectRecord(project.id)).filter(Boolean)
+                : [],
             updatedAt: d.updatedAt || Date.now(),
         },
     };
 }
 function downloadBackup() {
-    const d = store();
-    if (!d.chats || !d.chats.length) {
-        toast('No chats to back up');
+    const backup = backupPayload();
+    if (!backup.data.chats.length && !backup.data.projects.length && !backup.data.folders.length) {
+        toast('Nothing to back up yet');
         return false;
     }
     const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([JSON.stringify(backupPayload(), null, 2)], { type: 'application/json' }));
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' }));
     a.download = 'musa_backup_' + new Date().toISOString().slice(0, 10) + '.json';
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
@@ -2861,32 +2866,59 @@ function parseBackup(text) {
     catch {
         throw new Error('That file is not valid JSON');
     }
-    const payload = raw && raw.data && Array.isArray(raw.data.chats) ? raw.data : raw;
-    if (!payload || !Array.isArray(payload.chats))
+    const payload = raw?.data && (Array.isArray(raw.data.chats) || Array.isArray(raw.data.projects)) ? raw.data : raw;
+    if (!payload || (!Array.isArray(payload.chats) && !Array.isArray(payload.projects)))
         throw new Error('That is not a Musa AI backup');
     /* Keep only well-formed chats/messages so a hand-edited or corrupt file
        cannot break rendering after a restore. */
-    const chats = payload.chats
+    const chats = (Array.isArray(payload.chats) ? payload.chats : [])
         .filter(c => c && typeof c.id === 'string' && Array.isArray(c.msgs))
-        .map(c => ({
+        .map(({ sharePath, shareUrl, ...c }) => ({
         ...c,
         title: typeof c.title === 'string' && c.title.trim() ? c.title : 'Untitled chat',
         msgs: c.msgs.filter(m => m && typeof m.text === 'string'),
     }))
         .filter(c => c.msgs.length);
-    if (!chats.length)
-        throw new Error('The backup contains no usable chats');
     const folders = Array.isArray(payload.folders)
         ? payload.folders.filter(f => f && typeof f.id === 'string' && typeof f.name === 'string')
         : [];
-    return { chats, folders };
+    const projects = Array.isArray(payload.projects) && typeof normalizeProjectRecord === 'function'
+        ? payload.projects.filter(item => item && /^[a-zA-Z0-9_-]{1,100}$/.test(item.id))
+            .map(normalizeProjectRecord).filter(Boolean)
+        : [];
+    if (!chats.length && !projects.length && !folders.length)
+        throw new Error('The backup contains no usable chats or projects');
+    return { chats, folders, projects };
 }
 function applyBackup(data) {
     /* Import is additive: tombstones from the file are ignored so restoring a
        backup can never delete chats that exist on this account. */
-    const merged = mergeStore(store(), { chats: data.chats, folders: data.folders || [], deleted: [] });
+    const current = store();
+    const shared = new Map();
+    for (const chat of current.chats) {
+        if (chat.shareUrl)
+            shared.set(chat.id, { shareUrl: chat.shareUrl, sharePath: chat.sharePath });
+    }
+    const chats = data.chats.map(chat => ({ ...chat, ...shared.get(chat.id) }));
+    const merged = mergeStore(current, { chats, folders: data.folders || [], deleted: [] });
+    let projects = 0;
+    let skippedProjects = 0;
+    const deletedProjects = new Set(typeof readProjectIndex === 'function' ? readProjectIndex().deleted : []);
+    for (const project of data.projects || []) {
+        if (deletedProjects.has(project.id) || (readProjectRecord(project.id)?.updatedAt ?? -1) >= project.updatedAt) {
+            skippedProjects++;
+            continue;
+        }
+        try {
+            saveProjectRecord(project);
+            projects++;
+        }
+        catch {
+            skippedProjects++;
+        }
+    }
     save(merged);
-    return { chats: data.chats.length, total: merged.chats.length };
+    return { chats: data.chats.length, total: merged.chats.length, projects, skippedProjects };
 }
 /* ════════════════════════════════════════
    CLOUD SYNC  (Puter KV — per-user key/value)
@@ -2988,19 +3020,20 @@ function cloudPush(key, value) {
         return Promise.resolve(false);
     }
 }
-async function cloudPull(key) {
+async function cloudPull(key, distinguishFailure = false) {
+    const unavailable = distinguishFailure ? undefined : null;
     try {
         if (typeof navigator !== 'undefined' && navigator.onLine === false)
-            return null;
+            return unavailable;
         if (cloudSuspended())
-            return null;
+            return unavailable;
         if (!window.puter || typeof puter.kv?.get !== 'function')
-            return null;
-        return await Promise.resolve(puter.kv.get(key));
+            return unavailable;
+        return (await puter.kv.get(key)) ?? null;
     }
     catch (e) {
         markCloudLowBalance(e);
-        return null;
+        return unavailable;
     }
 }
 async function cloudDel(key) {
@@ -5094,7 +5127,7 @@ async function callLocalAI(userMsg) {
     catch (err) {
         removeTyping();
         devLog('Offline model error: ' + ((err && err.message) || err), 'err');
-        renderMsg((err && err.message) || 'The offline model could not reply on this device.', 'ai', true);
+        showRetryableReply((err && err.message) || 'The offline model could not reply on this device.', () => callLocalAI(userMsg));
     }
     finally {
         window.__aiRunning = false;
@@ -5106,6 +5139,31 @@ async function callLocalAI(userMsg) {
    AI CALL LOGIC
 
    ═══════════════════════════════════════ */
+function showRetryableReply(message, retry) {
+    const failedChat = chatId;
+    const failedBranch = activeBranch;
+    const lastMessage = chatMsgs.at(-1);
+    const row = renderMsg(message, 'ai', true);
+    const actions = row.querySelector('.msg-actions') || row.querySelector('.msg-body');
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'msg-act reply-retry';
+    button.textContent = 'Retry';
+    button.onclick = () => {
+        if (busy || window.__aiRunning) {
+            toast('Wait for the current reply to finish.');
+            return;
+        }
+        if (chatId !== failedChat || activeBranch !== failedBranch || chatMsgs.at(-1) !== lastMessage) {
+            toast('This request is no longer the latest message.', 'warn');
+            return;
+        }
+        row.remove();
+        _userScrolled = false;
+        retry();
+    };
+    actions?.appendChild(button);
+}
 async function callAI(userMsg, imgDataUrl, isRegen, rawWebQuery, previousSources = [], searchQueries = []) {
     if (window.__aiRunning) {
         devLog('callAI ignored — already generating', 'warn');
@@ -5343,7 +5401,7 @@ async function callAI(userMsg, imgDataUrl, isRegen, rawWebQuery, previousSources
                 _modelRetryDepth = 0;
                 devLog('Rate limit: no alternative model available', 'err');
                 removeTyping();
-                renderMsg(aiConfigured() ? err.message : 'That model is at its limit right now. Try again in a few minutes, or pick another model from the header.', 'ai', true);
+                showRetryableReply(aiConfigured() ? err.message : 'That model is at its limit. Try again later or choose another model.', () => callAI(userMsg, imgDataUrl, isRegen, rawWebQuery, sources, searchQueries));
                 activity.finish('Response failed');
                 activityComplete = true;
                 return;
@@ -5364,7 +5422,7 @@ async function callAI(userMsg, imgDataUrl, isRegen, rawWebQuery, previousSources
         devLog('AI error: ' + (err && err.message || err), 'err');
         console.error(err);
         removeTyping();
-        renderMsg('Something went wrong: ' + ((err && err.message) || 'unknown error — please try again.'), 'ai', true);
+        showRetryableReply('Something went wrong: ' + ((err && err.message) || 'unknown error — please try again.'), () => callAI(userMsg, imgDataUrl, isRegen, rawWebQuery, sources, searchQueries));
         activity.finish('Response failed');
         activityComplete = true;
     }
@@ -5671,7 +5729,7 @@ function renderBranchBar() {
 /* Create a branch from a specific message index in main thread */
 function forkAtIndex(forkIndex) {
     undoPendingSend();
-    clearComposerAttachments();
+    parkComposerAttachments();
     saveCurrentThreadState();
     loadBranchesFromStore(); // refresh in-memory state from store
     const maxNum = branches.reduce((max, br) => {
@@ -5785,7 +5843,7 @@ function switchToMain() {
     if (busy || activeBranch === null)
         return;
     undoPendingSend();
-    clearComposerAttachments();
+    parkComposerAttachments();
     saveCurrentThreadState();
     activeBranch = null;
     chatMsgs = getMainMsgs();
@@ -5808,7 +5866,7 @@ function switchToBranch(brId) {
         return;
     }
     undoPendingSend();
-    clearComposerAttachments();
+    parkComposerAttachments();
     activeBranch = brId;
     chatMsgs = [...br.msgs];
     rebuildChatForBranch(br);
@@ -5908,15 +5966,7 @@ function renderWelcomeRecent(chats) {
     }
     button.hidden = !recent;
     $('welcomeRecentTitle').textContent = recent ? titleText(recent.title) : '';
-    button.onclick = recent ? () => {
-        const input = $('welcomeInput');
-        if (input.value.trim() || attachments.length) {
-            toast('Send or clear your draft before resuming a chat.');
-            input.focus();
-            return;
-        }
-        openSavedChat(recent.id);
-    } : null;
+    button.onclick = recent ? () => openSavedChat(recent.id) : null;
 }
 /* Small home-screen marker for temporary mode. Kept in one place so every
    route back to the welcome screen stays in sync with the sidebar label. */
@@ -5931,7 +5981,9 @@ function syncWelcomeTempNote() {
 function draftKey() {
     if (!user || tempChat)
         return null;
-    const owner = activeBranch ? [user, chatId, activeBranch] : [user, chatId || null];
+    const owner = chatId && activeBranch ? [user, chatId, activeBranch] : [user, chatId || null];
+    if (!chatId && activeProjectId)
+        owner.push(activeProjectId);
     return 'musa_draft_' + JSON.stringify(owner);
 }
 function saveDraftText(value) {
@@ -5947,6 +5999,8 @@ function saveDraftText(value) {
     catch { /* Keep the active text if browser storage is full. */ }
 }
 function restoreDraftText(input) {
+    if (typeof restoreComposerAttachments === 'function')
+        restoreComposerAttachments();
     let value = '';
     const key = draftKey();
     try {
@@ -6008,7 +6062,10 @@ function showWelcome() {
    SCREEN NAVIGATION — Home / Discover / Library (reference ui-2, ui-4, ui-5)
    ═══════════════════════════════════════════════════════════════════ */
 const SCREENS = ['welcome', 'discoverScreen', 'libraryScreen', 'projectsScreen'];
+let workspaceReturn = null;
 function setWorkspacePage(id) {
+    if (id === 'welcome')
+        workspaceReturn = null;
     const workspace = document.getElementById('main');
     if (workspace)
         workspace.dataset.page = id;
@@ -6016,14 +6073,16 @@ function setWorkspacePage(id) {
         el.inert = id !== 'welcome';
     });
     for (const [name, page] of [['navHome', 'welcome'], ['navDiscover', 'discoverScreen'], ['navLibrary', 'libraryScreen'], ['navProjects', 'projectsScreen']]) {
-        const link = $(name);
-        if (!link)
-            continue;
-        link.classList.toggle('sb-nav-on', id === page);
-        if (id === page)
-            link.setAttribute('aria-current', 'page');
-        else
-            link.removeAttribute('aria-current');
+        const isCurrent = id === page;
+        for (const control of [$(name), document.querySelector(`#workspaceRail [data-target="${name}"]`)]) {
+            if (!control)
+                continue;
+            control.classList.toggle('sb-nav-on', isCurrent);
+            if (isCurrent)
+                control.setAttribute('aria-current', 'page');
+            else
+                control.removeAttribute('aria-current');
+        }
     }
     for (const page of SCREENS.slice(1))
         $(page)?.classList.toggle('gone', page !== id);
@@ -6040,11 +6099,41 @@ function showScreen(id) {
             showWelcome();
         return;
     }
+    if ($('main').dataset.page === 'welcome') {
+        const thread = $('chat');
+        const home = document.body.classList.contains('on-welcome');
+        workspaceReturn = {
+            home,
+            chatId,
+            branch: activeBranch,
+            scrollTop: home ? 0 : thread.scrollTop,
+            atEnd: !home && !_userScrolled && thread.scrollHeight - thread.clientHeight - thread.scrollTop <= 2,
+        };
+    }
     undoPendingSend();
     setWorkspacePage(id);
     $('welcome')?.classList.add('gone');
     document.body.classList.remove('on-welcome');
     document.getElementById(id)?.querySelector('.screen-title')?.focus();
+}
+function returnFromWorkspace() {
+    const origin = workspaceReturn;
+    if (!origin || origin.chatId !== chatId || origin.branch !== activeBranch) {
+        showScreen('welcome');
+        return;
+    }
+    // The conversation and composer stay mounted behind workspace pages.
+    setWorkspacePage('welcome');
+    document.body.classList.toggle('on-welcome', origin.home);
+    if (origin.home) {
+        $('welcome').classList.remove('gone');
+        $('wGreet').focus({ preventScroll: true });
+    }
+    else {
+        const thread = $('chat');
+        thread.scrollTop = origin.atEnd ? thread.scrollHeight : origin.scrollTop;
+        thread.focus({ preventScroll: true });
+    }
 }
 /* ══════════════════════════════════════════════════
    DISCOVER + LIBRARY — real content
@@ -6127,36 +6216,64 @@ function renderDiscoverCards() {
         count.textContent = `${matchingCards.length} ${matchingCards.length === 1 ? 'prompt' : 'prompts'}`;
 }
 /* Hand a prompt to the home composer and switch to it. */
-function startPrompt(prompt) {
+function startPrompt(prompt, mode = null) {
     if (busy) {
         toast('Wait for the current response to finish.');
         return;
     }
-    activeProjectId = null;
-    if (typeof updateProjectContextUI === 'function')
-        updateProjectContextUI();
-    showScreen('welcome');
-    const input = $('welcomeInput');
-    if (input && prompt) {
-        const draft = input.value.trimEnd();
-        input.value = draft && draft !== prompt ? draft + '\n\n' + prompt : prompt;
-        input.dispatchEvent(new Event('input', { bubbles: true }));
-        input.focus();
-    }
-    closeSb();
-}
-/* Switch to Deep Research and prime the composer. */
-function startResearch(prompt) {
-    if (busy) {
-        toast('Wait for the current response to finish.');
-        return;
-    }
+    const homeKey = user && !tempChat ? 'musa_draft_' + JSON.stringify([user, null]) : null;
+    let draft = !chatId && !activeProjectId ? String($('welcomeInput')?.value || '') : '';
     try {
-        setMode('root');
+        if (homeKey)
+            draft = localStorage.getItem(homeKey) || draft;
     }
-    catch (e) { }
-    startPrompt(prompt);
+    catch { }
+    const useStarter = (append = false) => {
+        startNewChat();
+        if (mode)
+            applyMode(mode, { resetChat: false });
+        const input = $('welcomeInput');
+        if (input && prompt) {
+            const previousDraft = input.value;
+            const previousAttachments = attachments.slice();
+            const hadDraft = !!previousDraft.trim() || previousAttachments.length > 0;
+            if (!append)
+                clearComposerAttachments();
+            const inserted = append && previousDraft.trim() && previousDraft.trim() !== prompt.trim()
+                ? previousDraft.trimEnd() + '\n\n' + prompt : prompt;
+            input.value = inserted;
+            input.dispatchEvent(new Event('input', { bubbles: true }));
+            input.focus();
+            if (hadDraft && !append)
+                toast('Starter added', 'ok', 6500, 'toast', {
+                    label: 'Undo',
+                    handler: () => {
+                        if (!document.body.classList.contains('on-welcome') || activeProjectId || input.value !== inserted)
+                            return;
+                        attachments = previousAttachments;
+                        renderAttachPreview();
+                        input.value = previousDraft;
+                        input.dispatchEvent(new Event('input', { bubbles: true }));
+                    },
+                });
+        }
+        closeSb();
+    };
+    const hasFiles = homeKey ? !!draftAttachments.get(homeKey)?.length || (!chatId && !activeProjectId && attachments.length > 0)
+        : !chatId && attachments.length > 0;
+    if (prompt && ((draft.trim() && draft.trim() !== prompt.trim()) || hasFiles)) {
+        openModal('Use this starter', `<p>You have an unsent home draft. Keep it and add the starter, or replace it.</p>
+      <div class="share-actions"><button class="share-btn ghost" type="button" id="starterCancel">Cancel</button>
+      <button class="share-btn ghost" type="button" id="starterAppend">Append to draft</button>
+      <button class="share-btn" type="button" id="starterReplace">Replace draft</button></div>`);
+        $('starterCancel').onclick = closeModal;
+        $('starterAppend').onclick = () => { closeModal(); useStarter(true); };
+        $('starterReplace').onclick = () => { closeModal(); useStarter(); };
+        return;
+    }
+    useStarter();
 }
+function startResearch(prompt) { startPrompt(prompt, 'root'); }
 /* Every document the model has produced, found in saved chat history. */
 function collectDocs() {
     const out = [];
@@ -6173,7 +6290,7 @@ function collectDocs() {
                     return;
                 const doc = parseDocBlock(m.text);
                 if (doc)
-                    out.push({ chatId: c.id, branchId: branch?.id, idx: i, title: doc.title, type: doc.type, ts: m.ts || c.ts });
+                    out.push({ chatId: c.id, branchId: branch?.id, idx: i, title: doc.title, type: doc.type, content: doc.content, ts: m.ts || c.ts });
             });
         });
     });
@@ -6186,10 +6303,9 @@ function collectResearch() {
     for (const chat of store().chats || []) {
         for (const { messages, branch } of savedThreads(chat)) {
             let idx = messages.length - 1;
-            if (chat.mode !== 'root') {
-                while (idx >= 0 && !(messages[idx]?.role === 'ai' && messages[idx]?.sources?.length))
-                    idx--;
-            }
+            while (idx >= 0 && !(messages[idx]?.role === 'ai' && messages[idx]?.text?.trim()
+                && (chat.mode === 'root' || messages[idx]?.sources?.length)))
+                idx--;
             if (idx >= 0)
                 results.push({
                     id: chat.id, branchId: branch?.id, idx,
@@ -6309,7 +6425,37 @@ function renderLibPages(grid, creations = false) {
         row.className = 'lib-row';
         row.innerHTML = `<span class="lib-row-ico">${LIB_ICON.doc}</span><span class="lib-row-main"><span class="lib-row-title">${esc(doc.title)}</span><span class="lib-row-sub">${esc(String(doc.type || 'pdf').toUpperCase())} · ${esc(relativeTime(doc.ts || Date.now()))}</span></span>`;
         row.onclick = () => openChatAtMessage(doc.chatId, doc.idx, doc.branchId);
-        grid.appendChild(row);
+        if (!doc.content) {
+            grid.appendChild(row);
+            return;
+        }
+        const entry = document.createElement('article');
+        entry.className = 'lib-document-entry';
+        row.title = 'Open chat';
+        row.setAttribute('aria-label', 'Open chat for ' + doc.title);
+        const actions = document.createElement('div');
+        actions.className = 'lib-document-actions';
+        actions.innerHTML = '<button type="button" class="share-btn ghost">Preview</button><button type="button" class="share-btn ghost">Download</button>';
+        const [preview, download] = actions.querySelectorAll('button');
+        preview.setAttribute('aria-label', 'Preview ' + doc.title);
+        preview.onclick = () => {
+            openModal(doc.title, buildDocCard(doc));
+            const host = $('modalBody');
+            wireDocCard(host, doc);
+            host.querySelector('details').open = true;
+        };
+        download.setAttribute('aria-label', 'Download ' + doc.title);
+        download.onclick = () => {
+            const kind = normalizeDocType(doc.type);
+            if (kind === 'pdf')
+                downloadPdfDoc(doc.title, doc.content);
+            else if (kind === 'odt')
+                downloadOdtDoc(doc.title, doc.content);
+            else
+                downloadWordDoc(doc.title, doc.content);
+        };
+        entry.append(row, actions);
+        grid.appendChild(entry);
     });
 }
 function renderLibResearch(grid) {
@@ -6436,10 +6582,10 @@ function wireScreenNav() {
     $('welcomeLibraryBtn').onclick = () => navLibrary?.click();
     const discBack = $('discBack');
     if (discBack)
-        discBack.onclick = e => { e.preventDefault(); showScreen('welcome'); closeSb(); };
+        discBack.onclick = () => { returnFromWorkspace(); closeSb(); };
     const libBack = $('libBack');
     if (libBack)
-        libBack.onclick = e => { e.preventDefault(); showScreen('welcome'); closeSb(); };
+        libBack.onclick = () => { returnFromWorkspace(); closeSb(); };
     /* Discover screen — discPlus button starts a fresh chat */
     const discPlus = $('discPlus');
     if (discPlus)
@@ -6748,12 +6894,13 @@ function startNewChat(projectId = null) {
         toast('Wait for generation to finish.');
         return;
     }
-    clearComposerAttachments();
     undoPendingSend();
+    parkComposerAttachments();
     _modeLocked = false;
     chatId = null;
     chatMsgs = [];
     $('chat').innerHTML = '';
+    activeBranch = null;
     activeProjectId = projectId && readProjectRecord(projectId) ? projectId : null;
     if (typeof updateProjectContextUI === 'function')
         updateProjectContextUI();
@@ -6969,9 +7116,14 @@ async function runOcr(imgDataUrl, sourceMessageText) {
    Puter drive and hands back a long-lived signed URL.
    ════════════════════════════════════════ */
 async function shareChat(id) {
+    const account = user;
     const chat = store().chats.find(c => c.id === id);
     if (!chat)
         return;
+    if (chat.sharePath && chat.shareUrl) {
+        openShareModal(chat.title, chat.shareUrl, id);
+        return;
+    }
     if (!window.puter || typeof puter.fs?.write !== 'function') {
         toast('Sharing needs Puter — sign in again.');
         return;
@@ -7024,27 +7176,62 @@ footer{text-align:center;color:#6b727c;font-size:12px;padding:28px 20px;border-t
 </body></html>`;
     try {
         const blob = new Blob([html], { type: 'text/html' });
-        const key = 'share_' + String(id).slice(0, 12) + '_' + Date.now().toString(36);
+        const key = 'share_' + projectCreateId();
         const path = `musa-ai/shares/${key}.html`;
         await puter.fs.write(path, blob, { createMissingParents: true });
-        let url = await puter.fs.getReadURL(path, '365d');
-        if (!url)
-            url = path;
+        let url;
+        try {
+            url = await puter.fs.getReadURL(path, '365d');
+            if (!url)
+                throw new Error('A share link could not be created.');
+        }
+        catch (error) {
+            await Promise.resolve(puter.fs.delete?.(path)).catch(() => { });
+            throw error;
+        }
         const dd = store();
         const cc = dd.chats.find(x => x.id === id);
-        if (cc) {
-            cc.shareUrl = url;
-            cc.updatedAt = Date.now();
-            save(dd);
+        if (account !== user || !cc || cc.sharePath) {
+            if (account === user) {
+                await puter.fs.delete?.(path);
+                if (cc?.sharePath && cc.shareUrl)
+                    openShareModal(cc.title, cc.shareUrl, id);
+            }
+            return;
         }
-        openShareModal(chat.title, url);
+        cc.shareUrl = url;
+        cc.sharePath = path;
+        cc.updatedAt = Date.now();
+        save(dd);
+        openShareModal(chat.title, url, id);
     }
     catch (e) {
         devLog('Share failed: ' + e.message, 'err');
         toast('Share failed: ' + e.message);
     }
 }
-function openShareModal(title, url) {
+async function revokeChatShare(id) {
+    const account = user;
+    const chat = store().chats.find(item => item.id === id);
+    const path = chat?.sharePath;
+    if (!path)
+        return;
+    if (!/^musa-ai\/shares\/share_[a-zA-Z0-9_-]+\.html$/.test(path) || typeof window.puter?.fs?.delete !== 'function') {
+        throw new Error('Could not revoke this share link.');
+    }
+    await puter.fs.delete(path);
+    if (account !== user)
+        return;
+    const data = store();
+    const latest = data.chats.find(item => item.id === id);
+    if (latest?.sharePath === path) {
+        delete latest.sharePath;
+        delete latest.shareUrl;
+        latest.updatedAt = Date.now();
+        save(data);
+    }
+}
+function openShareModal(title, url, id) {
     openModal('Share chat', `
     <div class="share-box">
       <p class="share-note">Anyone with this link can view a read-only copy of “${esc(title)}”. The link stays valid for 365 days.</p>
@@ -7052,10 +7239,34 @@ function openShareModal(title, url) {
       <div class="share-actions">
         <button class="share-btn" id="shareCopyBtn">Copy link</button>
         <button class="share-btn ghost" id="shareOpenBtn">Open</button>
+        <button class="share-btn ghost" id="shareRevokeBtn">Revoke link</button>
       </div>
     </div>`);
-    $('shareCopyBtn').onclick = async () => { await navigator.clipboard.writeText(url).catch(() => { }); toast('Link copied!', 'ok'); };
+    $('shareCopyBtn').onclick = async () => {
+        try {
+            await navigator.clipboard.writeText(url);
+            toast('Link copied!', 'ok');
+        }
+        catch {
+            $('shareUrlInput').select();
+            toast('Select and copy the link manually.', 'warn');
+        }
+    };
     $('shareOpenBtn').onclick = () => window.open(url, '_blank', 'noopener');
+    $('shareRevokeBtn').onclick = async (event) => {
+        const button = event.currentTarget;
+        button.disabled = true;
+        try {
+            await revokeChatShare(id);
+            if (button.isConnected)
+                closeModal();
+            toast('Share link revoked', 'ok');
+        }
+        catch (error) {
+            button.disabled = false;
+            toast(error?.message || 'Could not revoke the link.', 'err');
+        }
+    };
 }
 /* ════════════════════════════════════════
    GLOBAL SEARCH (all chats, message-level)
@@ -7335,6 +7546,8 @@ function renderHistory() {
         el.setAttribute('role', 'button');
         el.setAttribute('aria-haspopup', 'menu');
         el.setAttribute('aria-keyshortcuts', 'Shift+F10');
+        if (c.id === chatId)
+            el.setAttribute('aria-current', 'true');
         wireChatRowMenu(el, c);
         list.appendChild(el);
     });
@@ -7364,7 +7577,7 @@ function openSavedChat(id, branchId) {
         setTempChat(false);
     undoPendingSend();
     if (chatId !== id || activeBranch !== (branchId || null))
-        clearComposerAttachments();
+        parkComposerAttachments();
     chatId = chat.id;
     activeProjectId = chat.projectId || null;
     activeBranch = branch?.id || null;
@@ -7382,7 +7595,12 @@ function openSavedChat(id, branchId) {
     if (wasInChat)
         animateChatSwitch();
     document.querySelectorAll('.sb-item[data-id]').forEach(row => {
-        row.classList.toggle('active', row.dataset.id === id);
+        const current = row.dataset.id === id;
+        row.classList.toggle('active', current);
+        if (current)
+            row.setAttribute('aria-current', 'true');
+        else
+            row.removeAttribute('aria-current');
     });
     loadBranchesFromStore();
     closeSb();
@@ -7612,6 +7830,8 @@ $('ctxDuplicate').onclick = () => {
     copy.id = String(Date.now()) + Math.random().toString(36).slice(2, 5);
     copy.title = (src.title || 'Chat') + ' (copy)';
     copy.pinned = false;
+    delete copy.sharePath;
+    delete copy.shareUrl;
     copy.ts = new Date().toISOString();
     copy.updatedAt = Date.now();
     d.chats.unshift(copy);
@@ -7625,6 +7845,12 @@ $('ctxMove').onclick = () => {
     if (!id)
         return;
     openFolderPicker(id);
+};
+$('ctxMoveProject').onclick = () => {
+    const id = ctxTarget;
+    closeCtx();
+    if (id)
+        openProjectPicker(id);
 };
 $('ctxShare').onclick = () => {
     const id = ctxTarget;
@@ -7662,18 +7888,49 @@ $('ctxExport').onclick = () => {
 };
 $('ctxDelete').onclick = () => {
     const id = ctxTarget;
+    const account = user;
+    const chat = store().chats.find(item => item.id === id);
     closeCtx();
-    if (!id)
+    if (!chat)
         return;
-    const item = document.querySelector(`.sb-item[data-id="${id}"]`);
-    if (item) {
-        item.classList.add('out');
-        setTimeout(() => doDelete(id), 320);
+    if (busy && chatId === id) {
+        toast('Wait for the current reply to finish.', 'warn');
+        return;
     }
-    else
-        doDelete(id);
+    const suffix = chat.sharePath ? ' Its managed share link will also be revoked.' : '';
+    openModal('Delete chat?', `<p>Delete “${esc(chat.title || 'Untitled chat')}” from your devices?${suffix}</p>
+    <div class="share-actions"><button type="button" class="share-btn ghost" id="chatDeleteCancel">Cancel</button><button type="button" class="share-btn" id="chatDeleteConfirm">Delete chat</button></div>`);
+    $('chatDeleteCancel').onclick = closeModal;
+    $('chatDeleteConfirm').onclick = async (event) => {
+        if (busy && chatId === id) {
+            toast('Wait for the current reply to finish.', 'warn');
+            return;
+        }
+        const button = event.currentTarget;
+        button.disabled = true;
+        try {
+            await revokeChatShare(id);
+            if (account !== user)
+                return;
+            if (button.isConnected)
+                closeModal();
+            doDelete(id);
+        }
+        catch {
+            button.disabled = false;
+            toast('The share link could not be revoked. The chat was kept.', 'err');
+        }
+    };
 };
 function doDelete(id) {
+    for (const key of draftAttachments.keys()) {
+        if (JSON.parse(key.replace('musa_draft_', ''))[1] === id)
+            draftAttachments.delete(key);
+    }
+    if (chatId === id) {
+        clearComposerAttachments();
+        saveDraftText('');
+    }
     tombstoneChat(id); // marks deleted everywhere + pushes to cloud
     if (chatId === id) {
         _modeLocked = false;
@@ -7730,6 +7987,7 @@ async function signOutUser() {
     stopLiveSync(); // halt the live-sync loop on sign-out
     undoPendingSend();
     clearComposerAttachments();
+    draftAttachments.clear();
     try {
         await puter.auth.signOut();
     }
@@ -7791,8 +8049,7 @@ $('importFile').onchange = async (e) => {
     }
     try {
         const data = parseBackup(await file.text());
-        const ok = confirm('Merge ' + data.chats.length + ' chat' + (data.chats.length === 1 ? '' : 's')
-            + ' from this backup? Existing chats are kept; the newest copy of each chat wins.');
+        const ok = confirm(`Merge ${data.chats.length} chats, ${data.folders.length} folders, and ${data.projects.length} projects? Newer copies are kept.`);
         if (!ok)
             return;
         const res = applyBackup(data);
@@ -7800,7 +8057,7 @@ $('importFile').onchange = async (e) => {
         loadBranchesFromStore();
         renderActiveChat();
         refreshStorageUsage();
-        toast('Restored ' + res.chats + ' chat' + (res.chats === 1 ? '' : 's'), 'ok');
+        toast(`Imported ${res.chats} chats and restored ${res.projects} projects${res.skippedProjects ? ` · ${res.skippedProjects} projects skipped` : ''}.`, 'ok');
     }
     catch (err) {
         toast(err && err.message ? err.message : 'Import failed', 'err');
@@ -7814,6 +8071,21 @@ const DOC_TEXT_EXTS = ['txt', 'md', 'markdown', 'csv', 'json', 'js', 'jsx', 'ts'
 const MAX_DOC_CHARS = 24000; /* per document */
 const MAX_DOCS = 5;
 let attachmentRevision = 0;
+const draftAttachments = new Map();
+function parkComposerAttachments() {
+    const key = draftKey();
+    if (key && attachments.length)
+        draftAttachments.set(key, attachments.slice());
+    clearComposerAttachments();
+}
+function restoreComposerAttachments() {
+    const key = draftKey();
+    if (!key || !draftAttachments.has(key))
+        return;
+    attachments = draftAttachments.get(key);
+    draftAttachments.delete(key);
+    renderAttachPreview();
+}
 function clearComposerAttachments() {
     attachmentRevision++;
     attachments = [];
@@ -8618,6 +8890,7 @@ function renderMsg(text, role, animate = true, imgDataUrl = null, msgTone = null
     }
     if (!fromHistory)
         updatePinnedBar();
+    return row;
 }
 /* ════════════════════════════════════════
    PINNED MESSAGES
@@ -9186,7 +9459,7 @@ function parseMusaRender(text) {
                 return null;
             edges.push({ source: e.source, target: e.target, label: e.label || '' });
         }
-        const direction = ['LR', 'horizontal', 'right-left'].includes(String(data.direction || '').toLowerCase()) ? 'LR' : 'TB';
+        const direction = ['lr', 'horizontal', 'right-left'].includes(String(data.direction || '').trim().toLowerCase()) ? 'LR' : 'TB';
         return { version: 1, type: 'diagram', title: data.title, direction, nodes, edges, markdown: (text.slice(0, block.index) + text.slice(block.index + block[0].length)).trim() };
     }
     if (data?.version !== 1 || !['comparison', 'checklist', 'chart', 'cards', 'timeline', 'accordion', 'worksheet', 'progress', 'quiz', 'plan', 'file-tree', 'choice'].includes(data.type) ||
@@ -11672,6 +11945,7 @@ function applyCode(container) {
         ${previewable ? `<button class="code-act cb-preview"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg> Preview</button>` : ''}
         ${runnable ? `<button class="code-act cb-run"><svg viewBox="0 0 24 24" fill="currentColor" stroke="none"><polygon points="7 5 19 12 7 19"/></svg> Run</button>` : ''}
         <button class="code-act cb-copy">Copy</button>
+        <button type="button" class="code-act cb-wrap">Wrap lines</button>
         <button class="code-act cb-dl"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg> Save</button>
       </div>`;
         if (window.musaUiElement) {
@@ -11697,6 +11971,14 @@ function applyCode(container) {
         collapse.onclick = () => { code.hidden = !code.hidden; pre.classList.toggle('code-collapsed', code.hidden); collapse.textContent = code.hidden ? 'Expand' : 'Collapse'; collapse.setAttribute('aria-expanded', String(!code.hidden)); };
         hdr.querySelector('.code-acts').append(collapse);
         pre.insertBefore(hdr, pre.firstChild);
+        const wrap = hdr.querySelector('.cb-wrap');
+        wrap.setAttribute('aria-pressed', 'false');
+        wrap.onclick = () => {
+            const enabled = pre.classList.toggle('code-wrapped');
+            wrap.setAttribute('aria-pressed', String(enabled));
+            if (enabled)
+                code.scrollLeft = 0;
+        };
         const prevBtn = hdr.querySelector('.cb-preview');
         if (prevBtn)
             prevBtn.onclick = () => openArtifact(raw, lang);
@@ -15417,9 +15699,13 @@ const PROJECT_VALUE_LIMIT = 380 * 1024;
 let activeProjectId = null;
 let selectedProjectId = null;
 let selectedProjectTab = 'overview';
+let editingProjectId = null;
+const projectUploads = new Set();
 let projectCacheUser = '';
 const projectCache = new Map();
+const projectInstructionDrafts = new Map();
 let projectSyncBusy = false;
+let projectSyncRequested = false;
 function projectUserKey() { return encodeURIComponent(String(user || '')); }
 function projectIndexKey() { return 'musa_projects_' + projectUserKey(); }
 function projectLocalIndexKey() { return 'musa_projects_local_' + projectUserKey(); }
@@ -15491,6 +15777,7 @@ function ensureProjectAccount() {
     if (projectCacheUser === key)
         return;
     projectCache.clear();
+    projectInstructionDrafts.clear();
     projectCacheUser = key;
     activeProjectId = null;
     selectedProjectId = null;
@@ -15578,7 +15865,7 @@ function saveProjectRecord(value) {
     const project = normalizeProjectRecord(value);
     if (!project || !user)
         throw new Error('A signed-in account is required to save projects.');
-    project.updatedAt = Date.now();
+    project.updatedAt = Math.max(Date.now(), (readProjectRecord(project.id)?.updatedAt || 0) + 1);
     const body = JSON.stringify(project);
     if (utf8Len(body) > PROJECT_VALUE_LIMIT)
         throw new Error('This project is too large to sync. Remove some reference text and try again.');
@@ -15589,18 +15876,8 @@ function saveProjectRecord(value) {
         const entry = projectIndexEntry(project);
         index.projects = [...index.projects.filter(item => item.id !== project.id), entry];
         index.deleted = index.deleted.filter(id => id !== project.id);
-        const savedIndex = writeProjectIndex(index);
-        const online = typeof navigator === 'undefined' || navigator.onLine !== false;
-        if (online && window.puter && typeof puter.kv?.set === 'function') {
-            void (async () => {
-                const bodySaved = await cloudPush(projectBodyKey(project.id), project);
-                const indexSaved = await cloudPush(projectIndexKey(), savedIndex);
-                if (bodySaved && indexSaved)
-                    bumpCloudVersion();
-                else if (!cloudSuspended())
-                    toast('Project saved on this device; cloud sync will retry.', 'warn');
-            })();
-        }
+        writeProjectIndex(index);
+        requestProjectSync();
     }
     catch (error) {
         projectCache.delete(project.id);
@@ -15634,7 +15911,7 @@ function renderProjectList() {
         card.addEventListener('click', () => openProject(card.dataset.projectOpen));
     });
 }
-function openProjectCreate() {
+function openProjectCreate(project = null) {
     if (!user) {
         toast('Sign in to create a project.', 'err');
         return;
@@ -15642,8 +15919,11 @@ function openProjectCreate() {
     const dialog = $('projectCreateDialog');
     if (!dialog)
         return;
-    $('projectNameInput').value = '';
-    $('projectDescriptionInput').value = '';
+    editingProjectId = project?.id || null;
+    $('projectDialogTitle').textContent = editingProjectId ? 'Edit project' : 'Create a project';
+    $('projectDialogSubmit').textContent = editingProjectId ? 'Save changes' : 'Create project';
+    $('projectNameInput').value = project?.name || '';
+    $('projectDescriptionInput').value = project?.description || '';
     dialog.showModal();
     $('projectNameInput').focus();
 }
@@ -15681,8 +15961,13 @@ function renderProjectDetail() {
         tab.classList.toggle('on', on);
         tab.setAttribute('aria-selected', String(on));
     });
-    const panel = $('projectTabPanel');
+    const panel = document.getElementById('projectTabPanel');
     if (!panel)
+        return;
+    const editor = panel.querySelector('#projectInstructionsInput');
+    // Refresh metadata on sync while leaving a live draft and its cursor intact.
+    if (selectedProjectTab === 'instructions' && editor?.dataset.projectId === project.id
+        && (projectInstructionDrafts.has(project.id) || document.activeElement === editor))
         return;
     if (selectedProjectTab === 'chats')
         panel.innerHTML = renderProjectChats(project);
@@ -15705,11 +15990,12 @@ function renderProjectChats(project) {
     return `<div class="project-chat-list">${chats.map(chat => `<button type="button" class="project-chat-row" data-project-chat="${esc(chat.id)}"><span class="project-chat-icon" aria-hidden="true">◌</span><span class="project-chat-copy"><strong>${esc(chat.title || 'Untitled chat')}</strong><span>${esc((chat.msgs || []).length + ' messages · Updated ' + projectFormatDate(chat.updatedAt))}</span></span><span class="project-chat-arrow" aria-hidden="true">→</span></button>`).join('')}</div>`;
 }
 function renderProjectFiles(project) {
+    const uploading = projectUploads.has(project.id);
     const fileRows = project.files.map(file => `<div class="project-file-row"><span class="project-file-icon" aria-hidden="true">▤</span><span class="project-file-copy"><strong>${esc(file.name)}</strong><span>${esc((file.ext || 'text').toUpperCase())} · ${Math.max(1, Math.ceil(file.text.length / 1024))} KB of extracted text</span></span><button type="button" class="project-file-remove" data-project-file-remove="${esc(file.id)}" aria-label="Remove ${esc(file.name)}">Remove</button></div>`).join('');
-    return `<div class="project-panel-heading"><div><h3>Reference files</h3><p>Add PDFs or text-based files Musa can use in this project's chats. Files are stored as extracted text, not uploaded as binary attachments.</p></div><button type="button" class="project-primary-btn" id="projectAddFileBtn"${project.files.length >= PROJECT_FILE_LIMIT ? ' disabled' : ''}>Add files</button></div><input id="projectFilesInput" class="project-file-input" type="file" accept=".pdf,.txt,.md,.markdown,.csv,.json,.js,.jsx,.ts,.tsx,.html,.css,.py,.java,.c,.cpp,.cs,.go,.rs,.rb,.php,.sh,.sql,.xml,.yml,.yaml,.log,.ini,.toml,.env" multiple>${fileRows ? `<div class="project-file-list">${fileRows}</div>` : '<div class="project-empty project-panel-empty"><h3>No reference files yet</h3><p>Add a PDF, notes, or source file. Musa will use a bounded amount of its text when you chat in this project.</p></div>'}<p class="project-limit-note">Up to ${PROJECT_FILE_LIMIT} files · ${PROJECT_FILE_CHARS.toLocaleString()} extracted characters per file · project references are capped in each prompt.</p>`;
+    return `<div class="project-panel-heading"><div><h3>Reference files</h3><p>Add PDFs or text-based files Musa can use in this project's chats. Files are stored as extracted text, not uploaded as binary attachments.</p></div><button type="button" class="project-primary-btn" id="projectAddFileBtn"${(uploading || project.files.length >= PROJECT_FILE_LIMIT) ? ' disabled' : ''}>${uploading ? 'Reading files…' : 'Add files'}</button></div><input id="projectFilesInput" class="project-file-input" type="file" accept=".pdf,.txt,.md,.markdown,.csv,.json,.js,.jsx,.ts,.tsx,.html,.css,.py,.java,.c,.cpp,.cs,.go,.rs,.rb,.php,.sh,.sql,.xml,.yml,.yaml,.log,.ini,.toml,.env" multiple><p id="projectUploadStatus" class="project-limit-note" role="status">${uploading ? 'Reading and extracting text from your files…' : ''}</p>${fileRows ? `<div class="project-file-list">${fileRows}</div>` : '<div class="project-empty project-panel-empty"><h3>No reference files yet</h3><p>Add a PDF, notes, or source file. Musa will use a bounded amount of its text when you chat in this project.</p></div>'}<p class="project-limit-note">Up to ${PROJECT_FILE_LIMIT} files · ${PROJECT_FILE_CHARS.toLocaleString()} extracted characters per file · project references are capped in each prompt.</p>`;
 }
 function renderProjectInstructions(project) {
-    return `<div class="project-instructions-card"><div class="project-panel-heading"><div><h3>Instructions for this project</h3><p>Give Musa relevant goals, preferences, or constraints. These instructions do not affect your other chats.</p></div></div><label class="sr-only" for="projectInstructionsInput">Project instructions</label><textarea class="project-instructions-input" id="projectInstructionsInput" maxlength="${PROJECT_INSTRUCTION_CHARS}" rows="8" placeholder="For example: Keep explanations beginner-friendly, use the attached course notes as the source of truth, and show each calculation step.">${esc(project.instructions)}</textarea><div class="project-instructions-footer"><span>Up to ${PROJECT_INSTRUCTION_CHARS.toLocaleString()} characters</span><button type="button" class="project-primary-btn" id="projectInstructionsSave">Save instructions</button></div></div>`;
+    return `<div class="project-instructions-card"><div class="project-panel-heading"><div><h3>Instructions for this project</h3><p>Give Musa relevant goals, preferences, or constraints. These instructions do not affect your other chats.</p></div></div><label class="sr-only" for="projectInstructionsInput">Project instructions</label><textarea class="project-instructions-input" id="projectInstructionsInput" data-project-id="${esc(project.id)}" maxlength="${PROJECT_INSTRUCTION_CHARS}" rows="8" placeholder="For example: Keep explanations beginner-friendly, use the attached course notes as the source of truth, and show each calculation step.">${esc(projectInstructionDrafts.get(project.id) ?? project.instructions)}</textarea><div class="project-instructions-footer"><span id="projectInstructionsStatus" role="status"></span><button type="button" class="project-primary-btn" id="projectInstructionsSave">Save instructions</button></div></div>`;
 }
 function wireProjectPanel(project) {
     $('projectOverviewNewChat')?.addEventListener('click', () => startProjectChat(project.id));
@@ -15723,11 +16009,16 @@ function wireProjectPanel(project) {
     const filesInput = $('projectFilesInput');
     filesInput?.addEventListener('change', async () => {
         const files = [...(filesInput.files || [])];
-        if (!files.length)
+        if (!files.length || projectUploads.has(project.id))
             return;
-        let updated = { ...project, files: [...project.files] };
+        projectUploads.add(project.id);
+        $('projectAddFileBtn').disabled = true;
+        $('projectAddFileBtn').textContent = 'Reading files…';
+        $('projectUploadStatus').textContent = 'Reading and extracting text from your files…';
+        const account = user;
+        const additions = [];
         for (const file of files) {
-            if (updated.files.length >= PROJECT_FILE_LIMIT) {
+            if (additions.length >= PROJECT_FILE_LIMIT) {
                 toast(`A project can keep up to ${PROJECT_FILE_LIMIT} reference files.`, 'err');
                 break;
             }
@@ -15748,28 +16039,43 @@ function wireProjectPanel(project) {
                     toast(`${file.name} contains no text.`, 'err');
                     continue;
                 }
-                updated.files.push({ id: projectCreateId(), name: file.name, ext: ext || 'txt', text: text.slice(0, PROJECT_FILE_CHARS), updatedAt: Date.now() });
+                additions.push({ id: projectCreateId(), name: file.name, ext: ext || 'txt', text: text.slice(0, PROJECT_FILE_CHARS), updatedAt: Date.now() });
             }
             catch (error) {
                 toast(`Could not read ${file.name}: ${error?.message || error}`, 'err');
             }
         }
         try {
-            updated = saveProjectRecord(updated);
-            toast('Reference files saved.', 'ok');
-            renderProjectDetail();
+            if (account !== user || !additions.length)
+                return;
+            const latest = readProjectRecord(project.id);
+            if (!latest)
+                return;
+            const available = PROJECT_FILE_LIMIT - latest.files.length;
+            const accepted = additions.slice(0, available);
+            if (accepted.length) {
+                saveProjectRecord({ ...latest, files: [...latest.files, ...accepted] });
+                toast('Reference files saved.', 'ok');
+            }
+            if (accepted.length < additions.length)
+                toast(`A project can keep up to ${PROJECT_FILE_LIMIT} reference files.`, 'warn');
         }
         catch (error) {
             toast(error?.message || 'Reference files could not be saved.', 'err');
         }
         finally {
+            projectUploads.delete(project.id);
             filesInput.value = '';
+            if (account === user && selectedProjectId === project.id && selectedProjectTab === 'files')
+                renderProjectDetail();
         }
     });
     panelQuery('[data-project-file-remove]').forEach(button => button.addEventListener('click', () => {
-        const updated = { ...project, files: project.files.filter(file => file.id !== button.dataset.projectFileRemove) };
+        const latest = readProjectRecord(project.id);
+        if (!latest)
+            return;
         try {
-            saveProjectRecord(updated);
+            saveProjectRecord({ ...latest, files: latest.files.filter(file => file.id !== button.dataset.projectFileRemove) });
             renderProjectDetail();
             toast('Reference file removed.', 'ok');
         }
@@ -15777,11 +16083,40 @@ function wireProjectPanel(project) {
             toast(error?.message || 'Reference file could not be removed.', 'err');
         }
     }));
-    $('projectInstructionsSave')?.addEventListener('click', () => {
-        const input = $('projectInstructionsInput');
+    const input = $('projectInstructionsInput');
+    const saveInstructions = $('projectInstructionsSave');
+    const status = $('projectInstructionsStatus');
+    if (!input || !saveInstructions || !status)
+        return;
+    const updateDraft = () => {
+        const saved = readProjectRecord(project.id)?.instructions ?? '';
+        const changed = input.value.trim() !== saved;
+        if (changed)
+            projectInstructionDrafts.set(project.id, input.value);
+        else
+            projectInstructionDrafts.delete(project.id);
+        saveInstructions.disabled = !changed;
+        status.textContent = changed ? 'Unsaved changes' : 'Up to ' + PROJECT_INSTRUCTION_CHARS.toLocaleString() + ' characters';
+    };
+    input.addEventListener('input', updateDraft);
+    input.addEventListener('blur', () => {
+        if (projectInstructionDrafts.has(project.id))
+            return;
+        const latest = readProjectRecord(project.id);
+        if (latest && input.value.trim() !== latest.instructions)
+            input.value = latest.instructions;
+        updateDraft();
+    });
+    updateDraft();
+    saveInstructions.addEventListener('click', () => {
+        const latest = readProjectRecord(project.id);
+        if (!latest)
+            return;
         try {
-            saveProjectRecord({ ...project, instructions: input?.value || '' });
-            renderProjectDetail();
+            const saved = saveProjectRecord({ ...latest, instructions: input.value });
+            input.value = saved.instructions;
+            updateDraft();
+            status.textContent = 'Instructions saved';
             toast('Project instructions saved.', 'ok');
         }
         catch (error) {
@@ -15797,9 +16132,49 @@ function startProjectChat(id) {
         toast('This project is unavailable on this device.', 'err');
         return;
     }
-    activeProjectId = id;
     startNewChat(id);
     closeSb();
+}
+function openProjectPicker(id) {
+    const chat = store().chats.find(item => item.id === id);
+    if (!chat)
+        return;
+    const projects = projectRecords().filter(item => readProjectRecord(item.id));
+    const options = projects.map(item => `<option value="${esc(item.id)}"${item.id === chat.projectId ? ' selected' : ''}>${esc(item.name)}</option>`).join('');
+    openModal('Move to project', `<label for="projectPicker">Project for “${esc(chat.title || 'Untitled chat')}”</label>
+    <select class="field-input" id="projectPicker"><option value="">No project</option>${options}</select>
+    <div class="share-actions"><button class="share-btn ghost" type="button" id="projectMoveCancel">Cancel</button>
+    <button class="share-btn" type="button" id="projectMoveSave">Save</button></div>`);
+    $('projectMoveCancel').onclick = closeModal;
+    $('projectMoveSave').onclick = () => {
+        if (busy) {
+            toast('Wait for the current reply to finish.', 'warn');
+            return;
+        }
+        const target = $('projectPicker').value || null;
+        if (target && !readProjectRecord(target)) {
+            toast('This project is no longer available.', 'err');
+            return;
+        }
+        const data = store();
+        const latest = data.chats.find(item => item.id === id);
+        if (!latest) {
+            closeModal();
+            return;
+        }
+        latest.projectId = target;
+        latest.updatedAt = Date.now();
+        save(data);
+        if (chatId === id) {
+            activeProjectId = target;
+            updateProjectContextUI();
+        }
+        renderHistory();
+        if (!$('projectsScreen').classList.contains('gone'))
+            renderProjectsScreen();
+        closeModal();
+        toast(target ? 'Chat moved to project' : 'Chat removed from project', 'ok');
+    };
 }
 function projectContextForChat() {
     const isTemporary = !!chatId && String(chatId).startsWith('temp_');
@@ -15828,12 +16203,14 @@ function wireProjects() {
         renderProjectsScreen();
         closeSb();
     });
-    $('projectBack')?.addEventListener('click', () => selectedProjectId ? showProjectList() : showScreen('welcome'));
+    $('projectBack')?.addEventListener('click', () => selectedProjectId ? showProjectList() : returnFromWorkspace());
     $('projectDetailBack')?.addEventListener('click', showProjectList);
     $('projectCreateBtn')?.addEventListener('click', openProjectCreate);
     $('projectCreateCta')?.addEventListener('click', openProjectCreate);
     $('projectNewChatBtn')?.addEventListener('click', () => selectedProjectId && startProjectChat(selectedProjectId));
     $('projectDeleteBtn')?.addEventListener('click', deleteSelectedProject);
+    $('projectEditBtn')?.addEventListener('click', () => { const project = selectedProject(); if (project)
+        openProjectCreate(project); });
     $('projectCreateForm')?.addEventListener('submit', event => {
         event.preventDefault();
         const name = ($('projectNameInput')?.value || '').trim();
@@ -15843,14 +16220,21 @@ function wireProjects() {
         }
         const now = Date.now();
         try {
+            const latest = editingProjectId ? readProjectRecord(editingProjectId) : null;
+            if (editingProjectId && !latest)
+                throw new Error('This project no longer exists.');
             const project = saveProjectRecord({
-                id: projectCreateId(), name,
-                description: $('projectDescriptionInput')?.value || '',
-                instructions: '', files: [], createdAt: now, updatedAt: now,
+                ...(latest || { id: projectCreateId(), instructions: '', files: [], createdAt: now, updatedAt: now }),
+                name, description: $('projectDescriptionInput')?.value || '',
             });
             $('projectCreateDialog').close();
-            renderProjectsScreen();
-            openProject(project.id);
+            if (latest)
+                renderProjectsScreen();
+            else {
+                renderProjectList();
+                openProject(project.id);
+            }
+            toast(latest ? 'Project updated' : 'Project created', 'ok');
         }
         catch (error) {
             toast(error?.message || 'Project could not be created.', 'err');
@@ -15885,17 +16269,14 @@ function deleteSelectedProject() {
     index.deleted = [...new Set([...index.deleted, id])];
     index.projects = index.projects.filter(item => item.id !== id);
     try {
-        const savedIndex = writeProjectIndex(index);
+        writeProjectIndex(index);
         localStorage.removeItem(projectLocalBodyKey(id));
         projectCache.delete(id);
+        projectInstructionDrafts.delete(id);
         if (activeProjectId === id)
             activeProjectId = null;
         detachChatsFromProjects([id]);
-        const online = typeof navigator === 'undefined' || navigator.onLine !== false;
-        if (online && window.puter && typeof puter.kv?.set === 'function') {
-            void cloudPush(projectIndexKey(), savedIndex).then(saved => { if (saved)
-                bumpCloudVersion(); });
-        }
+        requestProjectSync();
         showProjectList();
         toast('Project deleted. Its chats remain in Recents.', 'ok');
     }
@@ -15917,70 +16298,86 @@ function detachChatsFromProjects(ids) {
     if (detached)
         save(data);
 }
+function requestProjectSync() {
+    if (projectSyncBusy)
+        projectSyncRequested = true;
+    else
+        void syncProjectsFromCloud();
+}
 async function syncProjectsFromCloud() {
-    if (!user || projectSyncBusy || cloudSuspended() || !window.puter || typeof puter.kv?.get !== 'function')
+    if (!user || projectSyncBusy || navigator.onLine === false || cloudSuspended()
+        || !window.puter || typeof puter.kv?.get !== 'function')
         return;
     projectSyncBusy = true;
+    const account = user;
     try {
         const local = readProjectIndex();
-        const remoteValue = await cloudPull(projectIndexKey());
-        if (!remoteValue || typeof remoteValue !== 'object' || !Array.isArray(remoteValue.projects)) {
-            for (const meta of local.projects) {
-                const project = readProjectRecord(meta.id);
-                if (project)
-                    await cloudPush(projectBodyKey(project.id), project);
-            }
-            if (local.projects.length || local.deleted.length) {
-                const pushed = await cloudPush(projectIndexKey(), local);
-                if (pushed)
-                    bumpCloudVersion();
-            }
+        const localSnapshot = JSON.stringify(local);
+        const remoteValue = await cloudPull(projectIndexKey(), true);
+        // Never publish a local index over a remote index we couldn't read.
+        if (account !== user || remoteValue === undefined
+            || (remoteValue !== null && !Array.isArray(remoteValue.projects)))
             return;
-        }
         const remote = normalizeProjectIndex(remoteValue);
         const merged = mergeProjectIndex(local, remote);
         const remoteById = new Map(remote.projects.map(item => [item.id, item]));
+        let visibleDataChanged = false;
         for (const meta of merged.projects) {
             const localProject = readProjectRecord(meta.id);
             const remoteMeta = remoteById.get(meta.id);
             if (remoteMeta && (!localProject || remoteMeta.updatedAt > localProject.updatedAt)) {
-                const remoteBody = await cloudPull(projectBodyKey(meta.id));
+                const remoteBody = await cloudPull(projectBodyKey(meta.id), true);
+                if (account !== user)
+                    return;
                 const hydrated = normalizeProjectRecord(remoteBody);
-                if (hydrated && hydrated.id === meta.id && (!localProject || hydrated.updatedAt >= localProject.updatedAt)) {
+                const latest = readProjectRecord(meta.id);
+                if (readProjectIndex().deleted.includes(meta.id))
+                    continue;
+                if (hydrated && hydrated.id === meta.id && (!latest || hydrated.updatedAt > latest.updatedAt)) {
                     localStorage.setItem(projectLocalBodyKey(meta.id), JSON.stringify(hydrated));
                     projectCache.set(meta.id, hydrated);
+                    visibleDataChanged = true;
                 }
             }
             else if (localProject && (!remoteMeta || localProject.updatedAt > remoteMeta.updatedAt)) {
-                await cloudPush(projectBodyKey(meta.id), localProject);
+                // Publish the index only once all referenced local bodies were saved.
+                if (!(await cloudPush(projectBodyKey(meta.id), localProject)) || account !== user)
+                    return;
             }
         }
-        const localSig = JSON.stringify(local);
-        const mergedSig = JSON.stringify(merged);
-        if (localSig !== mergedSig)
-            writeProjectIndex(merged);
+        if (account !== user || JSON.stringify(readProjectIndex()) !== localSnapshot)
+            return;
+        if (JSON.stringify(merged) !== localSnapshot) {
+            localStorage.setItem(projectLocalIndexKey(), JSON.stringify(merged));
+            visibleDataChanged = true;
+        }
         const newDeletions = merged.deleted.filter(id => !local.deleted.includes(id));
-        for (const id of merged.deleted) {
+        for (const id of newDeletions) {
             localStorage.removeItem(projectLocalBodyKey(id));
             projectCache.delete(id);
+            projectInstructionDrafts.delete(id);
             if (activeProjectId === id)
                 activeProjectId = null;
         }
         if (newDeletions.length)
             detachChatsFromProjects(newDeletions);
+        if (visibleDataChanged && !$('projectsScreen')?.classList.contains('gone'))
+            renderProjectsScreen();
         if (JSON.stringify(remote) !== JSON.stringify(merged)) {
             const pushed = await cloudPush(projectIndexKey(), merged);
-            if (pushed)
+            if (pushed && account === user)
                 bumpCloudVersion();
         }
-        if (document.getElementById('projectsScreen')?.classList.contains('gone') === false)
-            renderProjectsScreen();
     }
     catch (error) {
         devLog('Project cloud sync failed: ' + (error?.message || error), 'warn');
     }
     finally {
         projectSyncBusy = false;
+        if (projectSyncRequested) {
+            projectSyncRequested = false;
+            requestProjectSync();
+        }
     }
 }
 wireProjects();

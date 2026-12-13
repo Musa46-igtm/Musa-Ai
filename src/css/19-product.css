@@ -254,27 +254,30 @@ body #sidebar {
     inset -1px 0 0 var(--glass-border),
     24px 0 60px -40px rgb(0 0 0 / 0.7);
 }
-#sidebar .sb-top { padding: 18px 14px 10px; }
+#sidebar .sb-top { padding: 14px 16px 8px; }
 #sidebar .sb-brand { font-size: 17px; letter-spacing: -.04em; }
 #sidebar .sb-logo { width: 32px; height: 32px; border-radius: 9px; box-shadow: none; background: var(--accent); }
 #sidebar .sb-logo svg { fill: var(--accent-on); }
 #sidebar .sb-nav {
   display: flex;
   flex-direction: column;
-  padding: 7px 12px 6px;
+  padding: 6px 12px 3px;
   gap: 2px;
 }
 #sidebar .sb-nav-item {
   justify-content: flex-start;
   gap: 10px;
   width: 100%;
-  min-height: 38px;
-  padding: 8px 10px;
+  min-height: 40px;
+  padding: 8px 11px;
   border: 1px solid transparent;
   color: var(--text-1);
   font-size: .83rem;
 }
 #sidebar .sb-nav-item:hover { color: var(--text-0); background: var(--product-hover); }
+#sidebar .sb-nav-item > svg { width: 17px; height: 17px; flex: none; }
+#sidebar .sb-tools-btn { min-height: 40px; padding-inline: 11px; }
+#sidebar .sb-tools-btn > svg:first-child { width: 17px; height: 17px; }
 #sidebar .sb-nav-item.sb-nav-on {
   background: var(--accent-soft);
   color: var(--accent);
@@ -293,14 +296,15 @@ body #sidebar {
   box-shadow: none;
 }
 #sidebar #newChatBtn:hover { background: var(--accent-strong); transform: none; }
-#sidebar .sb-divider { margin-block: 9px; background: var(--product-line); }
+#sidebar .sb-divider { margin: 6px 16px; background: var(--product-line); }
+#sidebar .sb-divider:has(+ .sb-profile) { display: none; }
 #sidebar .sb-section-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
   min-height: 34px;
-  margin: 4px 12px 2px;
+  margin: 4px 12px 2px 16px;
 }
 #sidebar #sbSearchAll {
   display: grid;
@@ -308,25 +312,60 @@ body #sidebar {
   width: 32px;
   min-height: 32px;
   padding: 0;
-  background: var(--bg-1);
-  border-color: var(--product-line);
-  border: 1px solid var(--product-line);
+  background: transparent;
+  border: 1px solid transparent;
   border-radius: 8px;
   box-shadow: none;
 }
 #sidebar #sbSearchAll:hover { color: var(--text-0); border-color: var(--accent); background: var(--accent-soft); }
 #sidebar .sb-list { padding-inline: 12px; }
-#sidebar .sb-item { min-height: 41px; color: var(--text-1); }
+#sidebar .sb-item {
+  min-height: 44px;
+  gap: 9px;
+  margin-inline: 0;
+  padding-inline: 8px;
+  color: var(--text-1);
+}
+#sidebar .sb-item-av {
+  border-radius: 8px;
+  background: var(--accent-soft);
+  color: var(--text-1);
+  box-shadow: none;
+}
 #sidebar .sb-item:not(.out) { animation: none; }
 #sidebar .sb-item-icon { color: var(--text-3); }
 #sidebar .sb-meta { flex-wrap: wrap; row-gap: 3px; }
 #sidebar .sb-meta .sb-mode-tag { border: 0; background: var(--accent-soft); color: var(--accent); border-radius: 4px; }
 #sidebar .sb-item.active, #sidebar .sb-item:hover { background: var(--product-hover); color: var(--text-0); transform: none; }
+#sidebar .sb-item.active {
+  background: var(--accent-soft);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 22%, transparent);
+}
 #sidebar .sb-item.active::before { display: none; }
+#sidebar .sb-item.active .sb-item-av { color: var(--accent); }
 #sidebar :is(.sb-section, .sb-group) { text-transform: none; letter-spacing: 0; font-weight: 650; }
 #sidebar .sb-section { font-size: .8125rem; }
 #sidebar .sb-group { font-size: .71rem; color: var(--text-3); }
 #sidebar .sb-avatar { background: var(--accent-soft); color: var(--accent); box-shadow: none; }
+#sidebar .sb-profile { padding: 8px 12px; }
+#sidebar .sb-profile-row {
+  width: 100%;
+  min-height: 46px;
+  padding: 6px 8px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-0);
+  text-align: start;
+  transform: none;
+}
+#sidebar .sb-profile-row:hover { background: var(--product-hover); transform: none; }
+#sidebar .sb-profile-copy { flex: 1; min-width: 0; display: grid; gap: 2px; }
+#sidebar .sb-profile-caption { color: var(--text-2); font-size: 11px; }
+#sidebar .sb-profile-chevron { flex: none; color: var(--text-2); }
+#sidebar :is(.sb-profile-row, .sb-nav-item, .sb-tools-btn, #sbSearchAll):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
 
 #main > header {
   margin: 0;
@@ -837,6 +876,9 @@ body {
   overflow: hidden;
 }
 #projectCreateDialog {
+  position: fixed;
+  inset: 0;
+  margin: auto;
   width: min(620px, calc(100vw - 28px));
   max-width: none;
   max-height: min(86dvh, 820px);
@@ -1054,7 +1096,7 @@ body {
     transform: translate(-50%, -50%);
   }
   body:has(#sourcesPanel[open]) { padding-inline-end: 0; }
-  #sidebar .sb-item[data-id] { min-height: 47px; margin-bottom: 4px; padding-block: 11px; }
+  #sidebar .sb-item[data-id] { min-height: 48px; margin-bottom: 3px; padding-block: 6px; }
 }
 
 body.on-welcome #main[data-page="welcome"] > header #threadProfile {
@@ -1243,7 +1285,8 @@ body:not(.on-welcome) :is(#sidebar #navHome, #workspaceRail [data-target="navHom
   }
   #workspaceRail button:first-child { color: var(--accent-on); background: var(--accent); }
   #workspaceRail button:last-child { margin-top: auto; }
-  #workspaceRail button:hover, #workspaceRail button:focus-visible { background: var(--accent-soft); color: var(--accent); }
+  #workspaceRail button:is(:hover, :focus-visible, [aria-current="page"]) { background: var(--accent-soft); color: var(--accent); }
+  #workspaceRail button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
   #workspaceRail svg { width: 19px; height: 19px; }
   #profileModal {
     background: color-mix(in srgb, var(--bg-0) 66%, transparent) !important;
@@ -1265,6 +1308,8 @@ body:not(.on-welcome) :is(#sidebar #navHome, #workspaceRail [data-target="navHom
   }
 }
 @media (max-width: 767px) {
+  #sidebar .sb-nav-item, #sidebar .sb-tools-btn, #sidebar #sbSearchAll { min-height: 44px; }
+  #sidebar #sbSearchAll { width: 44px; }
   #main[data-page="welcome"] > header #modelDrop {
     max-height: calc(var(--app-h, 100dvh) - 76px);
     overflow: hidden;
@@ -1566,4 +1611,49 @@ body:not(.on-welcome) #main[data-page="welcome"] > header :is(.hdr-btn, .model-b
   #main #welcome .welcome-hero .welcome-headline { font-size: clamp(25px, 3.5vw, 36px); }
   #main .welcome-starters-head { margin: 12px 0 7px; }
   #main .welcome-disclaimer { margin-top: 8px; }
+}
+
+
+/* Keep actions beside the content they affect, with room to wrap on phones. */
+#modalBody .share-actions {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+#modalBody .share-actions .share-btn { min-height: 44px; border-radius: 10px; }
+#chatDeleteConfirm, #shareRevokeBtn { color: var(--red); }
+#chatDeleteConfirm { background: var(--red-soft); box-shadow: none; }
+#projectPicker { width: 100%; margin-block: 8px; }
+#projectUploadStatus:empty { display: none; }
+.lib-document-entry {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid var(--product-line);
+  border-radius: 14px;
+  background: var(--bg-1);
+  padding-inline-end: 8px;
+  min-width: 0;
+}
+#main .lib-document-entry > .lib-row { flex: 1; min-width: 0; border: 0; box-shadow: none; }
+.lib-document-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.lib-document-actions .share-btn { min-height: 40px; border-radius: 8px; }
+#chat .msg-prose pre.code-wrapped code { white-space: pre-wrap; overflow-wrap: anywhere; }
+#chat .code-act.cb-wrap[aria-pressed="true"], #chat .reply-retry {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+@media (max-width: 560px) {
+  #main .lib-tabs:not(.lib-tabs-enhanced),
+  #main .musa-library-tabs [data-slot="tabs-list"] {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+    height: auto;
+  }
+  #main .lib-tabs .lib-tab, #main .musa-library-tabs [data-slot="tabs-trigger"] { min-height: 44px; }
+  .lib-document-entry { flex-wrap: wrap; padding-inline-end: 0; gap: 3px; }
+  #main .lib-document-entry > .lib-row { flex-basis: 100%; }
+  .lib-document-actions { justify-content: flex-end; width: 100%; padding: 0 10px 8px; }
+  #modalBody .share-actions .share-btn, .lib-document-actions .share-btn { min-height: 44px; }
 }

@@ -387,11 +387,11 @@ function applyAIProviderPreset(provider) {
   return saved;
 }
 
-/* Read the Connections page into the local-only config store. */
-function saveConnectionFromUI() {
+/* Read the current form without changing the active connection. */
+function readConnectionFromUI() {
   const active = $('aiProvider') && $('aiProvider').querySelector('.seg-btn.on');
   const relay = $('aiCors') && $('aiCors').querySelector('.seg-btn.on');
-  const cfg = setAIConfig({
+  return {
     enabled: !!($('swCustomAI') && $('swCustomAI').classList.contains('on')),
     provider: active ? active.dataset.provider : getAIConfig().provider,
     baseUrl: (($('aiBaseUrl') || {}).value || '').trim(),
@@ -399,7 +399,10 @@ function saveConnectionFromUI() {
     model: (($('aiModel') || {}).value || '').trim(),
     utilityModel: (($('aiUtilityModel') || {}).value || '').trim(),
     corsProxy: relay ? relay.dataset.proxy : getAIConfig().corsProxy,
-  });
+  };
+}
+function saveConnectionFromUI() {
+  const cfg = setAIConfig(readConnectionFromUI());
   syncConnectionUI();
   if (aiConfigured()) applyModelUI(cfg.model || defaultModelId());
   else applyModelUI(getSetting('model', null));
@@ -735,11 +738,11 @@ function initProfileModal() {
   const testApi = $('aiTest');
   if (testApi) testApi.onclick = async () => {
     const b = testApi, old = b.textContent;
-    saveConnectionFromUI();
+    const draft = readConnectionFromUI();
     b.disabled = true; b.textContent = 'Testing…';
     try {
-      const reply = await testAIConnection();
-      toast('Connected: ' + reply, 'ok');
+      const reply = await testAIConnection(draft);
+      toast('Connected: ' + reply + ' · Save connection to apply.', 'ok');
     } catch (e) {
       toast('Connection failed: ' + ((e && e.message) || e), 'err');
     } finally {

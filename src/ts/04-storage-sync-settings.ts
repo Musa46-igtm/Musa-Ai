@@ -93,21 +93,27 @@ function backupPayload() {
   const d = store();
   return {
     app: 'musa-ai',
-    schema: 1,
+    schema: 2,
     exportedAt: new Date().toISOString(),
     data: {
-      chats: d.chats || [],
+      chats: (d.chats || []).map(({ sharePath, shareUrl, ...chat }) => chat),
       folders: d.folders || [],
+      projects: typeof projectRecords === 'function'
+        ? projectRecords().map(project => readProjectRecord(project.id)).filter(Boolean)
+        : [],
       updatedAt: d.updatedAt || Date.now(),
     },
   };
 }
 
 function downloadBackup() {
-  const d = store();
-  if (!d.chats || !d.chats.length) { toast('No chats to back up'); return false; }
+  const backup = backupPayload();
+  if (!backup.data.chats.length && !backup.data.projects.length && !backup.data.folders.length) {
+    toast('Nothing to back up yet');
+    return false;
+  }
   const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([JSON.stringify(backupPayload(), null, 2)], { type: 'application/json' }));
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' }));
   a.download = 'musa_backup_' + new Date().toISOString().slice(0, 10) + '.json';
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
@@ -118,31 +124,52 @@ function parseBackup(text) {
   let raw;
   try { raw = JSON.parse(text); }
   catch { throw new Error('That file is not valid JSON'); }
-  const payload = raw && raw.data && Array.isArray(raw.data.chats) ? raw.data : raw;
-  if (!payload || !Array.isArray(payload.chats)) throw new Error('That is not a Musa AI backup');
+  const payload = raw?.data && (Array.isArray(raw.data.chats) || Array.isArray(raw.data.projects)) ? raw.data : raw;
+  if (!payload || (!Array.isArray(payload.chats) && !Array.isArray(payload.projects))) throw new Error('That is not a Musa AI backup');
   /* Keep only well-formed chats/messages so a hand-edited or corrupt file
      cannot break rendering after a restore. */
-  const chats = payload.chats
+  const chats = (Array.isArray(payload.chats) ? payload.chats : [])
     .filter(c => c && typeof c.id === 'string' && Array.isArray(c.msgs))
-    .map(c => ({
+    .map(({ sharePath, shareUrl, ...c }) => ({
       ...c,
       title: typeof c.title === 'string' && c.title.trim() ? c.title : 'Untitled chat',
       msgs: c.msgs.filter(m => m && typeof m.text === 'string'),
     }))
     .filter(c => c.msgs.length);
-  if (!chats.length) throw new Error('The backup contains no usable chats');
   const folders = Array.isArray(payload.folders)
     ? payload.folders.filter(f => f && typeof f.id === 'string' && typeof f.name === 'string')
     : [];
-  return { chats, folders };
+  const projects = Array.isArray(payload.projects) && typeof normalizeProjectRecord === 'function'
+    ? payload.projects.filter(item => item && /^[a-zA-Z0-9_-]{1,100}$/.test(item.id))
+      .map(normalizeProjectRecord).filter(Boolean)
+    : [];
+  if (!chats.length && !projects.length && !folders.length) throw new Error('The backup contains no usable chats or projects');
+  return { chats, folders, projects };
 }
 
 function applyBackup(data) {
   /* Import is additive: tombstones from the file are ignored so restoring a
      backup can never delete chats that exist on this account. */
-  const merged = mergeStore(store(), { chats: data.chats, folders: data.folders || [], deleted: [] });
+  const current = store();
+  const shared = new Map<string, { shareUrl: string; sharePath?: string }>();
+  for (const chat of current.chats) {
+    if (chat.shareUrl) shared.set(chat.id, { shareUrl: chat.shareUrl, sharePath: chat.sharePath });
+  }
+  const chats = data.chats.map(chat => ({ ...chat, ...shared.get(chat.id) }));
+  const merged = mergeStore(current, { chats, folders: data.folders || [], deleted: [] });
+  let projects = 0;
+  let skippedProjects = 0;
+  const deletedProjects = new Set(typeof readProjectIndex === 'function' ? readProjectIndex().deleted : []);
+  for (const project of data.projects || []) {
+    if (deletedProjects.has(project.id) || (readProjectRecord(project.id)?.updatedAt ?? -1) >= project.updatedAt) {
+      skippedProjects++;
+      continue;
+    }
+    try { saveProjectRecord(project); projects++; }
+    catch { skippedProjects++; }
+  }
   save(merged);
-  return { chats: data.chats.length, total: merged.chats.length };
+  return { chats: data.chats.length, total: merged.chats.length, projects, skippedProjects };
 }
 
 /* ════════════════════════════════════════
@@ -229,13 +256,14 @@ function cloudPush(key, value) {
     return Promise.resolve(false);
   }
 }
-async function cloudPull(key) {
+async function cloudPull(key, distinguishFailure = false) {
+  const unavailable = distinguishFailure ? undefined : null;
   try {
-    if (typeof navigator !== 'undefined' && navigator.onLine === false) return null;
-    if (cloudSuspended()) return null;
-    if (!window.puter || typeof puter.kv?.get !== 'function') return null;
-    return await Promise.resolve(puter.kv.get(key));
-  } catch (e) { markCloudLowBalance(e); return null; }
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) return unavailable;
+    if (cloudSuspended()) return unavailable;
+    if (!window.puter || typeof puter.kv?.get !== 'function') return unavailable;
+    return (await puter.kv.get(key)) ?? null;
+  } catch (e) { markCloudLowBalance(e); return unavailable; }
 }
 async function cloudDel(key) {
   try {

@@ -763,6 +763,7 @@ function applyCode(container) {
         ${previewable ? `<button class="code-act cb-preview"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg> Preview</button>` : ''}
         ${runnable ? `<button class="code-act cb-run"><svg viewBox="0 0 24 24" fill="currentColor" stroke="none"><polygon points="7 5 19 12 7 19"/></svg> Run</button>` : ''}
         <button class="code-act cb-copy">Copy</button>
+        <button type="button" class="code-act cb-wrap">Wrap lines</button>
         <button class="code-act cb-dl"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg> Save</button>
       </div>`;
     if (window.musaUiElement) {
@@ -784,6 +785,13 @@ function applyCode(container) {
     collapse.onclick = () => {code.hidden = !code.hidden; pre.classList.toggle('code-collapsed',code.hidden); collapse.textContent=code.hidden?'Expand':'Collapse'; collapse.setAttribute('aria-expanded',String(!code.hidden));};
     hdr.querySelector('.code-acts').append(collapse);
     pre.insertBefore(hdr, pre.firstChild);
+    const wrap = hdr.querySelector<HTMLButtonElement>('.cb-wrap');
+    wrap.setAttribute('aria-pressed', 'false');
+    wrap.onclick = () => {
+      const enabled = pre.classList.toggle('code-wrapped');
+      wrap.setAttribute('aria-pressed', String(enabled));
+      if (enabled) code.scrollLeft = 0;
+    };
     const prevBtn = hdr.querySelector('.cb-preview');
     if (prevBtn) prevBtn.onclick = () => openArtifact(raw, lang);
     hdr.querySelector('.cb-copy').onclick = async () => { try {await navigator.clipboard.writeText(raw);toast('Copied!', 'ok');} catch {toast('Could not copy code','err');} };

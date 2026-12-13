@@ -404,6 +404,7 @@ form.addEventListener('submit', async event => {
       )].join('\n');
     }
     localHistory.push(request, { role: 'assistant', content: text });
+    document.querySelector('#localExport').disabled = false;
   } catch (err) {
     reply.textContent = err.message || 'The model could not reply. Try again.';
     input.value = prompt;
@@ -414,6 +415,18 @@ form.addEventListener('submit', async event => {
   }
 });
 
+document.querySelector('#localExport').addEventListener('click', () => {
+  if (!localHistory.length) return;
+  const markdown = '# Musa AI · On-device chat\n\n' + localHistory.map(message =>
+    '## ' + (message.role === 'user' ? 'You' : 'Musa AI') + '\n\n' + message.content
+  ).join('\n\n');
+  const url = URL.createObjectURL(new Blob([markdown], { type: 'text/markdown' }));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = 'musa-on-device-chat.md';
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+});
 document.querySelector('#authLocalBtn').addEventListener('click', () => openLocalChat());
 document.querySelector('#sbLocalBtn').addEventListener('click', () => openLocalChat());
 document.querySelector('#localClose').addEventListener('click', () => dialog.close());

@@ -707,7 +707,7 @@ async function callLocalAI(userMsg) {
     catch (err) {
         removeTyping();
         devLog('Offline model error: ' + ((err && err.message) || err), 'err');
-        renderMsg((err && err.message) || 'The offline model could not reply on this device.', 'ai', true);
+        showRetryableReply((err && err.message) || 'The offline model could not reply on this device.', () => callLocalAI(userMsg));
     }
     finally {
         window.__aiRunning = false;
@@ -719,6 +719,31 @@ async function callLocalAI(userMsg) {
    AI CALL LOGIC
 
    ═══════════════════════════════════════ */
+function showRetryableReply(message, retry) {
+    const failedChat = chatId;
+    const failedBranch = activeBranch;
+    const lastMessage = chatMsgs.at(-1);
+    const row = renderMsg(message, 'ai', true);
+    const actions = row.querySelector('.msg-actions') || row.querySelector('.msg-body');
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'msg-act reply-retry';
+    button.textContent = 'Retry';
+    button.onclick = () => {
+        if (busy || window.__aiRunning) {
+            toast('Wait for the current reply to finish.');
+            return;
+        }
+        if (chatId !== failedChat || activeBranch !== failedBranch || chatMsgs.at(-1) !== lastMessage) {
+            toast('This request is no longer the latest message.', 'warn');
+            return;
+        }
+        row.remove();
+        _userScrolled = false;
+        retry();
+    };
+    actions?.appendChild(button);
+}
 async function callAI(userMsg, imgDataUrl, isRegen, rawWebQuery, previousSources = [], searchQueries = []) {
     if (window.__aiRunning) {
         devLog('callAI ignored — already generating', 'warn');
@@ -956,7 +981,7 @@ async function callAI(userMsg, imgDataUrl, isRegen, rawWebQuery, previousSources
                 _modelRetryDepth = 0;
                 devLog('Rate limit: no alternative model available', 'err');
                 removeTyping();
-                renderMsg(aiConfigured() ? err.message : 'That model is at its limit right now. Try again in a few minutes, or pick another model from the header.', 'ai', true);
+                showRetryableReply(aiConfigured() ? err.message : 'That model is at its limit. Try again later or choose another model.', () => callAI(userMsg, imgDataUrl, isRegen, rawWebQuery, sources, searchQueries));
                 activity.finish('Response failed');
                 activityComplete = true;
                 return;
@@ -977,7 +1002,7 @@ async function callAI(userMsg, imgDataUrl, isRegen, rawWebQuery, previousSources
         devLog('AI error: ' + (err && err.message || err), 'err');
         console.error(err);
         removeTyping();
-        renderMsg('Something went wrong: ' + ((err && err.message) || 'unknown error — please try again.'), 'ai', true);
+        showRetryableReply('Something went wrong: ' + ((err && err.message) || 'unknown error — please try again.'), () => callAI(userMsg, imgDataUrl, isRegen, rawWebQuery, sources, searchQueries));
         activity.finish('Response failed');
         activityComplete = true;
     }

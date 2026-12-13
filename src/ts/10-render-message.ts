@@ -296,6 +296,7 @@ function renderMsg(text, role, animate=true, imgDataUrl=null, msgTone=null, msgI
     if (!fromHistory) scrollBot();
   }
   if (!fromHistory) updatePinnedBar();
+  return row;
 }
 
 /* ════════════════════════════════════════
@@ -761,7 +762,7 @@ function parseMusaRender(text: string) {
       if (!e || !ids.has(e.source) || !ids.has(e.target) || (e.label != null && (typeof e.label !== 'string' || e.label.length > 80))) return null;
       edges.push({source:e.source,target:e.target,label:e.label || ''});
     }
-    const direction = ['LR', 'horizontal', 'right-left'].includes(String(data.direction || '').toLowerCase()) ? 'LR' : 'TB';
+    const direction = ['lr', 'horizontal', 'right-left'].includes(String(data.direction || '').trim().toLowerCase()) ? 'LR' : 'TB';
     return {version:1,type:'diagram',title:data.title,direction,nodes,edges,markdown:(text.slice(0,block.index)+text.slice(block.index+block[0].length)).trim()};
   }
   if (data?.version !== 1 || !['comparison', 'checklist', 'chart', 'cards', 'timeline', 'accordion', 'worksheet', 'progress','quiz','plan','file-tree','choice'].includes(data.type) ||

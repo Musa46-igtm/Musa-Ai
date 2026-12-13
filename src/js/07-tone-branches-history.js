@@ -205,7 +205,7 @@ function renderBranchBar() {
 /* Create a branch from a specific message index in main thread */
 function forkAtIndex(forkIndex) {
     undoPendingSend();
-    clearComposerAttachments();
+    parkComposerAttachments();
     saveCurrentThreadState();
     loadBranchesFromStore(); // refresh in-memory state from store
     const maxNum = branches.reduce((max, br) => {
@@ -319,7 +319,7 @@ function switchToMain() {
     if (busy || activeBranch === null)
         return;
     undoPendingSend();
-    clearComposerAttachments();
+    parkComposerAttachments();
     saveCurrentThreadState();
     activeBranch = null;
     chatMsgs = getMainMsgs();
@@ -342,7 +342,7 @@ function switchToBranch(brId) {
         return;
     }
     undoPendingSend();
-    clearComposerAttachments();
+    parkComposerAttachments();
     activeBranch = brId;
     chatMsgs = [...br.msgs];
     rebuildChatForBranch(br);
@@ -442,15 +442,7 @@ function renderWelcomeRecent(chats) {
     }
     button.hidden = !recent;
     $('welcomeRecentTitle').textContent = recent ? titleText(recent.title) : '';
-    button.onclick = recent ? () => {
-        const input = $('welcomeInput');
-        if (input.value.trim() || attachments.length) {
-            toast('Send or clear your draft before resuming a chat.');
-            input.focus();
-            return;
-        }
-        openSavedChat(recent.id);
-    } : null;
+    button.onclick = recent ? () => openSavedChat(recent.id) : null;
 }
 /* Small home-screen marker for temporary mode. Kept in one place so every
    route back to the welcome screen stays in sync with the sidebar label. */
@@ -465,7 +457,9 @@ function syncWelcomeTempNote() {
 function draftKey() {
     if (!user || tempChat)
         return null;
-    const owner = activeBranch ? [user, chatId, activeBranch] : [user, chatId || null];
+    const owner = chatId && activeBranch ? [user, chatId, activeBranch] : [user, chatId || null];
+    if (!chatId && activeProjectId)
+        owner.push(activeProjectId);
     return 'musa_draft_' + JSON.stringify(owner);
 }
 function saveDraftText(value) {
@@ -481,6 +475,8 @@ function saveDraftText(value) {
     catch { /* Keep the active text if browser storage is full. */ }
 }
 function restoreDraftText(input) {
+    if (typeof restoreComposerAttachments === 'function')
+        restoreComposerAttachments();
     let value = '';
     const key = draftKey();
     try {
@@ -542,7 +538,10 @@ function showWelcome() {
    SCREEN NAVIGATION — Home / Discover / Library (reference ui-2, ui-4, ui-5)
    ═══════════════════════════════════════════════════════════════════ */
 const SCREENS = ['welcome', 'discoverScreen', 'libraryScreen', 'projectsScreen'];
+let workspaceReturn = null;
 function setWorkspacePage(id) {
+    if (id === 'welcome')
+        workspaceReturn = null;
     const workspace = document.getElementById('main');
     if (workspace)
         workspace.dataset.page = id;
@@ -550,14 +549,16 @@ function setWorkspacePage(id) {
         el.inert = id !== 'welcome';
     });
     for (const [name, page] of [['navHome', 'welcome'], ['navDiscover', 'discoverScreen'], ['navLibrary', 'libraryScreen'], ['navProjects', 'projectsScreen']]) {
-        const link = $(name);
-        if (!link)
-            continue;
-        link.classList.toggle('sb-nav-on', id === page);
-        if (id === page)
-            link.setAttribute('aria-current', 'page');
-        else
-            link.removeAttribute('aria-current');
+        const isCurrent = id === page;
+        for (const control of [$(name), document.querySelector(`#workspaceRail [data-target="${name}"]`)]) {
+            if (!control)
+                continue;
+            control.classList.toggle('sb-nav-on', isCurrent);
+            if (isCurrent)
+                control.setAttribute('aria-current', 'page');
+            else
+                control.removeAttribute('aria-current');
+        }
     }
     for (const page of SCREENS.slice(1))
         $(page)?.classList.toggle('gone', page !== id);
@@ -574,11 +575,41 @@ function showScreen(id) {
             showWelcome();
         return;
     }
+    if ($('main').dataset.page === 'welcome') {
+        const thread = $('chat');
+        const home = document.body.classList.contains('on-welcome');
+        workspaceReturn = {
+            home,
+            chatId,
+            branch: activeBranch,
+            scrollTop: home ? 0 : thread.scrollTop,
+            atEnd: !home && !_userScrolled && thread.scrollHeight - thread.clientHeight - thread.scrollTop <= 2,
+        };
+    }
     undoPendingSend();
     setWorkspacePage(id);
     $('welcome')?.classList.add('gone');
     document.body.classList.remove('on-welcome');
     document.getElementById(id)?.querySelector('.screen-title')?.focus();
+}
+function returnFromWorkspace() {
+    const origin = workspaceReturn;
+    if (!origin || origin.chatId !== chatId || origin.branch !== activeBranch) {
+        showScreen('welcome');
+        return;
+    }
+    // The conversation and composer stay mounted behind workspace pages.
+    setWorkspacePage('welcome');
+    document.body.classList.toggle('on-welcome', origin.home);
+    if (origin.home) {
+        $('welcome').classList.remove('gone');
+        $('wGreet').focus({ preventScroll: true });
+    }
+    else {
+        const thread = $('chat');
+        thread.scrollTop = origin.atEnd ? thread.scrollHeight : origin.scrollTop;
+        thread.focus({ preventScroll: true });
+    }
 }
 /* ══════════════════════════════════════════════════
    DISCOVER + LIBRARY — real content
@@ -661,36 +692,64 @@ function renderDiscoverCards() {
         count.textContent = `${matchingCards.length} ${matchingCards.length === 1 ? 'prompt' : 'prompts'}`;
 }
 /* Hand a prompt to the home composer and switch to it. */
-function startPrompt(prompt) {
+function startPrompt(prompt, mode = null) {
     if (busy) {
         toast('Wait for the current response to finish.');
         return;
     }
-    activeProjectId = null;
-    if (typeof updateProjectContextUI === 'function')
-        updateProjectContextUI();
-    showScreen('welcome');
-    const input = $('welcomeInput');
-    if (input && prompt) {
-        const draft = input.value.trimEnd();
-        input.value = draft && draft !== prompt ? draft + '\n\n' + prompt : prompt;
-        input.dispatchEvent(new Event('input', { bubbles: true }));
-        input.focus();
-    }
-    closeSb();
-}
-/* Switch to Deep Research and prime the composer. */
-function startResearch(prompt) {
-    if (busy) {
-        toast('Wait for the current response to finish.');
-        return;
-    }
+    const homeKey = user && !tempChat ? 'musa_draft_' + JSON.stringify([user, null]) : null;
+    let draft = !chatId && !activeProjectId ? String($('welcomeInput')?.value || '') : '';
     try {
-        setMode('root');
+        if (homeKey)
+            draft = localStorage.getItem(homeKey) || draft;
     }
-    catch (e) { }
-    startPrompt(prompt);
+    catch { }
+    const useStarter = (append = false) => {
+        startNewChat();
+        if (mode)
+            applyMode(mode, { resetChat: false });
+        const input = $('welcomeInput');
+        if (input && prompt) {
+            const previousDraft = input.value;
+            const previousAttachments = attachments.slice();
+            const hadDraft = !!previousDraft.trim() || previousAttachments.length > 0;
+            if (!append)
+                clearComposerAttachments();
+            const inserted = append && previousDraft.trim() && previousDraft.trim() !== prompt.trim()
+                ? previousDraft.trimEnd() + '\n\n' + prompt : prompt;
+            input.value = inserted;
+            input.dispatchEvent(new Event('input', { bubbles: true }));
+            input.focus();
+            if (hadDraft && !append)
+                toast('Starter added', 'ok', 6500, 'toast', {
+                    label: 'Undo',
+                    handler: () => {
+                        if (!document.body.classList.contains('on-welcome') || activeProjectId || input.value !== inserted)
+                            return;
+                        attachments = previousAttachments;
+                        renderAttachPreview();
+                        input.value = previousDraft;
+                        input.dispatchEvent(new Event('input', { bubbles: true }));
+                    },
+                });
+        }
+        closeSb();
+    };
+    const hasFiles = homeKey ? !!draftAttachments.get(homeKey)?.length || (!chatId && !activeProjectId && attachments.length > 0)
+        : !chatId && attachments.length > 0;
+    if (prompt && ((draft.trim() && draft.trim() !== prompt.trim()) || hasFiles)) {
+        openModal('Use this starter', `<p>You have an unsent home draft. Keep it and add the starter, or replace it.</p>
+      <div class="share-actions"><button class="share-btn ghost" type="button" id="starterCancel">Cancel</button>
+      <button class="share-btn ghost" type="button" id="starterAppend">Append to draft</button>
+      <button class="share-btn" type="button" id="starterReplace">Replace draft</button></div>`);
+        $('starterCancel').onclick = closeModal;
+        $('starterAppend').onclick = () => { closeModal(); useStarter(true); };
+        $('starterReplace').onclick = () => { closeModal(); useStarter(); };
+        return;
+    }
+    useStarter();
 }
+function startResearch(prompt) { startPrompt(prompt, 'root'); }
 /* Every document the model has produced, found in saved chat history. */
 function collectDocs() {
     const out = [];
@@ -707,7 +766,7 @@ function collectDocs() {
                     return;
                 const doc = parseDocBlock(m.text);
                 if (doc)
-                    out.push({ chatId: c.id, branchId: branch?.id, idx: i, title: doc.title, type: doc.type, ts: m.ts || c.ts });
+                    out.push({ chatId: c.id, branchId: branch?.id, idx: i, title: doc.title, type: doc.type, content: doc.content, ts: m.ts || c.ts });
             });
         });
     });
@@ -720,10 +779,9 @@ function collectResearch() {
     for (const chat of store().chats || []) {
         for (const { messages, branch } of savedThreads(chat)) {
             let idx = messages.length - 1;
-            if (chat.mode !== 'root') {
-                while (idx >= 0 && !(messages[idx]?.role === 'ai' && messages[idx]?.sources?.length))
-                    idx--;
-            }
+            while (idx >= 0 && !(messages[idx]?.role === 'ai' && messages[idx]?.text?.trim()
+                && (chat.mode === 'root' || messages[idx]?.sources?.length)))
+                idx--;
             if (idx >= 0)
                 results.push({
                     id: chat.id, branchId: branch?.id, idx,
@@ -843,7 +901,37 @@ function renderLibPages(grid, creations = false) {
         row.className = 'lib-row';
         row.innerHTML = `<span class="lib-row-ico">${LIB_ICON.doc}</span><span class="lib-row-main"><span class="lib-row-title">${esc(doc.title)}</span><span class="lib-row-sub">${esc(String(doc.type || 'pdf').toUpperCase())} · ${esc(relativeTime(doc.ts || Date.now()))}</span></span>`;
         row.onclick = () => openChatAtMessage(doc.chatId, doc.idx, doc.branchId);
-        grid.appendChild(row);
+        if (!doc.content) {
+            grid.appendChild(row);
+            return;
+        }
+        const entry = document.createElement('article');
+        entry.className = 'lib-document-entry';
+        row.title = 'Open chat';
+        row.setAttribute('aria-label', 'Open chat for ' + doc.title);
+        const actions = document.createElement('div');
+        actions.className = 'lib-document-actions';
+        actions.innerHTML = '<button type="button" class="share-btn ghost">Preview</button><button type="button" class="share-btn ghost">Download</button>';
+        const [preview, download] = actions.querySelectorAll('button');
+        preview.setAttribute('aria-label', 'Preview ' + doc.title);
+        preview.onclick = () => {
+            openModal(doc.title, buildDocCard(doc));
+            const host = $('modalBody');
+            wireDocCard(host, doc);
+            host.querySelector('details').open = true;
+        };
+        download.setAttribute('aria-label', 'Download ' + doc.title);
+        download.onclick = () => {
+            const kind = normalizeDocType(doc.type);
+            if (kind === 'pdf')
+                downloadPdfDoc(doc.title, doc.content);
+            else if (kind === 'odt')
+                downloadOdtDoc(doc.title, doc.content);
+            else
+                downloadWordDoc(doc.title, doc.content);
+        };
+        entry.append(row, actions);
+        grid.appendChild(entry);
     });
 }
 function renderLibResearch(grid) {
@@ -970,10 +1058,10 @@ function wireScreenNav() {
     $('welcomeLibraryBtn').onclick = () => navLibrary?.click();
     const discBack = $('discBack');
     if (discBack)
-        discBack.onclick = e => { e.preventDefault(); showScreen('welcome'); closeSb(); };
+        discBack.onclick = () => { returnFromWorkspace(); closeSb(); };
     const libBack = $('libBack');
     if (libBack)
-        libBack.onclick = e => { e.preventDefault(); showScreen('welcome'); closeSb(); };
+        libBack.onclick = () => { returnFromWorkspace(); closeSb(); };
     /* Discover screen — discPlus button starts a fresh chat */
     const discPlus = $('discPlus');
     if (discPlus)
@@ -1282,12 +1370,13 @@ function startNewChat(projectId = null) {
         toast('Wait for generation to finish.');
         return;
     }
-    clearComposerAttachments();
     undoPendingSend();
+    parkComposerAttachments();
     _modeLocked = false;
     chatId = null;
     chatMsgs = [];
     $('chat').innerHTML = '';
+    activeBranch = null;
     activeProjectId = projectId && readProjectRecord(projectId) ? projectId : null;
     if (typeof updateProjectContextUI === 'function')
         updateProjectContextUI();

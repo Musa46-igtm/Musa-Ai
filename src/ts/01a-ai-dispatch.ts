@@ -350,8 +350,7 @@ async function* openAiStream(body, signal, nvidia = false) {
   }
 }
 
-async function aiChat(messages: any, opts: any = {}) {
-  const cfg = getAIConfig();
+async function aiChat(messages: any, opts: any = {}, cfg = getAIConfig()) {
   if (!cfg.enabled || !cfg.baseUrl || !cfg.apiKey) {
     if (typeof assertPuterModelAvailable === 'function') {
       await assertPuterModelAvailable(opts.model || selectedModel);
@@ -408,13 +407,12 @@ async function aiChat(messages: any, opts: any = {}) {
 }
 
 /* Cheap connectivity check used by the Settings → Connections page. */
-async function testAIConnection() {
-  const cfg = getAIConfig();
-  if (!cfg.enabled || !cfg.baseUrl || !cfg.apiKey) throw new Error('Enable the connection and fill in every field first.');
+async function testAIConnection(cfg = getAIConfig()) {
+  if (!cfg.baseUrl || !cfg.apiKey) throw new Error('Enter a base URL and API key first.');
   const res = await aiChat([
     { role: 'system', content: 'Reply with exactly the word: ready' },
     { role: 'user', content: 'Connection test' },
-  ], { model: UTILITY_MODEL });
+  ], { model: UTILITY_MODEL }, { ...cfg, enabled: true });
   const text = (res && (res.text || (res.message && res.message.content))) || '';
   if (!text) throw new Error('The endpoint returned an empty response.');
   return String(text).trim().slice(0, 120);

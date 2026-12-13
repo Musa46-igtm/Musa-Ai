@@ -209,7 +209,7 @@ if (!jsdom) {
     const loose = parse({version:1,type:'flowchart',title:'Loose graph',direction:'horizontal',steps:['Start','Finish'],connections:[{from:'Start',to:'Finish',name:'next'}]});
     assert.equal(loose.type,'diagram');
     assert.equal(loose.direction,'LR');
-    assert.deepEqual(loose.edges.map(edge => edge.label), ['next']);
+    assert.deepEqual(Array.from(loose.edges, edge => edge.label), ['next']);
     const host = win.document.createElement('div');
     win.renderMusaComponent(host, parsed, false);
     assert.match(host.textContent,/Start → End/);
@@ -425,6 +425,38 @@ if (!jsdom) {
     browser.window.close();
   });
 
+  test('workspace Back restores the same conversation, draft and scroll position', () => {
+    const browser = new jsdom.JSDOM(read('index.html'), { runScripts: 'outside-only', url: 'https://musa.test/' });
+    const page = browser.window;
+    page.$ = id => page.document.getElementById(id);
+    page.chatId = 'original-chat';
+    page.activeBranch = 'original-branch';
+    page._userScrolled = true;
+    page.undoPendingSend = () => {};
+    page.startNewChat = () => assert.fail('Back must keep the current chat');
+    const source = read('src/js/07-tone-branches-history.js');
+    page.eval(source.slice(source.indexOf('const SCREENS'), source.indexOf('   DISCOVER + LIBRARY')).split('/* ═')[0]);
+
+    const chat = page.$('chat');
+    page.document.body.classList.remove('on-welcome');
+    page.$('chatWrap').classList.remove('gone');
+    chat.scrollTop = 240;
+    page.$('inp').value = 'unfinished draft';
+    page.showScreen('libraryScreen');
+    assert.equal(page.document.querySelector('#workspaceRail [data-target="navLibrary"]').getAttribute('aria-current'), 'page');
+    chat.scrollTop = 0; // A hidden scroll container can temporarily lose its offset.
+    page.showScreen('discoverScreen');
+    page.returnFromWorkspace();
+    assert.equal(page.$('main').dataset.page, 'welcome');
+    assert.equal(page.document.body.classList.contains('on-welcome'), false);
+    assert.equal(page.chatId, 'original-chat');
+    assert.equal(page.activeBranch, 'original-branch');
+    assert.equal(chat.scrollTop, 240);
+    assert.equal(page.$('inp').value, 'unfinished draft');
+    assert.equal(page.document.activeElement, chat);
+    browser.window.close();
+  });
+
   test('desktop sidebar toggles persist and leave the mobile drawer interactive', () => {
     const sidebarDom = new jsdom.JSDOM(read('index.html'), { runScripts: 'outside-only', url: 'https://musa.test/' });
     const page = sidebarDom.window;
@@ -436,7 +468,7 @@ if (!jsdom) {
     const controls = source.slice(source.indexOf('function setMenuIcon'), source.indexOf('/* Mobile drawer:'));
     page.eval(controls);
     const buttons = [...page.document.querySelectorAll('.desktop-sidebar-toggle')];
-    assert.equal(buttons.length, 3);
+    assert.equal(buttons.length, 4);
     buttons[1].click();
     assert.ok(page.document.body.classList.contains('desktop-sidebar-collapsed'));
     assert.ok(page.$('sidebar').inert);
@@ -453,7 +485,7 @@ if (!jsdom) {
     assert.equal(page.$('menuBtn').getAttribute('aria-expanded'), 'false');
     media.matches = true;
     media.update();
-    buttons[2].click();
+    page.document.querySelector('#projectsScreen .desktop-sidebar-toggle').click();
     assert.equal(page.localStorage.getItem('musa_desktop_sidebar'), 'expanded');
     assert.ok(buttons.every(button => button.getAttribute('aria-expanded') === 'true'));
     page.close();
@@ -461,7 +493,7 @@ if (!jsdom) {
 
   test('card repair retries without strict schema and validates the result', async () => {
     const source = read('src/js/10-render-message.js');
-    win.eval(source.slice(source.indexOf('async function repairRenderReply'), source.indexOf('function displayContinuedReply')));
+    win.eval(source.slice(source.indexOf('function parseRepairJson'), source.indexOf('function displayContinuedReply')));
     win.eval(source.slice(source.indexOf('function musaRenderBlocks'), source.indexOf('const temporaryRenderDrafts')));
     const fence = value => '```musa-render\n' + value + '\n```';
     const calls = [];

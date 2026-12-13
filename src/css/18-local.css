@@ -103,3 +103,6 @@ body:has(#authScreen.gone) #offlineStatusRail { display: none; }
 #offlineStatusProgress { height: 100%; background: var(--accent); }
 #offlineModelManage { margin-top: 12px; border: 1px solid var(--border-md); border-radius: 8px; padding: 7px 10px; background: var(--bg-3); color: var(--text-0); font: inherit; font-size: .76rem; cursor: pointer; }
 #offlineModelManage:hover { border-color: var(--accent); color: var(--accent); }
+
+#localChat .local-header-actions { display: flex; align-items: center; gap: .5rem; }
+#localChat .local-header-actions button { min-height: 40px; }
