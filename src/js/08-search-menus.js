@@ -400,6 +400,7 @@ function showEmptyHistory(list, message) {
 function renderHistory() {
     const d = store();
     renderWelcomeRecent(d.chats);
+    updateThreadTitle(d.chats);
     const list = $('histList');
     if (!list)
         return;

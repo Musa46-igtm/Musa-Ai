@@ -247,13 +247,14 @@ body #sidebar {
   background:
     radial-gradient(130% 62% at 0% 0%, color-mix(in srgb, var(--accent) 13%, transparent), transparent 58%),
     radial-gradient(90% 50% at 100% 100%, color-mix(in srgb, var(--accent) 8%, transparent), transparent 62%),
-    linear-gradient(180deg, color-mix(in srgb, var(--bg-1) 60%, transparent), color-mix(in srgb, var(--bg-0) 46%, transparent));
+    linear-gradient(180deg, color-mix(in srgb, var(--bg-1) var(--sidebar-tint-top, 60%), transparent), color-mix(in srgb, var(--bg-0) var(--sidebar-tint-bottom, 46%), transparent));
   backdrop-filter: blur(30px) saturate(170%);
   -webkit-backdrop-filter: blur(30px) saturate(170%);
   box-shadow:
     inset -1px 0 0 var(--glass-border),
     24px 0 60px -40px rgb(0 0 0 / 0.7);
 }
+body[data-theme="dark"] #sidebar { --sidebar-tint-top: 78%; --sidebar-tint-bottom: 74%; }
 #sidebar .sb-top { padding: 14px 16px 8px; }
 #sidebar .sb-brand { font-size: 17px; letter-spacing: -.04em; }
 #sidebar .sb-logo { width: 32px; height: 32px; border-radius: 9px; box-shadow: none; background: var(--accent); }
@@ -563,7 +564,7 @@ body[data-theme="light"] #main :is(.suggestion-chip:nth-child(4), .disc-card[dat
 }
 #welcome .welcome-tool-links button:hover, #main #welcome .welcome-recent:hover { background: var(--product-hover); border-color: var(--accent); }
 #welcome .welcome-tool-links strong { font-size: .76rem; font-weight: 590; }
-#main #welcome .welcome-recent { flex: 1 1 50%; width: auto; }
+#main #welcome .welcome-recent { width: 100%; margin-block-start: 9px; }
 #welcome .welcome-recent-copy { gap: 1px; }
 #welcome .welcome-recent-copy strong { font-size: .78rem; }
 #welcome .welcome-recent-copy > span { color: var(--text-2); font-size: .69rem; }
@@ -804,7 +805,7 @@ body[data-theme="light"] #main :is(.suggestion-chip:nth-child(4), .disc-card[dat
   #main .welcome-suggestions .suggestion-chip { min-height: 74px; flex-direction: row; align-items: center; padding: 9px; }
   .welcome-starters-head { margin-top: 16px; }
   #welcome .welcome-tools { flex-wrap: wrap; }
-  #welcome .welcome-tool-links, #main #welcome .welcome-recent { flex-basis: 100%; }
+  #welcome .welcome-tool-links { flex-basis: 100%; }
   #main > .screen > .screen-body { padding-block-start: 18px; }
   #main .discover-controls .workspace-search { max-width: none; }
   .disc-results { margin-top: 0; }
@@ -1116,6 +1117,7 @@ body.on-welcome #main[data-page="welcome"] > header #threadProfile:hover { backg
 
 /* Home and conversations share the workspace toolbar. */
 #main > header .thread-only { display: none; }
+#modelLabelCompact { display: none; }
 body:not(.on-welcome) #main > header #threadProfile { display: none !important; }
 #main[data-page="welcome"] > header {
   display: grid;
@@ -1147,7 +1149,6 @@ body:not(.on-welcome) #main > header #threadProfile { display: none !important; 
     font-size: 14px;
     font-weight: 600;
   }
-  & #threadNew span { font-size: 19px; font-weight: 400; }
   & .hdr-actions { grid-area: 1 / 4; justify-content: flex-end; }
   & :is(.desktop-header-tools, #tempChatBtn) { display: none; }
   & .hdr-btn { border: 0; border-radius: 50%; box-shadow: none; }
@@ -1166,7 +1167,7 @@ body:not(.on-welcome) #main > header #threadProfile { display: none !important; 
   & .model-dot { display: none; }
   body.on-welcome & :is(.model-btn, #threadNew, #threadProfile):hover { background: var(--product-hover); }
   & #modeChip { display: none; }
-  body.on-welcome & :is(#threadNew, #threadShare) { display: none; }
+  body.on-welcome & :is(#threadNew, #threadShare, #threadTitle) { display: none; }
   body.on-welcome & #modeChip {
     display: inline-flex;
     align-items: center;
@@ -1178,13 +1179,49 @@ body:not(.on-welcome) #main > header #threadProfile { display: none !important; 
   & #presenceIndicator { position: absolute; right: 10px; top: 5px; }
   & #modelDrop { position: absolute; top: calc(100% + 4px); left: 0; right: auto; transform: none; width: min(340px, calc(100vw - 24px)); max-width: none; }
 }
+body:not(.on-welcome) #main[data-page="welcome"] > header {
+  grid-template-columns: auto auto auto minmax(0, 1fr) auto;
+}
+body:not(.on-welcome) #main[data-page="welcome"] > header #threadNew {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+  cursor: pointer;
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+body:not(.on-welcome) #main[data-page="welcome"] > header #threadNew:hover { background: var(--product-hover); }
+body:not(.on-welcome) #main[data-page="welcome"] > header .hdr-actions { grid-area: 1 / 5; }
+body:not(.on-welcome) #main[data-page="welcome"] > header #threadTitle {
+  display: block;
+  grid-area: 1 / 4;
+  min-width: 0;
+  margin-inline: 8px;
+  overflow: hidden;
+  color: var(--text-1);
+  font-size: .81rem;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 /* Let messages scroll underneath the header fade while preserving their initial inset. */
 body:not(.on-welcome) #main[data-page="welcome"]:not(:has(#branchBar.on, #pinnedBar.on)) {
-  & > header { min-height: 56px; margin-bottom: -56px; }
+  & > header { min-height: var(--thread-header-height, 56px); margin-bottom: calc(-1 * var(--thread-header-height, 56px)); }
   & #chatWrap { padding-top: 0; }
-  & #chat { padding-top: 72px; scroll-padding-top: 64px; }
+  & #chat { padding-top: calc(var(--thread-header-height, 56px) + 16px); scroll-padding-top: calc(var(--thread-header-height, 56px) + 8px); }
 }
 @media (max-width: 767px) {
+  body:not(.on-welcome) #main[data-page="welcome"] { --thread-header-height: 78px; }
+  body:not(.on-welcome) #main[data-page="welcome"] > header { grid-template-columns: auto auto minmax(0, 1fr) auto; }
+  body:not(.on-welcome) #main[data-page="welcome"] > header .hdr-actions { grid-area: 1 / 4; }
+  body:not(.on-welcome) #main[data-page="welcome"] > header #threadTitle {
+    grid-area: 2 / 1 / 3 / -1;
+    margin: 0;
+    padding: 0 8px;
+    line-height: 20px;
+  }
+  body:not(.on-welcome) #main[data-page="welcome"] > header #threadNew { min-width: 44px; min-height: 44px; }
   #sbOverlay { background: rgb(0 0 0 / 22%); }
   body #main[data-page="welcome"] > header {
     gap: 3px;
@@ -1238,6 +1275,21 @@ body:not(.on-welcome) #main[data-page="welcome"]:not(:has(#branchBar.on, #pinned
   #profileModal .prof-identity { order: 2; margin: 12px 0 6px; }
   #profileModal .prof-pages { order: 3; }
   #profileModal .prof-nav-btn { white-space: normal; }
+}
+@media (max-width: 360px) {
+  #main #threadNew .thread-new-label { display: none; }
+  body:not(.on-welcome) #main #modelLabel { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); }
+  body:not(.on-welcome) #main #modelLabelCompact { display: block; max-width: 32vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #welcome .welcome-hero { min-height: 116px; }
+}
+@media (768px <= width <= 1000px) {
+  #main[data-page="welcome"] > header .model-pick { position: static; }
+  #main[data-page="welcome"] > header #modelDrop { left: auto; right: 12px; }
+}
+@media (max-width: 420px) {
+  #wGreetSalutation:not(:empty) + .welcome-greeting-question { display: none; }
+  #main .disc-filters { flex-wrap: nowrap; min-width: 0; max-width: 100%; overflow-x: auto; scrollbar-width: thin; padding-block-end: 3px; }
+  #main .disc-filters button { flex: none; }
 }
 
 #workspaceRail { display: none; }
@@ -1311,7 +1363,7 @@ body:not(.on-welcome) :is(#sidebar #navHome, #workspaceRail [data-target="navHom
   #sidebar .sb-nav-item, #sidebar .sb-tools-btn, #sidebar #sbSearchAll { min-height: 44px; }
   #sidebar #sbSearchAll { width: 44px; }
   #main[data-page="welcome"] > header #modelDrop {
-    max-height: calc(var(--app-h, 100dvh) - 76px);
+    max-height: calc(var(--app-h, 100dvh) - var(--thread-header-height, 56px) - 14px);
     overflow: hidden;
   }
   #modelList { min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
@@ -1578,6 +1630,7 @@ body:not(.on-welcome) #main[data-page="welcome"] > header :is(.hdr-btn, .model-b
       "hero starters-title"
       "temp starters"
       "composer starters"
+      "recent starters"
       "tools starters"
       "disclaimer starters";
     align-content: center;
@@ -1591,6 +1644,7 @@ body:not(.on-welcome) #main[data-page="welcome"] > header :is(.hdr-btn, .model-b
   #main #welcome .welcome-hero { grid-area: hero; min-height: 150px; margin: 0; padding: 22px; }
   #main #welcome .welcome-temp-note { grid-area: temp; width: 100%; margin: 0; }
   #main #welcome .welcome-composer { grid-area: composer; }
+  #main #welcome .welcome-recent { grid-area: recent; margin: 0; }
   #main #welcome .welcome-starters-head { grid-area: starters-title; align-self: end; margin: 0; }
   #main #welcome .welcome-suggestions {
     grid-area: starters;

@@ -71,7 +71,7 @@ if (!jsdom) {
   });
 
   test('welcome greeting uses the cached first name before revealing Home', () => {
-    const page = new jsdom.JSDOM('<!doctype html><body><h1 id="wGreet"></h1></body>', {
+    const page = new jsdom.JSDOM(read('index.html'), {
       runScripts: 'outside-only',
       pretendToBeVisual: true,
     }).window;

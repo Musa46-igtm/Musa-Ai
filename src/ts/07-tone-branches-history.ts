@@ -393,9 +393,7 @@ function setGreeting() {
     .trim().split(/\s+/)[0];
   const hour = new Date().getHours();
   const greeting = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
-  $('wGreet').textContent = name
-    ? greeting + ', ' + name + '. What are we working on today?'
-    : 'What are you working on today?';
+  $('wGreetSalutation').textContent = name ? greeting + ', ' + name + '. ' : '';
 }
 
 function renderWelcomeRecent(chats) {
@@ -1216,8 +1214,15 @@ function animateChatSwitch() {
     { duration: 180, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' },
   );
 }
+function updateThreadTitle(chats = store().chats) {
+  const title = tempChat ? 'Temporary chat' : titleText(chats.find(chat => chat.id === chatId)?.title || 'Conversation');
+  $('threadTitle').textContent = title;
+  $('threadTitle').title = title;
+}
+
 function showChat() {
   setWorkspacePage('welcome');
+  updateThreadTitle();
   if (typeof updateProjectContextUI === 'function') updateProjectContextUI();
   const sourcesPanel = document.querySelector<HTMLDialogElement>('#sourcesPanel[open]');
   sourcesPanel?.close();
@@ -1243,7 +1248,7 @@ function startNewChat(projectId = null) {
   showWelcome();
 }
 
-$('threadNew').onclick = startNewChat;
+$('threadNew').onclick = () => startNewChat();
 $('threadProfile').onclick = openProfile;
 $('threadShare').onclick = () => {
   if (tempChat || !store().chats.some(chat => chat.id === chatId)) {

@@ -199,7 +199,11 @@ function applyModelUI(model) {
     selectedModel = model;
     const e = modelEntry(model) || { name: model, provider: 'other' };
     if ($('modelLabel')) {
-        $('modelLabel').textContent = navigator.onLine || window.musaLocalModelStatus?.[model]?.cached ? e.name : 'Offline models';
+        const label = navigator.onLine || window.musaLocalModelStatus?.[model]?.cached ? e.name : 'Offline models';
+        $('modelLabel').textContent = label;
+        const compact = $('modelLabelCompact');
+        if (compact)
+            compact.textContent = label.replace(/^GPT-/, '').replace(/^Claude (Sonnet|Opus|Haiku) /, '$1 ');
         $('modelLabel').removeAttribute('aria-busy');
     }
     $('modelBtn')?.setAttribute('data-connectivity', navigator.onLine ? 'online' : 'offline');

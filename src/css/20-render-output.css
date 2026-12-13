@@ -167,7 +167,7 @@ body {
 .img-viewer .iv-img { border-radius: 8px; }
 
 /* Document actions are grouped separately from the reading surface. */
-#chat .msg-prose .doc-card.render-output { display: block; padding: 0; }
+#chat .msg-prose .doc-card.render-output, #modalBody .doc-card.render-output { display: block; padding: 0; }
 .render-output .doc-title { display: block; overflow: visible; }
 .render-output .doc-sub { margin: 0; }
 .render-output .doc-preview { width: auto; padding: 0; border: 0; }
@@ -255,6 +255,39 @@ body {
   transform: none;
 }
 .render-output .diagram-preview:hover .diagram-expand-hint { background: var(--accent-soft); }
+
+.action-disclosure > summary { display: inline-flex; align-items: center; gap: 5px; list-style: none; cursor: pointer; }
+.action-disclosure > summary::-webkit-details-marker { display: none; }
+.action-disclosure-items {
+  display: grid;
+  gap: 4px;
+  margin-block-start: 4px;
+  padding: 5px;
+  border: 1px solid var(--product-line);
+  border-radius: 10px;
+  background: var(--bg-1);
+}
+#projectActions .action-disclosure-items { box-shadow: var(--surface-shadow); }
+#chat .code-options[open] { flex-basis: 100%; }
+#chat .code-options > summary { min-height: 40px; }
+#chat .code-options .action-disclosure-items { grid-template-columns: repeat(auto-fit, minmax(74px, 1fr)); }
+.doc-formats > summary {
+  min-height: 40px;
+  padding: 0 10px;
+  border: 1px solid var(--product-line);
+  border-radius: 9px;
+  color: var(--text-1);
+  font-size: .78rem;
+  font-weight: 600;
+}
+.doc-formats > summary svg { width: 14px; height: 14px; }
+.doc-formats[open] { flex-basis: 100%; }
+.doc-formats .action-disclosure-items { grid-template-columns: repeat(auto-fit, minmax(92px, 1fr)); }
+@media (max-width: 560px) {
+  .render-output .diagram-preview-canvas { padding-inline: 4px; min-height: 115px; }
+  .render-output[data-complex="false"] .diagram-preview-canvas > svg { width: 100% !important; }
+  .render-output .diagram-expand-hint { justify-content: center; min-height: 44px; }
+}
 .diagram-native-viewer:not([open]) { display: none; }
 .diagram-native-viewer .diagram-dialog-heading { display: flex; align-items: center; justify-content: space-between; }
 :is(.diagram-native-viewer, .musa-diagram-dialog[data-slot="dialog-content"]) { border-color: var(--output-line); }
@@ -289,7 +322,7 @@ body {
 #chat .musa-render .render-response .msg-act:disabled { color: var(--text-2); background: var(--bg-2); }
 
 @media (pointer: coarse) {
-  .render-output :is(.render-output-actions button, .diagram-action, .diagram-expand-hint) { min-height: 44px; }
+  .render-output :is(.render-output-actions button, .diagram-action, .diagram-expand-hint, .doc-format-toggle) { min-height: 44px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .render-output, .render-output * { animation: none !important; transition: none !important; }

@@ -52,9 +52,9 @@
   <link rel="stylesheet" href="./src/css/16-features.css?v=e8c60b68">
   <link rel="stylesheet" href="./src/css/17-workspace.css?v=5d300eff">
   <link rel="stylesheet" href="./src/css/18-local.css?v=962eedd9">
-  <link rel="stylesheet" href="./src/css/19-product.css?v=489b58f7">
-  <link rel="stylesheet" href="./src/css/20-projects.css?v=990df521">
-  <link rel="stylesheet" href="./src/css/20-render-output.css?v=0a39af21">
+  <link rel="stylesheet" href="./src/css/19-product.css?v=9149c6f6">
+  <link rel="stylesheet" href="./src/css/20-projects.css?v=639b3b19">
+  <link rel="stylesheet" href="./src/css/20-render-output.css?v=33ee5dc3">
 <!-- /build:css -->
 </head>
 <!-- on-welcome controls which composer is available. -->
@@ -322,13 +322,17 @@
         <svg class="mb-i mb-close" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
       </span>
     </button>
-    <button type="button" class="thread-only" id="threadNew"><span aria-hidden="true">+</span> New chat</button>
+    <button type="button" class="thread-only" id="threadNew" aria-label="New chat" title="New chat">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+      <span class="thread-new-label">New chat</span>
+    </button>
     <div class="hdr-center" style="display:flex;align-items:center;gap:10px;">
       <button type="button" class="hdr-btn desktop-sidebar-toggle" aria-controls="sidebar" aria-expanded="true"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/><path class="sidebar-collapse-arrow" d="m15 9-3 3 3 3"/></svg><span class="sr-only">Hide sidebar</span></button>
       <div class="model-pick">
         <button class="model-btn" id="modelBtn" aria-haspopup="listbox" aria-controls="modelDrop" aria-expanded="false" title="Choose model">
           <span class="model-dot gpt" id="modelDot"></span>
           <span id="modelLabel" aria-busy="true">Loading model…</span>
+          <span id="modelLabelCompact" aria-hidden="true">Model</span>
           <svg class="model-chevron" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><polyline points="6 9 12 15 18 9"/></svg>
         </button>
         <div class="model-drop" id="modelDrop" inert role="dialog" aria-label="Choose a model">
@@ -344,6 +348,7 @@
       <span class="active-project-badge" id="activeProjectBadge" hidden></span>
       <span id="presenceIndicator" class="presence-dot" title="No remote activity" style="display:none"></span>
     </div>
+    <span id="threadTitle" class="thread-only"></span>
     <div class="hdr-actions">
       <div class="desktop-header-tools" role="group" aria-label="Workspace shortcuts">
         <button type="button" class="hdr-btn" id="desktopCommandBtn">
@@ -416,7 +421,7 @@
         <path d="M22 2L38.17 11.5L38.17 30.5L22 40L5.83 30.5L5.83 11.5Z" fill="currentColor"/>
         <path d="M14 29L14 17L22 25.5L30 17L30 29" stroke="var(--workspace-brand-on)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
       </svg>
-      <h1 class="welcome-headline" id="wGreet" tabindex="-1">What would you like to work on?</h1>
+      <h1 class="welcome-headline" id="wGreet" tabindex="-1"><span id="wGreetSalutation"></span><span class="welcome-greeting-question">What are we working on today?</span></h1>
       </div>
       </div>
 
@@ -448,6 +453,12 @@
         </div>
       </div>
 
+      <button type="button" class="welcome-recent" id="welcomeRecent" hidden>
+        <svg class="welcome-recent-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5 8.2 8.2 0 0 1-3.1-.6L4 20l1.6-4.4a7.5 7.5 0 1 1 14.4-4.1Z"/><path d="M9 11.5h6"/></svg>
+        <span class="welcome-recent-copy"><span>Resume chat</span><strong id="welcomeRecentTitle"></strong></span>
+        <svg class="welcome-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg>
+      </button>
+
       <div class="welcome-starters-head">Try a starter</div>
       <div class="welcome-suggestions" id="welcomeSuggestions" role="group" aria-label="Conversation starters"></div>
       </div>
@@ -457,11 +468,6 @@
         <button type="button" id="welcomeDiscoverBtn"><span><strong>Discover</strong></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></button>
         <button type="button" id="welcomeLibraryBtn"><span><strong>Library</strong></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></button>
       </div>
-      <button type="button" class="welcome-recent" id="welcomeRecent" hidden>
-        <svg class="welcome-recent-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5 8.2 8.2 0 0 1-3.1-.6L4 20l1.6-4.4a7.5 7.5 0 1 1 14.4-4.1Z"/><path d="M9 11.5h6"/></svg>
-        <span class="welcome-recent-copy"><span>Resume chat</span><strong id="welcomeRecentTitle"></strong></span>
-        <svg class="welcome-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg>
-      </button>
       </aside>
 
       <p class="welcome-disclaimer">Musa AI can make mistakes. Verify important info.</p>
@@ -556,9 +562,16 @@
             <p id="projectDetailDescription"></p>
           </div>
           <div class="project-detail-actions">
-            <button type="button" class="project-secondary-btn" id="projectEditBtn">Edit project</button>
-            <button type="button" class="project-secondary-btn" id="projectDeleteBtn">Delete project</button>
             <button type="button" class="project-primary-btn" id="projectNewChatBtn">New project chat</button>
+            <details class="action-disclosure" id="projectActions">
+              <summary class="project-secondary-btn" aria-label="Project actions" title="Project actions">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg>
+              </summary>
+              <div class="action-disclosure-items">
+                <button type="button" class="project-secondary-btn" id="projectEditBtn">Edit project</button>
+                <button type="button" class="project-secondary-btn" id="projectDeleteBtn">Delete project</button>
+              </div>
+            </details>
           </div>
         </div>
         <div class="project-tabs" role="tablist" aria-label="Project sections">
@@ -1050,7 +1063,7 @@
 </dialog>
 
 <!-- build:js -->
-  <script src="./src/js/app.bundle.js?v=abced9df"></script>
+  <script src="./src/js/app.bundle.js?v=84737358"></script>
 <!-- /build:js -->
 
 <script>

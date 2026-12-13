@@ -4618,7 +4618,11 @@ function applyModelUI(model) {
     selectedModel = model;
     const e = modelEntry(model) || { name: model, provider: 'other' };
     if ($('modelLabel')) {
-        $('modelLabel').textContent = navigator.onLine || window.musaLocalModelStatus?.[model]?.cached ? e.name : 'Offline models';
+        const label = navigator.onLine || window.musaLocalModelStatus?.[model]?.cached ? e.name : 'Offline models';
+        $('modelLabel').textContent = label;
+        const compact = $('modelLabelCompact');
+        if (compact)
+            compact.textContent = label.replace(/^GPT-/, '').replace(/^Claude (Sonnet|Opus|Haiku) /, '$1 ');
         $('modelLabel').removeAttribute('aria-busy');
     }
     $('modelBtn')?.setAttribute('data-connectivity', navigator.onLine ? 'online' : 'offline');
@@ -5942,9 +5946,7 @@ function setGreeting() {
         .trim().split(/\s+/)[0];
     const hour = new Date().getHours();
     const greeting = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
-    $('wGreet').textContent = name
-        ? greeting + ', ' + name + '. What are we working on today?'
-        : 'What are you working on today?';
+    $('wGreetSalutation').textContent = name ? greeting + ', ' + name + '. ' : '';
 }
 function renderWelcomeRecent(chats) {
     const button = $('welcomeRecent');
@@ -6873,8 +6875,14 @@ function animateChatSwitch() {
         return;
     chatSwitchAnimation = thread.animate([{ opacity: .65, transform: 'translateY(4px)' }, { opacity: 1, transform: 'none' }], { duration: 180, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
 }
+function updateThreadTitle(chats = store().chats) {
+    const title = tempChat ? 'Temporary chat' : titleText(chats.find(chat => chat.id === chatId)?.title || 'Conversation');
+    $('threadTitle').textContent = title;
+    $('threadTitle').title = title;
+}
 function showChat() {
     setWorkspacePage('welcome');
+    updateThreadTitle();
     if (typeof updateProjectContextUI === 'function')
         updateProjectContextUI();
     const sourcesPanel = document.querySelector('#sourcesPanel[open]');
@@ -6905,7 +6913,7 @@ function startNewChat(projectId = null) {
         updateProjectContextUI();
     showWelcome();
 }
-$('threadNew').onclick = startNewChat;
+$('threadNew').onclick = () => startNewChat();
 $('threadProfile').onclick = openProfile;
 $('threadShare').onclick = () => {
     if (tempChat || !store().chats.some(chat => chat.id === chatId)) {
@@ -7470,6 +7478,7 @@ function showEmptyHistory(list, message) {
 function renderHistory() {
     const d = store();
     renderWelcomeRecent(d.chats);
+    updateThreadTitle(d.chats);
     const list = $('histList');
     if (!list)
         return;
@@ -11797,11 +11806,34 @@ function cleanPartialDoc(text) {
 }
 const ICON_DOC_FILE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8m-8 4h6"/></svg>';
 const ICON_CHEVRON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
+document.addEventListener('click', event => {
+    if (!(event.target instanceof Element))
+        return;
+    const target = event.target;
+    document.querySelectorAll('.action-disclosure[open]').forEach(menu => {
+        if (!menu.contains(target) || target.closest('.action-disclosure-items button')) {
+            if (menu.contains(target))
+                menu.querySelector('summary').focus();
+            menu.open = false;
+        }
+    });
+}, true);
+document.addEventListener('keydown', event => {
+    if (event.key !== 'Escape' || !(event.target instanceof Element))
+        return;
+    const menu = event.target.closest('.action-disclosure[open]');
+    if (!menu)
+        return;
+    menu.open = false;
+    menu.querySelector('summary').focus();
+    event.stopPropagation();
+    event.preventDefault();
+}, true);
 function buildDocCard(d) {
     const type = normalizeDocType(d.type);
     const labels = { pdf: 'PDF', word: 'Word', odt: 'ODT' };
     const words = d.content.trim().split(/\s+/).filter(Boolean).length;
-    const formats = [type, ...Object.keys(labels).filter(format => format !== type)];
+    const otherFormats = Object.keys(labels).filter(format => format !== type);
     return `<section class="doc-card render-output" aria-label="${esc(d.title)}">
     <div class="render-output-head">
       <span class="doc-badge ${type} render-output-icon" aria-hidden="true">${ICON_DOC_FILE}</span>
@@ -11815,7 +11847,11 @@ function buildDocCard(d) {
       <div class="doc-preview-stage"><div class="doc-preview-body" tabindex="0" role="region" aria-label="Document content">${renderMarkdown(d.content)}</div></div>
     </details>
     <div class="doc-actions render-output-actions" role="group" aria-label="Download document">
-      ${formats.map(format => `<button type="button" class="doc-btn ${format}${format === type ? ' primary render-primary' : ''}" data-k="${format}" aria-label="Download ${labels[format]}">${format === type ? ICON_DOWNLOAD + 'Download ' : ''}${labels[format]}</button>`).join('')}
+      <button type="button" class="doc-btn ${type} primary render-primary" data-k="${type}">${ICON_DOWNLOAD}Download ${labels[type]}</button>
+      <details class="action-disclosure doc-formats">
+        <summary class="doc-format-toggle">Formats ${ICON_CHEVRON}</summary>
+        <div class="action-disclosure-items">${otherFormats.map(format => `<button type="button" class="doc-btn ${format}" data-k="${format}">Download ${labels[format]}</button>`).join('')}</div>
+      </details>
     </div>
   </section>`;
 }
@@ -11968,7 +12004,12 @@ function applyCode(container) {
         collapse.textContent = 'Collapse';
         collapse.setAttribute('aria-expanded', 'true');
         collapse.onclick = () => { code.hidden = !code.hidden; pre.classList.toggle('code-collapsed', code.hidden); collapse.textContent = code.hidden ? 'Expand' : 'Collapse'; collapse.setAttribute('aria-expanded', String(!code.hidden)); };
-        hdr.querySelector('.code-acts').append(collapse);
+        const actions = hdr.querySelector('.code-acts');
+        const more = document.createElement('details');
+        more.className = 'action-disclosure code-options';
+        more.innerHTML = '<summary class="code-act" aria-label="More code actions">More</summary><div class="action-disclosure-items"></div>';
+        more.querySelector('.action-disclosure-items').append(...actions.querySelectorAll('.cb-run, .cb-wrap, .cb-dl'), collapse);
+        actions.append(more);
         pre.insertBefore(hdr, pre.firstChild);
         const wrap = hdr.querySelector('.cb-wrap');
         wrap.setAttribute('aria-pressed', 'false');
@@ -12271,7 +12312,7 @@ function makeDiagramCard(src, svg) {
     expandHint.textContent = 'Open diagram';
     const meta = document.createElement('span');
     meta.className = 'diagram-preview-meta';
-    meta.textContent = dimensions.complex ? 'Mermaid · Open to read at full size' : 'Mermaid · SVG';
+    meta.textContent = dimensions.complex ? 'Open to read at full size' : 'Mermaid · SVG';
     const previewCanvas = document.createElement('span');
     previewCanvas.className = 'diagram-preview-canvas';
     previewCanvas.append(graphic);
