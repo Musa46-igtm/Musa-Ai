@@ -2360,8 +2360,10 @@ body #sidebar {
     -webkit-backdrop-filter: none !important;
     backdrop-filter: none !important;
     border-inline-end: 0;
+    border-inline-start: 0;
+    border: 0 !important;
     border-radius: 0;
-    box-shadow: none;
+    box-shadow: none !important;
     transition: none;
   }
   /* Backdrop blur + theme-aware tint. This pseudo-element is below every
@@ -2388,7 +2390,7 @@ body #sidebar {
     width: var(--sidebar-edge-width);
     z-index: 0;
     pointer-events: none;
-    background: linear-gradient(90deg, color-mix(in srgb, var(--bg-1) 34%, transparent), transparent 100%);
+    background: transparent;
     -webkit-backdrop-filter: var(--sidebar-edge-blur);
     backdrop-filter: var(--sidebar-edge-blur);
     -webkit-mask-image: linear-gradient(90deg, #000 0%, rgb(0 0 0 / .72) 34%, transparent 100%);
@@ -2409,7 +2411,7 @@ body #sidebar {
     width: var(--sidebar-edge-width);
     -webkit-backdrop-filter: blur(28px) saturate(1.08) !important;
     backdrop-filter: blur(28px) saturate(1.08) !important;
-    background: linear-gradient(90deg, color-mix(in srgb, var(--bg-1) 10%, transparent), transparent 100%);
+    background: transparent;
   }
 
   /* Android devices with limited compositor headroom keep the tint and edge
