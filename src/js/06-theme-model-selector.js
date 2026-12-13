@@ -1,3 +1,4 @@
+"use strict";
 /* ═══════════════════════════════════════
 
    THEME
@@ -189,6 +190,7 @@ function setFocusMode(on, silent = false, persist = true) {
             close(true);
     }, true);
     $('moreNewBtn').onclick = () => startNewChat();
+    $('mobileNewChatBtn')?.addEventListener('click', () => startNewChat());
     const chatActions = {
         moreShareBtn: shareChat,
         morePinBtn: toggleChatPin,

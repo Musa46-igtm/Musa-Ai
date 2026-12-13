@@ -4510,6 +4510,7 @@ document.querySelectorAll('#toolsSection .pm-item').forEach(it => {
    conversations. Full-text search remains available from the Recents header. */
 $('sbSearchAll').onclick = () => openGlobalSearch();
 
+"use strict";
 /* ═══════════════════════════════════════
 
    THEME
@@ -4701,6 +4702,7 @@ function setFocusMode(on, silent = false, persist = true) {
             close(true);
     }, true);
     $('moreNewBtn').onclick = () => startNewChat();
+    $('mobileNewChatBtn')?.addEventListener('click', () => startNewChat());
     const chatActions = {
         moreShareBtn: shareChat,
         morePinBtn: toggleChatPin,
