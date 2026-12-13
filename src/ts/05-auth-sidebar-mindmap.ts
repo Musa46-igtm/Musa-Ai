@@ -281,8 +281,8 @@ function animateSidebarTo(target: number, finish?: () => void) {
     (animateSidebarTo as any)._last = now;
     /* A critically damped-ish spring: no blur/layout interpolation, only the
        compositor-friendly transform and the values derived from progress. */
-    sidebarMotionVelocity += distance * (dt / 1000) * 118;
-    sidebarMotionVelocity *= Math.pow(0.46, dt / 16);
+    sidebarMotionVelocity += distance * (dt / 1000) * 220;
+    sidebarMotionVelocity *= Math.pow(0.38, dt / 16);
     paintSidebarMotion(sidebarMotionProgress + sidebarMotionVelocity * (dt / 1000));
     if (Math.abs(distance) < 0.001 && Math.abs(sidebarMotionVelocity) < 0.01) {
       paintSidebarMotion(sidebarMotionTarget);
@@ -384,9 +384,9 @@ $('sbBottomSettings')?.addEventListener('click', () => openProfile());
   };
   /* Rubber-band past both ends so over-dragging resists rather than overshoots. */
   const band = v => v < 0 ? v * 0.32 : v > 1 ? 1 + (v - 1) * 0.32 : v;
-  /* A full-screen drawer needs a little more travel than a narrow sheet; this
-     keeps edge swipes comfortable without making the reveal feel twitchy. */
-  const dragScale = 0.82;
+  /* Native drawers track the finger 1:1. Scaling the travel made a full-width
+     close swipe stop short, forcing a second swipe to cross the snap point. */
+  const dragScale = 1;
 
   let active = false, horizontal = false, sx = 0, sy = 0;
   let startOpen = false, w = 264, prog = 0, dragStartProgress = 0;
@@ -463,7 +463,9 @@ $('sbBottomSettings')?.addEventListener('click', () => openProfile());
       return;
     }
     const moving = performance.now() - lastT < 90;
-    const open = moving && Math.abs(vel) > 0.45 ? vel > 0 : prog > 0.5;
+    /* A normal swipe should commit decisively: velocity wins while the finger
+       is moving, otherwise a conventional 38% position snap is sufficient. */
+    const open = moving && Math.abs(vel) > 0.25 ? vel > 0 : prog > 0.38;
     settle(cancelled ? startOpen : open);
   }
   document.addEventListener('touchend', () => end(false), { passive: true });
