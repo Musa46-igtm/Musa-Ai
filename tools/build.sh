@@ -62,8 +62,10 @@ replace_block sw.js      '/* build:src */'       '/* /build:src */'    "$SHELL_B
 
 # Cover every precached static asset — icon/manifest/vendor-only deploys must
 # also invalidate the SW cache, otherwise old icons are served forever.
-SW_V="musa-ai-$( { cat src/css/*.css src/js/*.js src/local/*.js src/media/*.webp index.html manifest.webmanifest apple-touch-icon.png icon-192.png icon-512.png icon-maskable-512.png; find vendor -type f -print | sort | xargs cat; } | sha256sum | cut -c1-10)"
+SW_V="musa-ai-$( { cat src/css/*.css src/js/*.js src/local/*.js src/media/*.webp index.html manifest.webmanifest apple-touch-icon.png icon-192.png icon-512.png icon-maskable-512.png; find vendor -type f -print | sort | xargs cat; sed -E '/^const (CACHE|HTML_HASH) = /d' sw.js; } | sha256sum | cut -c1-10)"
 sed -i -E "s#const CACHE = 'musa-ai-[^']+';#const CACHE = '${SW_V}';#" sw.js
+HTML_HASH="$(sha256sum index.html | cut -c1-16)"
+sed -i -E "s#const HTML_HASH = '[^']*';#const HTML_HASH = '${HTML_HASH}';#" sw.js
 
 echo "css    $(ls src/css/*.css | wc -l | tr -d ' ') fragments"
 echo "js     app.bundle.js ($(( $(ls src/js/*.js | wc -l | tr -d ' ') - 1 )) fragments)"

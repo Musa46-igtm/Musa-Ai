@@ -209,35 +209,30 @@ const desktopSidebarQuery = window.matchMedia('(min-width: 768px)');
 const sidebar = $('sidebar');
 const sidebarTrigger = $('menuBtn');
 const sidebarOverlay = $('sbOverlay');
-const sidebarLowCostAndroid = /Android/i.test(navigator.userAgent) &&
-  ((navigator.hardwareConcurrency || 8) <= 4 || (navigator as any).deviceMemory <= 4);
-document.body.classList.toggle('sidebar-low-cost', sidebarLowCostAndroid);
-
-/* The mobile material is driven by one scalar. It is intentionally kept
-   outside the gesture handler so button opens, reversals and touch drags all
-   paint the same transform, overlay and moving edge in lockstep. */
+/* Drag paints once per frame. After release the browser owns the transform
+   and opacity animation, so settling does not compete with chat rendering. */
 let sidebarMotionProgress = 0;
 let sidebarMotionTarget = 0;
-let sidebarMotionFrame = 0;
-let sidebarMotionVelocity = 0;
-let sidebarMotionFinish: (() => void) | null = null;
+let sidebarSlide: Animation | null = null;
+let sidebarFade: Animation | null = null;
 
 const sidebarMotionReduced = () => document.body.classList.contains('reduce-motion') ||
   !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+const sidebarTransform = (progress: number) => `translate3d(${(progress - 1) * 100}%, 0, 0)`;
 
 function paintSidebarMotion(progress: number) {
   sidebarMotionProgress = Math.max(0, Math.min(1, progress));
-  const width = sidebar.offsetWidth || 264;
-  sidebar.style.transform = `translate3d(${((sidebarMotionProgress - 1) * 100).toFixed(3)}%, 0, 0)`;
-  sidebarOverlay.style.opacity = sidebarMotionProgress.toFixed(3);
-  sidebarOverlay.style.setProperty('--sb-edge-x', `${(sidebarMotionProgress * width).toFixed(2)}px`);
-  sidebar.style.setProperty('--sidebar-motion-progress', sidebarMotionProgress.toFixed(3));
+  sidebar.style.transform = sidebarTransform(sidebarMotionProgress);
+  sidebarOverlay.style.opacity = String(sidebarMotionProgress);
 }
 
 function stopSidebarMotion() {
-  if (sidebarMotionFrame) cancelAnimationFrame(sidebarMotionFrame);
-  sidebarMotionFrame = 0;
-  sidebarMotionVelocity = 0;
+  if (!sidebarSlide) return;
+  const progress = sidebarSlide.effect?.getComputedTiming().progress ?? 0;
+  paintSidebarMotion(sidebarMotionProgress + (sidebarMotionTarget - sidebarMotionProgress) * progress);
+  sidebarSlide.cancel();
+  sidebarFade?.cancel();
+  sidebarSlide = sidebarFade = null;
 }
 
 function finishSidebarMotion() {
@@ -258,41 +253,35 @@ function finishSidebarMotion() {
     }
   }
   sidebar.style.removeProperty('transform');
-  sidebar.style.removeProperty('--sidebar-motion-progress');
   sidebarOverlay.style.removeProperty('opacity');
-  sidebarOverlay.style.removeProperty('--sb-edge-x');
-  sidebarMotionFinish?.();
-  sidebarMotionFinish = null;
 }
 
-function animateSidebarTo(target: number, finish?: () => void) {
-  sidebarMotionTarget = target > 0.5 ? 1 : 0;
-  sidebarMotionFinish = finish || null;
+function animateSidebarTo(target: number) {
   stopSidebarMotion();
-  if (sidebarMotionReduced()) {
-    paintSidebarMotion(sidebarMotionTarget);
+  sidebarMotionTarget = target;
+  const distance = Math.abs(target - sidebarMotionProgress);
+  if (sidebarMotionReduced() || !sidebar.animate || distance < 0.005) {
+    sidebarMotionProgress = target;
     finishSidebarMotion();
     return;
   }
-  const step = (now: number) => {
-    sidebarMotionFrame = 0;
-    const distance = sidebarMotionTarget - sidebarMotionProgress;
-    const dt = Math.min(32, Math.max(8, now - (animateSidebarTo as any)._last || 16));
-    (animateSidebarTo as any)._last = now;
-    /* A critically damped-ish spring: no blur/layout interpolation, only the
-       compositor-friendly transform and the values derived from progress. */
-    sidebarMotionVelocity += distance * (dt / 1000) * 220;
-    sidebarMotionVelocity *= Math.pow(0.38, dt / 16);
-    paintSidebarMotion(sidebarMotionProgress + sidebarMotionVelocity * (dt / 1000));
-    if (Math.abs(distance) < 0.001 && Math.abs(sidebarMotionVelocity) < 0.01) {
-      paintSidebarMotion(sidebarMotionTarget);
-      finishSidebarMotion();
-      return;
-    }
-    sidebarMotionFrame = requestAnimationFrame(step);
+  const timing: KeyframeAnimationOptions = {
+    duration: Math.round(85 + distance * 125),
+    easing: 'cubic-bezier(.2,.75,.25,1)',
+    fill: 'both',
   };
-  (animateSidebarTo as any)._last = performance.now();
-  sidebarMotionFrame = requestAnimationFrame(step);
+  const slide = sidebarSlide = sidebar.animate([
+    { transform: sidebarTransform(sidebarMotionProgress) }, { transform: sidebarTransform(target) },
+  ], timing);
+  sidebarFade = sidebarOverlay.animate([{ opacity: sidebarMotionProgress }, { opacity: target }], timing);
+  slide.onfinish = () => {
+    if (sidebarSlide !== slide) return;
+    sidebarMotionProgress = target;
+    finishSidebarMotion();
+    slide.cancel();
+    sidebarFade?.cancel();
+    sidebarSlide = sidebarFade = null;
+  };
 }
 
 function openSb() {
@@ -311,10 +300,9 @@ function openSb() {
 
 function closeSb() {
   if (desktopSidebarQuery.matches) {
-    sidebar.classList.remove('open');
-    sidebarOverlay.classList.remove('on');
-    setMenuIcon('menu', undefined);
-    sidebar.inert = desktopSidebarCollapsed;
+    stopSidebarMotion();
+    sidebarMotionTarget = sidebarMotionProgress = 0;
+    finishSidebarMotion();
     return;
   }
   if (sidebarMotionTarget === 0 && sidebarMotionProgress === 0) return;
@@ -323,6 +311,7 @@ function closeSb() {
 }
 
 sidebarTrigger.onclick = () => sidebarMotionTarget === 1 ? closeSb() : openSb();
+$('sbClose')?.addEventListener('click', closeSb);
 sidebarOverlay.onclick = closeSb;
 sidebar.addEventListener('keydown', event => {
   if (event.key !== 'Escape' || event.defaultPrevented || sidebarMotionTarget !== 1) return;
@@ -382,12 +371,6 @@ $('sbBottomSettings')?.addEventListener('click', () => openProfile());
     }
     return false;
   };
-  /* Rubber-band past both ends so over-dragging resists rather than overshoots. */
-  const band = v => v < 0 ? v * 0.32 : v > 1 ? 1 + (v - 1) * 0.32 : v;
-  /* Native drawers track the finger 1:1. Scaling the travel made a full-width
-     close swipe stop short, forcing a second swipe to cross the snap point. */
-  const dragScale = 1;
-
   let active = false, horizontal = false, sx = 0, sy = 0;
   let startOpen = false, w = 264, prog = 0, dragStartProgress = 0;
   let dir = 'right', dirX = 0, lastX = 0, lastT = 0, vel = 0;
@@ -402,26 +385,19 @@ $('sbBottomSettings')?.addEventListener('click', () => openProfile());
     if (prog >= 0.995) setMenuIcon('close');
     else setMenuIcon('arrow', dir);
   }
-  function settle(open) {
-    sidebarMotionTarget = open ? 1 : 0;
-    animateSidebarTo(sidebarMotionTarget);
-  }
-
   document.addEventListener('touchstart', e => {
     if (desktopSidebarQuery.matches || e.touches.length !== 1) return;
     const t = e.touches[0];
-    stopSidebarMotion();
-    const open = sidebarMotionTarget === 1 || sidebarMotionProgress > 0.5;
+    const open = sidebarMotionTarget === 1;
     /* Gestures that begin inside an open mind map belong to the map. */
     if (e.target && e.target.closest && e.target.closest('.mind-map-wrap.on')) return;
-    if (!open && inHScroll(e.target)) return;
+    if (inHScroll(e.target)) return;
     active = true; horizontal = false;
     sx = t.clientX; sy = t.clientY;
     startOpen = open;
     dir = 'right'; dirX = t.clientX; lastX = t.clientX;
     lastT = performance.now(); vel = 0;
-    dragStartProgress = sidebarMotionProgress;
-    prog = dragStartProgress;
+
   }, { passive: true });
 
   document.addEventListener('touchmove', e => {
@@ -430,7 +406,12 @@ $('sbBottomSettings')?.addEventListener('click', () => openProfile());
     const dx = t.clientX - sx, dy = t.clientY - sy;
     if (!horizontal) {
       if (Math.abs(dx) < 12 && Math.abs(dy) < 12) return;
-      if (Math.abs(dy) > Math.abs(dx)) { active = false; return; }  /* vertical scroll wins */
+      if (Math.abs(dy) >= Math.abs(dx) || (!sidebarSlide && (startOpen ? dx > 0 : dx < 0))) {
+        active = false;
+        return;
+      }
+      stopSidebarMotion();
+      dragStartProgress = sidebarMotionProgress;
       horizontal = true;
       w = sb.offsetWidth || 264;
       document.body.classList.add('sb-dragging');
@@ -447,7 +428,7 @@ $('sbBottomSettings')?.addEventListener('click', () => openProfile());
     if (Math.abs(t.clientX - dirX) > 2) { dir = t.clientX > dirX ? 'right' : 'left'; dirX = t.clientX; }
     /* dx is measured from touchstart, so every frame maps directly to the
        finger instead of adding the same travel repeatedly after each paint. */
-    prog = band(dragStartProgress + (dx / w) * dragScale);
+    prog = Math.max(0, Math.min(1, dragStartProgress + dx / w));
     if (!frame) frame = requestAnimationFrame(paint);
   }, { passive: false });
 
@@ -459,14 +440,15 @@ $('sbBottomSettings')?.addEventListener('click', () => openProfile());
     frame = 0;
     document.body.classList.remove('sb-dragging');
     if (desktopSidebarQuery.matches) {
-      settle(false);
+      closeSb();
       return;
     }
     const moving = performance.now() - lastT < 90;
     /* A normal swipe should commit decisively: velocity wins while the finger
        is moving, otherwise a conventional 38% position snap is sufficient. */
     const open = moving && Math.abs(vel) > 0.25 ? vel > 0 : prog > 0.38;
-    settle(cancelled ? startOpen : open);
+    paintSidebarMotion(prog);
+    animateSidebarTo((cancelled ? startOpen : open) ? 1 : 0);
   }
   document.addEventListener('touchend', () => end(false), { passive: true });
   document.addEventListener('touchcancel', () => end(true), { passive: true });

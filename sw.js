@@ -3,9 +3,9 @@
    every API call always go straight to the network. Every rendering library
    and font is same-origin (./vendor). Text, markdown, code and maths work
    offline from a fresh install; model weights remain opt-in downloads. */
-const CACHE = 'musa-ai-3cfe8b73f7';
+const CACHE = 'musa-ai-d8371a3591';
+const HTML_HASH = '994cb752aaeb0fdc';
 const SHELL = [
-  './',
   './index.html',
   './manifest.webmanifest',
   './src/local/chat.js',
@@ -37,10 +37,10 @@ const SHELL = [
   './src/css/16-features.css?v=3bfb4631',
   './src/css/17-workspace.css?v=5d300eff',
   './src/css/18-local.css?v=962eedd9',
-  './src/css/19-product.css?v=fe225b1b',
+  './src/css/19-product.css?v=495cce12',
   './src/css/20-projects.css?v=639b3b19',
   './src/css/20-render-output.css?v=33ee5dc3',
-  './src/js/app.bundle.js?v=2be2b486',
+  './src/js/app.bundle.js?v=e7290f8b',
   /* /build:src */
   /* Vendored rendering libraries — pinned in-repo, so precaching them is
      safe and keeps the text/code/maths experience complete offline. */
@@ -60,74 +60,80 @@ const SHELL = [
   './vendor/fonts/files/tDbv2o-flEEny0FZhsfKu5WU4zr3E_BX0PnT8RD8yKwBNntkaToggR7BYRbKPx3cwhsk.woff2',
 ];
 
-self.addEventListener('install', e => {
-  e.waitUntil(
-    caches.open(CACHE)
-      /* add() per file instead of addAll(): one missing optional asset must
-         not discard the entire precache (addAll is all-or-nothing). */
-      .then(c => Promise.allSettled(SHELL.map(url => c.add(url))))
-      .then(() => self.skipWaiting())
-      .catch(() => self.skipWaiting())
-  );
+const scope = new URL(self.registration.scope);
+const shellURL = new URL('index.html', scope);
+const appAssets = SHELL.filter(path => /^\.\/(?:assets|src\/(?:css|js|local)|vendor\/(?:dompurify|marked|highlight))\//.test(path));
+const required = ['./index.html', './manifest.webmanifest', ...appAssets];
+
+async function cacheAsset(cache, path) {
+  const url = new URL(path, scope);
+  const response = await fetch(url, { cache: 'reload' });
+  if (!response.ok) throw new Error(`Could not precache ${path}: ${response.status}`);
+  const type = response.headers.get('content-type') || '';
+  if ((url.pathname.endsWith('.css') && !type.includes('text/css')) ||
+      (url.pathname.endsWith('.js') && !/(?:java|ecma)script/.test(type))) {
+    throw new Error(`Unexpected content type for ${path}`);
+  }
+  const expected = url.href === shellURL.href ? HTML_HASH : url.searchParams.get('v');
+  if (expected) {
+    const digest = await crypto.subtle.digest('SHA-256', await response.clone().arrayBuffer());
+    const hash = [...new Uint8Array(digest)].map(byte => byte.toString(16).padStart(2, '0')).join('');
+    if (!hash.startsWith(expected)) throw new Error(`Deploy changed while precaching ${path}`);
+  }
+  await cache.put(url, response);
+}
+
+self.addEventListener('install', event => {
+  event.waitUntil((async () => {
+    const cache = await caches.open(CACHE);
+    try {
+      // A failed required fetch leaves the previous worker in control.
+      const results = await Promise.allSettled(required.map(path => cacheAsset(cache, path)));
+      const failure = results.find(result => result.status === 'rejected');
+      if (failure) throw failure.reason;
+      await Promise.allSettled(SHELL.filter(path => !required.includes(path)).map(path => cacheAsset(cache, path)));
+    } catch (error) {
+      await caches.delete(CACHE);
+      throw error;
+    }
+    await self.skipWaiting();
+  })());
 });
 
-self.addEventListener('activate', e => {
-  e.waitUntil(
-    caches.keys()
-      .then(keys => Promise.all(keys.filter(k => /^musa-ai-[a-f0-9]{10}$/.test(k) && k !== CACHE).map(k => caches.delete(k))))
-      .then(() => self.clients.claim())
-  );
+self.addEventListener('activate', event => {
+  event.waitUntil((async () => {
+    const older = (await caches.keys()).filter(key => /^musa-ai-[a-f0-9]{10}$/.test(key) && key !== CACHE);
+    // An open tab may still need a versioned chunk while it finishes a reply.
+    await Promise.all(older.slice(0, -1).map(key => caches.delete(key)));
+    await self.clients.claim();
+  })());
 });
 
-self.addEventListener('fetch', e => {
-  const req = e.request;
-  if (req.method !== 'GET') return;
-  const url = new URL(req.url);
-  if (url.origin !== self.location.origin) return;
-
-  /* App navigation: network-first so updates land immediately, cached
-     shell as the offline fallback. */
-  if (req.mode === 'navigate') {
-    e.respondWith(
-      fetch(req)
-        .then(res => {
-          const copy = res.clone();
-          caches.open(CACHE).then(c => c.put('./index.html', copy));
-          return res;
-        })
-        .catch(() => caches.match('./index.html').then(r => r || caches.match('./')))
-    );
+self.addEventListener('fetch', event => {
+  const request = event.request;
+  const url = new URL(request.url);
+  if (request.method !== 'GET' || !url.href.startsWith(scope.href)) return;
+  if (request.mode === 'navigate') {
+    if (url.pathname !== scope.pathname && url.pathname !== shellURL.pathname) return;
+    // Keep HTML pinned to the same generation as its stylesheet and script.
+    // Registration checks for updates and reloads when a complete worker takes over.
+    event.respondWith((async () => (await (await caches.open(CACHE)).match(shellURL)) || fetch(request))());
     return;
   }
-
-  /* Static same-origin assets: cache-first for instant loads. The shell list
-     precaches the exact ?v=-tagged URLs printed in index.html, and tools/build.sh
-     changes CACHE whenever any source changes, so a deploy starts from a fresh
-     cache instead of serving the previous generation. CSS/JS are also revalidated
-     in the background as extra insurance. */
-  const live = /\.(?:css|js)$/.test(url.pathname);
-  e.respondWith(
-    caches.match(req).then(hit => {
-      if (!hit) {
-        return fetch(req).then(res => {
-          if (res && res.ok) {
-            const copy = res.clone();
-            caches.open(CACHE).then(c => c.put(req, copy));
-          }
-          return res;
-        });
-      }
-      if (live) {
-        fetch(req)
-          .then(res => {
-            if (res && res.ok) {
-              const copy = res.clone();
-              caches.open(CACHE).then(c => c.put(req, copy));
-            }
-          })
-          .catch(() => {});
-      }
-      return hit;
-    })
-  );
+  const path = url.pathname.slice(scope.pathname.length);
+  if (!/^(?:assets|vendor|src)\//.test(path) && !SHELL.some(entry => new URL(entry, scope).href === url.href)) return;
+  event.respondWith((async () => {
+    const cache = await caches.open(CACHE);
+    const cached = await cache.match(request);
+    if (cached) return cached;
+    if (path.startsWith('assets/') || url.searchParams.has('v')) {
+      const previous = await caches.match(request);
+      if (previous) return previous;
+    }
+    const response = await fetch(request);
+    if (response.ok && !response.headers.get('content-type')?.includes('text/html')) {
+      await cache.put(request, response.clone()).catch(() => {});
+    }
+    return response;
+  })());
 });

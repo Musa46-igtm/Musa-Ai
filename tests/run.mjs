@@ -93,6 +93,41 @@ test('service worker precaches the exact versioned URLs from index.html', () => 
   assert.deepEqual(shellUrls, htmlUrls, 'SW shell and index.html disagree; run tools/build.sh');
 });
 
+test('service worker only activates a complete release and serves its own HTML', async () => {
+  const html = '<link rel="stylesheet" href="/assets/style-release.css">';
+  const htmlHash = createHash('sha256').update(html).digest('hex').slice(0, 16);
+  const worker = read('../sw.js')
+    .replace(/const SHELL = \[[\s\S]*?\];/, `const SHELL = ['./index.html', './manifest.webmanifest', './assets/style-release.css'];`)
+    .replace(/const HTML_HASH = '[^']*';/, `const HTML_HASH = '${htmlHash}';`);
+  const handlers = {};
+  const cached = new Map();
+  let activated = false;
+  let broken = true;
+  const cache = { put: async (url, value) => cached.set(String(url), value), match: async url => cached.get(String(url)) };
+  vm.runInNewContext(worker, {
+    URL, Response, Uint8Array, crypto: globalThis.crypto,
+    self: {
+      registration: { scope: 'https://musa.test/' },
+      addEventListener: (name, handler) => { handlers[name] = handler; },
+      skipWaiting: async () => { activated = true; },
+    },
+    caches: { open: async () => cache, delete: async () => cached.clear() },
+    fetch: async url => url.pathname.endsWith('.css') && !broken
+      ? new Response('body { color: navy; }', { headers: { 'Content-Type': 'text/css' } })
+      : new Response(html, { headers: { 'Content-Type': 'text/html' } }),
+  });
+  const dispatch = (name, event) => new Promise(resolve => handlers[name]({ ...event, waitUntil: resolve, respondWith: resolve }));
+  await assert.rejects(dispatch('install'), /Unexpected content type/);
+  assert.equal(activated, false);
+  assert.equal(cached.size, 0);
+  broken = false;
+  await dispatch('install');
+  assert.equal(activated, true);
+  const response = await dispatch('fetch', { request: { url: 'https://musa.test/', method: 'GET', mode: 'navigate' } });
+  assert.equal(await response.text(), html);
+  assert.ok(cached.has('https://musa.test/assets/style-release.css'));
+});
+
 test('versioned asset hashes and SW cache name match the real file bytes', () => {
   const html = read('../index.html');
   const sw = read('../sw.js');
@@ -119,7 +154,9 @@ test('versioned asset hashes and SW cache name match the real file bytes', () =>
   ];
   const h = createHash('sha256');
   for (const f of inputs) h.update(readFileSync(new URL('../' + f, import.meta.url)));
+  h.update(sw.replace(/^const (CACHE|HTML_HASH) = .*\n/gm, ''));
   assert.equal(declared, h.digest('hex').slice(0, 10), 'SW cache name does not match the build.sh input set');
+  assert.match(sw, new RegExp(`const HTML_HASH = '${createHash('sha256').update(html).digest('hex').slice(0, 16)}'`));
 });
 
 test('static index.html never references raw TypeScript', () => {
@@ -435,7 +472,7 @@ test('Vite config injects the ESM entry and strips the classic bundle', () => {
   assert.match(config, /src="\/src\/main\.ts"/, 'TS entry is not injected into the Vite build');
   assert.ok(config.includes('src\\/js\\/'), 'Vite build would execute classic src/js scripts twice');
   assert.doesNotMatch(config, /'src\/js'/, 'unused classic fragments should not ship in dist');
-  assert.ok(config.includes("'**/src/js/**'"), 'classic JS must be ignored by the Vite precache');
+  assert.match(config, /Object\.keys\(bundle\)\.filter/, 'the Vite worker must list emitted assets');
   assert.match(config, /'vendor'/, 'vendored libraries would be missing from dist');
 
   const main = read('../src/main.ts');

@@ -1,16 +1,14 @@
 import { defineConfig, type Plugin } from 'vite';
-import { cpSync, existsSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { cpSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import tailwindcss from '@tailwindcss/vite';
 
 const root = __dirname;
 
 /**
- * The deployed site is still the classic static build: index.html loads one
- * `src/js` bundle and the `src/css` stylesheets directly. Those files are not
- * ES modules, so Vite cannot bundle them. CSS is copied verbatim into dist;
- * the compiled TypeScript entry in dist/index.html replaces the classic app,
- * so the generated fragments are deliberately NOT copied into dist.
+ * The classic site loads generated source fragments. Vite emits its own
+ * bundled entry and stylesheet and keeps the shared assets at their paths.
  */
 const legacyAssets = [
   // Classic fragments are intentionally excluded from the Vite output: '**/src/js/**'.
@@ -21,7 +19,6 @@ const legacyAssets = [
   'icon-512.png',
   'icon-maskable-512.png',
   'manifest.webmanifest',
-  'sw.js',
   'vendor',
 ];
 
@@ -29,12 +26,23 @@ function copyLegacyAssets(): Plugin {
   return {
     name: 'musa-copy-legacy-assets',
     apply: 'build',
-    writeBundle() {
+    writeBundle(_options, bundle) {
       const dist = resolve(root, 'dist');
       for (const asset of legacyAssets) {
         const from = resolve(root, asset);
         if (existsSync(from)) cpSync(from, resolve(dist, asset), { recursive: true });
       }
+      const template = readFileSync(resolve(root, 'sw.js'), 'utf8');
+      const assets = Object.keys(bundle).filter(file => file.startsWith('assets/') && !file.endsWith('.map')).sort();
+      const html = readFileSync(resolve(dist, 'index.html'));
+      const htmlHash = createHash('sha256').update(html).digest('hex').slice(0, 16);
+      const version = createHash('sha256').update(template).update(html).update(assets.join('\n')).digest('hex').slice(0, 10);
+      const worker = template
+        .replace(/  \/\* build:src \*\/[\s\S]*?  \/\* \/build:src \*\//, assets.map(file => `  './${file}',`).join('\n'))
+        .replace(/^  '\.\/src\/[^']+',\n/gm, '')
+        .replace(/const CACHE = '[^']+';/, `const CACHE = 'musa-ai-${version}';`)
+        .replace(/const HTML_HASH = '[^']*';/, `const HTML_HASH = '${htmlHash}';`);
+      writeFileSync(resolve(dist, 'sw.js'), worker);
     },
   };
 }
