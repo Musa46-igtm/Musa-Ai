@@ -6985,9 +6985,9 @@ function setActiveFolder(id) {
     if (lbl) {
         const title = lbl.querySelector('span');
         if (title)
-            title.textContent = id === null ? 'Recents' : ('Folder · ' + folderName(id));
+            title.textContent = id === null ? 'Recent chats' : ('Folder · ' + folderName(id));
         else
-            lbl.textContent = id === null ? 'Recents' : ('Folder · ' + folderName(id));
+            lbl.textContent = id === null ? 'Recent chats' : ('Folder · ' + folderName(id));
     }
     renderHistory();
 }

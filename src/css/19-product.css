@@ -2038,6 +2038,51 @@ body:not(.on-welcome) #main[data-page="welcome"] > header :is(.hdr-btn, .model-b
 }
 
 
+/* Keep the workspace destinations in a clear ChatGPT-like vertical stack. */
+#sidebar .sb-primary {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 2px;
+  padding: 8px 12px 12px;
+}
+#sidebar .sb-primary .sb-nav {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 2px;
+  padding: 0;
+}
+#sidebar .sb-primary .sb-nav-item,
+#sidebar .sb-primary .sb-tools-btn {
+  width: 100%;
+  min-height: 42px;
+  justify-content: flex-start;
+  padding: 8px 11px;
+  border-radius: 10px;
+  text-align: left;
+}
+#sidebar .sb-primary .sb-nav-item:nth-of-type(n + 3) { display: flex; }
+#sidebar .sb-primary .sb-tools { width: 100%; flex: 0 0 auto; }
+#sidebar .sb-primary .sb-tools-btn { border: 1px solid transparent; color: var(--text-1); }
+#sidebar .sb-primary .sb-tools-btn.open,
+#sidebar .sb-primary .sb-tools-btn:hover {
+  background: var(--product-hover);
+  color: var(--text-0);
+}
+
+#sidebar #histSectionLabel {
+  min-height: 22px;
+  margin: 12px 18px 4px;
+  padding: 0;
+  color: color-mix(in srgb, var(--accent) 78%, var(--text-0) 22%);
+  font-size: .92rem;
+  font-weight: 750;
+  line-height: 1.4;
+  letter-spacing: -.015em;
+  text-transform: none;
+}
+
+
 /* The reference uses a full-screen mobile sidebar surface. */
 @media (max-width: 767px) {
   #sidebar {

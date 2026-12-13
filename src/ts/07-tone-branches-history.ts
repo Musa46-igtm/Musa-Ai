@@ -1306,8 +1306,8 @@ function setActiveFolder(id) {
   const lbl = $('histSectionLabel');
   if (lbl) {
     const title = lbl.querySelector('span');
-    if (title) title.textContent = id === null ? 'Recents' : ('Folder · ' + folderName(id));
-    else lbl.textContent = id === null ? 'Recents' : ('Folder · ' + folderName(id));
+    if (title) title.textContent = id === null ? 'Recent chats' : ('Folder · ' + folderName(id));
+    else lbl.textContent = id === null ? 'Recent chats' : ('Folder · ' + folderName(id));
   }
   renderHistory();
 }
