@@ -10183,13 +10183,6 @@ scrollableChat.addEventListener('scroll', () => {
     previousChatScrollTop = top;
     $('main').classList.toggle('chat-scrolled', top > 4);
     $('scrollToBottomBtn')?.classList.toggle('on', remaining > (_userScrolled ? 2 : 120));
-    const scrollHeight = scrollableChat.scrollHeight - scrollableChat.clientHeight;
-    const pct = scrollHeight > 0 ? top / scrollHeight : 0;
-    const prog = $('scrollProgress');
-    if (prog) {
-        prog.style.transform = `scaleX(${Math.max(0, Math.min(1, pct))})`;
-        prog.classList.toggle('on', pct > 0.02);
-    }
 }, { passive: true });
 $('scrollToBottomBtn').onclick = () => { _userScrolled = false; scrollBot(true, true); };
 /* ════════════════════════════════════════

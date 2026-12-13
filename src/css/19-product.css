@@ -568,34 +568,60 @@ body[data-theme="light"] #main :is(.suggestion-chip:nth-child(4), .disc-card[dat
   align-items: stretch;
   flex-direction: column;
   min-height: 238px;
-  border: 1px solid var(--product-line);
+  border: 1px solid color-mix(in srgb, var(--product-line) 72%, var(--accent) 28%);
   border-radius: 13px;
-  box-shadow: none;
-  background: var(--bg-1);
+  box-shadow: 0 12px 25px -20px color-mix(in srgb, #000 65%, transparent), inset 0 1px 0 color-mix(in srgb, #fff 8%, transparent);
+  background: linear-gradient(155deg, color-mix(in srgb, var(--bg-1) 92%, var(--accent) 8%), var(--bg-1) 62%);
   padding: 0;
   overflow: hidden;
   text-align: start;
-  transform: none;
+  transition: transform 180ms ease, border-color 180ms ease, background 180ms ease;
 }
 #main .disc-reference {
   position: relative;
   display: block;
   height: 142px;
   overflow: hidden;
-  background: var(--bg-2);
+  isolation: isolate;
+  background:
+    radial-gradient(ellipse at 82% 18%, color-mix(in srgb, var(--accent) 28%, transparent), transparent 49%),
+    linear-gradient(145deg, color-mix(in srgb, var(--bg-2) 72%, var(--accent) 28%), var(--bg-2));
+}
+#main .disc-reference::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  width: 112px;
+  height: 112px;
+  inset: -32px -17px auto auto;
+  border: 1px solid color-mix(in srgb, var(--accent) 20%, transparent);
+  border-radius: 50%;
+  box-shadow: 0 0 0 12px color-mix(in srgb, var(--accent) 5%, transparent), 0 0 0 26px color-mix(in srgb, var(--accent) 4%, transparent);
 }
 #main .disc-reference::after {
   content: '';
   position: absolute;
+  z-index: 2;
   inset: 0;
-  background: linear-gradient(180deg, transparent 48%, rgba(8, 10, 12, .12));
+  background: linear-gradient(135deg, rgba(255,255,255,.14), transparent 38%, transparent 72%, rgba(15,20,30,.12));
   pointer-events: none;
 }
-#main .disc-reference > svg { display: block; width: 100%; height: 100%; }
-#main .disc-card:hover { background: var(--product-hover); border-color: var(--accent); }
+#main .disc-reference > svg {
+  position: relative;
+  z-index: 1;
+  display: block;
+  width: 100%;
+  height: 100%;
+  filter: drop-shadow(0 5px 5px rgba(20, 24, 35, .18));
+}
+#main .disc-card:hover {
+  background: linear-gradient(155deg, color-mix(in srgb, var(--product-hover) 90%, var(--accent) 10%), var(--product-hover) 62%);
+  border-color: var(--accent);
+  transform: translateY(-2px);
+}
 #main .disc-icon {
   position: absolute;
-  z-index: 2;
+  z-index: 3;
   left: 12px;
   bottom: 10px;
   width: 34px;
@@ -604,12 +630,13 @@ body[data-theme="light"] #main :is(.suggestion-chip:nth-child(4), .disc-card[dat
   place-items: center;
   border: 1px solid rgba(255,255,255,.42);
   border-radius: 9px;
-  background: rgba(18,20,22,.78);
+  background: color-mix(in srgb, var(--bg-0) 28%, rgba(18,20,22,.84));
   color: #fff;
   backdrop-filter: blur(10px);
+  box-shadow: 0 4px 12px rgba(10, 14, 24, .24), inset 0 1px 0 rgba(255,255,255,.24);
 }
 #main :is(.disc-icon svg, .disc-arrow) { width: 18px; height: 18px; }
-#main .disc-arrow { position: absolute; z-index: 3; inset-block-start: 12px; inset-inline-end: 12px; width: 30px !important; height: 30px !important; padding: 7px; border: 1px solid rgba(255,255,255,.38); border-radius: 999px; background: rgba(18,20,22,.68); color: #fff; backdrop-filter: blur(10px); }
+#main .disc-arrow { position: absolute; z-index: 3; inset-block-start: 12px; inset-inline-end: 12px; width: 30px !important; height: 30px !important; padding: 7px; border: 1px solid rgba(255,255,255,.48); border-radius: 999px; background: rgba(18,20,22,.72); color: #fff; backdrop-filter: blur(10px); box-shadow: 0 3px 10px rgba(10,14,24,.2), inset 0 1px 0 rgba(255,255,255,.18); }
 #main .disc-body { padding: 13px 15px 15px; }
 #main .disc-title { color: var(--text-0); font-size: .9rem; }
 #main .disc-desc { color: var(--text-2); font-size: .8rem; }
@@ -752,7 +779,10 @@ body[data-theme="light"] #main :is(.suggestion-chip:nth-child(4), .disc-card[dat
     min-height: 100px;
     padding-inline: 0 36px;
   }
-  #main .disc-reference { width: 96px; height: 100px; flex: 0 0 96px; }
+  #main .disc-reference { width: 96px; height: 100px; flex: 0 0 96px; overflow: visible; background: transparent; }
+  #main .disc-reference::before { z-index: 0; width: 68px; height: 68px; inset: 16px auto auto 15px; border-color: color-mix(in srgb, var(--accent) 22%, transparent); box-shadow: 0 0 0 7px color-mix(in srgb, var(--accent) 6%, transparent); }
+  #main .disc-reference::after { inset: 6px; border: 1px solid color-mix(in srgb, var(--accent) 22%, var(--product-line)); border-radius: 13px; background: linear-gradient(140deg, rgba(255,255,255,.12), transparent 45%, rgba(15,20,30,.08)); box-shadow: 0 6px 14px -9px rgba(12,16,24,.58), inset 0 1px 0 rgba(255,255,255,.32); }
+  #main .disc-reference > svg { width: calc(100% - 12px); height: calc(100% - 12px); margin: 6px; border-radius: 13px; }
   #main .disc-icon { inset-inline-start: 8px; bottom: 8px; width: 32px; height: 32px; }
   #main .disc-body { flex: 1; align-self: center; min-width: 0; padding: 12px 12px 12px 14px; }
   #main .disc-title { font-size: .84rem; }
