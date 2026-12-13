@@ -8280,6 +8280,24 @@ document.addEventListener('click', event => {
             menu.open = false;
     });
 }, true);
+function markUnansweredRenderCardsStale(except) {
+    const chat = document.querySelector('#chat');
+    if (!chat)
+        return;
+    chat.querySelectorAll('.musa-render[data-interactive="true"]:not([data-card-answered="true"])').forEach(section => {
+        if (section === except)
+            return;
+        section.classList.add('render-stale');
+        section.classList.remove('is-graded');
+        section.querySelectorAll('[data-correct="true"], [data-wrong="true"]').forEach(option => {
+            option.removeAttribute('data-correct');
+            option.removeAttribute('data-wrong');
+        });
+        section.querySelectorAll('button, input, textarea, select').forEach(control => {
+            control.disabled = true;
+        });
+    });
+}
 function renderMsg(text, role, animate = true, imgDataUrl = null, msgTone = null, msgIndex = null, isShared = false, msgTs = null, msgModel = null, msgImage = null, msgSources, searchQueries, fromHistory = false) {
     const activeTone = msgTone || (role === 'ai' ? currentTone : null);
     const chat = $('chat');
@@ -8351,23 +8369,7 @@ function renderMsg(text, role, animate = true, imgDataUrl = null, msgTone = null
         </div>
       </div>`;
         const target = row.querySelector('.target');
-        /* Once the conversation moves on with a new message, any unanswered
-           choice or quiz card already on screen is dimmed so it can no longer be
-           acted on. Answered/submitted cards keep their state. */
-        document.querySelectorAll('#chat .render-choice-card:not(.is-submitted), #chat .render-quiz-card:not([data-quiz-answered="true"])').forEach(section => {
-            section.classList.add('render-stale');
-            section.classList.remove('is-graded');
-            section.querySelectorAll('[data-correct="true"], [data-wrong="true"]').forEach(b => {
-                b.removeAttribute('data-correct');
-                b.removeAttribute('data-wrong');
-            });
-            const send = section.querySelector('.msg-act');
-            if (send)
-                send.setAttribute('disabled', 'true');
-            const note = section.querySelector('.render-note');
-            if (note)
-                note.setAttribute('disabled', 'true');
-        });
+        markUnansweredRenderCardsStale();
         chat.appendChild(row);
         if (docData) {
             /* Render the document card immediately, no typing animation. */
@@ -8855,6 +8857,42 @@ async function extractConceptsAI(text) {
         return [...new Set(text.match(/\b([A-Z][a-z]{4,}|[a-z]{7,})\b/g) || [])].slice(0, 6);
     }
 }
+function parseRepairJson(raw) {
+    const text = String(raw || '').trim().replace(/^```(?:json)?[ \t]*\r?\n/i, '').replace(/\r?\n```$/, '').trim();
+    try {
+        return JSON.parse(text);
+    }
+    catch { /* The model may wrap its JSON in a short sentence. */ }
+    const open = String.fromCharCode(123), close = String.fromCharCode(125);
+    for (let start = text.indexOf(open); start >= 0; start = text.indexOf(open, start + 1)) {
+        let depth = 0, quoted = false, escaped = false;
+        for (let i = start; i < text.length; i++) {
+            const char = text[i];
+            if (quoted) {
+                if (escaped)
+                    escaped = false;
+                else if (char === '\\')
+                    escaped = true;
+                else if (char === '"')
+                    quoted = false;
+                continue;
+            }
+            if (char === '"')
+                quoted = true;
+            else if (char === open)
+                depth++;
+            else if (char === close && --depth === 0) {
+                try {
+                    return JSON.parse(text.slice(start, i + 1));
+                }
+                catch {
+                    break;
+                }
+            }
+        }
+    }
+    throw new Error('Card repair did not return valid JSON');
+}
 async function repairRenderReply(text, signal, report) {
     if (!navigator.onLine)
         return text;
@@ -8890,7 +8928,7 @@ async function repairRenderReply(text, signal, report) {
             function checkedReplacement(result) {
                 const parts = typeof result === 'string' ? result : result?.text || result?.message?.content;
                 const raw = typeof parts === 'string' ? parts : Array.isArray(parts) ? parts.map(part => part?.text || '').join('') : '';
-                const data = JSON.parse(raw.trim().replace(/^```(?:json)?[ \t]*\r?\n/i, '').replace(/\r?\n```$/, ''));
+                const data = parseRepairJson(raw);
                 const fence = '```musa-render\n' + JSON.stringify(data?.card ?? data) + '\n```';
                 if (!parseMusaRender(fence))
                     throw new Error('Invalid card');
@@ -8965,6 +9003,57 @@ function parseMusaRender(text) {
             data.version = 1;
         if (typeof data.type === 'string')
             data.type = data.type.trim().toLowerCase();
+        if (data.type === 'flowchart' || data.type === 'flow-chart')
+            data.type = 'diagram';
+        if (data.type === 'diagram') {
+            data.nodes ??= data.steps ?? data.vertices;
+            data.edges ??= data.connections ?? data.links;
+            if (Array.isArray(data.nodes)) {
+                const ids = new Set();
+                const aliases = new Map();
+                data.nodes = data.nodes.map((node, index) => {
+                    const item = typeof node === 'string' ? { label: node } : node;
+                    if (!item || typeof item !== 'object')
+                        return node;
+                    const label = item.label ?? item.text ?? item.name ?? item.title;
+                    if (typeof label !== 'string' || !label.trim())
+                        return node;
+                    const originalId = item.id ?? item.node_id ?? item.key;
+                    const base = String(originalId || 'node-' + (index + 1)).trim().replace(/[^a-zA-Z0-9_-]+/g, '-').slice(0, 40);
+                    let id = base || 'node-' + (index + 1);
+                    if (ids.has(id))
+                        return node;
+                    ids.add(id);
+                    for (const alias of [originalId, label])
+                        if (alias != null)
+                            aliases.set(String(alias), id);
+                    return { id, label: label.trim(), detail: item.detail ?? item.description ?? '', kind: item.kind || 'step' };
+                });
+                const resolve = value => {
+                    const key = String(value ?? '');
+                    if (ids.has(key))
+                        return key;
+                    if (aliases.has(key))
+                        return aliases.get(key);
+                    if (/^\d+$/.test(key))
+                        return data.nodes[Number(key)]?.id || key;
+                    return key;
+                };
+                if (Array.isArray(data.edges)) {
+                    data.edges = data.edges.map(edge => {
+                        if (Array.isArray(edge))
+                            return { source: resolve(edge[0]), target: resolve(edge[1]), label: edge[2] || '' };
+                        if (!edge || typeof edge !== 'object')
+                            return edge;
+                        return {
+                            source: resolve(edge.source ?? edge.from ?? edge.source_id),
+                            target: resolve(edge.target ?? edge.to ?? edge.target_id),
+                            label: edge.label ?? edge.name ?? '',
+                        };
+                    });
+                }
+            }
+        }
         if (data.type === 'choice') {
             data.items ??= data.options ?? data.choices;
             if (Array.isArray(data.items)) {
@@ -9042,7 +9131,8 @@ function parseMusaRender(text) {
                 return null;
             edges.push({ source: e.source, target: e.target, label: e.label || '' });
         }
-        return { version: 1, type: 'diagram', title: data.title, direction: data.direction === 'LR' ? 'LR' : 'TB', nodes, edges, markdown: (text.slice(0, block.index) + text.slice(block.index + block[0].length)).trim() };
+        const direction = ['LR', 'horizontal', 'right-left'].includes(String(data.direction || '').toLowerCase()) ? 'LR' : 'TB';
+        return { version: 1, type: 'diagram', title: data.title, direction, nodes, edges, markdown: (text.slice(0, block.index) + text.slice(block.index + block[0].length)).trim() };
     }
     if (data?.version !== 1 || !['comparison', 'checklist', 'chart', 'cards', 'timeline', 'accordion', 'worksheet', 'progress', 'quiz', 'plan', 'file-tree', 'choice'].includes(data.type) ||
         typeof data.title !== 'string' || !data.title.trim() || data.title.length > 100 ||
@@ -9084,6 +9174,7 @@ function renderMusaChoiceComponent(target, component, interactive = true, messag
     section.setAttribute('role', 'region');
     section.setAttribute('aria-label', component.title);
     section.dataset.type = 'choice';
+    section.dataset.interactive = String(interactive);
     section.dataset.interactionId = component.interaction_id;
     const heading = ui('header', 'div', 'render-card-header');
     const kind = ui('badge', 'span', 'render-card-kind');
@@ -9184,6 +9275,7 @@ function renderMusaChoiceComponent(target, component, interactive = true, messag
             if (custom)
                 custom.value = String(state.custom || '').slice(0, custom.maxLength);
             submitted = state.submitted === true;
+            section.dataset.cardAnswered = String(submitted);
             receipt.textContent = String(state.receipt || '');
             receipt.hidden = !receipt.textContent;
             status.textContent = submitted ? 'Submitted' : 'Draft restored';
@@ -9192,6 +9284,7 @@ function renderMusaChoiceComponent(target, component, interactive = true, messag
     catch { /* An unreadable draft leaves the card usable. */ }
     function setDisabled(value) {
         submitted = value;
+        section.dataset.cardAnswered = String(value);
         inputs.forEach(input => { input.disabled = value; });
         if (custom)
             custom.disabled = value;
@@ -9229,9 +9322,10 @@ function renderMusaChoiceComponent(target, component, interactive = true, messag
         doSend(() => {
             receipt.textContent = submittedText;
             receipt.hidden = false;
+            section.dataset.cardAnswered = 'true';
             status.textContent = 'Submitted';
             save();
-        });
+        }, section);
     };
     footer.append(status, send, receipt);
     section.append(footer);
@@ -9287,6 +9381,7 @@ function renderMusaComponent(target, component, interactive = true, messageId = 
     section.setAttribute('role', 'region');
     section.setAttribute('aria-label', component.title);
     section.dataset.type = component.type;
+    section.dataset.interactive = String(interactive);
     if (component.type === 'quiz')
         section.classList.add('render-quiz-card');
     const heading = ui('header', 'div', 'render-card-header');
@@ -9486,13 +9581,15 @@ function renderMusaComponent(target, component, interactive = true, messageId = 
             });
             const done = graded[page];
             const awaiting = !done && picks[page] < 0;
+            section.dataset.quizAnswered = String(graded.every(Boolean));
+            section.dataset.cardAnswered = section.dataset.quizAnswered;
             section.classList.toggle('render-quiz-awaiting', awaiting);
             if (!done) {
                 const check = ui('button', 'button', 'render-quiz-check render-primary');
                 check.type = 'button';
                 check.textContent = 'Check answer';
                 check.disabled = picks[page] < 0;
-                check.onclick = () => { graded[page] = true; section.dataset.quizAnswered = 'true'; section.classList.remove('render-stale'); drawQuiz(); save(); };
+                check.onclick = () => { graded[page] = true; drawQuiz(); save(); };
                 list.append(check);
             }
             else {
@@ -9578,6 +9675,7 @@ function renderMusaComponent(target, component, interactive = true, messageId = 
                     selectBar(state.selected);
                 sent.textContent = String(state.sent || '');
                 receipt.hidden = !sent.textContent;
+                section.dataset.cardAnswered = String(!!sent.textContent);
                 status.textContent = 'Draft restored';
             }
         }
@@ -9625,9 +9723,11 @@ function renderMusaComponent(target, component, interactive = true, messageId = 
             doSend(() => {
                 sent.textContent = submitted;
                 receipt.hidden = false;
+                section.dataset.cardAnswered = 'true';
+                section.classList.remove('render-stale');
                 save();
                 status.textContent = 'Sent';
-            });
+            }, section);
         };
         footer.append(note, status, send, receipt);
         section.append(footer);
@@ -13179,7 +13279,7 @@ $('undoSendBtn').onclick = () => {
 for (const composer of [$('welcomeInput'), $('inp')]) {
     composer.addEventListener('input', undoPendingSend);
 }
-function doSend(onCommit) {
+function doSend(onCommit, sourceCard) {
     if (busy || window.__aiRunning || pendingSendTimer !== undefined)
         return;
     const input = document.body.classList.contains('on-welcome') ? $('welcomeInput') : $('inp');
@@ -13190,7 +13290,7 @@ function doSend(onCommit) {
     const preference = Number(getSetting('sendDelay', 3));
     const delay = [0, 3, 5, 10].includes(preference) ? preference : 3;
     if (!delay) {
-        sendConfirmedDraft();
+        sendConfirmedDraft(sourceCard);
         if (typeof onCommit === 'function')
             onCommit();
         return;
@@ -13216,12 +13316,12 @@ function doSend(onCommit) {
             return;
         if (busy || window.__aiRunning)
             return;
-        sendConfirmedDraft();
+        sendConfirmedDraft(sourceCard);
         if (typeof onCommit === 'function')
             onCommit();
     }, delay * 1000);
 }
-async function sendConfirmedDraft() {
+async function sendConfirmedDraft(sourceCard) {
     if (busy || window.__aiRunning) {
         toast('Please wait for the current response.');
         return;
@@ -13240,22 +13340,7 @@ async function sendConfirmedDraft() {
         return;
     saveDraftText('');
     _userScrolled = false;
-    /* Once the conversation moves on, any unanswered choice or quiz card is
-       dimmed so it can no longer be acted on. Answered cards keep their state. */
-    document.querySelectorAll('#chat .render-choice-card:not(.is-submitted), #chat .render-quiz-card:not([data-quiz-answered="true"])').forEach(section => {
-        section.classList.add('render-stale');
-        section.classList.remove('is-graded');
-        section.querySelectorAll('[data-correct="true"], [data-wrong="true"]').forEach(b => {
-            b.removeAttribute('data-correct');
-            b.removeAttribute('data-wrong');
-        });
-        const send = section.querySelector('.msg-act');
-        if (send)
-            send.setAttribute('disabled', 'true');
-        const note = section.querySelector('.render-note');
-        if (note)
-            note.setAttribute('disabled', 'true');
-    });
+    markUnansweredRenderCardsStale(sourceCard);
     /* ── Memory interception (held in temporary chat — nothing may persist) ── */
     const memItem = tryExtractMemory(val);
     if (memItem && !tempChat) {

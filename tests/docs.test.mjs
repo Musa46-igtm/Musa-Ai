@@ -215,6 +215,13 @@ test('provider quota responses stay classified as rate limits', () => {
   assert.equal(ctx.isRateLimitError('quota exceeded'), true);
 });
 
+test('card repair accepts valid JSON surrounded by model prose', () => {
+  const ctx = loadHelpers('src/js/10-render-message.js', ['parseRepairJson']);
+  const repaired = ctx.parseRepairJson('Fixed card:\n```json\n{"card":{"version":1,"type":"diagram"}}\n```');
+  assert.equal(repaired.card.type, 'diagram');
+  assert.throws(() => ctx.parseRepairJson('No structured card returned'));
+});
+
 test('mobile settings keep General first and expose every section in document order', () => {
   const css = read('src/css/14-mobile-overrides.css');
   const html = read('index.html');

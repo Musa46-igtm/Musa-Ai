@@ -214,7 +214,7 @@ for (const composer of [$('welcomeInput'), $('inp')]) {
   composer.addEventListener('input', undoPendingSend);
 }
 
-function doSend(onCommit?: () => void) {
+function doSend(onCommit?: () => void, sourceCard?: Element) {
   if (busy || window.__aiRunning || pendingSendTimer !== undefined) return;
   const input = document.body.classList.contains('on-welcome') ? $('welcomeInput') : $('inp');
   const draft = input.value;
@@ -222,7 +222,7 @@ function doSend(onCommit?: () => void) {
   if (!draft.trim() && !files.length) return;
   const preference = Number(getSetting('sendDelay', 3));
   const delay = [0, 3, 5, 10].includes(preference) ? preference : 3;
-  if (!delay) { sendConfirmedDraft(); if (typeof onCommit === 'function') onCommit(); return; }
+  if (!delay) { sendConfirmedDraft(sourceCard); if (typeof onCommit === 'function') onCommit(); return; }
   const owner = { chatId, activeBranch, tempChat, user };
   const box = input.closest('.welcome-composer, .input-box');
   if (box) box.before($('pendingSend'));
@@ -241,12 +241,12 @@ function doSend(onCommit?: () => void) {
         activeBranch !== owner.activeBranch || tempChat !== owner.tempChat || user !== owner.user ||
         attachments.length !== files.length || attachments.some((file, i) => file !== files[i])) return;
     if (busy || window.__aiRunning) return;
-    sendConfirmedDraft();
+    sendConfirmedDraft(sourceCard);
     if (typeof onCommit === 'function') onCommit();
   }, delay * 1000);
 }
 
-async function sendConfirmedDraft() {
+async function sendConfirmedDraft(sourceCard?: Element) {
   if (busy || window.__aiRunning) { toast('Please wait for the current response.'); return; }
   /* Clear any stale abort/retry from a previous turn before starting work. */
   abortRequested = false;
@@ -259,20 +259,7 @@ async function sendConfirmedDraft() {
   saveDraftText('');
   _userScrolled = false;
 
-  /* Once the conversation moves on, any unanswered choice or quiz card is
-     dimmed so it can no longer be acted on. Answered cards keep their state. */
-  document.querySelectorAll('#chat .render-choice-card:not(.is-submitted), #chat .render-quiz-card:not([data-quiz-answered="true"])').forEach(section => {
-    section.classList.add('render-stale');
-    section.classList.remove('is-graded');
-    section.querySelectorAll('[data-correct="true"], [data-wrong="true"]').forEach(b => {
-      b.removeAttribute('data-correct');
-      b.removeAttribute('data-wrong');
-    });
-    const send = section.querySelector('.msg-act');
-    if (send) send.setAttribute('disabled', 'true');
-    const note = section.querySelector('.render-note');
-    if (note) note.setAttribute('disabled', 'true');
-  });
+  markUnansweredRenderCardsStale(sourceCard);
 
   /* ── Memory interception (held in temporary chat — nothing may persist) ── */
   const memItem = tryExtractMemory(val);

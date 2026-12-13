@@ -219,7 +219,7 @@ $('undoSendBtn').onclick = () => {
 for (const composer of [$('welcomeInput'), $('inp')]) {
     composer.addEventListener('input', undoPendingSend);
 }
-function doSend(onCommit) {
+function doSend(onCommit, sourceCard) {
     if (busy || window.__aiRunning || pendingSendTimer !== undefined)
         return;
     const input = document.body.classList.contains('on-welcome') ? $('welcomeInput') : $('inp');
@@ -230,7 +230,7 @@ function doSend(onCommit) {
     const preference = Number(getSetting('sendDelay', 3));
     const delay = [0, 3, 5, 10].includes(preference) ? preference : 3;
     if (!delay) {
-        sendConfirmedDraft();
+        sendConfirmedDraft(sourceCard);
         if (typeof onCommit === 'function')
             onCommit();
         return;
@@ -256,12 +256,12 @@ function doSend(onCommit) {
             return;
         if (busy || window.__aiRunning)
             return;
-        sendConfirmedDraft();
+        sendConfirmedDraft(sourceCard);
         if (typeof onCommit === 'function')
             onCommit();
     }, delay * 1000);
 }
-async function sendConfirmedDraft() {
+async function sendConfirmedDraft(sourceCard) {
     if (busy || window.__aiRunning) {
         toast('Please wait for the current response.');
         return;
@@ -280,22 +280,7 @@ async function sendConfirmedDraft() {
         return;
     saveDraftText('');
     _userScrolled = false;
-    /* Once the conversation moves on, any unanswered choice or quiz card is
-       dimmed so it can no longer be acted on. Answered cards keep their state. */
-    document.querySelectorAll('#chat .render-choice-card:not(.is-submitted), #chat .render-quiz-card:not([data-quiz-answered="true"])').forEach(section => {
-        section.classList.add('render-stale');
-        section.classList.remove('is-graded');
-        section.querySelectorAll('[data-correct="true"], [data-wrong="true"]').forEach(b => {
-            b.removeAttribute('data-correct');
-            b.removeAttribute('data-wrong');
-        });
-        const send = section.querySelector('.msg-act');
-        if (send)
-            send.setAttribute('disabled', 'true');
-        const note = section.querySelector('.render-note');
-        if (note)
-            note.setAttribute('disabled', 'true');
-    });
+    markUnansweredRenderCardsStale(sourceCard);
     /* ── Memory interception (held in temporary chat — nothing may persist) ── */
     const memItem = tryExtractMemory(val);
     if (memItem && !tempChat) {

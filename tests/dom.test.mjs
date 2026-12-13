@@ -174,9 +174,37 @@ if (!jsdom) {
     assert.equal(parsed.direction,'LR');
     assert.equal(parse({...graph,edges:[{source:'a',target:'missing'}]}),null);
     assert.equal(parse({...graph,nodes:[graph.nodes[0],graph.nodes[0]]}),null);
+    const loose = parse({version:1,type:'flowchart',title:'Loose graph',direction:'horizontal',steps:['Start','Finish'],connections:[{from:'Start',to:'Finish',name:'next'}]});
+    assert.equal(loose.type,'diagram');
+    assert.equal(loose.direction,'LR');
+    assert.deepEqual(loose.edges.map(edge => edge.label), ['next']);
     const host = win.document.createElement('div');
     win.renderMusaComponent(host, parsed, false);
     assert.match(host.textContent,/Start → End/);
+  });
+
+  test('unanswered interactive Musa Render cards become inactive while completed cards remain intact', () => {
+    const source = read('src/js/10-render-message.js');
+    const start = source.indexOf('function markUnansweredRenderCardsStale');
+    assert.ok(start >= 0);
+    let depth = 0, end = source.indexOf('{', start);
+    for (; end < source.length; end++) {
+      if (source[end] === '{') depth++;
+      else if (source[end] === '}' && --depth === 0) { end++; break; }
+    }
+    const d = new jsdom.JSDOM('<div id="chat"><section class="musa-render" data-interactive="true"><button>Submit</button><input><p data-correct="true">Correct</p></section><section class="musa-render" data-interactive="true" data-card-answered="true"><button>Submitted</button></section><section class="musa-render" data-interactive="false"><button>Read-only</button></section></div>', { runScripts: 'outside-only' });
+    const page = d.window;
+    page.eval(source.slice(start, end));
+    page.markUnansweredRenderCardsStale();
+    const [pending, answered, readOnly] = [...page.document.querySelectorAll('.musa-render')];
+    assert.ok(pending.classList.contains('render-stale'));
+    assert.equal(pending.querySelector('button').disabled, true);
+    assert.equal(pending.querySelector('input').disabled, true);
+    assert.equal(pending.querySelector('[data-correct]'), null);
+    assert.ok(!answered.classList.contains('render-stale'));
+    assert.equal(answered.querySelector('button').disabled, false);
+    assert.ok(!readOnly.classList.contains('render-stale'));
+    d.window.close();
   });
 
   test('diagram labels survive the SVG sanitizer and interactive controls preserve source', () => {

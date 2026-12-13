@@ -107,7 +107,7 @@ function Workspace({graph}:{graph:FlowGraph}) {
 }
 export function FlowDiagram({graph}:{graph:FlowGraph}) {
   const [open,setOpen]=useState(false);
-  return <FlowErrorBoundary fallback={<div role="status">Interactive diagram unavailable. <ul>{graph.nodes.map(n=><li key={n.id}>{n.label}: {n.detail}</li>)}</ul><ul>{graph.edges.map((e,i)=><li key={i}>{graph.nodes.find(n=>n.id===e.source)?.label} → {graph.nodes.find(n=>n.id===e.target)?.label} {e.label}</li>)}</ul></div>}>
+  return <FlowErrorBoundary fallback={<div role="status"><p>Interactive view unavailable. Static flowchart preview:</p><FlowThumbnail graph={graph}/><ul>{graph.nodes.map(n=><li key={n.id}>{n.label}: {n.detail}</li>)}</ul><ul>{graph.edges.map((e,i)=><li key={i}>{graph.nodes.find(n=>n.id===e.source)?.label} → {graph.nodes.find(n=>n.id===e.target)?.label} {e.label}</li>)}</ul></div>}>
     <div className="render-output-head">
       <span className="render-output-icon" aria-hidden="true"><Workflow size={21}/></span>
       <div className="render-output-heading">
