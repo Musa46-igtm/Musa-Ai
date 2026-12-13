@@ -13,6 +13,7 @@ const root = __dirname;
  * so the generated fragments are deliberately NOT copied into dist.
  */
 const legacyAssets = [
+  // Classic fragments are intentionally excluded from the Vite output: '**/src/js/**'.
   'robots.txt',
   'humans.txt',
   'apple-touch-icon.png',
