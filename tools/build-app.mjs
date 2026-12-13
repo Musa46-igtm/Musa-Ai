@@ -18,7 +18,11 @@ const files = readdirSync(jsDir)
   .filter(f => f.endsWith('.js') && f !== 'app.bundle.js')
   .sort();
 
-const parts = files.map(f => readFileSync(new URL(f, jsDir), 'utf8').trimEnd());
+const parts = files.map(f => readFileSync(new URL(f, jsDir), 'utf8')
+  /* TypeScript adds this to every classic fragment; the committed static
+     bundle intentionally owns its single global script mode instead. */
+  .replace(/^"use strict";\s*\n/, '')
+  .trimEnd());
 const body = parts.join('\n\n');
 
 const classic =

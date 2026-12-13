@@ -4511,7 +4511,6 @@ document.querySelectorAll('#toolsSection .pm-item').forEach(it => {
    conversations. Full-text search remains available from the Recents header. */
 $('sbSearchAll').onclick = () => openGlobalSearch();
 
-"use strict";
 /* ═══════════════════════════════════════
 
    THEME
