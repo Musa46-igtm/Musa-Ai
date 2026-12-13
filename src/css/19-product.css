@@ -1840,6 +1840,20 @@ body:not(.on-welcome) #main[data-page="welcome"] > header :is(.hdr-btn, .model-b
 #sidebar .sb-action-new:active,
 #sidebar .sb-action-icon:active { transform: scale(.96); }
 
+#sidebar .sb-action-group {
+  width: 100%;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px;
+  border: 1px solid color-mix(in srgb, var(--text-0) 10%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--bg-1) 62%, transparent);
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+  box-shadow: 0 4px 20px rgb(0 0 0 / .12);
+}
+
 #sidebar .sb-action-icon {
   min-height: 44px;
   display: inline-flex;
@@ -1857,6 +1871,12 @@ body:not(.on-welcome) #main[data-page="welcome"] > header :is(.hdr-btn, .model-b
 #sidebar .sb-action-icon:hover {
   background: color-mix(in srgb, var(--text-0) 9%, transparent);
   color: var(--text-0);
+}
+
+#sidebar .sb-action-group .sb-action-icon {
+  width: auto;
+  flex: 1;
+  padding: 0 14px;
 }
 
 #sidebar :is(.sb-action-new, .sb-action-icon, .sb-nav-item, .sb-tools-btn, .sb-item):focus-visible {

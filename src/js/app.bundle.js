@@ -4118,7 +4118,6 @@ $('workspaceRail').addEventListener('click', event => {
 /* Fixed mobile sidebar actions delegate to the canonical controls below. */
 $('sbBottomSearch')?.addEventListener('click', () => $('sbSearchAll')?.click());
 $('sbBottomSettings')?.addEventListener('click', () => openProfile());
-$('sbTopSettings')?.addEventListener('click', () => openProfile());
 /* Mobile drawer: a live drag that tracks the finger instead of snapping at a
    fixed threshold. The panel follows the touch, the menu button morphs into a
    direction-aware arrow while you drag (flipping if you push back), and it

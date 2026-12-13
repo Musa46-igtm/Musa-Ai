@@ -35,7 +35,7 @@
 <!-- build:css -->
   <link rel="stylesheet" href="./src/css/00-base.css?v=3c9dd17b">
   <link rel="stylesheet" href="./src/css/01-auth.css?v=a8e4382b">
-  <link rel="stylesheet" href="./src/css/02-layout-sidebar.css?v=6eb10206">
+  <link rel="stylesheet" href="./src/css/02-layout-sidebar.css?v=2b60bbc9">
   <link rel="stylesheet" href="./src/css/03-header.css?v=2da8af04">
   <link rel="stylesheet" href="./src/css/04-chat-input.css?v=764855f7">
   <link rel="stylesheet" href="./src/css/05-chat-extras.css?v=5e9e9ac0">
@@ -52,7 +52,7 @@
   <link rel="stylesheet" href="./src/css/16-features.css?v=3bfb4631">
   <link rel="stylesheet" href="./src/css/17-workspace.css?v=5d300eff">
   <link rel="stylesheet" href="./src/css/18-local.css?v=962eedd9">
-  <link rel="stylesheet" href="./src/css/19-product.css?v=20d1a23c">
+  <link rel="stylesheet" href="./src/css/19-product.css?v=d01633ed">
   <link rel="stylesheet" href="./src/css/20-projects.css?v=639b3b19">
   <link rel="stylesheet" href="./src/css/20-render-output.css?v=33ee5dc3">
 <!-- /build:css -->
@@ -196,15 +196,7 @@
       </div>
       <span class="sb-brand">Musa AI</span>
     </div>
-    <div class="sb-top-right">
-      <button type="button" id="sbTopSearch" title="Search messages" aria-label="Search messages">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10" cy="10" r="6"/><path d="m15 15 5 5M7.5 10h5m-2.5-2.5v5"/></svg>
-      </button>
-      <button type="button" id="sbTopSettings" title="Settings" aria-label="Settings">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.64 5.64l1.41 1.41M16.95 16.95l1.41 1.41M5.64 18.36l1.41-1.41M16.95 5.64l1.41-1.41"/></svg>
-      </button>
-      <button id="sbClose" aria-label="Close sidebar"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg></button>
-    </div>
+    <button id="sbClose" aria-label="Close sidebar"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg></button>
   </div>
 
   <div class="sb-scroll" id="sidebarScroll">
@@ -297,14 +289,16 @@
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
       <span>New chat</span>
     </button>
-    <button type="button" class="sb-action-icon" id="sbBottomSearch" aria-label="Search messages" title="Search messages">
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10" cy="10" r="6"/><path d="m15 15 5 5"/></svg>
-      <span>Search</span>
-    </button>
-    <button type="button" class="sb-action-icon" id="sbBottomSettings" aria-label="Settings" title="Settings">
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.64 5.64l1.41 1.41M16.95 16.95l1.41 1.41M5.64 18.36l1.41-1.41M16.95 5.64l1.41-1.41"/></svg>
-      <span>Settings</span>
-    </button>
+    <div class="sb-action-group">
+      <button type="button" class="sb-action-icon" id="sbBottomSearch" aria-label="Search messages" title="Search messages">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10" cy="10" r="6"/><path d="m15 15 5 5"/></svg>
+        <span>Search</span>
+      </button>
+      <button type="button" class="sb-action-icon" id="sbBottomSettings" aria-label="Settings" title="Settings">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.99 8H23v2h-2.01v1.49L21 12.01l2.01 2.49H23v2h-2.01v1.49L21 17.99l-2.01 2.49H21v2h-2v-2h-2.01v-1.49L17 15.99l-2.49 2.01H15v2h-2v-2h-2.01v-1.49L13 15.99l-2.49-2.01H11v-2h-2v2H8v-2h-2.01v-1.49L9 12.01l-2.01-2.49H7v-2H9v-2h2v-1.49l2.01-2.49L9 8.01l2.49-2.01H11V2h2v2h2.01v1.49L15 8.01l2.49 2.01H17V6h2v2h2z"/></svg>
+        <span>Settings</span>
+      </button>
+    </div>
   </div>
 </aside>
 
@@ -315,7 +309,7 @@
   <button type="button" data-target="navDiscover" aria-label="Discover" title="Discover"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06-.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
   <button type="button" data-target="navLibrary" aria-label="Library" title="Library"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg></button>
   <button type="button" data-target="navProjects" aria-label="Projects" title="Projects"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="15" rx="2"/><path d="M3 10h18M9 5v5"/></svg></button>
-  <button type="button" data-target="desktopSettingsBtn" aria-label="Settings" title="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/><path d="M8 5v4m8 1v4m-6 1v4"/></svg></button>
+  <button type="button" data-target="desktopSettingsBtn" aria-label="Settings" title="Settings"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.99 8H23v2h-2.01v1.49L21 12.01l2.01 2.49H23v2h-2.01v1.49L21 17.99l-2.01 2.49H21v2h-2v-2h-2.01v-1.49L17 15.99l-2.49 2.01H15v2h-2v-2h-2.01v-1.49L13 15.99l-2.49-2.01H11v-2h-2v2H8v-2h-2.01v-1.49L9 12.01l-2.01-2.49H7v-2H9v-2h2v-1.49l2.01-2.49L9 8.01l2.49-2.01H11V2h2v2h2.01v1.49L15 8.01l2.49 2.01H17V6h2v2h2z"/></svg></button>
 </nav>
 
 <div id="main" data-page="welcome">
@@ -1076,7 +1070,7 @@
 </dialog>
 
 <!-- build:js -->
-  <script src="./src/js/app.bundle.js?v=0e67a1f0"></script>
+  <script src="./src/js/app.bundle.js?v=30006fa7"></script>
 <!-- /build:js -->
 
 <script>
