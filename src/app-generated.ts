@@ -4109,8 +4109,8 @@ function animateSidebarTo(target, finish) {
         animateSidebarTo._last = now;
         /* A critically damped-ish spring: no blur/layout interpolation, only the
            compositor-friendly transform and the values derived from progress. */
-        sidebarMotionVelocity += distance * (dt / 1000) * 42;
-        sidebarMotionVelocity *= Math.pow(0.72, dt / 16);
+        sidebarMotionVelocity += distance * (dt / 1000) * 82;
+        sidebarMotionVelocity *= Math.pow(0.58, dt / 16);
         paintSidebarMotion(sidebarMotionProgress + sidebarMotionVelocity * (dt / 1000));
         if (Math.abs(distance) < 0.001 && Math.abs(sidebarMotionVelocity) < 0.01) {
             paintSidebarMotion(sidebarMotionTarget);
@@ -4216,6 +4216,9 @@ $('sbBottomSettings')?.addEventListener('click', () => openProfile());
     };
     /* Rubber-band past both ends so over-dragging resists rather than overshoots. */
     const band = v => v < 0 ? v * 0.32 : v > 1 ? 1 + (v - 1) * 0.32 : v;
+    /* A full-screen drawer needs a little more travel than a narrow sheet; this
+       keeps edge swipes comfortable without making the reveal feel twitchy. */
+    const dragScale = 0.82;
     let active = false, horizontal = false, sx = 0, sy = 0;
     let startOpen = false, w = 264, prog = 0;
     let dir = 'right', dirX = 0, lastX = 0, lastT = 0, vel = 0;
@@ -4288,7 +4291,7 @@ $('sbBottomSettings')?.addEventListener('click', () => openProfile());
             dir = t.clientX > dirX ? 'right' : 'left';
             dirX = t.clientX;
         }
-        prog = band(sidebarMotionProgress + dx / w);
+        prog = band(sidebarMotionProgress + (dx / w) * dragScale);
         if (!frame)
             frame = requestAnimationFrame(paint);
     }, { passive: false });

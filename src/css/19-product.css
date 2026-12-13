@@ -2347,17 +2347,20 @@ body #sidebar {
     --sidebar-material-blur: blur(22px) saturate(155%);
     --sidebar-edge-blur: blur(30px) saturate(135%);
     --sidebar-edge-width: 34px;
-    --sidebar-material-tint: color-mix(in srgb, var(--bg-1) 58%, transparent);
+    --sidebar-material-tint: color-mix(in srgb, var(--bg-1) 92%, var(--accent) 8%);
     --sidebar-material-highlight: color-mix(in srgb, var(--accent) 9%, transparent);
   }
 
   #sidebar {
+    width: 100vw;
+    max-width: 100vw;
     overflow: visible;
     isolation: isolate;
     background: transparent !important;
     -webkit-backdrop-filter: none !important;
     backdrop-filter: none !important;
     border-inline-end: 0;
+    border-radius: 0;
     box-shadow: none;
     transition: none;
   }
@@ -2418,7 +2421,7 @@ body #sidebar {
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
   }
-  body.sidebar-low-cost #sidebar::before { background: color-mix(in srgb, var(--bg-1) 94%, var(--accent) 6%); }
+  body.sidebar-low-cost #sidebar::before { background: color-mix(in srgb, var(--bg-1) 96%, var(--accent) 4%); }
 
   @supports not ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
     #sidebar::before { background: color-mix(in srgb, var(--bg-1) 96%, var(--accent) 4%); }
