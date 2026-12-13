@@ -243,37 +243,119 @@ function setMenuIcon(state, dir) {
 const desktopSidebarQuery = window.matchMedia('(min-width: 768px)');
 const sidebar = $('sidebar');
 const sidebarTrigger = $('menuBtn');
+const sidebarOverlay = $('sbOverlay');
+const sidebarLowCostAndroid = /Android/i.test(navigator.userAgent) &&
+    ((navigator.hardwareConcurrency || 8) <= 4 || navigator.deviceMemory <= 4);
+document.body.classList.toggle('sidebar-low-cost', sidebarLowCostAndroid);
+/* The mobile material is driven by one scalar. It is intentionally kept
+   outside the gesture handler so button opens, reversals and touch drags all
+   paint the same transform, overlay and moving edge in lockstep. */
+let sidebarMotionProgress = 0;
+let sidebarMotionTarget = 0;
+let sidebarMotionFrame = 0;
+let sidebarMotionVelocity = 0;
+let sidebarMotionFinish = null;
+const sidebarMotionReduced = () => document.body.classList.contains('reduce-motion') ||
+    !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+function paintSidebarMotion(progress) {
+    sidebarMotionProgress = Math.max(0, Math.min(1, progress));
+    const width = sidebar.offsetWidth || 264;
+    sidebar.style.transform = `translate3d(${((sidebarMotionProgress - 1) * 100).toFixed(3)}%, 0, 0)`;
+    sidebarOverlay.style.opacity = sidebarMotionProgress.toFixed(3);
+    sidebarOverlay.style.setProperty('--sb-edge-x', `${(sidebarMotionProgress * width).toFixed(2)}px`);
+    sidebar.style.setProperty('--sidebar-motion-progress', sidebarMotionProgress.toFixed(3));
+}
+function stopSidebarMotion() {
+    if (sidebarMotionFrame)
+        cancelAnimationFrame(sidebarMotionFrame);
+    sidebarMotionFrame = 0;
+    sidebarMotionVelocity = 0;
+}
+function finishSidebarMotion() {
+    const opening = sidebarMotionTarget > 0.5;
+    if (opening) {
+        sidebar.classList.add('open');
+        sidebarOverlay.classList.add('on');
+        sidebar.inert = false;
+        setMenuIcon('close', undefined);
+    }
+    else {
+        const wasOpen = sidebar.classList.contains('open');
+        sidebar.classList.remove('open');
+        sidebarOverlay.classList.remove('on');
+        sidebar.inert = desktopSidebarQuery.matches ? desktopSidebarCollapsed : true;
+        setMenuIcon('menu', undefined);
+        if (wasOpen && sidebar.contains(document.activeElement) && !desktopSidebarQuery.matches) {
+            sidebarTrigger.focus({ preventScroll: true });
+        }
+    }
+    sidebar.style.removeProperty('transform');
+    sidebar.style.removeProperty('--sidebar-motion-progress');
+    sidebarOverlay.style.removeProperty('opacity');
+    sidebarOverlay.style.removeProperty('--sb-edge-x');
+    sidebarMotionFinish?.();
+    sidebarMotionFinish = null;
+}
+function animateSidebarTo(target, finish) {
+    sidebarMotionTarget = target > 0.5 ? 1 : 0;
+    sidebarMotionFinish = finish || null;
+    stopSidebarMotion();
+    if (sidebarMotionReduced()) {
+        paintSidebarMotion(sidebarMotionTarget);
+        finishSidebarMotion();
+        return;
+    }
+    const step = (now) => {
+        sidebarMotionFrame = 0;
+        const distance = sidebarMotionTarget - sidebarMotionProgress;
+        const dt = Math.min(32, Math.max(8, now - animateSidebarTo._last || 16));
+        animateSidebarTo._last = now;
+        /* A critically damped-ish spring: no blur/layout interpolation, only the
+           compositor-friendly transform and the values derived from progress. */
+        sidebarMotionVelocity += distance * (dt / 1000) * 42;
+        sidebarMotionVelocity *= Math.pow(0.72, dt / 16);
+        paintSidebarMotion(sidebarMotionProgress + sidebarMotionVelocity * (dt / 1000));
+        if (Math.abs(distance) < 0.001 && Math.abs(sidebarMotionVelocity) < 0.01) {
+            paintSidebarMotion(sidebarMotionTarget);
+            finishSidebarMotion();
+            return;
+        }
+        sidebarMotionFrame = requestAnimationFrame(step);
+    };
+    animateSidebarTo._last = performance.now();
+    sidebarMotionFrame = requestAnimationFrame(step);
+}
 function openSb() {
-    if (desktopSidebarQuery.matches || sidebar.classList.contains('open'))
+    if (desktopSidebarQuery.matches || sidebarMotionTarget === 1)
         return;
     sidebar.classList.add('open');
-    const overlay = $('sbOverlay');
-    overlay.classList.add('on');
-    overlay.style.setProperty('--sb-edge-x', sidebar.offsetWidth + 'px');
+    sidebarOverlay.classList.add('on');
     sidebar.inert = false;
-    setMenuIcon('close', undefined);
+    setMenuIcon('arrow', 'right');
     if (tempChat) {
         const row = $('histList').querySelector('.sb-item.temp');
         row?.replaceWith(tempHistoryRow(tempSessionTitle()));
     }
     sidebar.querySelector('.sb-nav-item')?.focus({ preventScroll: true });
+    animateSidebarTo(1);
 }
 function closeSb() {
-    const wasOpen = sidebar.classList.contains('open');
-    sidebar.classList.remove('open');
-    const overlay = $('sbOverlay');
-    overlay.classList.remove('on');
-    overlay.style.removeProperty('--sb-edge-x');
-    setMenuIcon('menu', undefined);
-    if (wasOpen && sidebar.contains(document.activeElement) && !desktopSidebarQuery.matches) {
-        sidebarTrigger.focus({ preventScroll: true });
+    if (desktopSidebarQuery.matches) {
+        sidebar.classList.remove('open');
+        sidebarOverlay.classList.remove('on');
+        setMenuIcon('menu', undefined);
+        sidebar.inert = desktopSidebarCollapsed;
+        return;
     }
-    sidebar.inert = desktopSidebarQuery.matches ? desktopSidebarCollapsed : true;
+    if (sidebarMotionTarget === 0 && sidebarMotionProgress === 0)
+        return;
+    setMenuIcon('arrow', 'left');
+    animateSidebarTo(0);
 }
-sidebarTrigger.onclick = () => sidebar.classList.contains('open') ? closeSb() : openSb();
-$('sbOverlay').onclick = closeSb;
+sidebarTrigger.onclick = () => sidebarMotionTarget === 1 ? closeSb() : openSb();
+sidebarOverlay.onclick = closeSb;
 sidebar.addEventListener('keydown', event => {
-    if (event.key !== 'Escape' || event.defaultPrevented || !sidebar.classList.contains('open'))
+    if (event.key !== 'Escape' || event.defaultPrevented || sidebarMotionTarget !== 1)
         return;
     event.preventDefault();
     closeSb();
@@ -343,9 +425,7 @@ $('sbBottomSettings')?.addEventListener('click', () => openProfile());
     let frame = 0;
     function paint() {
         frame = 0;
-        sb.style.transform = 'translateX(' + ((prog - 1) * 100).toFixed(3) + '%)';
-        ov.style.opacity = prog.toFixed(3);
-        ov.style.setProperty('--sb-edge-x', Math.max(0, Math.min(w, prog * w)) + 'px');
+        paintSidebarMotion(prog);
         /* Fully extended reads as "close"; otherwise the arrow tracks direction. */
         // @ts-ignore legacy classic-script port
         if (prog >= 0.995)
@@ -353,20 +433,16 @@ $('sbBottomSettings')?.addEventListener('click', () => openProfile());
         else
             setMenuIcon('arrow', dir);
     }
-    /* Drop the inline styles so the CSS classes animate the rest of the way. */
     function settle(open) {
-        sb.style.transform = '';
-        ov.style.opacity = '';
-        if (open)
-            openSb();
-        else
-            closeSb();
+        sidebarMotionTarget = open ? 1 : 0;
+        animateSidebarTo(sidebarMotionTarget);
     }
     document.addEventListener('touchstart', e => {
         if (desktopSidebarQuery.matches || e.touches.length !== 1)
             return;
         const t = e.touches[0];
-        const open = sb.classList.contains('open');
+        stopSidebarMotion();
+        const open = sidebarMotionTarget === 1 || sidebarMotionProgress > 0.5;
         /* Gestures that begin inside an open mind map belong to the map. */
         if (e.target && e.target.closest && e.target.closest('.mind-map-wrap.on'))
             return;
@@ -382,7 +458,7 @@ $('sbBottomSettings')?.addEventListener('click', () => openProfile());
         lastX = t.clientX;
         lastT = performance.now();
         vel = 0;
-        prog = open ? 1 : 0;
+        prog = sidebarMotionProgress;
     }, { passive: true });
     document.addEventListener('touchmove', e => {
         if (!active || e.touches.length !== 1)
@@ -399,6 +475,9 @@ $('sbBottomSettings')?.addEventListener('click', () => openProfile());
             horizontal = true;
             w = sb.offsetWidth || 264;
             document.body.classList.add('sb-dragging');
+            sb.classList.add('open');
+            ov.classList.add('on');
+            sb.inert = false;
         }
         if (e.cancelable)
             e.preventDefault();
@@ -412,7 +491,7 @@ $('sbBottomSettings')?.addEventListener('click', () => openProfile());
             dir = t.clientX > dirX ? 'right' : 'left';
             dirX = t.clientX;
         }
-        prog = band(startOpen ? 1 + dx / w : dx / w);
+        prog = band(sidebarMotionProgress + dx / w);
         if (!frame)
             frame = requestAnimationFrame(paint);
     }, { passive: false });

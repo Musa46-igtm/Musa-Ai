@@ -2337,3 +2337,97 @@ body #sidebar {
   #sbOverlay { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
   #sbOverlay::after { display: none; }
 }
+
+/* ══════ ADAPTIVE GLASS MATERIAL — mobile drawer shell only ══════
+   The sidebar's content remains a normal, opaque foreground layer. The shell
+   is split into a backdrop material, a theme tint and a separate feather that
+   travels with the transformed drawer edge. No child opacity/filter is used. */
+@media (max-width: 767px) {
+  :root {
+    --sidebar-material-blur: blur(22px) saturate(155%);
+    --sidebar-edge-blur: blur(30px) saturate(135%);
+    --sidebar-edge-width: 34px;
+    --sidebar-material-tint: color-mix(in srgb, var(--bg-1) 58%, transparent);
+    --sidebar-material-highlight: color-mix(in srgb, var(--accent) 9%, transparent);
+  }
+
+  #sidebar {
+    overflow: visible;
+    isolation: isolate;
+    background: transparent !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+    border-inline-end: 0;
+    box-shadow: none;
+    transition: none;
+  }
+  /* Backdrop blur + theme-aware tint. This pseudo-element is below every
+     existing sidebar child, so labels, icons and buttons stay fully sharp. */
+  #sidebar::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    border-radius: inherit;
+    background:
+      radial-gradient(120% 60% at 0% 0%, var(--sidebar-material-highlight), transparent 64%),
+      var(--sidebar-material-tint);
+    -webkit-backdrop-filter: var(--sidebar-material-blur);
+    backdrop-filter: var(--sidebar-material-blur);
+    box-shadow: inset -1px 0 color-mix(in srgb, var(--glass-border-strong) 70%, transparent);
+  }
+  /* Progressive 34px edge blur. It is a child of the transformed shell, so
+     it follows both direct finger movement and the settling spring. */
+  #sidebar::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 100%;
+    width: var(--sidebar-edge-width);
+    z-index: 0;
+    pointer-events: none;
+    background: linear-gradient(90deg, color-mix(in srgb, var(--bg-1) 34%, transparent), transparent 100%);
+    -webkit-backdrop-filter: var(--sidebar-edge-blur);
+    backdrop-filter: var(--sidebar-edge-blur);
+    -webkit-mask-image: linear-gradient(90deg, #000 0%, rgb(0 0 0 / .72) 34%, transparent 100%);
+    mask-image: linear-gradient(90deg, #000 0%, rgb(0 0 0 / .72) 34%, transparent 100%);
+  }
+  #sidebar > * { position: relative; z-index: 1; }
+  #sidebar > .sb-tools { z-index: 20; }
+
+  #sbOverlay {
+    transition: none;
+    background: color-mix(in srgb, var(--bg-0) 10%, transparent);
+    -webkit-backdrop-filter: blur(18px) saturate(1.05) !important;
+    backdrop-filter: blur(18px) saturate(1.05) !important;
+  }
+  /* The overlay feather remains as a second, wider safety gradient outside
+     the shell; --sb-edge-x is painted by the same motion value. */
+  #sbOverlay::after {
+    width: var(--sidebar-edge-width);
+    -webkit-backdrop-filter: blur(24px) saturate(1.08) !important;
+    backdrop-filter: blur(24px) saturate(1.08) !important;
+  }
+
+  /* Android devices with limited compositor headroom keep the tint and edge
+     gradient but skip two backdrop samples. */
+  body.sidebar-low-cost #sidebar::before,
+  body.sidebar-low-cost #sidebar::after {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  body.sidebar-low-cost #sidebar::before { background: color-mix(in srgb, var(--bg-1) 94%, var(--accent) 6%); }
+
+  @supports not ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
+    #sidebar::before { background: color-mix(in srgb, var(--bg-1) 96%, var(--accent) 4%); }
+    #sidebar::after { display: none; }
+  }
+  @media (prefers-reduced-transparency: reduce), (forced-colors: active) {
+    #sidebar::before { background: var(--bg-1); -webkit-backdrop-filter: none; backdrop-filter: none; }
+    #sidebar::after { display: none; }
+    #sbOverlay { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+    #sbOverlay::after { display: none; }
+  }
+}
