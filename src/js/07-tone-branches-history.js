@@ -1380,7 +1380,6 @@ function startNewChat(projectId = null) {
         updateProjectContextUI();
     showWelcome();
 }
-$('threadNew').onclick = () => startNewChat();
 $('threadProfile').onclick = openProfile;
 $('newChatBtn').onclick = e => {
     e.stopPropagation();

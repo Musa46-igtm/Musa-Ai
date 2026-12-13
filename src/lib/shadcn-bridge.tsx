@@ -30,7 +30,7 @@ import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuIte
 import { Tooltip, TooltipProvider, TooltipTrigger, TooltipContent } from "@/components/ui/tooltip";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
 import { Switch } from "@/components/ui/switch";
-import { EllipsisVertical, Maximize, LayoutGrid, Keyboard, Image, Clock, Download, MessageSquare, SquarePen, Share2, Pin, FolderPlus, Trash2, Hourglass } from "lucide-react";
+import { EllipsisVertical, Maximize, LayoutGrid, Keyboard, Image, Clock, Download, SquarePen, Share2, Pin, FolderPlus, Trash2, Hourglass } from "lucide-react";
 import { Toaster } from "@/components/ui/sonner";
 import { toast as notifyToast } from "sonner";
 import "../styles/shadcn.css";
@@ -206,8 +206,7 @@ const menuIcons: Record<string, typeof EllipsisVertical> = {
 function HeaderMenu({ source, sync }: { source: HTMLElement; sync: () => void }) {
   const [open, setOpen] = useState(false);
   const chatMenu = source.classList.contains("chat-more-panel");
-  const title = source.querySelector("#threadTitle")?.textContent;
-  const groups = Array.from(source.querySelectorAll<HTMLElement>("[data-more-group]:not([hidden])"));
+  const sections = Array.from(source.children).filter((section): section is HTMLElement => section instanceof HTMLElement && !section.hidden);
   return <TooltipProvider delayDuration={500}><DropdownMenu modal={false} open={open} onOpenChange={next => {
     if (next) sync();
     setOpen(next);
@@ -216,26 +215,26 @@ function HeaderMenu({ source, sync }: { source: HTMLElement; sync: () => void })
       <button type="button" className="hdr-btn" aria-label="More options"><EllipsisVertical size={18}/></button>
     </DropdownMenuTrigger></TooltipTrigger><TooltipContent>More options</TooltipContent></Tooltip>
     <DropdownMenuContent align="end" sideOffset={8} collisionPadding={12} className={'musa-header-dropdown' + (chatMenu ? ' chat-more-panel' : '')}>
-      {chatMenu && <DropdownMenuLabel className="chat-more-identity">
-        <span className="chat-more-mark"><MessageSquare size={17} aria-hidden="true"/></span>
-        <span className="chat-more-title" title={title}>{title}</span>
-      </DropdownMenuLabel>}
-      {groups.map((group, index) => {
-        const label = group.getAttribute("aria-label");
-        return <div key={label} role="none">
-          {index > 0 && <DropdownMenuSeparator/>}
-          <DropdownMenuGroup aria-label={label || undefined}>
-            {chatMenu && label === "Workspace" && <DropdownMenuLabel className="chat-more-group-title" aria-hidden="true">{label}</DropdownMenuLabel>}
-            {Array.from(group.querySelectorAll<HTMLButtonElement>("button:not([hidden])")).filter(item => item.style.display !== "none").map(item => {
-              const Icon = menuIcons[item.id];
-              const variant = item.classList.contains("chat-more-danger") ? "chat-more-danger" :
-                item.classList.contains("chat-more-primary") ? "chat-more-primary" : undefined;
-              return <DropdownMenuItem key={item.id} className={variant} disabled={item.disabled} onSelect={() => queueMicrotask(() => item.click())}>
-                {Icon && <Icon size={17} aria-hidden="true"/>}<span>{item.textContent?.trim()}</span>
-              </DropdownMenuItem>;
-            })}
-          </DropdownMenuGroup>
-        </div>;
+      {sections.map(section => {
+        if (section.id === "moreChatIdentity") {
+          const title = section.textContent?.trim();
+          return <DropdownMenuLabel key={section.id} className="chat-more-identity">
+            <span className="chat-more-title" title={title}>{title}</span>
+          </DropdownMenuLabel>;
+        }
+        if (section.getAttribute("role") === "separator") {
+          return <DropdownMenuSeparator key={section.dataset.menuView} className={chatMenu ? "chat-more-divider" : undefined}/>;
+        }
+        const label = section.getAttribute("aria-label");
+        return <DropdownMenuGroup key={label} aria-label={label || undefined}>
+          {Array.from(section.querySelectorAll<HTMLButtonElement>("button:not([hidden])")).filter(item => item.style.display !== "none").map(item => {
+            const Icon = menuIcons[item.id];
+            return <DropdownMenuItem key={item.id} data-menu-action={item.id} className={item.className.replace("hdr-menu-item", "").trim()}
+              disabled={item.disabled} onSelect={() => queueMicrotask(() => item.click())}>
+              {Icon && <Icon size={17} aria-hidden="true"/>}<span>{item.textContent?.trim()}</span>
+            </DropdownMenuItem>;
+          })}
+        </DropdownMenuGroup>;
       })}
     </DropdownMenuContent>
   </DropdownMenu></TooltipProvider>;

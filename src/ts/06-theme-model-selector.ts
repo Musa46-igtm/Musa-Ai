@@ -159,16 +159,18 @@ function setFocusMode(on, silent = false, persist = true) {
 
   const savedChat = () => tempChat ? null : store().chats.find(chat => chat.id === chatId);
   const sync = () => {
-    const inChat = !document.body.classList.contains('on-welcome') && $('main').dataset.page === 'welcome';
+    const view = $('main').dataset.page === 'welcome'
+      ? (document.body.classList.contains('on-welcome') ? 'home' : 'chat') : null;
+    const inChat = view === 'chat';
     const chat = inChat ? savedChat() : null;
     menu.classList.toggle('chat-more-panel', inChat);
-    for (const id of ['moreChatIdentity', 'moreChatActions', 'moreChatSeparator', 'moreWorkspaceLabel']) $(id).hidden = !inChat;
-    for (const action of menu.querySelectorAll<HTMLElement>('[data-saved-chat]')) action.hidden = !chat;
+    for (const section of menu.querySelectorAll<HTMLElement>('[data-menu-view]')) section.hidden = section.dataset.menuView !== view;
+    $('moreChatActions').hidden = !chat;
 
     const title = tempChat ? 'Temporary chat' : titleText(chat?.title || 'Conversation');
     $('threadTitle').textContent = title;
     $('threadTitle').title = title;
-    $('morePinBtn').querySelector('span').textContent = chat?.pinned ? 'Unpin chat' : 'Pin chat';
+    $('morePinBtn').querySelector('span').textContent = chat?.pinned ? 'Unpin' : 'Pin';
     $('moreProjectBtn').querySelector('span').textContent = chat?.projectId ? 'Move to project' : 'Add to project';
     $('moreTempBtn').querySelector('span').textContent = tempChat ? 'Leave temporary chat' : 'Start temporary chat';
   };

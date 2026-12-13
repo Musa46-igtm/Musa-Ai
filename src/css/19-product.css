@@ -1135,19 +1135,6 @@ body:not(.on-welcome) #main > header #threadProfile { display: none !important; 
   & .hdr-center { display: contents !important; }
   & :is(#menuBtn, .desktop-sidebar-toggle) { grid-area: 1 / 1; margin: 0; }
   body.on-welcome & .thread-only { display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
-  & #threadNew {
-    grid-area: 1 / 2;
-    gap: 6px;
-    border: 0;
-    border-radius: 99px;
-    padding: 0 13px;
-    min-height: 36px;
-    background: var(--bg-2);
-    color: var(--text-0);
-    font: inherit;
-    font-size: 14px;
-    font-weight: 600;
-  }
   & .hdr-actions { grid-area: 1 / 4; justify-content: flex-end; }
   & :is(.desktop-header-tools, #tempChatBtn) { display: none; }
   & .hdr-btn { border: 0; border-radius: 50%; box-shadow: none; }
@@ -1164,9 +1151,8 @@ body:not(.on-welcome) #main > header #threadProfile { display: none !important; 
   & .model-pick { grid-area: 1 / 3; justify-self: start; min-width: 0; max-width: 100%; }
   & .model-btn { min-width: 0; max-width: 100%; background: transparent; border: 0; box-shadow: none; border-radius: 99px; }
   & .model-dot { display: none; }
-  body.on-welcome & :is(.model-btn, #threadNew, #threadProfile):hover { background: var(--product-hover); }
+  body.on-welcome & :is(.model-btn, #threadProfile):hover { background: var(--product-hover); }
   & #modeChip { display: none; }
-  body.on-welcome & #threadNew { display: none; }
   body.on-welcome & #modeChip {
     display: inline-flex;
     align-items: center;
@@ -1178,85 +1164,67 @@ body:not(.on-welcome) #main > header #threadProfile { display: none !important; 
   & #presenceIndicator { position: absolute; right: 10px; top: 5px; }
   & #modelDrop { position: absolute; top: calc(100% + 4px); left: 0; right: auto; transform: none; width: min(340px, calc(100vw - 24px)); max-width: none; }
 }
-body:not(.on-welcome) #main[data-page="welcome"] > header #threadNew {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  white-space: nowrap;
-  cursor: pointer;
-  color: var(--accent);
-  background: var(--accent-soft);
+body:not(.on-welcome) #main[data-page="welcome"] > header {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  & .model-pick { grid-column: 2; }
+  & .hdr-actions { grid-column: 3; }
 }
-body:not(.on-welcome) #main[data-page="welcome"] > header #threadNew:hover { background: var(--product-hover); }
 
 #main #moreMenu.chat-more-panel, .musa-header-dropdown.chat-more-panel[data-slot="dropdown-menu-content"] {
-  width: min(300px, calc(100vw - 24px));
-  max-height: min(var(--radix-dropdown-menu-content-available-height, 680px), calc(var(--app-h, 100dvh) - 72px));
+  width: clamp(220px, 59vw, 276px);
+  max-width: calc(100vw - 24px);
+  max-height: min(var(--radix-dropdown-menu-content-available-height, 550px), calc(var(--app-h, 100dvh) - 72px));
   overflow: auto;
   overscroll-behavior: contain;
-  gap: 2px;
-  padding: 8px;
-  border: 1px solid color-mix(in srgb, var(--accent) 22%, var(--surface-edge));
-  border-radius: 18px;
-  background: var(--surface-raised);
+  gap: 0;
+  padding: 8px 11px;
+  border: 1px solid var(--surface-edge);
+  border-radius: 19px;
+  background: color-mix(in srgb, var(--surface-raised) 94%, var(--accent));
   box-shadow: var(--surface-shadow);
 }
 .chat-more-panel .chat-more-identity {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 10px;
-  margin-block-end: 5px;
-  border-radius: 12px;
-  background: linear-gradient(135deg, var(--accent-soft), var(--surface-inset));
-}
-.chat-more-panel .chat-more-mark {
-  display: grid;
-  flex: 0 0 32px;
-  height: 32px;
-  place-items: center;
-  border-radius: 9px;
-  background: var(--accent-soft);
-  color: var(--accent);
+  padding: 8px 9px 5px;
+  color: var(--text-2);
 }
 .chat-more-panel .chat-more-title {
-  min-width: 0;
-  overflow: hidden;
-  color: var(--text-0);
-  font-size: .9rem;
-  font-weight: 680;
-  line-height: 1.25;
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 3;
+  overflow: hidden;
   overflow-wrap: anywhere;
-}
-.chat-more-panel .chat-more-group-title {
-  display: block;
-  padding: 5px 10px;
-  color: var(--text-2);
-  font-size: .73rem;
-  font-weight: 650;
+  font: 700 15px/1.32 var(--font);
 }
 #moreMenu [hidden] { display: none; }
+#main .chat-more-panel .hdr-menu-sep, .chat-more-panel .chat-more-divider {
+  margin: 5px 9px 0;
+  background: var(--surface-edge);
+}
 #main .chat-more-panel .hdr-menu-item, .chat-more-panel[data-slot="dropdown-menu-content"] [data-slot="dropdown-menu-item"] {
-  min-height: 42px;
+  min-height: 44px;
   justify-content: flex-start;
-  gap: 11px;
-  padding-inline: 10px;
-  font-size: .85rem;
+  gap: 12px;
+  padding: 7px 9px;
+  color: var(--text-0);
+  font: 700 16px/1.22 var(--font);
   text-align: start;
   transform: none;
 }
-#main .chat-more-panel .chat-more-primary, .chat-more-panel[data-slot="dropdown-menu-content"] .chat-more-primary {
-  color: var(--accent);
-  font-weight: 650;
+.chat-more-panel :is(.hdr-menu-item, [data-slot="dropdown-menu-item"]) > svg {
+  width: 18px;
+  height: 18px;
+  color: inherit;
+}
+.chat-more-panel :is(#moreProjectBtn, [data-menu-action="moreProjectBtn"])::after {
+  content: "";
+  width: 6px;
+  height: 6px;
+  margin-inline-start: auto;
+  border-block-start: 1.5px solid currentColor;
+  border-inline-end: 1.5px solid currentColor;
+  transform: rotate(45deg);
 }
 #main .chat-more-panel .chat-more-danger, .chat-more-panel[data-slot="dropdown-menu-content"] .chat-more-danger { color: var(--red); }
-.chat-more-panel :is(.chat-more-primary, .chat-more-danger) > svg { color: inherit; }
-@media (pointer: coarse) {
-  #main .chat-more-panel .hdr-menu-item, .chat-more-panel[data-slot="dropdown-menu-content"] [data-slot="dropdown-menu-item"] { min-height: 44px; }
-}
 
 /* Let messages scroll underneath the header fade while preserving their initial inset. */
 body:not(.on-welcome) #main[data-page="welcome"]:not(:has(#branchBar.on, #pinnedBar.on)) {
@@ -1265,11 +1233,9 @@ body:not(.on-welcome) #main[data-page="welcome"]:not(:has(#branchBar.on, #pinned
   & #chat { padding-top: calc(var(--thread-header-height, 56px) + 16px); scroll-padding-top: calc(var(--thread-header-height, 56px) + 8px); }
 }
 @media (max-width: 767px) {
-  body:not(.on-welcome) #main[data-page="welcome"] > header #threadNew { min-width: 44px; min-height: 44px; }
   #sbOverlay { background: rgb(0 0 0 / 22%); }
   body #main[data-page="welcome"] > header {
     gap: 3px;
-    & #threadNew { padding-inline: 9px; white-space: nowrap; }
     & .model-pick { position: static; }
     & #modelDrop { left: 50%; transform: translateX(-50%); }
     & .model-btn { padding-inline: 4px; gap: 3px; }
@@ -1321,7 +1287,6 @@ body:not(.on-welcome) #main[data-page="welcome"]:not(:has(#branchBar.on, #pinned
   #profileModal .prof-nav-btn { white-space: normal; }
 }
 @media (max-width: 360px) {
-  #main #threadNew .thread-new-label { display: none; }
   body:not(.on-welcome) #main #modelLabel { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); }
   body:not(.on-welcome) #main #modelLabelCompact { display: block; max-width: 32vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   #welcome .welcome-hero { min-height: 116px; }

@@ -1241,7 +1241,6 @@ function startNewChat(projectId = null) {
   showWelcome();
 }
 
-$('threadNew').onclick = () => startNewChat();
 $('threadProfile').onclick = openProfile;
 $('newChatBtn').onclick = e => {
   e.stopPropagation();
