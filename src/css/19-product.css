@@ -1226,6 +1226,25 @@ body:not(.on-welcome) #main[data-page="welcome"] > header {
 }
 #main .chat-more-panel .chat-more-danger, .chat-more-panel[data-slot="dropdown-menu-content"] .chat-more-danger { color: var(--red); }
 
+/* Home's More menu uses the same prominent, touch-friendly treatment as the
+   chat More menu; the actions stay identical, only their visual hierarchy
+   becomes easier to scan. */
+#main .hdr-menu:not(.chat-more-panel) .hdr-menu-item {
+  min-height: 44px;
+  justify-content: flex-start;
+  gap: 12px;
+  padding: 7px 9px;
+  color: var(--text-0);
+  font: 700 16px/1.22 var(--font);
+  text-align: start;
+  transform: none;
+}
+#main .hdr-menu:not(.chat-more-panel) .hdr-menu-item > svg {
+  width: 18px;
+  height: 18px;
+  color: inherit;
+}
+
 /* Let messages scroll underneath the header fade while preserving their initial inset. */
 body:not(.on-welcome) #main[data-page="welcome"]:not(:has(#branchBar.on, #pinnedBar.on)) {
   & > header { min-height: var(--thread-header-height, 56px); margin-bottom: calc(-1 * var(--thread-header-height, 56px)); }
