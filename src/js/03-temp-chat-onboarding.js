@@ -38,6 +38,48 @@ function setTempChat(on) {
     catch { }
     closeSb();
 }
+function profileForDisplay(profile = getUserProfile()) {
+    return pendingProfileAvatar === null ? profile : { ...profile, avatar: pendingProfileAvatar };
+}
+function resizeProfilePhoto(file) {
+    return new Promise((resolve, reject) => {
+        const url = URL.createObjectURL(file);
+        const image = new Image();
+        image.onload = () => {
+            try {
+                const size = 256;
+                if (!image.naturalWidth || !image.naturalHeight)
+                    throw new Error('The selected image has no usable dimensions.');
+                const canvas = document.createElement('canvas');
+                canvas.width = size;
+                canvas.height = size;
+                const context = canvas.getContext('2d');
+                if (!context)
+                    throw new Error('Image processing is unavailable in this browser.');
+                const scale = Math.max(size / image.naturalWidth, size / image.naturalHeight);
+                const width = image.naturalWidth * scale;
+                const height = image.naturalHeight * scale;
+                context.drawImage(image, (size - width) / 2, (size - height) / 2, width, height);
+                const webp = canvas.toDataURL('image/webp', 0.82);
+                const output = webp.startsWith('data:image/webp') ? webp : canvas.toDataURL('image/jpeg', 0.82);
+                if (output.length > 350000)
+                    throw new Error('The resized photo is still too large. Choose a simpler image.');
+                resolve(output);
+            }
+            catch (e) {
+                reject(e);
+            }
+            finally {
+                URL.revokeObjectURL(url);
+            }
+        };
+        image.onerror = () => {
+            URL.revokeObjectURL(url);
+            reject(new Error('The selected file could not be decoded as an image.'));
+        };
+        image.src = url;
+    });
+}
 /* Switch settings sections on desktop and scroll to them on the mobile stack. */
 let settingsScrollFrame = 0;
 let settingsJumpPending = false;
@@ -145,16 +187,126 @@ function closeProfile() {
     }
     catch { }
 }
+let profileEditorDirty = false;
+let pendingProfileAvatar = null;
+function profileStorageKey() { return 'musa_profile_' + (user || 'anon'); }
+function emptyUserProfile() {
+    return { username: '', fullName: '', dateOfBirth: '', avatar: '', updatedAt: 0 };
+}
+function normalizeUserProfile(value) {
+    if (!value || typeof value !== 'object' || Array.isArray(value))
+        return null;
+    const avatar = typeof value.avatar === 'string' && /^data:image\/(?:webp|jpeg|png);base64,/i.test(value.avatar) && value.avatar.length <= 350000
+        ? value.avatar : '';
+    return {
+        username: typeof value.username === 'string' ? value.username.trim().slice(0, 32) : '',
+        fullName: typeof value.fullName === 'string' ? value.fullName.trim().slice(0, 80) : '',
+        dateOfBirth: typeof value.dateOfBirth === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value.dateOfBirth) ? value.dateOfBirth : '',
+        avatar,
+        updatedAt: Number.isFinite(Number(value.updatedAt)) ? Number(value.updatedAt) : 0,
+    };
+}
+function getUserProfile() {
+    try {
+        return normalizeUserProfile(JSON.parse(localStorage.getItem(profileStorageKey()) || 'null')) || emptyUserProfile();
+    }
+    catch (e) {
+        devLog('Could not read the saved profile: ' + (e && e.message || e), 'warn');
+        return emptyUserProfile();
+    }
+}
+async function syncProfileFromCloud(pushLocal = false) {
+    if (!user || typeof cloudPull !== 'function')
+        return;
+    const key = profileStorageKey();
+    const local = getUserProfile();
+    const remote = normalizeUserProfile(await cloudPull(key));
+    if (!remote) {
+        if (pushLocal && local.updatedAt)
+            await cloudPush(key, local);
+        return;
+    }
+    if (remote.updatedAt > local.updatedAt) {
+        try {
+            localStorage.setItem(key, JSON.stringify(remote));
+            if (!profileEditorDirty)
+                syncProfileUI();
+        }
+        catch (e) {
+            devLog('Could not cache the synced profile: ' + (e && e.message || e), 'warn');
+            toast('Your profile synced but could not be cached on this device.', 'warn');
+        }
+    }
+    else if (pushLocal && local.updatedAt > remote.updatedAt) {
+        await cloudPush(key, local);
+    }
+}
+function applyProfileIdentity(profile = profileForDisplay()) {
+    const fallback = user ? user.split('@')[0] : 'Guest';
+    const display = profile.fullName || profile.username || fallback;
+    const initial = (display.trim()[0] || 'U').toUpperCase();
+    const photo = profile.avatar;
+    const name = $('profName'), account = $('profAcct');
+    if (name)
+        name.textContent = display;
+    if (account)
+        account.textContent = profileEmail || (user ? 'Email unavailable' : 'Signed out');
+    const avatar = $('profAvatar');
+    const image = $('profAvatarImage');
+    const initialEl = $('profAvatarInitial');
+    if (avatar && image && initialEl) {
+        if (photo)
+            image.src = photo;
+        else
+            image.removeAttribute('src');
+        image.hidden = !photo;
+        initialEl.hidden = !!photo;
+        initialEl.textContent = initial;
+    }
+    for (const id of ['sbAvatar', 'threadProfile']) {
+        const el = $(id);
+        if (!el)
+            continue;
+        el.textContent = photo ? '' : initial;
+        el.style.backgroundImage = photo ? `url("${photo}")` : '';
+        el.style.backgroundSize = photo ? 'cover' : '';
+        el.style.backgroundPosition = photo ? 'center' : '';
+    }
+    const sidebarName = $('sbUname');
+    if (sidebarName && user)
+        sidebarName.textContent = display;
+}
+function syncProfileFields(profile = getUserProfile()) {
+    const username = $('profUsername');
+    const fullName = $('profFullName');
+    const dob = $('profDob');
+    const email = $('profEmail');
+    if (!profileEditorDirty && username && document.activeElement !== username)
+        username.value = profile.username;
+    if (!profileEditorDirty && fullName && document.activeElement !== fullName)
+        fullName.value = profile.fullName;
+    if (!profileEditorDirty && dob && document.activeElement !== dob)
+        dob.value = profile.dateOfBirth;
+    if (email)
+        email.value = profileEmail || 'Email unavailable';
+    if (dob)
+        dob.max = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+}
 function syncProfileUI() {
-    const nm = $('profName'), ac = $('profAcct'), av = $('profAvatar');
     const uname = $('sbUname');
-    const display = (uname && uname.textContent && uname.textContent !== 'Loading…') ? uname.textContent : (user || 'Guest');
+    const fallback = (uname && uname.textContent && uname.textContent !== 'Loading…') ? uname.textContent : (user || 'Guest');
+    const profile = getUserProfile();
+    const display = profile.fullName || profile.username || fallback;
+    const nm = $('profName'), ac = $('profAcct');
     if (nm)
         nm.textContent = display;
     if (ac)
-        ac.textContent = user === display ? 'Signed in' : user || 'Signed out';
-    if (av)
-        av.textContent = (display.trim()[0] || 'U').toUpperCase();
+        ac.textContent = profileEmail || (user ? 'Email unavailable' : 'Signed out');
+    applyProfileIdentity(profileForDisplay(profile));
+    syncProfileFields(profile);
+    const status = $('profSyncStatus');
+    if (status && !profileEditorDirty)
+        status.textContent = user ? 'Profile details sync to your Puter account.' : 'Sign in to save profile details.';
     ringSeg('profMode', 'seg-btn', data => data.dataset.mode, currentMode);
     ringSeg('profDensity', 'seg-btn', data => data.dataset.density, getSetting('density', 'comfortable'));
     applyAccent(getSetting('accent', 'sand'));
@@ -420,6 +572,105 @@ function initProfileModal() {
     $('profThemeBtn').onclick = () => { toggleTheme(); syncProfileUI(); };
     $('profFontRow').onclick = () => { closeProfile(); openFontModal(); };
     $('profTourRow').onclick = () => { closeProfile(); setTimeout(openOnboarding, 120); };
+    const profileForm = $('profileForm');
+    profileForm?.addEventListener('input', () => { profileEditorDirty = true; });
+    $('profPhotoChoose').onclick = () => $('profPhotoInput').click();
+    $('profPhotoRemove').onclick = () => {
+        pendingProfileAvatar = '';
+        profileEditorDirty = true;
+        applyProfileIdentity(profileForDisplay());
+        const status = $('profSyncStatus');
+        if (status)
+            status.textContent = 'Photo removed from preview. Save profile to apply.';
+    };
+    $('profPhotoInput').onchange = async (e) => {
+        const file = e.target.files?.[0];
+        e.target.value = '';
+        if (!file)
+            return;
+        if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+            toast('Choose a JPG, PNG, or WebP image.', 'err');
+            return;
+        }
+        if (file.size > 5 * 1024 * 1024) {
+            toast('Choose an image smaller than 5 MB.', 'err');
+            return;
+        }
+        try {
+            const avatarData = await resizeProfilePhoto(file);
+            pendingProfileAvatar = avatarData;
+            profileEditorDirty = true;
+            applyProfileIdentity(profileForDisplay());
+            const status = $('profSyncStatus');
+            if (status)
+                status.textContent = 'Photo ready. Save profile to sync it to your Puter account.';
+        }
+        catch (err) {
+            toast('Could not read that image: ' + (err && err.message || err), 'err');
+        }
+    };
+    $('profileForm').onsubmit = async (e) => {
+        e.preventDefault();
+        const username = $('profUsername').value.trim();
+        const fullName = $('profFullName').value.trim();
+        const dateOfBirth = $('profDob').value;
+        if (username && !/^[A-Za-z0-9._-]{3,32}$/.test(username)) {
+            toast('Username must be 3–32 characters using letters, numbers, dots, underscores, or hyphens.', 'err');
+            $('profUsername').focus();
+            return;
+        }
+        if (fullName.length > 80) {
+            toast('Full name must be 80 characters or fewer.', 'err');
+            return;
+        }
+        const dobParts = dateOfBirth ? dateOfBirth.split('-').map(Number) : [];
+        const validDob = !dateOfBirth || (dobParts.length === 3 && new Date(dobParts[0], dobParts[1] - 1, dobParts[2]).toISOString().slice(0, 10) === dateOfBirth);
+        if (!validDob || (dateOfBirth && dateOfBirth > new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10))) {
+            toast('Date of birth must be a valid date that is not in the future.', 'err');
+            $('profDob').focus();
+            return;
+        }
+        const previous = getUserProfile();
+        const profile = {
+            ...previous,
+            avatar: pendingProfileAvatar === null ? previous.avatar : pendingProfileAvatar,
+            username,
+            fullName,
+            dateOfBirth,
+            updatedAt: Math.max(Date.now(), previous.updatedAt + 1),
+        };
+        const status = $('profSyncStatus');
+        const button = $('profSaveBtn');
+        button.disabled = true;
+        if (status)
+            status.textContent = 'Saving profile…';
+        try {
+            localStorage.setItem(profileStorageKey(), JSON.stringify(profile));
+        }
+        catch (err) {
+            if (status)
+                status.textContent = 'Could not save locally. Free up browser storage and try again.';
+            toast('Could not save the profile on this device: ' + (err && err.message || err), 'err');
+            button.disabled = false;
+            return;
+        }
+        profileEditorDirty = false;
+        pendingProfileAvatar = null;
+        applyProfileIdentity();
+        syncProfileFields(profile);
+        const synced = user ? await cloudPush(profileStorageKey(), profile) : false;
+        if (status)
+            status.textContent = synced
+                ? 'Profile saved and synced to your Puter account.'
+                : 'Profile saved on this device. Cloud sync will resume when Puter is available.';
+        if (synced) {
+            broadcastChange();
+            toast('Profile saved and synced.', 'ok');
+        }
+        else
+            toast('Profile saved on this device; cloud sync is pending.', 'warn');
+        button.disabled = false;
+    };
     /* Settings nav rail — General / Personalization / Data controls / Account */
     const pnav = $('profNav');
     if (pnav)

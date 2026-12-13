@@ -25,7 +25,7 @@ async function boot() {
                 localStorage.removeItem('musa_user_id');
                 devLog('Stale session cleared (was ' + cached + ', now ' + liveId + ')', 'warn');
             }
-            await authOK(liveId);
+            await authOK(liveId, typeof u.email === 'string' ? u.email : '');
             return;
         }
     }
@@ -36,8 +36,11 @@ async function boot() {
     localStorage.removeItem('musa_user_id');
     /* Auth screen is visible by default — nothing more needed */
 }
-async function authOK(id) {
+async function authOK(id, email = '') {
     user = id;
+    profileEmail = email;
+    profileEditorDirty = false;
+    pendingProfileAvatar = null;
     localStorage.setItem('musa_user_id', id);
     undoPendingSend();
     clearComposerAttachments();
@@ -73,6 +76,7 @@ async function authOK(id) {
     migrateLocalUsage(); // fold old local-date usage into the new UTC key
     $('threadProfile').textContent = $('sbAvatar').textContent = id.charAt(0).toUpperCase();
     $('sbUname').textContent = id.split('@')[0];
+    applyProfileIdentity();
     devLog('Signed in as ' + id, 'ok');
     /* Fresh per-account push bookkeeping (accounts can be switched). */
     _chatPushSigs = new Map();
@@ -115,6 +119,7 @@ async function authOK(id) {
        custom system prompt + time capsules from the cloud. */
     migrateLegacySettings();
     await syncSettingsFromCloud();
+    await syncProfileFromCloud(true);
     /* Begin live cross-device sync: pull chats/modes/deletes every 15s
        so another device's changes appear here without a reload. */
     startLiveSync();
@@ -177,7 +182,7 @@ $('googleBtn').onclick = async () => {
     try {
         await puter.auth.signIn();
         const u = await puter.auth.getUser();
-        await authOK(u.username || u.email || 'User');
+        await authOK(u.username || u.email || 'User', typeof u.email === 'string' ? u.email : '');
     }
     catch (e) {
         devLog('Google auth failed: ' + (e && e.message), 'err');
@@ -204,7 +209,7 @@ $('googleBtn').onclick = async () => {
 $('authPrivacyBtn').addEventListener('click', () => {
     openModal('Privacy', `
     <div class="privacy-sheet">
-      <p><strong>Your conversations belong to you.</strong> Chats, memories and preferences are stored in your own Puter account and mirrored between your signed-in devices. Nothing is sent to a server we operate — there isn't one.</p>
+      <p><strong>Your conversations belong to you.</strong> Chats, memories, preferences, and profile details you add (including your birthday and photo) are stored in your own Puter account and mirrored between your signed-in devices. Photos are resized in your browser before syncing. Nothing is sent to a server we operate — there isn't one.</p>
       <p><strong>Model calls</strong> go directly from your browser to the model provider through Puter. Like any AI service, prompts are processed to generate a reply; avoid sharing secrets you wouldn't share with any online assistant.</p>
       <p><strong>Web access</strong> is optional and on by default. When Musa searches or opens a page, that query or URL goes to Puter or a free no-key search service — you can switch it off any time in Settings → Web access. Website results are read only; nothing on a page can change your settings.</p>
       <p><strong>Temporary chat</strong> keeps a conversation out of local storage and cloud sync entirely.</p>

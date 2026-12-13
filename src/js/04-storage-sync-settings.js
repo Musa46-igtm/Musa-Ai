@@ -245,6 +245,8 @@ function resumeCloudAfterLowBalance() {
     catch { }
     devLog('Puter cloud sync resumed', 'ok');
     startLiveSync();
+    if (typeof syncProfileFromCloud === 'function')
+        void syncProfileFromCloud(true);
     /* One real probe decides immediately whether funds are back. If they are
        not, markCloudLowBalance() parks the sync again without a poll loop. */
     cloudRev().catch(() => { });
@@ -628,6 +630,7 @@ async function _pollCloudBody() {
        every tick so Memory / System Prompt / Capsules / Usage limits stay
        live across devices too (they push on every edit, now they pull live). */
     await pullSettingsUsage();
+    await syncProfileFromCloud(false);
     /* Re-render the usage meter every tick so the "Resets in" countdown
        ticks down live (it's backed by the cloud-synced resetAt now). */
     if (typeof renderUsageMeter === 'function')
@@ -860,6 +863,7 @@ function startLiveSync() {
                 if (e.data && e.data.type === 'changed') {
                     await cloudSyncUser(true);
                     await pullSettingsUsage();
+                    await syncProfileFromCloud(false);
                 }
                 else if (e.data && e.data.type === 'toast') {
                     toast(e.data.msg, e.data.toastType || '');
@@ -898,6 +902,7 @@ if (typeof window.addEventListener === 'function')
         setTimeout(async () => {
             try {
                 await cloudSyncUser(true);
+                await syncProfileFromCloud(true);
                 const rev = await cloudRev();
                 if (rev !== null)
                     _localRev = rev;

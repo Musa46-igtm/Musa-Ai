@@ -30,7 +30,7 @@ if (!CanvasRenderingContext2D.prototype.roundRect) {
 /* ════════════════════════════════════════
    STATE
    ════════════════════════════════════════ */
-let user = null, chatId = null, chatMsgs = [], busy = false;
+let user = null, profileEmail = '', chatId = null, chatMsgs = [], busy = false;
 let abortRequested = false, _stopSignal = null;
 let selectedModel = 'gpt-5.4-nano';
 let _modelRetryDepth = 0;

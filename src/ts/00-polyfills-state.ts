@@ -30,7 +30,7 @@ if (!CanvasRenderingContext2D.prototype.roundRect) {
 /* ════════════════════════════════════════
    STATE
    ════════════════════════════════════════ */
-let user = null, chatId = null, chatMsgs = [], busy = false;
+let user = null, profileEmail = '', chatId = null, chatMsgs = [], busy = false;
 let abortRequested = false, _stopSignal = null;
 let selectedModel = 'gpt-5.4-nano';
 let _modelRetryDepth = 0;
@@ -60,4 +60,3 @@ let _limitCache = null, _limitCacheTs = 0, _limitInFlight = false;
    was a steady source of lag spikes on slow connections. The DOM countdown is
    still refreshed on every call — only the network round trip is rate-limited. */
 const LIMIT_NET_MIN_MS = 30000;
-

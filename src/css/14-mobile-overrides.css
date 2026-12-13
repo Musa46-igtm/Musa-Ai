@@ -9,7 +9,8 @@
   /* No rail, no page names — one combined settings list. */
   .prof-nav { display:none !important; }
   .prof-page-head { display:none !important; }
-  .prof-pages { display:block; padding-bottom:12px; width:100%; min-width:0; margin:0; }
+  .prof-pages { display:flex; flex-direction:column; padding-bottom:12px; width:100%; min-width:0; margin:0; }
+  #pg-account { order:-1; }
   .prof-page {
     display:block !important; max-height:none !important; opacity:1 !important;
     overflow:visible; border-bottom:none; transition:none; animation:none; width:100%; min-width:0;
@@ -60,6 +61,15 @@
   .prof-hdr { margin:0 -16px; padding-left:16px; padding-right:16px; }
   .prof-identity { padding:24px 0 4px; }
   .prof-avatar { width:52px; height:52px; font-size:22px; }
+  .profile-photo-preview { width:64px; height:64px; font-size:25px; }
+  .profile-form .pref-row { align-items:stretch; }
+  .profile-form .pref-row-h { padding-top:0; }
+  .profile-form .field-input { max-width:none; }
+  .prof-photo-row { align-items:flex-start; gap:12px; }
+  .prof-photo-buttons { flex-wrap:wrap; }
+  .prof-photo-buttons .field-save { min-height:44px; }
+  .prof-form-actions { align-items:stretch; flex-direction:column; }
+  .prof-form-actions .field-save { width:100%; }
   .prof-name { font-size:19px; }
   .prof-sec { padding:20px 0 10px; margin:0; }
   /* 44px+ touch targets on settings rows. */
