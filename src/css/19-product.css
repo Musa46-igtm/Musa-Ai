@@ -1218,9 +1218,13 @@ body:not(.on-welcome) #main[data-page="welcome"] > header {
   body:not(.on-welcome) #main[data-page="welcome"] > header #tempChatBtn,
   body:not(.on-welcome) #main[data-page="welcome"] > header .desktop-header-tools,
   body:not(.on-welcome) #main[data-page="welcome"] > header .desktop-sidebar-toggle { display: none !important; }
-  body:not(.on-welcome) #main[data-page="welcome"] > header .mobile-share-btn,
-  body:not(.on-welcome) #main[data-page="welcome"] > header #moreBtn {
+  body:not(.on-welcome) #main[data-page="welcome"] > header .mobile-share-btn {
     display: inline-flex !important; width: 40px; height: 40px; flex: 0 0 40px;
+    align-items: center; justify-content: center; border: 0; border-radius: 50%;
+    background: transparent; color: var(--text-0); box-shadow: none;
+  }
+  body:not(.on-welcome) #main[data-page="welcome"] > header #moreBtn {
+    display: inline-flex; width: 40px; height: 40px; flex: 0 0 40px;
     align-items: center; justify-content: center; border: 0; border-radius: 50%;
     background: transparent; color: var(--text-0); box-shadow: none;
   }
