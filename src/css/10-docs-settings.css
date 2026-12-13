@@ -217,6 +217,9 @@ body.reduce-motion .doc-prep-spin { animation: docSpin 2.4s linear infinite !imp
 .prof-photo-remove { color:var(--text-2); }
 .prof-form-actions { display:flex; align-items:center; flex-wrap:wrap; gap:12px; padding:8px 0 12px; }
 .prof-form-actions .field-save { margin-top:0; min-height:42px; }
+.prof-form-actions .field-save:disabled,
+.prof-form-actions .field-save:disabled:hover,
+.prof-form-actions .field-save:disabled:active { opacity:.58; cursor:not-allowed; transform:none; }
 .prof-form-actions .prof-note { padding:0; }
 .profile-form [readonly] { opacity:.78; cursor:default; }
 body[data-theme="light"] .prof-avatar { background:linear-gradient(135deg, oklch(0.3 0 0), oklch(0.4 0 0)); color:#f2efe6; }

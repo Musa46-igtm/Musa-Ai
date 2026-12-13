@@ -684,7 +684,7 @@ document.addEventListener('keydown', e => {
   if (e.key === 'Escape') closeToolsMenu();
 });
 
-$('profSignOut').onclick = () => { closeProfile(); signOutUser(); };
+$('profSignOut').onclick = () => { if (closeProfile()) signOutUser(); };
 async function signOutUser() {
   stopLiveSync(); // halt the live-sync loop on sign-out
   undoPendingSend();
@@ -693,6 +693,10 @@ async function signOutUser() {
   localStorage.removeItem('musa_user_id');
   _modeLocked = false;
   user = null;
+  profileEmail = '';
+  profileEditorDirty = false;
+  pendingProfileAvatar = null;
+  applyProfileIdentity();
   chatId = null;
   chatMsgs = [];
   checkCapsules();

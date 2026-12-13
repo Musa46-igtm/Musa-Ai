@@ -1665,7 +1665,14 @@ function openProfile() {
     dialogOpen(m);
 }
 function closeProfile() {
+    if (profileEditorDirty && typeof confirm === 'function' && !confirm('Discard your unsaved profile changes?'))
+        return false;
     const m = $('profileModal');
+    if (profileEditorDirty) {
+        profileEditorDirty = false;
+        pendingProfileAvatar = null;
+        syncProfileUI();
+    }
     if (m && m.classList.contains('on'))
         dialogClose(m);
     if (m)
@@ -1674,9 +1681,11 @@ function closeProfile() {
         document.body.style.overflow = '';
     }
     catch { }
+    return true;
 }
 let profileEditorDirty = false;
 let pendingProfileAvatar = null;
+let profileSaving = false;
 function profileStorageKey() { return 'musa_profile_' + (user || 'anon'); }
 function emptyUserProfile() {
     return { username: '', fullName: '', dateOfBirth: '', avatar: '', updatedAt: 0 };
@@ -1689,7 +1698,7 @@ function normalizeUserProfile(value) {
     return {
         username: typeof value.username === 'string' ? value.username.trim().slice(0, 32) : '',
         fullName: typeof value.fullName === 'string' ? value.fullName.trim().slice(0, 80) : '',
-        dateOfBirth: typeof value.dateOfBirth === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value.dateOfBirth) ? value.dateOfBirth : '',
+        dateOfBirth: typeof value.dateOfBirth === 'string' && isValidProfileDate(value.dateOfBirth) ? value.dateOfBirth : '',
         avatar,
         updatedAt: Number.isFinite(Number(value.updatedAt)) ? Number(value.updatedAt) : 0,
     };
@@ -1703,12 +1712,31 @@ function getUserProfile() {
         return emptyUserProfile();
     }
 }
+function profileSidebarName(profile, accountId) {
+    const fullName = profile.fullName.trim();
+    if (fullName)
+        return fullName.split(/\s+/)[0];
+    return profile.username || accountId.split('@')[0] || 'Guest';
+}
+function isValidProfileDate(value, today = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10)) {
+    if (!value)
+        return true;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || value > today)
+        return false;
+    const [year, month, day] = value.split('-').map(Number);
+    const date = new Date(0);
+    date.setFullYear(year, month - 1, day);
+    date.setHours(0, 0, 0, 0);
+    return date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day;
+}
 async function syncProfileFromCloud(pushLocal = false) {
     if (!user || typeof cloudPull !== 'function')
         return;
     const key = profileStorageKey();
     const local = getUserProfile();
     const remote = normalizeUserProfile(await cloudPull(key));
+    if (key !== profileStorageKey() || profileEditorDirty)
+        return;
     if (!remote) {
         if (pushLocal && local.updatedAt)
             await cloudPush(key, local);
@@ -1739,10 +1767,13 @@ function applyProfileIdentity(profile = profileForDisplay()) {
         name.textContent = display;
     if (account)
         account.textContent = profileEmail || (user ? 'Email unavailable' : 'Signed out');
-    const avatar = $('profAvatar');
-    const image = $('profAvatarImage');
-    const initialEl = $('profAvatarInitial');
-    if (avatar && image && initialEl) {
+    for (const [avatarId, imageId, initialId] of [
+        ['profAvatar', 'profAvatarImage', 'profAvatarInitial'],
+        ['profPhotoPreview', 'profPhotoImage', 'profPhotoInitial'],
+    ]) {
+        const avatar = $(avatarId), image = $(imageId), initialEl = $(initialId);
+        if (!avatar || !image || !initialEl)
+            continue;
         if (photo)
             image.src = photo;
         else
@@ -1750,6 +1781,7 @@ function applyProfileIdentity(profile = profileForDisplay()) {
         image.hidden = !photo;
         initialEl.hidden = !!photo;
         initialEl.textContent = initial;
+        avatar.setAttribute('aria-label', photo ? 'Profile photo' : 'Profile initials ' + initial);
     }
     for (const id of ['sbAvatar', 'threadProfile']) {
         const el = $(id);
@@ -1761,8 +1793,8 @@ function applyProfileIdentity(profile = profileForDisplay()) {
         el.style.backgroundPosition = photo ? 'center' : '';
     }
     const sidebarName = $('sbUname');
-    if (sidebarName && user)
-        sidebarName.textContent = display;
+    if (sidebarName)
+        sidebarName.textContent = profileSidebarName(profile, user || '');
 }
 function syncProfileFields(profile = getUserProfile()) {
     const username = $('profUsername');
@@ -1795,6 +1827,9 @@ function syncProfileUI() {
     const status = $('profSyncStatus');
     if (status && !profileEditorDirty)
         status.textContent = user ? 'Profile details sync to your Puter account.' : 'Sign in to save profile details.';
+    const saveButton = $('profSaveBtn');
+    if (saveButton && !profileSaving)
+        saveButton.disabled = !profileEditorDirty;
     ringSeg('profMode', 'seg-btn', data => data.dataset.mode, currentMode);
     ringSeg('profDensity', 'seg-btn', data => data.dataset.density, getSetting('density', 'comfortable'));
     applyAccent(getSetting('accent', 'sand'));
@@ -2058,14 +2093,24 @@ function initProfileModal() {
         closeProfile();
     });
     $('profThemeBtn').onclick = () => { toggleTheme(); syncProfileUI(); };
-    $('profFontRow').onclick = () => { closeProfile(); openFontModal(); };
-    $('profTourRow').onclick = () => { closeProfile(); setTimeout(openOnboarding, 120); };
+    $('profFontRow').onclick = () => { if (closeProfile())
+        openFontModal(); };
+    $('profTourRow').onclick = () => { if (closeProfile())
+        setTimeout(openOnboarding, 120); };
     const profileForm = $('profileForm');
-    profileForm?.addEventListener('input', () => { profileEditorDirty = true; });
+    profileForm?.addEventListener('input', () => {
+        profileEditorDirty = true;
+        if (!profileSaving)
+            $('profSaveBtn').disabled = false;
+        const status = $('profSyncStatus');
+        if (status)
+            status.textContent = 'Unsaved changes';
+    });
     $('profPhotoChoose').onclick = () => $('profPhotoInput').click();
     $('profPhotoRemove').onclick = () => {
         pendingProfileAvatar = '';
         profileEditorDirty = true;
+        $('profSaveBtn').disabled = false;
         applyProfileIdentity(profileForDisplay());
         const status = $('profSyncStatus');
         if (status)
@@ -2088,6 +2133,7 @@ function initProfileModal() {
             const avatarData = await resizeProfilePhoto(file);
             pendingProfileAvatar = avatarData;
             profileEditorDirty = true;
+            $('profSaveBtn').disabled = false;
             applyProfileIdentity(profileForDisplay());
             const status = $('profSyncStatus');
             if (status)
@@ -2111,13 +2157,13 @@ function initProfileModal() {
             toast('Full name must be 80 characters or fewer.', 'err');
             return;
         }
-        const dobParts = dateOfBirth ? dateOfBirth.split('-').map(Number) : [];
-        const validDob = !dateOfBirth || (dobParts.length === 3 && new Date(dobParts[0], dobParts[1] - 1, dobParts[2]).toISOString().slice(0, 10) === dateOfBirth);
-        if (!validDob || (dateOfBirth && dateOfBirth > new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10))) {
+        if (!isValidProfileDate(dateOfBirth)) {
             toast('Date of birth must be a valid date that is not in the future.', 'err');
             $('profDob').focus();
             return;
         }
+        if (!profileEditorDirty || profileSaving)
+            return;
         const previous = getUserProfile();
         const profile = {
             ...previous,
@@ -2129,6 +2175,7 @@ function initProfileModal() {
         };
         const status = $('profSyncStatus');
         const button = $('profSaveBtn');
+        profileSaving = true;
         button.disabled = true;
         if (status)
             status.textContent = 'Saving profile…';
@@ -2139,7 +2186,8 @@ function initProfileModal() {
             if (status)
                 status.textContent = 'Could not save locally. Free up browser storage and try again.';
             toast('Could not save the profile on this device: ' + (err && err.message || err), 'err');
-            button.disabled = false;
+            profileSaving = false;
+            button.disabled = !profileEditorDirty;
             return;
         }
         profileEditorDirty = false;
@@ -2147,17 +2195,23 @@ function initProfileModal() {
         applyProfileIdentity();
         syncProfileFields(profile);
         const synced = user ? await cloudPush(profileStorageKey(), profile) : false;
+        profileSaving = false;
+        button.disabled = !profileEditorDirty;
         if (status)
             status.textContent = synced
                 ? 'Profile saved and synced to your Puter account.'
                 : 'Profile saved on this device. Cloud sync will resume when Puter is available.';
-        if (synced) {
+        if (profileEditorDirty && status)
+            status.textContent = 'Saved. You have newer profile changes to save.';
+        if (profileEditorDirty) {
+            toast('Earlier changes saved. Save your newer profile changes when ready.', 'warn');
+        }
+        else if (synced) {
             broadcastChange();
             toast('Profile saved and synced.', 'ok');
         }
         else
             toast('Profile saved on this device; cloud sync is pending.', 'warn');
-        button.disabled = false;
     };
     /* Settings nav rail — General / Personalization / Data controls / Account */
     const pnav = $('profNav');
@@ -2248,7 +2302,8 @@ function initProfileModal() {
        the sidebar drawer, so close that too or it hangs open behind the picker
        on mobile (the header dropdown lives back on the home screen). */
     $('profModelOpen').onclick = () => {
-        closeProfile();
+        if (!closeProfile())
+            return;
         closeSb();
         setTimeout(openModelDrop, 160);
     };
@@ -3235,7 +3290,7 @@ async function _pollCloudBody() {
        every tick so Memory / System Prompt / Capsules / Usage limits stay
        live across devices too (they push on every edit, now they pull live). */
     await pullSettingsUsage();
-    await syncProfileFromCloud(false);
+    await syncProfileFromCloud(true);
     /* Re-render the usage meter every tick so the "Resets in" countdown
        ticks down live (it's backed by the cloud-synced resetAt now). */
     if (typeof renderUsageMeter === 'function')
@@ -3468,7 +3523,7 @@ function startLiveSync() {
                 if (e.data && e.data.type === 'changed') {
                     await cloudSyncUser(true);
                     await pullSettingsUsage();
-                    await syncProfileFromCloud(false);
+                    await syncProfileFromCloud(true);
                 }
                 else if (e.data && e.data.type === 'toast') {
                     toast(e.data.msg, e.data.toastType || '');
@@ -7564,7 +7619,8 @@ document.addEventListener('keydown', e => {
     if (e.key === 'Escape')
         closeToolsMenu();
 });
-$('profSignOut').onclick = () => { closeProfile(); signOutUser(); };
+$('profSignOut').onclick = () => { if (closeProfile())
+    signOutUser(); };
 async function signOutUser() {
     stopLiveSync(); // halt the live-sync loop on sign-out
     undoPendingSend();
@@ -7576,6 +7632,10 @@ async function signOutUser() {
     localStorage.removeItem('musa_user_id');
     _modeLocked = false;
     user = null;
+    profileEmail = '';
+    profileEditorDirty = false;
+    pendingProfileAvatar = null;
+    applyProfileIdentity();
     chatId = null;
     chatMsgs = [];
     checkCapsules();

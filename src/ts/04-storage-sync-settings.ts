@@ -523,7 +523,7 @@ async function _pollCloudBody() {
      every tick so Memory / System Prompt / Capsules / Usage limits stay
      live across devices too (they push on every edit, now they pull live). */
   await pullSettingsUsage();
-  await syncProfileFromCloud(false);
+  await syncProfileFromCloud(true);
   /* Re-render the usage meter every tick so the "Resets in" countdown
      ticks down live (it's backed by the cloud-synced resetAt now). */
   if (typeof renderUsageMeter === 'function') renderUsageMeter(true);
@@ -684,7 +684,7 @@ function startLiveSync() {
         if (e.data && e.data.type === 'changed') {
           await cloudSyncUser(true);
           await pullSettingsUsage();
-          await syncProfileFromCloud(false);
+          await syncProfileFromCloud(true);
         } else if (e.data && e.data.type === 'toast') {
           toast(e.data.msg, e.data.toastType || '');
         } else if (e.data && e.data.type === 'devlog') {

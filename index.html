@@ -43,7 +43,7 @@
   <link rel="stylesheet" href="./src/css/07-images.css?v=f44f66cd">
   <link rel="stylesheet" href="./src/css/08-panels.css?v=ce97c320">
   <link rel="stylesheet" href="./src/css/09-mobile-toasts.css?v=f84bd17a">
-  <link rel="stylesheet" href="./src/css/10-docs-settings.css?v=b8e91a42">
+  <link rel="stylesheet" href="./src/css/10-docs-settings.css?v=a6842b89">
   <link rel="stylesheet" href="./src/css/11-typography-motion.css?v=de128fe9">
   <link rel="stylesheet" href="./src/css/12-onboarding.css?v=be4a94e7">
   <link rel="stylesheet" href="./src/css/13-extras.css?v=0ba7d0db">
@@ -650,7 +650,10 @@
       </div>
     </div>
     <div class="prof-identity">
-      <div class="prof-avatar" id="profAvatar">U</div>
+      <div class="prof-avatar" id="profAvatar" role="img" aria-label="Profile picture">
+        <img id="profAvatarImage" alt="" hidden>
+        <span id="profAvatarInitial">U</span>
+      </div>
       <div class="prof-meta">
         <div class="prof-name" id="profName">…</div>
         <div class="prof-acct" id="profAcct">…</div>
@@ -841,50 +844,50 @@
           <div class="prof-page" id="pg-account">
             <div class="prof-page-head"><h2 class="prof-page-title">Account</h2><div class="prof-page-sub">Your profile and app info.</div></div>
             <div class="prof-sec">
-                  <h3 class="prof-sec-title">Your profile</h3>
-                  <form id="profileForm" class="profile-form">
-                    <div class="prof-photo-row">
-                      <div class="prof-avatar profile-photo-preview" id="profAvatar" aria-label="Profile photo">
-                        <img id="profAvatarImage" alt="" hidden>
-                        <span id="profAvatarInitial">U</span>
-                      </div>
-                      <div class="prof-photo-actions">
-                        <span class="pref-label">Profile photo</span>
-                        <span class="pref-hint">JPG, PNG, or WebP · up to 5 MB</span>
-                        <div class="prof-photo-buttons">
-                          <button class="field-save" id="profPhotoChoose" type="button">Upload photo</button>
-                          <button class="field-save prof-photo-remove" id="profPhotoRemove" type="button">Remove</button>
-                        </div>
-                        <input type="file" id="profPhotoInput" accept="image/jpeg,image/png,image/webp" hidden>
-                      </div>
+              <h3 class="prof-sec-title">Your profile</h3>
+              <form id="profileForm" class="profile-form">
+                <div class="prof-photo-row">
+                  <div class="prof-avatar profile-photo-preview" id="profPhotoPreview" role="img" aria-label="Profile photo preview">
+                    <img id="profPhotoImage" alt="" hidden>
+                    <span id="profPhotoInitial">U</span>
+                  </div>
+                  <div class="prof-photo-actions">
+                    <span class="pref-label">Profile photo</span>
+                    <span class="pref-hint">JPG, PNG, or WebP · up to 5 MB</span>
+                    <div class="prof-photo-buttons">
+                      <button class="field-save" id="profPhotoChoose" type="button">Upload photo</button>
+                      <button class="field-save prof-photo-remove" id="profPhotoRemove" type="button">Remove</button>
                     </div>
-                    <div class="pref-row">
-                      <div class="pref-row-h"><label class="pref-label" for="profUsername">Username</label><span class="pref-hint">Your profile name; this does not change your Puter sign-in</span></div>
-                      <input class="field-input" id="profUsername" name="username" type="text" maxlength="32" autocomplete="nickname" placeholder="Choose a username">
-                    </div>
-                    <div class="pref-row">
-                      <div class="pref-row-h"><label class="pref-label" for="profFullName">Full name</label><span class="pref-hint">Shown as your profile display name</span></div>
-                      <input class="field-input" id="profFullName" name="name" type="text" maxlength="80" autocomplete="name" placeholder="Your full name">
-                    </div>
-                    <div class="pref-row">
-                      <div class="pref-row-h"><label class="pref-label" for="profDob">Date of birth</label><span class="pref-hint">Private profile information synced to your Puter account</span></div>
-                      <input class="field-input" id="profDob" name="bday" type="date" autocomplete="bday">
-                    </div>
-                    <div class="pref-row">
-                      <div class="pref-row-h"><label class="pref-label" for="profEmail">Sign-in email</label><span class="pref-hint">Provided by your authenticated account</span></div>
-                      <input class="field-input" id="profEmail" type="email" readonly aria-readonly="true">
-                    </div>
-                    <div class="prof-form-actions">
-                      <button class="field-save" id="profSaveBtn" type="submit">Save profile</button>
-                      <span class="prof-note" id="profSyncStatus" role="status" aria-live="polite"></span>
-                    </div>
-                  </form>
+                    <input type="file" id="profPhotoInput" accept="image/jpeg,image/png,image/webp" hidden>
+                  </div>
                 </div>
-                <div class="prof-sec">
-                  <h3 class="prof-sec-title">Account</h3>
-                  <div class="pref-row pref-click" id="profTourRow">
-                    <div class="pref-row-h"><span class="pref-label">Replay welcome tour</span><span class="pref-hint">See the highlights again</span></div>
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--text-2)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polygon points="10 8 16 12 10 16 10 8"/></svg>
+                <div class="pref-row">
+                  <div class="pref-row-h"><label class="pref-label" for="profUsername">Username</label><span class="pref-hint">Your profile name; this does not change your Puter sign-in</span></div>
+                  <input class="field-input" id="profUsername" name="username" type="text" maxlength="32" autocomplete="nickname" placeholder="Choose a username">
+                </div>
+                <div class="pref-row">
+                  <div class="pref-row-h"><label class="pref-label" for="profFullName">Full name</label><span class="pref-hint">Shown as your profile display name</span></div>
+                  <input class="field-input" id="profFullName" name="name" type="text" maxlength="80" autocomplete="name" placeholder="Your full name">
+                </div>
+                <div class="pref-row">
+                  <div class="pref-row-h"><label class="pref-label" for="profDob">Date of birth</label><span class="pref-hint">Private profile information synced to your Puter account</span></div>
+                  <input class="field-input" id="profDob" name="bday" type="date" autocomplete="bday">
+                </div>
+                <div class="pref-row">
+                  <div class="pref-row-h"><label class="pref-label" for="profEmail">Sign-in email</label><span class="pref-hint">Provided by your authenticated account</span></div>
+                  <input class="field-input" id="profEmail" type="email" readonly aria-readonly="true">
+                </div>
+                <div class="prof-form-actions">
+                  <button class="field-save" id="profSaveBtn" type="submit" disabled>Save profile</button>
+                  <span class="prof-note" id="profSyncStatus" role="status" aria-live="polite"></span>
+                </div>
+              </form>
+            </div>
+            <div class="prof-sec">
+              <h3 class="prof-sec-title">Account</h3>
+              <div class="pref-row pref-click" id="profTourRow">
+                <div class="pref-row-h"><span class="pref-label">Replay welcome tour</span><span class="pref-hint">See the highlights again</span></div>
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--text-2)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polygon points="10 8 16 12 10 16 10 8"/></svg>
               </div>
               <div class="pref-row pref-click red" id="profSignOut">
                 <div class="pref-row-h"><span class="pref-label">Sign out</span><span class="pref-hint">Leave this account</span></div>
@@ -981,7 +984,7 @@
 </dialog>
 
 <!-- build:js -->
-  <script src="./src/js/app.bundle.js?v=fe4ab99a"></script>
+  <script src="./src/js/app.bundle.js?v=ce35ae40"></script>
 <!-- /build:js -->
 
 <script>

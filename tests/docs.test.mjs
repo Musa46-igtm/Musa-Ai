@@ -145,6 +145,31 @@ test('follow-up JSON accepts fences, prose and nested brackets', () => {
   assert.equal(ctx.parseFollowupJson(cases[4]), null);
 });
 
+test('profile names use only the first full-name token in the sidebar', () => {
+  const ctx = loadHelpers('src/js/03-temp-chat-onboarding.js', ['profileSidebarName']);
+  assert.equal(ctx.profileSidebarName({ fullName: '  Musa   Musa46  ', username: 'musa46' }, 'account@example.com'), 'Musa');
+  assert.equal(ctx.profileSidebarName({ fullName: '', username: 'musa46' }, 'account@example.com'), 'musa46');
+  assert.equal(ctx.profileSidebarName({ fullName: '', username: '' }, 'account@example.com'), 'account');
+});
+
+test('profile date validation rejects impossible and future dates', () => {
+  const ctx = loadHelpers('src/js/03-temp-chat-onboarding.js', ['isValidProfileDate']);
+  assert.equal(ctx.isValidProfileDate('', '2026-12-13'), true);
+  assert.equal(ctx.isValidProfileDate('2000-02-29', '2026-12-13'), true);
+  assert.equal(ctx.isValidProfileDate('2001-02-29', '2026-12-13'), false);
+  assert.equal(ctx.isValidProfileDate('2026-12-14', '2026-12-13'), false);
+  assert.equal(ctx.isValidProfileDate('2026-2-03', '2026-12-13'), false);
+});
+
+test('profile avatar elements have unique ids in the profile UI', () => {
+  const html = read('index.html');
+  for (const id of ['profAvatar', 'profAvatarImage', 'profAvatarInitial', 'profPhotoPreview', 'profPhotoImage', 'profPhotoInitial']) {
+    assert.equal((html.match(new RegExp(`\\bid="${id}"`, 'g')) || []).length, 1, `${id} must be unique`);
+  }
+  assert.match(html, /id="profEmail"[^>]*readonly/);
+  assert.match(html, /id="profSaveBtn"[^>]*disabled/);
+});
+
 test('ODT is a real OpenDocument package with mimetype first', async () => {
   const ctx = loadFragment('src/js/17-doc-export.js');
   const blob = await ctx.buildOdtBlob('Quarterly Report', SAMPLE);
