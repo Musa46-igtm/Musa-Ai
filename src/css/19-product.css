@@ -1232,6 +1232,117 @@ body:not(.on-welcome) #main[data-page="welcome"] > header {
   body:not(.on-welcome) #main[data-page="welcome"] > header #threadProfile { display: none !important; }
 }
 
+/* Home uses the same compact mobile header language as chat, while retaining
+   the mode selector for Everyday, Developer, and Research. */
+@media (max-width: 767px) {
+  body.on-welcome #main[data-page="welcome"] > header {
+    grid-template-columns: 48px minmax(0, 1fr) auto;
+    column-gap: 8px;
+    min-height: 64px;
+    padding: 7px 12px;
+    overflow: visible;
+  }
+  body.on-welcome #main[data-page="welcome"] > header .hdr-center {
+    display: flex !important;
+    grid-column: 2;
+    grid-row: 1;
+    align-items: center;
+    justify-content: center;
+    min-width: 0;
+    gap: 4px;
+    overflow: hidden;
+  }
+  body.on-welcome #main[data-page="welcome"] > header #menuBtn {
+    grid-column: 1;
+    grid-row: 1;
+    width: 48px;
+    height: 48px;
+    margin: 0;
+    padding: 0;
+    border: 1px solid color-mix(in srgb, var(--text-0) 14%, transparent);
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--bg-2) 88%, transparent);
+    box-shadow: 0 5px 18px color-mix(in srgb, #000 22%, transparent), inset 0 1px 0 color-mix(in srgb, #fff 8%, transparent);
+  }
+  body.on-welcome #main[data-page="welcome"] > header #menuBtn .mb-ico,
+  body.on-welcome #main[data-page="welcome"] > header #menuBtn svg { width: 22px; height: 22px; }
+  body.on-welcome #main[data-page="welcome"] > header .desktop-sidebar-toggle,
+  body.on-welcome #main[data-page="welcome"] > header .active-project-badge,
+  body.on-welcome #main[data-page="welcome"] > header #presenceIndicator { display: none !important; }
+  body.on-welcome #main[data-page="welcome"] > header .model-pick {
+    order: 1;
+    flex: 1 1 110px;
+    min-width: 0;
+    max-width: 150px;
+  }
+  body.on-welcome #main[data-page="welcome"] > header .model-btn {
+    min-width: 0;
+    max-width: 100%;
+    min-height: 44px;
+    padding: 0 8px;
+    gap: 5px;
+    border-radius: 999px;
+    font-size: 13px;
+    font-weight: 700;
+    overflow: hidden;
+  }
+  body.on-welcome #main[data-page="welcome"] > header .model-dot { display: block; }
+  body.on-welcome #main[data-page="welcome"] > header #modelLabel {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  body.on-welcome #main[data-page="welcome"] > header #modeChip {
+    display: inline-flex;
+    order: 0;
+    flex: 0 1 auto;
+    min-width: 0;
+    max-width: 105px;
+    min-height: 36px;
+    padding: 0 8px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 11px;
+    font-weight: 700;
+  }
+  body.on-welcome #main[data-page="welcome"] > header .hdr-actions {
+    grid-column: 3;
+    grid-row: 1;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0;
+    min-width: max-content;
+    padding: 4px;
+    border: 1px solid color-mix(in srgb, var(--text-0) 13%, transparent);
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--bg-2) 82%, transparent);
+    box-shadow: 0 5px 18px color-mix(in srgb, #000 18%, transparent), inset 0 1px 0 color-mix(in srgb, #fff 8%, transparent);
+  }
+  body.on-welcome #main[data-page="welcome"] > header .desktop-header-tools,
+  body.on-welcome #main[data-page="welcome"] > header #tempChatBtn,
+  body.on-welcome #main[data-page="welcome"] > header .mobile-share-btn { display: none !important; }
+  body.on-welcome #main[data-page="welcome"] > header #moreBtn,
+  body.on-welcome #main[data-page="welcome"] > header #threadProfile {
+    display: inline-flex;
+    width: 40px;
+    height: 40px;
+    flex: 0 0 40px;
+    align-items: center;
+    justify-content: center;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    box-shadow: none;
+  }
+  body.on-welcome #main[data-page="welcome"] > header #threadProfile {
+    color: var(--text-0);
+    font-weight: 650;
+  }
+}
+
 #main #moreMenu.chat-more-panel, .musa-header-dropdown.chat-more-panel[data-slot="dropdown-menu-content"] {
   width: clamp(220px, 59vw, 276px);
   max-width: calc(100vw - 24px);
