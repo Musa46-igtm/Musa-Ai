@@ -170,6 +170,14 @@ test('profile avatar elements have unique ids in the profile UI', () => {
   assert.match(html, /id="profSaveBtn"[^>]*disabled/);
 });
 
+test('settings UI upgrade preserves submit button types', () => {
+  const ctx = loadHelpers('src/js/03-temp-chat-onboarding.js', ['settingsButtonType']);
+  assert.equal(ctx.settingsButtonType('submit'), 'submit');
+  assert.equal(ctx.settingsButtonType('reset'), 'reset');
+  assert.equal(ctx.settingsButtonType('button'), 'button');
+  assert.equal(ctx.settingsButtonType(null), 'button');
+});
+
 test('ODT is a real OpenDocument package with mimetype first', async () => {
   const ctx = loadFragment('src/js/17-doc-export.js');
   const blob = await ctx.buildOdtBlob('Quarterly Report', SAMPLE);

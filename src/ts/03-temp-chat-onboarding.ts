@@ -411,6 +411,9 @@ function ringSeg(containerId, btnClass, getVal, activeVal) {
 function ringSw(id, on) {
   const s = $(id); if (s) s.classList.toggle('on', !!on);
 }
+function settingsButtonType(type: string | null): 'button' | 'submit' | 'reset' {
+  return type === 'submit' || type === 'reset' ? type : 'button';
+}
 function initProfileModal() {
   const m = $('profileModal'); if (!m) return;
   // Upgrade before existing handlers are attached, preserving IDs and values.
@@ -423,7 +426,7 @@ function initProfileModal() {
         const key = ({maxlength:'maxLength',autocomplete:'autoComplete',spellcheck:'spellCheck',tabindex:'tabIndex'})[attr.name] || attr.name;
         attrs[key] = attr.value;
       }
-      if (primitive === 'button') {attrs.type = 'button'; attrs.variant = 'ghost';}
+      if (primitive === 'button') {attrs.type = settingsButtonType(old.getAttribute('type')); attrs.variant = 'ghost';}
       try {
         const next = window.musaUiElement(primitive, old.className, attrs);
         next.classList.add(...Array.from(old.classList));

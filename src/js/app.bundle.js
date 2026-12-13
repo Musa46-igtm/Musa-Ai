@@ -1983,6 +1983,9 @@ function ringSw(id, on) {
     if (s)
         s.classList.toggle('on', !!on);
 }
+function settingsButtonType(type) {
+    return type === 'submit' || type === 'reset' ? type : 'button';
+}
 function initProfileModal() {
     const m = $('profileModal');
     if (!m)
@@ -1999,7 +2002,7 @@ function initProfileModal() {
                 attrs[key] = attr.value;
             }
             if (primitive === 'button') {
-                attrs.type = 'button';
+                attrs.type = settingsButtonType(old.getAttribute('type'));
                 attrs.variant = 'ghost';
             }
             try {
