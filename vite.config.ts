@@ -53,7 +53,7 @@ function injectTypeScriptEntry(): Plugin {
         const withoutClassicApp = html.replace(
           /^[ \t]*<script\b[^>]*\bsrc=["'][^"']*src\/js\/[^"']+\.js(?:\?[^"']*)?["'][^>]*>\s*<\/script>[ \t]*(?:\r?\n)?/gim,
           '',
-        ).replace(/^[ \t]*<link rel="manifest" href="\.\/manifest\.webmanifest">\r?\n/m, '');
+        );
         if (withoutClassicApp.includes('data-musa-ts-entry')) return withoutClassicApp;
         return withoutClassicApp.replace(
           '</body>',
