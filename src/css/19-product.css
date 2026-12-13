@@ -1415,6 +1415,21 @@ body:not(.on-welcome) #main[data-page="welcome"] > header {
   height: 18px;
   color: inherit;
 }
+.musa-header-dropdown:not(.chat-more-panel) [data-slot="dropdown-menu-item"] {
+  min-height: 44px;
+  justify-content: flex-start;
+  gap: 12px;
+  padding: 7px 9px;
+  color: var(--text-0);
+  font: 700 16px/1.22 var(--font);
+  text-align: start;
+  transform: none;
+}
+.musa-header-dropdown:not(.chat-more-panel) [data-slot="dropdown-menu-item"] > svg {
+  width: 18px;
+  height: 18px;
+  color: inherit;
+}
 
 /* Let messages scroll underneath the header fade while preserving their initial inset. */
 body:not(.on-welcome) #main[data-page="welcome"]:not(:has(#branchBar.on, #pinnedBar.on)) {
