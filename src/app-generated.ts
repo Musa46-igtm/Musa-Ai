@@ -4621,53 +4621,111 @@ function setFocusMode(on, silent = false, persist = true) {
    MORE MENU — header overflow menu
 
    ════════════════════════════════════════ */
-/* Header overflow menu — keeps the top bar to model · mode · temp · more. */
 (function initMoreMenu() {
-    const btn = $('moreBtn'), menu = $('moreMenu');
+    const btn = $('moreBtn');
+    const menu = $('moreMenu');
     if (!btn || !menu)
         return;
-    const close = () => { menu.classList.remove('on'); btn.setAttribute('aria-expanded', 'false'); };
-    btn.onclick = e => {
-        e.stopPropagation();
-        const on = menu.classList.toggle('on');
-        btn.setAttribute('aria-expanded', on ? 'true' : 'false');
-        if (on) {
-            $('moreTempBtn').textContent = tempChat ? 'Leave temporary chat' : 'Start temporary chat';
-            const fl = $('focusMenuItemLabel');
-            if (fl)
-                fl.textContent = document.body.classList.contains('focus-mode') ? 'Exit focus mode' : 'Focus mode';
-        }
+    const savedChat = () => tempChat ? null : store().chats.find(chat => chat.id === chatId);
+    const sync = () => {
+        const inChat = !document.body.classList.contains('on-welcome') && $('main').dataset.page === 'welcome';
+        const chat = inChat ? savedChat() : null;
+        menu.classList.toggle('chat-more-panel', inChat);
+        for (const id of ['moreChatIdentity', 'moreChatActions', 'moreChatSeparator', 'moreWorkspaceLabel'])
+            $(id).hidden = !inChat;
+        for (const action of menu.querySelectorAll('[data-saved-chat]'))
+            action.hidden = !chat;
+        const title = tempChat ? 'Temporary chat' : titleText(chat?.title || 'Conversation');
+        $('threadTitle').textContent = title;
+        $('threadTitle').title = title;
+        $('morePinBtn').querySelector('span').textContent = chat?.pinned ? 'Unpin chat' : 'Pin chat';
+        $('moreProjectBtn').querySelector('span').textContent = chat?.projectId ? 'Move to project' : 'Add to project';
+        $('moreTempBtn').querySelector('span').textContent = tempChat ? 'Leave temporary chat' : 'Start temporary chat';
     };
-    document.addEventListener('click', e => { if (!menu.contains(e.target) && !btn.contains(e.target))
-        close(); }, true);
-    document.addEventListener('keydown', e => {
-        if (e.key !== 'Escape' || !menu.classList.contains('on'))
-            return;
-        const restoreFocus = menu.contains(document.activeElement);
-        close();
+    const items = () => [...menu.querySelectorAll('[role="menuitem"]')]
+        .filter(item => !item.closest('[hidden]') && item.style.display !== 'none' && !item.disabled);
+    const close = (restoreFocus = false) => {
+        menu.classList.remove('on');
+        btn.setAttribute('aria-expanded', 'false');
         if (restoreFocus)
             btn.focus();
+    };
+    const open = () => {
+        sync();
+        menu.classList.add('on');
+        menu.scrollTop = 0;
+        btn.setAttribute('aria-expanded', 'true');
+    };
+    btn.onclick = event => {
+        event.stopPropagation();
+        if (menu.classList.contains('on'))
+            close();
+        else {
+            open();
+            items()[0]?.focus();
+        }
+    };
+    btn.onkeydown = event => {
+        if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp')
+            return;
+        event.preventDefault();
+        if (!menu.classList.contains('on'))
+            open();
+        const available = items();
+        available.at(event.key === 'ArrowDown' ? 0 : -1)?.focus();
+    };
+    menu.addEventListener('keydown', event => {
+        if (event.key === 'Tab') {
+            close(true);
+            return;
+        }
+        if (event.key === 'Escape') {
+            event.preventDefault();
+            close(true);
+            return;
+        }
+        if (!['Home', 'End', 'ArrowDown', 'ArrowUp'].includes(event.key))
+            return;
+        event.preventDefault();
+        const available = items();
+        const index = available.indexOf(document.activeElement);
+        const next = { Home: 0, End: available.length - 1, ArrowDown: index + 1, ArrowUp: index - 1 }[event.key];
+        available[(next + available.length) % available.length]?.focus();
     });
-    $('moreTempBtn').onclick = () => { close(); setTempChat(!tempChat); };
-    $('moreGalleryBtn').onclick = () => { close(); openGallery(); };
-    $('moreCapsuleBtn').onclick = () => { close(); const b = $('sbTimeCapsuleBtn'); if (b)
-        b.click(); };
-    $('moreInstallBtn').onclick = () => { close(); const b = $('sbInstallBtn'); if (b)
-        b.click(); };
-    const focusItem = $('moreFocusBtn');
-    if (focusItem)
-        focusItem.onclick = () => { close(); setFocusMode(!document.body.classList.contains('focus-mode')); };
-    ['quickActionsBtn', 'shortcutsBtn'].forEach(id => {
-        const el = $(id);
-        if (el)
-            el.addEventListener('click', close);
-    });
+    document.addEventListener('click', event => {
+        if (!menu.contains(event.target) && !btn.contains(event.target))
+            close();
+    }, true);
+    menu.addEventListener('click', event => {
+        if (menu.classList.contains('on') && event.target.closest('[role="menuitem"]'))
+            close(true);
+    }, true);
+    $('moreNewBtn').onclick = () => startNewChat();
+    const chatActions = {
+        moreShareBtn: shareChat,
+        morePinBtn: toggleChatPin,
+        moreProjectBtn: openProjectPicker,
+        moreExportBtn: exportChat,
+        moreDeleteBtn: confirmChatDeletion,
+    };
+    for (const [id, action] of Object.entries(chatActions)) {
+        $(id).onclick = () => {
+            const chat = savedChat();
+            if (chat)
+                action(chat.id);
+        };
+    }
+    $('moreTempBtn').onclick = () => setTempChat(!tempChat);
+    $('moreGalleryBtn').onclick = () => openGallery();
+    $('moreCapsuleBtn').onclick = () => $('sbTimeCapsuleBtn')?.click();
+    $('moreInstallBtn').onclick = () => $('sbInstallBtn')?.click();
+    $('moreFocusBtn').onclick = () => setFocusMode(!document.body.classList.contains('focus-mode'));
     if (window.musaUiMountHeader) {
         const host = document.createElement('div');
         host.className = 'musa-header-menu-host';
         btn.before(host);
         try {
-            window.musaUiMountHeader(host, menu);
+            window.musaUiMountHeader(host, menu, sync);
             btn.style.display = 'none';
         }
         catch {
@@ -6969,14 +7027,8 @@ function animateChatSwitch() {
         return;
     chatSwitchAnimation = thread.animate([{ opacity: .65, transform: 'translateY(4px)' }, { opacity: 1, transform: 'none' }], { duration: 180, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
 }
-function updateThreadTitle(chats = store().chats) {
-    const title = tempChat ? 'Temporary chat' : titleText(chats.find(chat => chat.id === chatId)?.title || 'Conversation');
-    $('threadTitle').textContent = title;
-    $('threadTitle').title = title;
-}
 function showChat() {
     setWorkspacePage('welcome');
-    updateThreadTitle();
     if (typeof updateProjectContextUI === 'function')
         updateProjectContextUI();
     const sourcesPanel = document.querySelector('#sourcesPanel[open]');
@@ -7009,13 +7061,6 @@ function startNewChat(projectId = null) {
 }
 $('threadNew').onclick = () => startNewChat();
 $('threadProfile').onclick = openProfile;
-$('threadShare').onclick = () => {
-    if (tempChat || !store().chats.some(chat => chat.id === chatId)) {
-        toast('Only saved conversations can be shared.');
-        return;
-    }
-    shareChat(chatId);
-};
 $('newChatBtn').onclick = e => {
     e.stopPropagation();
     startNewChat();
@@ -7562,7 +7607,6 @@ function showEmptyHistory(list, message) {
 function renderHistory() {
     const d = store();
     renderWelcomeRecent(d.chats);
-    updateThreadTitle(d.chats);
     const list = $('histList');
     if (!list)
         return;
@@ -7855,19 +7899,20 @@ document.addEventListener('keydown', event => {
     }
     closeCtx();
 });
-$('ctxPin').onclick = () => {
-    if (!ctxTarget) {
-        closeCtx();
+function toggleChatPin(id) {
+    const data = store();
+    const chat = data.chats.find(item => item.id === id);
+    if (!chat)
         return;
-    }
-    const d = store();
-    const idx = d.chats.findIndex(c => c.id === ctxTarget);
-    if (idx !== -1) {
-        d.chats[idx].pinned = !d.chats[idx].pinned;
-        save(d);
-    }
-    closeCtx();
+    chat.pinned = !chat.pinned;
+    save(data);
     renderHistory();
+}
+$('ctxPin').onclick = () => {
+    const id = ctxTarget;
+    closeCtx();
+    if (id)
+        toggleChatPin(id);
 };
 $('ctxRename').onclick = () => {
     const id = ctxTarget; /* save BEFORE closeCtx nullifies ctxTarget */
@@ -7963,11 +8008,7 @@ function chatMarkdown(chat, level) {
     }
     return markdown;
 }
-$('ctxExport').onclick = () => {
-    const id = ctxTarget;
-    closeCtx();
-    if (!id)
-        return;
+function exportChat(id) {
     const d = store(), chat = d.chats.find(c => c.id === id);
     if (!chat)
         return;
@@ -7977,12 +8018,16 @@ $('ctxExport').onclick = () => {
     a.click();
     URL.revokeObjectURL(a.href);
     toast('Chat exported!', 'ok');
-};
-$('ctxDelete').onclick = () => {
+}
+$('ctxExport').onclick = () => {
     const id = ctxTarget;
+    closeCtx();
+    if (id)
+        exportChat(id);
+};
+function confirmChatDeletion(id) {
     const account = user;
     const chat = store().chats.find(item => item.id === id);
-    closeCtx();
     if (!chat)
         return;
     if (busy && chatId === id) {
@@ -8013,6 +8058,12 @@ $('ctxDelete').onclick = () => {
             toast('The share link could not be revoked. The chat was kept.', 'err');
         }
     };
+}
+$('ctxDelete').onclick = () => {
+    const id = ctxTarget;
+    closeCtx();
+    if (id)
+        confirmChatDeletion(id);
 };
 function doDelete(id) {
     for (const key of draftAttachments.keys()) {
@@ -14521,11 +14572,7 @@ function openCommandSettings(page) {
     document.querySelector('#profNav [data-page="' + page + '"]')?.click();
     $('pg-' + page)?.scrollIntoView({ block: 'start' });
 }
-$('commandSearchBtn').onclick = () => {
-    $('moreMenu').classList.remove('on');
-    $('moreBtn').setAttribute('aria-expanded', 'false');
-    openCommandSearch();
-};
+$('commandSearchBtn').onclick = openCommandSearch;
 
 /* ═══════════════════════════════════════════════════════════════
    REAL DOCUMENT EXPORT — DOCX (OOXML in a ZIP) and PDF.

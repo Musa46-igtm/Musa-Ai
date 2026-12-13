@@ -152,74 +152,103 @@ function setFocusMode(on, silent = false, persist = true) {
 
    ════════════════════════════════════════ */
 
-/* Header overflow menu — keeps the top bar to model · mode · temp · more. */
-
 (function initMoreMenu() {
-
-  const btn = $('moreBtn'), menu = $('moreMenu');
-
+  const btn = $('moreBtn') as HTMLButtonElement | null;
+  const menu = $('moreMenu') as HTMLElement | null;
   if (!btn || !menu) return;
 
-  const close = () => { menu.classList.remove('on'); btn.setAttribute('aria-expanded', 'false'); };
+  const savedChat = () => tempChat ? null : store().chats.find(chat => chat.id === chatId);
+  const sync = () => {
+    const inChat = !document.body.classList.contains('on-welcome') && $('main').dataset.page === 'welcome';
+    const chat = inChat ? savedChat() : null;
+    menu.classList.toggle('chat-more-panel', inChat);
+    for (const id of ['moreChatIdentity', 'moreChatActions', 'moreChatSeparator', 'moreWorkspaceLabel']) $(id).hidden = !inChat;
+    for (const action of menu.querySelectorAll<HTMLElement>('[data-saved-chat]')) action.hidden = !chat;
 
-  btn.onclick = e => {
-
-    e.stopPropagation();
-
-    const on = menu.classList.toggle('on');
-
-    btn.setAttribute('aria-expanded', on ? 'true' : 'false');
-
-    if (on) {
-
-      $('moreTempBtn').textContent = tempChat ? 'Leave temporary chat' : 'Start temporary chat';
-      const fl = $('focusMenuItemLabel');
-
-      if (fl) fl.textContent = document.body.classList.contains('focus-mode') ? 'Exit focus mode' : 'Focus mode';
-
-    }
-
+    const title = tempChat ? 'Temporary chat' : titleText(chat?.title || 'Conversation');
+    $('threadTitle').textContent = title;
+    $('threadTitle').title = title;
+    $('morePinBtn').querySelector('span').textContent = chat?.pinned ? 'Unpin chat' : 'Pin chat';
+    $('moreProjectBtn').querySelector('span').textContent = chat?.projectId ? 'Move to project' : 'Add to project';
+    $('moreTempBtn').querySelector('span').textContent = tempChat ? 'Leave temporary chat' : 'Start temporary chat';
+  };
+  const items = () => [...menu.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')]
+    .filter(item => !item.closest('[hidden]') && item.style.display !== 'none' && !item.disabled);
+  const close = (restoreFocus = false) => {
+    menu.classList.remove('on');
+    btn.setAttribute('aria-expanded', 'false');
+    if (restoreFocus) btn.focus();
+  };
+  const open = () => {
+    sync();
+    menu.classList.add('on');
+    menu.scrollTop = 0;
+    btn.setAttribute('aria-expanded', 'true');
   };
 
-  document.addEventListener('click', e => { if (!menu.contains(e.target) && !btn.contains(e.target)) close(); }, true);
-
-  document.addEventListener('keydown', e => {
-    if (e.key !== 'Escape' || !menu.classList.contains('on')) return;
-    const restoreFocus = menu.contains(document.activeElement);
-    close();
-    if (restoreFocus) btn.focus();
+  btn.onclick = event => {
+    event.stopPropagation();
+    if (menu.classList.contains('on')) close();
+    else {
+      open();
+      items()[0]?.focus();
+    }
+  };
+  btn.onkeydown = event => {
+    if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
+    event.preventDefault();
+    if (!menu.classList.contains('on')) open();
+    const available = items();
+    available.at(event.key === 'ArrowDown' ? 0 : -1)?.focus();
+  };
+  menu.addEventListener('keydown', event => {
+    if (event.key === 'Tab') { close(true); return; }
+    if (event.key === 'Escape') { event.preventDefault(); close(true); return; }
+    if (!['Home', 'End', 'ArrowDown', 'ArrowUp'].includes(event.key)) return;
+    event.preventDefault();
+    const available = items();
+    const index = available.indexOf(document.activeElement as HTMLButtonElement);
+    const next = { Home: 0, End: available.length - 1, ArrowDown: index + 1, ArrowUp: index - 1 }[event.key];
+    available[(next + available.length) % available.length]?.focus();
   });
+  document.addEventListener('click', event => {
+    if (!menu.contains(event.target as Node) && !btn.contains(event.target as Node)) close();
+  }, true);
+  menu.addEventListener('click', event => {
+    if (menu.classList.contains('on') && (event.target as Element).closest('[role="menuitem"]')) close(true);
+  }, true);
 
-  $('moreTempBtn').onclick = () => { close(); setTempChat(!tempChat); };
+  $('moreNewBtn').onclick = () => startNewChat();
+  const chatActions = {
+    moreShareBtn: shareChat,
+    morePinBtn: toggleChatPin,
+    moreProjectBtn: openProjectPicker,
+    moreExportBtn: exportChat,
+    moreDeleteBtn: confirmChatDeletion,
+  };
+  for (const [id, action] of Object.entries(chatActions)) {
+    $(id).onclick = () => {
+      const chat = savedChat();
+      if (chat) action(chat.id);
+    };
+  }
 
-  $('moreGalleryBtn').onclick = () => { close(); openGallery(); };
-
-  $('moreCapsuleBtn').onclick = () => { close(); const b = $('sbTimeCapsuleBtn'); if (b) b.click(); };
-
-  $('moreInstallBtn').onclick = () => { close(); const b = $('sbInstallBtn'); if (b) b.click(); };
-
-  const focusItem = $('moreFocusBtn');
-
-  if (focusItem) focusItem.onclick = () => { close(); setFocusMode(!document.body.classList.contains('focus-mode')); };
-
-  ['quickActionsBtn', 'shortcutsBtn'].forEach(id => {
-
-    const el = $(id); if (el) el.addEventListener('click', close);
-
-  });
+  $('moreTempBtn').onclick = () => setTempChat(!tempChat);
+  $('moreGalleryBtn').onclick = () => openGallery();
+  $('moreCapsuleBtn').onclick = () => $('sbTimeCapsuleBtn')?.click();
+  $('moreInstallBtn').onclick = () => $('sbInstallBtn')?.click();
+  $('moreFocusBtn').onclick = () => setFocusMode(!document.body.classList.contains('focus-mode'));
 
   if (window.musaUiMountHeader) {
     const host = document.createElement('div');
     host.className = 'musa-header-menu-host';
     btn.before(host);
     try {
-      window.musaUiMountHeader(host, menu);
+      window.musaUiMountHeader(host, menu, sync);
       btn.style.display = 'none';
     } catch { host.remove(); }
   }
-
 })();
-
 
 /* ════════════════════════════════════════
 

@@ -399,8 +399,4 @@ function openCommandSettings(page: string) {
   document.querySelector<HTMLButtonElement>('#profNav [data-page="' + page + '"]')?.click();
   $('pg-' + page)?.scrollIntoView({ block: 'start' });
 }
-$('commandSearchBtn').onclick = () => {
-  $('moreMenu').classList.remove('on');
-  $('moreBtn').setAttribute('aria-expanded', 'false');
-  openCommandSearch();
-};
+$('commandSearchBtn').onclick = openCommandSearch;

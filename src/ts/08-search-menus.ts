@@ -349,7 +349,6 @@ function showEmptyHistory(list: HTMLElement, message: string) {
 function renderHistory() {
   const d = store();
   renderWelcomeRecent(d.chats);
-  updateThreadTitle(d.chats);
   const list = $('histList');
   if (!list) return;
   renderFolderBar(Array.isArray(d.folders) ? d.folders : []);
@@ -610,12 +609,19 @@ document.addEventListener('keydown', event => {
   closeCtx();
 });
 
+function toggleChatPin(id: string) {
+  const data = store();
+  const chat = data.chats.find(item => item.id === id);
+  if (!chat) return;
+  chat.pinned = !chat.pinned;
+  save(data);
+  renderHistory();
+}
+
 $('ctxPin').onclick = () => {
-  if (!ctxTarget) { closeCtx(); return; }
-  const d = store();
-  const idx = d.chats.findIndex(c => c.id === ctxTarget);
-  if (idx !== -1) { d.chats[idx].pinned = !d.chats[idx].pinned; save(d); }
-  closeCtx(); renderHistory();
+  const id = ctxTarget;
+  closeCtx();
+  if (id) toggleChatPin(id);
 };
 
 $('ctxRename').onclick = () => {
@@ -687,20 +693,23 @@ function chatMarkdown(chat, level: number) {
   return markdown;
 }
 
-$('ctxExport').onclick = () => {
-  const id = ctxTarget; closeCtx(); if (!id) return;
+function exportChat(id: string) {
   const d = store(), chat = d.chats.find(c => c.id === id); if (!chat) return;
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([chatMarkdown(chat, 1)], {type:'text/markdown'}));
   a.download = chat.title.replace(/\s+/g,'_') + '.md'; a.click(); URL.revokeObjectURL(a.href);
   toast('Chat exported!', 'ok');
+}
+
+$('ctxExport').onclick = () => {
+  const id = ctxTarget;
+  closeCtx();
+  if (id) exportChat(id);
 };
 
-$('ctxDelete').onclick = () => {
-  const id = ctxTarget;
+function confirmChatDeletion(id: string) {
   const account = user;
   const chat = store().chats.find(item => item.id === id);
-  closeCtx();
   if (!chat) return;
   if (busy && chatId === id) { toast('Wait for the current reply to finish.', 'warn'); return; }
   const suffix = chat.sharePath ? ' Its managed share link will also be revoked.' : '';
@@ -721,7 +730,14 @@ $('ctxDelete').onclick = () => {
       toast('The share link could not be revoked. The chat was kept.', 'err');
     }
   };
+}
+
+$('ctxDelete').onclick = () => {
+  const id = ctxTarget;
+  closeCtx();
+  if (id) confirmChatDeletion(id);
 };
+
 function doDelete(id) {
   for (const key of draftAttachments.keys()) {
     if (JSON.parse(key.replace('musa_draft_', ''))[1] === id) draftAttachments.delete(key);

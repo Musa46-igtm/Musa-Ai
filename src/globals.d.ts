@@ -51,7 +51,7 @@ interface Window {
   musaUiElement?: (name: string, className: string, attributes?: Record<string, unknown>) => HTMLElement;
   musaUiCloseContext?: () => void;
   musaUiOpenContext?: (event: MouseEvent, items: {id: string; label: string}[], onSelect: (id: string) => void) => void;
-  musaUiMountHeader?: (host: HTMLElement, source: HTMLElement) => () => void;
+  musaUiMountHeader?: (host: HTMLElement, source: HTMLElement, sync: () => void) => () => void;
   musaUiMountSettingsToggle?: (host: HTMLElement, source: HTMLElement) => () => void;
   musaUiMountSwitch?: (host: HTMLElement, source: HTMLButtonElement) => () => void;
   musaUiOpenDiagram?: (body: HTMLElement, title: string, onClose: () => void) => () => void;

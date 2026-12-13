@@ -1348,14 +1348,8 @@ function animateChatSwitch() {
         return;
     chatSwitchAnimation = thread.animate([{ opacity: .65, transform: 'translateY(4px)' }, { opacity: 1, transform: 'none' }], { duration: 180, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
 }
-function updateThreadTitle(chats = store().chats) {
-    const title = tempChat ? 'Temporary chat' : titleText(chats.find(chat => chat.id === chatId)?.title || 'Conversation');
-    $('threadTitle').textContent = title;
-    $('threadTitle').title = title;
-}
 function showChat() {
     setWorkspacePage('welcome');
-    updateThreadTitle();
     if (typeof updateProjectContextUI === 'function')
         updateProjectContextUI();
     const sourcesPanel = document.querySelector('#sourcesPanel[open]');
@@ -1388,13 +1382,6 @@ function startNewChat(projectId = null) {
 }
 $('threadNew').onclick = () => startNewChat();
 $('threadProfile').onclick = openProfile;
-$('threadShare').onclick = () => {
-    if (tempChat || !store().chats.some(chat => chat.id === chatId)) {
-        toast('Only saved conversations can be shared.');
-        return;
-    }
-    shareChat(chatId);
-};
 $('newChatBtn').onclick = e => {
     e.stopPropagation();
     startNewChat();

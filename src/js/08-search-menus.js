@@ -390,7 +390,6 @@ function showEmptyHistory(list, message) {
 function renderHistory() {
     const d = store();
     renderWelcomeRecent(d.chats);
-    updateThreadTitle(d.chats);
     const list = $('histList');
     if (!list)
         return;
@@ -683,19 +682,20 @@ document.addEventListener('keydown', event => {
     }
     closeCtx();
 });
-$('ctxPin').onclick = () => {
-    if (!ctxTarget) {
-        closeCtx();
+function toggleChatPin(id) {
+    const data = store();
+    const chat = data.chats.find(item => item.id === id);
+    if (!chat)
         return;
-    }
-    const d = store();
-    const idx = d.chats.findIndex(c => c.id === ctxTarget);
-    if (idx !== -1) {
-        d.chats[idx].pinned = !d.chats[idx].pinned;
-        save(d);
-    }
-    closeCtx();
+    chat.pinned = !chat.pinned;
+    save(data);
     renderHistory();
+}
+$('ctxPin').onclick = () => {
+    const id = ctxTarget;
+    closeCtx();
+    if (id)
+        toggleChatPin(id);
 };
 $('ctxRename').onclick = () => {
     const id = ctxTarget; /* save BEFORE closeCtx nullifies ctxTarget */
@@ -791,11 +791,7 @@ function chatMarkdown(chat, level) {
     }
     return markdown;
 }
-$('ctxExport').onclick = () => {
-    const id = ctxTarget;
-    closeCtx();
-    if (!id)
-        return;
+function exportChat(id) {
     const d = store(), chat = d.chats.find(c => c.id === id);
     if (!chat)
         return;
@@ -805,12 +801,16 @@ $('ctxExport').onclick = () => {
     a.click();
     URL.revokeObjectURL(a.href);
     toast('Chat exported!', 'ok');
-};
-$('ctxDelete').onclick = () => {
+}
+$('ctxExport').onclick = () => {
     const id = ctxTarget;
+    closeCtx();
+    if (id)
+        exportChat(id);
+};
+function confirmChatDeletion(id) {
     const account = user;
     const chat = store().chats.find(item => item.id === id);
-    closeCtx();
     if (!chat)
         return;
     if (busy && chatId === id) {
@@ -841,6 +841,12 @@ $('ctxDelete').onclick = () => {
             toast('The share link could not be revoked. The chat was kept.', 'err');
         }
     };
+}
+$('ctxDelete').onclick = () => {
+    const id = ctxTarget;
+    closeCtx();
+    if (id)
+        confirmChatDeletion(id);
 };
 function doDelete(id) {
     for (const key of draftAttachments.keys()) {

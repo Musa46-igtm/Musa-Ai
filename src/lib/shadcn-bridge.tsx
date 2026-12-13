@@ -26,11 +26,11 @@ import { Empty, EmptyHeader, EmptyTitle, EmptyDescription } from "@/components/u
 import { Separator } from "@/components/ui/separator";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ContextMenu, ContextMenuTrigger, ContextMenuContent, ContextMenuItem, ContextMenuSeparator } from "@/components/ui/context-menu";
-import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
+import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuGroup, DropdownMenuLabel } from "@/components/ui/dropdown-menu";
 import { Tooltip, TooltipProvider, TooltipTrigger, TooltipContent } from "@/components/ui/tooltip";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
 import { Switch } from "@/components/ui/switch";
-import { EllipsisVertical, Maximize, Command as CommandIcon, LayoutGrid, Keyboard, Image, Clock, Download } from "lucide-react";
+import { EllipsisVertical, Maximize, LayoutGrid, Keyboard, Image, Clock, Download, MessageSquare, SquarePen, Share2, Pin, FolderPlus, Trash2, Hourglass } from "lucide-react";
 import { Toaster } from "@/components/ui/sonner";
 import { toast as notifyToast } from "sonner";
 import "../styles/shadcn.css";
@@ -196,26 +196,51 @@ window.musaUiToast = (message, type, duration, action) => {
   else notifyToast(message, options);
 };
 
-const menuIcons = [Maximize, CommandIcon, LayoutGrid, Keyboard, Image, Clock, Clock, Download];
-function HeaderMenu({ source }: { source: HTMLElement }) {
+const menuIcons: Record<string, typeof EllipsisVertical> = {
+  moreNewBtn: SquarePen, moreShareBtn: Share2, morePinBtn: Pin, moreProjectBtn: FolderPlus,
+  moreExportBtn: Download, moreDeleteBtn: Trash2, moreFocusBtn: Maximize, commandSearchBtn: Search,
+  quickActionsBtn: LayoutGrid, shortcutsBtn: Keyboard, moreGalleryBtn: Image, moreCapsuleBtn: Clock,
+  moreTempBtn: Hourglass, moreInstallBtn: Download,
+};
+
+function HeaderMenu({ source, sync }: { source: HTMLElement; sync: () => void }) {
   const [open, setOpen] = useState(false);
-  const items = Array.from(source.querySelectorAll<HTMLButtonElement>("button")).filter(b => b.style.display !== "none");
-  return <TooltipProvider delayDuration={500}><DropdownMenu modal={false} open={open} onOpenChange={setOpen}>
+  const chatMenu = source.classList.contains("chat-more-panel");
+  const title = source.querySelector("#threadTitle")?.textContent;
+  const groups = Array.from(source.querySelectorAll<HTMLElement>("[data-more-group]:not([hidden])"));
+  return <TooltipProvider delayDuration={500}><DropdownMenu modal={false} open={open} onOpenChange={next => {
+    if (next) sync();
+    setOpen(next);
+  }}>
     <Tooltip><TooltipTrigger asChild><DropdownMenuTrigger asChild>
       <button type="button" className="hdr-btn" aria-label="More options"><EllipsisVertical size={18}/></button>
     </DropdownMenuTrigger></TooltipTrigger><TooltipContent>More options</TooltipContent></Tooltip>
-    <DropdownMenuContent align="end" sideOffset={10} className="musa-header-dropdown">
-      {items.map((item, i) => {
-        const Icon = menuIcons[i];
-        const label = item.id === "moreTempBtn"
-          ? (document.getElementById("tempChatBtn")?.getAttribute("aria-pressed") === "true" ? "Leave temporary chat" : "Start temporary chat")
-          : item.id === "moreFocusBtn" && document.body.classList.contains("focus-mode") ? "Exit focus mode" : item.textContent?.trim();
-        return <div key={item.id} role="none">{i === 4 && <DropdownMenuSeparator/>}<DropdownMenuItem onSelect={() => queueMicrotask(() => item.click())}><Icon size={16}/><span>{label}</span></DropdownMenuItem></div>;
+    <DropdownMenuContent align="end" sideOffset={8} collisionPadding={12} className={'musa-header-dropdown' + (chatMenu ? ' chat-more-panel' : '')}>
+      {chatMenu && <DropdownMenuLabel className="chat-more-identity">
+        <span className="chat-more-mark"><MessageSquare size={17} aria-hidden="true"/></span>
+        <span className="chat-more-title" title={title}>{title}</span>
+      </DropdownMenuLabel>}
+      {groups.map((group, index) => {
+        const label = group.getAttribute("aria-label");
+        return <div key={label} role="none">
+          {index > 0 && <DropdownMenuSeparator/>}
+          <DropdownMenuGroup aria-label={label || undefined}>
+            {chatMenu && label === "Workspace" && <DropdownMenuLabel className="chat-more-group-title" aria-hidden="true">{label}</DropdownMenuLabel>}
+            {Array.from(group.querySelectorAll<HTMLButtonElement>("button:not([hidden])")).filter(item => item.style.display !== "none").map(item => {
+              const Icon = menuIcons[item.id];
+              const variant = item.classList.contains("chat-more-danger") ? "chat-more-danger" :
+                item.classList.contains("chat-more-primary") ? "chat-more-primary" : undefined;
+              return <DropdownMenuItem key={item.id} className={variant} disabled={item.disabled} onSelect={() => queueMicrotask(() => item.click())}>
+                {Icon && <Icon size={17} aria-hidden="true"/>}<span>{item.textContent?.trim()}</span>
+              </DropdownMenuItem>;
+            })}
+          </DropdownMenuGroup>
+        </div>;
       })}
     </DropdownMenuContent>
   </DropdownMenu></TooltipProvider>;
 }
-window.musaUiMountHeader = (host, source) => mount(host, <HeaderMenu source={source}/>);
+window.musaUiMountHeader = (host, source, sync) => mount(host, <HeaderMenu source={source} sync={sync}/>);
 
 function SettingSwitch({ source }: { source: HTMLButtonElement }) {
   const [checked, setChecked] = useState(source.classList.contains("on"));
