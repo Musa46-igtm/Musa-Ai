@@ -390,17 +390,23 @@ function welcomeTimeContext(date = new Date()) {
   const period = hour < 5 || hour >= 22 ? 'night' : hour < 12 ? 'morning' : hour < 17 ? 'afternoon' : 'evening';
   const phrase = period === 'night' ? 'tonight' : 'this ' + period;
   const greeting = period === 'night' ? 'Good evening' : period === 'morning' ? 'Good morning' : period === 'afternoon' ? 'Good afternoon' : 'Good evening';
+  const weekend = date.getDay() === 0 || date.getDay() === 6;
   const periodIndex = { morning: 0, afternoon: 1, evening: 2, night: 3 }[period];
   const key = [date.getFullYear(), date.getMonth() + 1, date.getDate(), period].join('-');
-  const rotation = (date.getDate() + date.getDay() * 2 + periodIndex * 3) % 5;
-  return { period, phrase, greeting, key, rotation };
+  // Calendar days keep the deck stable across reloads in the same time slot.
+  const dayNumber = Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86_400_000;
+  return { period, phrase, greeting, weekend, key, rotation: dayNumber + periodIndex * 3 };
+}
+
+function welcomeIcon(paths: string) {
+  return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + paths + '</svg>';
 }
 
 const WELCOME_PROMPT_ICONS = {
-  write: CHIP_DATA.norm[0].icon,
-  build: CHIP_DATA.norm[1].icon,
-  learn: CHIP_DATA.norm[2].icon,
-  image: CHIP_DATA.norm[3].icon
+  write: welcomeIcon('<path d="M13 5H5a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5M7 15h3m-3 3h8"/><path d="m12 13 1-4 6-6 2 2-6 6Z"/>'),
+  build: welcomeIcon('<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 9h18m-11 3-2 2 2 2m4-4 2 2-2 2M7 6.5h.01m3 0h.01"/>'),
+  learn: welcomeIcon('<circle cx="15.5" cy="14.5" r="3.5"/><path d="m18 17 3 3M4 5h16M4 10h6m-6 5h4m-4 5h6"/>'),
+  image: welcomeIcon('<path d="M13 20H6a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3v6M3 16l5-5 5 5m-1-1 3-3 2 2"/><circle cx="16.5" cy="8.5" r="1"/><path d="M18 15v6m-3-3h6"/>')
 };
 const WELCOME_TIME_PROMPTS = {
   morning: [
@@ -433,22 +439,58 @@ const WELCOME_TIME_PROMPTS = {
   ]
 };
 
-function welcomePromptSelection(date = new Date(), mode = currentMode) {
+const WELCOME_WEEKEND_PROMPTS = [
+  { icon: WELCOME_PROMPT_ICONS.build, title: 'Plan a low-key weekend', sub: 'Make room for something you enjoy', p: 'Help me plan a relaxed weekend. Ask what I enjoy, how much time I have, and what I need to get done before suggesting a few options.' },
+  { icon: WELCOME_PROMPT_ICONS.image, title: 'Make a weekend postcard', sub: 'Turn a small moment into an image', p: 'Help me create an illustrated postcard about something I did this weekend. Ask about the moment, then turn it into a visual idea.' },
+  { icon: WELCOME_PROMPT_ICONS.learn, title: 'Learn something for fun', sub: 'Pick a small topic to explore', p: 'Suggest a few things I could learn for fun in 20 minutes. Ask what I am curious about first.' }
+];
+const WELCOME_PROJECT_PROMPTS = [
+  { icon: WELCOME_PROMPT_ICONS.build, title: 'Plan the next milestone', sub: 'Turn this project into a few clear next steps', p: 'Help me plan the next milestone for this project. Use the project context, ask about what is missing, and then suggest concrete next steps.' },
+  { icon: WELCOME_PROMPT_ICONS.learn, title: 'Review the project notes', sub: 'Find gaps and open questions', p: 'Review the notes and materials available for this project. Point out open questions and gaps. If there are no materials yet, ask me what to review.' },
+  { icon: WELCOME_PROMPT_ICONS.write, title: 'Draft a project update', sub: 'Summarize progress and what comes next', p: 'Help me draft a short project update. Use available context, ask about recent progress or blockers, and separate confirmed facts from plans.' },
+];
+let lastWelcomeStarter: { account: string; icon: string; prompt: string } | undefined;
+
+function welcomePromptSelection(date = new Date(), mode = currentMode, project = false, recent?: typeof lastWelcomeStarter) {
   const context = welcomeTimeContext(date);
-  const pool = mode === 'norm' ? WELCOME_TIME_PROMPTS[context.period] : (CHIP_DATA[mode] || CHIP_DATA.norm);
-  const start = context.rotation % pool.length;
-  return { context, chips: Array.from({ length: Math.min(3, pool.length) }, (_, i) => pool[(start + i) % pool.length]) };
+  const timed = WELCOME_TIME_PROMPTS[context.period];
+  const pool = project ? WELCOME_PROJECT_PROMPTS
+    : mode !== 'norm' ? (CHIP_DATA[mode] || CHIP_DATA.norm)
+    : context.weekend ? [...WELCOME_WEEKEND_PROMPTS, ...timed] : timed;
+  const start = ((context.rotation % pool.length) + pool.length) % pool.length;
+  const rotated = [...pool.slice(start), ...pool.slice(0, start)];
+  const available = rotated.filter(chip => chip.p !== recent?.prompt);
+  const preferred = available.find(chip => chip.icon === recent?.icon);
+  const ordered = preferred ? [preferred, ...available.filter(chip => chip !== preferred)] : available;
+  const distinct = ordered.filter((chip, index) => ordered.findIndex(candidate => candidate.icon === chip.icon) === index);
+  const chips = [...distinct, ...ordered.filter(chip => !distinct.includes(chip))].slice(0, 3);
+  const previous = rotated.find(chip => chip.p === recent?.prompt);
+  if (chips.length < 3 && previous) chips.push(previous);
+  return { context, chips };
 }
 
-function setGreeting() {
+function setGreeting(date = new Date()) {
   const profile = typeof getUserProfile === 'function' ? getUserProfile() : null;
   const nickname = String(getSetting('nickname', '') || '').trim();
   const fullName = profile?.fullName?.trim();
   const name = (fullName || nickname || profile?.username || (user ? user.split('@')[0] : ''))
     .trim().split(/\s+/)[0];
-  const context = welcomeTimeContext();
+  const context = welcomeTimeContext(date);
+  const questions = {
+    morning: ['What would make today a good day?', 'What should we start with?'],
+    afternoon: ['What could use a fresh look?', 'What would you like to move forward?'],
+    evening: ['Want to reflect or start something new?', 'What’s worth exploring this evening?'],
+    night: ['What are you curious about tonight?', 'Something on your mind tonight?'],
+  }[context.period];
+  const question = activeProjectId ? 'What’s next for this project?'
+    : currentMode === 'dev' ? 'What are we building?'
+    : currentMode === 'root' ? 'What should we dig into?'
+    : tempChat ? 'What would you like to explore?'
+    : context.weekend && context.period === 'morning' ? 'What sounds good this weekend?'
+    : context.weekend && context.period === 'afternoon' ? 'What would you enjoy doing today?'
+    : questions[Math.abs(context.rotation) % questions.length];
   $('wGreetSalutation').textContent = name ? context.greeting + ', ' + name + '. ' : '';
-  $('wGreetQuestion').textContent = "What's on your mind " + context.phrase + '?';
+  $('wGreetQuestion').textContent = question;
 }
 
 /* Small home-screen marker for temporary mode. Kept in one place so every
@@ -1075,8 +1117,9 @@ function initHomeComposer() {
 function renderWelcomeSuggestions() {
   const container = $('welcomeSuggestions');
   if (!container) return;
-  const selection = welcomePromptSelection(new Date(), currentMode);
-  const renderKey = currentMode + ':' + selection.context.key;
+  const recent = !tempChat && lastWelcomeStarter?.account === user ? lastWelcomeStarter : undefined;
+  const selection = welcomePromptSelection(new Date(), currentMode, !!activeProjectId, recent);
+  const renderKey = currentMode + ':' + selection.context.key + ':' + selection.chips.map(chip => chip.title).join('|');
   if (container.dataset.renderKey === renderKey) return;
   const chips = selection.chips;
   container.dataset.renderKey = renderKey;
@@ -1093,6 +1136,7 @@ function renderWelcomeSuggestions() {
       if (input.value.trim() && input.value !== chip.p) {
         toast('Clear your draft to use a different starter.');
       } else {
+        if (user && !tempChat) lastWelcomeStarter = { account: user, icon: chip.icon, prompt: chip.p };
         input.value = chip.p;
         input.dispatchEvent(new Event('input', { bubbles: true }));
       }
@@ -1105,7 +1149,7 @@ function renderWelcomeSuggestions() {
 function refreshWelcomeContext() {
   if (!document.body.classList.contains('on-welcome') || document.hidden) return;
   const input = $('inp');
-  if (input && (input.value.trim() || document.activeElement === input)) return;
+  if (input && (input.value.trim() || document.activeElement === input || $('welcomeSuggestions')?.contains(document.activeElement))) return;
   setGreeting();
   renderWelcomeSuggestions();
 }

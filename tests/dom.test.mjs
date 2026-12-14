@@ -70,7 +70,7 @@ if (!jsdom) {
     assert.equal(completed, 1, 'artifacts did not render after the prose animation');
   });
 
-  test('welcome greeting uses the cached first name and current time period', () => {
+  test('welcome greeting responds to time, account, mode and project context', () => {
     const page = new jsdom.JSDOM(read('index.html'), {
       runScripts: 'outside-only',
       pretendToBeVisual: true,
@@ -79,14 +79,27 @@ if (!jsdom) {
     page.getUserProfile = () => ({ fullName: 'Musa Example', username: 'musa', dateOfBirth: '', avatar: '', updatedAt: 0 });
     page.getSetting = () => '';
     page.user = 'account@example.com';
+    page.currentMode = 'norm';
+    page.activeProjectId = null;
+    page.tempChat = false;
     const source = read('src/js/07-tone-branches-history.js');
     const context = /function welcomeTimeContext\(date = new Date\(\)\) \{[\s\S]*?\n\}/.exec(source);
-    const greeting = /function setGreeting\(\) \{[\s\S]*?\n\}/.exec(source);
+    const greeting = /function setGreeting\(date = new Date\(\)\) \{[\s\S]*?\n\}/.exec(source);
     assert.ok(context, 'welcome time context helper missing');
     assert.ok(greeting, 'welcome greeting helper missing');
     page.eval(context[0] + '\n' + greeting[0]);
-    page.setGreeting();
-    assert.match(page.$('wGreet').textContent, /, Musa\. What's on your mind (this morning|this afternoon|this evening|tonight)\?$/);
+    const morning = new page.Date(2026, 11, 14, 8);
+    page.setGreeting(morning);
+    assert.equal(page.$('wGreetSalutation').textContent, 'Good morning, Musa. ');
+    const weekdayQuestion = page.$('wGreetQuestion').textContent;
+    page.setGreeting(new page.Date(2026, 11, 13, 8));
+    assert.notEqual(page.$('wGreetQuestion').textContent, weekdayQuestion);
+    page.currentMode = 'dev';
+    page.setGreeting(morning);
+    assert.equal(page.$('wGreetQuestion').textContent, 'What are we building?');
+    page.activeProjectId = 'project';
+    page.setGreeting(morning);
+    assert.equal(page.$('wGreetQuestion').textContent, 'What’s next for this project?');
     page.close();
   });
 
@@ -97,7 +110,8 @@ if (!jsdom) {
     const end = source.indexOf('function syncWelcomeTempNote', start);
     assert.ok(start >= 0 && end > start, 'welcome prompt selection helpers missing');
     const chips = Array.from({ length: 4 }, (_, i) => ({ icon: `<svg>${i}</svg>`, title: `Mode ${i}`, sub: '', p: `Prompt ${i}` }));
-    page.eval('var CHIP_DATA = ' + JSON.stringify({ norm: chips, dev: chips, root: chips }) + ';\n' + source.slice(start, end));
+    const recent = page.eval('var CHIP_DATA = ' + JSON.stringify({ norm: chips, dev: chips, root: chips }) + ';\n' +
+      source.slice(start, end) + '\nWELCOME_TIME_PROMPTS.morning[0];');
     const morningDate = new page.Date(2026, 11, 14, 8);
     const morning = page.welcomePromptSelection(morningDate, 'norm');
     const morningAgain = page.welcomePromptSelection(new page.Date(2026, 11, 14, 10), 'norm');
@@ -107,6 +121,14 @@ if (!jsdom) {
     assert.equal(evening.context.period, 'evening');
     assert.equal(page.welcomeTimeContext(new page.Date(2026, 11, 14, 23)).phrase, 'tonight');
     assert.equal(morning.chips.length, 3);
+    assert.equal(new Set(morning.chips.map(chip => chip.icon)).size, 3);
+    const project = page.welcomePromptSelection(morningDate, 'norm', true);
+    assert.ok(project.chips.some(chip => chip.title === 'Plan the next milestone'));
+    const dev = page.welcomePromptSelection(morningDate, 'dev');
+    assert.ok(dev.chips.every(chip => chip.title.startsWith('Mode ')));
+    const tailored = page.welcomePromptSelection(morningDate, 'norm', false, { icon: recent.icon, prompt: recent.p });
+    assert.ok(tailored.chips.every(chip => chip.p !== recent.p));
+    assert.equal(tailored.chips[0].icon, recent.icon);
     assert.deepEqual(Array.from(morning.chips, chip => chip.title), Array.from(morningAgain.chips, chip => chip.title));
     assert.notDeepEqual(Array.from(morning.chips, chip => chip.title), Array.from(evening.chips, chip => chip.title));
     assert.notDeepEqual(Array.from(morning.chips, chip => chip.title), Array.from(nextMorning.chips, chip => chip.title));

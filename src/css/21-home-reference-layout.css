@@ -1,10 +1,11 @@
-/* Home greeting and prompt starters: quiet, text-first layout inspired by the supplied reference. */
+/* Home uses a single prompt column above the shared composer. */
 body.on-welcome #main #welcome {
   display: flex;
   flex: 1 1 auto;
+  align-items: stretch;
   min-height: 0;
   overflow-y: auto;
-  padding: clamp(24px, 7vh, 68px) clamp(24px, 7vw, 84px) 24px;
+  padding: 24px clamp(16px, 4vw, 52px);
   background: var(--bg-0);
 }
 
@@ -12,25 +13,27 @@ body.on-welcome #main #welcome .welcome-center {
   display: flex;
   flex-direction: column;
   align-items: stretch;
-  width: min(100%, 700px);
-  min-height: 100%;
+  gap: 0;
+  width: min(100%, 620px);
+  min-height: 0;
+  max-height: none;
   margin: 0 auto;
   text-align: start;
 }
 
 body.on-welcome #main #welcome .welcome-work {
   display: flex;
-  flex: 1 1 auto;
+  flex: none;
   flex-direction: column;
-  justify-content: center;
-  min-height: 0;
+  margin-block: auto;
 }
 
 body.on-welcome #welcome .welcome-hero {
   display: block;
+  flex: none;
   min-height: 0;
-  padding: 0;
-  margin: 0 0 clamp(42px, 8vh, 76px);
+  padding: 0 0 0 clamp(10px, 3vw, 17px);
+  margin: 0 0 clamp(38px, 6.5dvh, 62px);
   overflow: visible;
   border: 0;
   border-radius: 0;
@@ -38,19 +41,19 @@ body.on-welcome #welcome .welcome-hero {
 }
 
 body.on-welcome #welcome .welcome-hero-copy { width: 100%; }
+body.on-welcome #welcome #wGreetSalutation,
 body.on-welcome #welcome .welcome-mark { display: none; }
-body.on-welcome #welcome #wGreetSalutation { display: none; }
 body.on-welcome #welcome #wGreetSalutation:not(:empty) + .welcome-greeting-question { display: inline; }
 
-body.on-welcome #welcome .welcome-headline {
-  max-width: 13ch;
+body.on-welcome #welcome .welcome-hero .welcome-headline {
+  max-inline-size: 18ch;
   margin: 0;
   color: var(--text-0);
-  font-size: clamp(2.5rem, 6vw, 4.65rem);
+  font-size: clamp(1.65rem, 7.4vw, 3.6rem);
   font-weight: 650;
-  line-height: 1.06;
-  letter-spacing: -.055em;
-  text-wrap: balance;
+  line-height: 1.12;
+  letter-spacing: -.036em;
+  text-wrap: wrap;
 }
 
 body.on-welcome #main #welcome .welcome-starters-head,
@@ -60,20 +63,21 @@ body.on-welcome #welcome .welcome-disclaimer { display: none; }
 body.on-welcome #main #welcome .welcome-suggestions {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: clamp(12px, 2.4vh, 22px);
+  gap: clamp(16px, 2.7dvh, 25px);
   margin: 0;
 }
 
 body.on-welcome #main #welcome .welcome-suggestions .suggestion-chip {
   display: flex;
   min-width: 0;
-  min-height: 68px;
+  min-height: 48px;
   align-items: center;
+  justify-content: flex-start;
   flex-direction: row;
-  gap: 20px;
-  padding: 4px 0;
+  gap: clamp(12px, 3vw, 16px);
+  padding: 0;
   border: 0;
-  border-radius: 16px;
+  border-radius: 14px;
   background: transparent;
   box-shadow: none;
   color: var(--text-0);
@@ -82,36 +86,36 @@ body.on-welcome #main #welcome .welcome-suggestions .suggestion-chip {
 }
 
 body.on-welcome #main #welcome .welcome-suggestions .suggestion-chip:is(:hover, :focus-visible) {
-  border-color: transparent;
   background: color-mix(in srgb, var(--text-0) 5%, transparent);
 }
 
 body.on-welcome #main #welcome .welcome-suggestions .starter-icon {
   display: grid;
   place-items: center;
-  width: 58px;
-  height: 58px;
-  flex: 0 0 58px;
-  border: 0;
-  border-radius: 17px;
-  background: color-mix(in srgb, var(--accent) 12%, var(--bg-1));
+  width: clamp(44px, 12vw, 56px);
+  aspect-ratio: 1;
+  height: auto;
+  flex: 0 0 auto;
+  border: 1px solid color-mix(in srgb, var(--accent) 17%, transparent);
+  border-radius: 15px;
+  background: linear-gradient(145deg,
+    color-mix(in srgb, var(--accent) 17%, var(--bg-1)),
+    color-mix(in srgb, var(--accent) 6%, var(--bg-1)));
   color: var(--accent);
 }
 
 body.on-welcome #main #welcome .welcome-suggestions .starter-icon svg {
-  width: 25px;
-  height: 25px;
+  width: 23px;
+  height: 23px;
 }
 
-body.on-welcome #main #welcome .welcome-suggestions .starter-copy {
-  min-width: 0;
-}
+body.on-welcome #main #welcome .welcome-suggestions .starter-copy { min-width: 0; }
 
 body.on-welcome #main #welcome .welcome-suggestions .starter-copy strong {
   color: var(--text-0);
-  font-size: clamp(1rem, 2.1vw, 1.3rem);
+  font-size: clamp(.96rem, 3.9vw, 1.2rem);
   font-weight: 560;
-  line-height: 1.3;
+  line-height: 1.28;
   overflow-wrap: anywhere;
 }
 
@@ -119,49 +123,13 @@ body.on-welcome #main #welcome .welcome-suggestions .starter-copy > span { displ
 
 @media (max-width: 767px) {
   body.on-welcome #main #welcome {
-    padding: clamp(18px, 4vh, 36px) 28px calc(12px + env(safe-area-inset-bottom, 0px));
+    padding-block: clamp(36px, 13.5dvh, 112px) 16px;
   }
-
-  body.on-welcome #main #welcome .welcome-work {
-    justify-content: flex-start;
-    padding-top: clamp(18px, 7vh, 70px);
-  }
-
-  body.on-welcome #welcome .welcome-hero {
-    margin-bottom: clamp(42px, 9vh, 76px);
-  }
-
-  body.on-welcome #welcome .welcome-headline {
-    max-width: 11ch;
-    font-size: clamp(2.15rem, 10.5vw, 3.2rem);
-  }
-
-  body.on-welcome #main #welcome .welcome-suggestions {
-    gap: 14px;
-  }
-
-  body.on-welcome #main #welcome .welcome-suggestions .suggestion-chip {
-    min-height: 62px;
-    gap: 16px;
-  }
-
-  body.on-welcome #main #welcome .welcome-suggestions .starter-icon {
-    width: 54px;
-    height: 54px;
-    flex-basis: 54px;
-    border-radius: 16px;
-  }
-
-  body.on-welcome #main #welcome .welcome-suggestions .starter-copy strong {
-    font-size: 1.03rem;
-  }
+  body.on-welcome #main #welcome .welcome-work { margin-block: 0 auto; }
 }
 
-@media (max-height: 620px) {
-  body.on-welcome #main #welcome { padding-block-start: 16px; }
-  body.on-welcome #main #welcome .welcome-work { justify-content: flex-start; padding-top: 12px; }
-  body.on-welcome #welcome .welcome-hero { margin-bottom: 24px; }
-  body.on-welcome #main #welcome .welcome-suggestions { gap: 7px; }
-  body.on-welcome #main #welcome .welcome-suggestions .suggestion-chip { min-height: 54px; }
-  body.on-welcome #main #welcome .welcome-suggestions .starter-icon { width: 46px; height: 46px; flex-basis: 46px; }
+@media (max-height: 640px) {
+  body.on-welcome #main #welcome { padding-block-start: clamp(16px, 8dvh, 42px); }
+  body.on-welcome #welcome .welcome-hero { margin-block-end: 26px; }
+  body.on-welcome #main #welcome .welcome-suggestions { gap: 12px; }
 }

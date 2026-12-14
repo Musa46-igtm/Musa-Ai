@@ -101,7 +101,7 @@ function closeSlashMenu() {
     box.classList.remove('opening');
   };
   field.addEventListener('touchstart', event => {
-    if (event.touches.length === 1 && !field.value && document.activeElement !== field && !field.disabled) {
+    if (event.touches.length === 1 && !field.disabled) {
       start = event.touches[0];
       box.classList.add('opening');
     }
@@ -116,9 +116,11 @@ function closeSlashMenu() {
   }, { passive: true });
   field.addEventListener('touchend', event => {
     if (!start) return;
-    // The toolbar now occupies the original tap position.
-    event.preventDefault();
-    field.focus({ preventScroll: true });
+    if (document.activeElement !== field) {
+      // The toolbar now occupies the original tap position.
+      event.preventDefault();
+      field.focus({ preventScroll: true });
+    }
     cancelOpening();
   }, { passive: false });
 }
