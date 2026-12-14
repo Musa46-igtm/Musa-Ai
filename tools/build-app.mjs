@@ -10,6 +10,8 @@
  * module copy simply adds `export {}` so Vite treats it as a module.
  */
 import { readFileSync, writeFileSync, readdirSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { build } from 'esbuild';
 
 const root = new URL('..', import.meta.url);
 const jsDir = new URL('src/js/', root);
@@ -25,16 +27,26 @@ const parts = files.map(f => readFileSync(new URL(f, jsDir), 'utf8')
   .trimEnd());
 const body = parts.join('\n\n');
 
-const classic =
+const header =
   `/* Musa AI classic bundle — generated from ${files.length} TypeScript ports.\n` +
-  `   Do not edit. Run npm run build:classic. */\n` +
-  body +
-  '\n';
+  `   Do not edit. Run npm run build:classic. */\n`;
+// Vite imports this bridge in main.ts. The static site needs the same spring
+// driver installed before the classic app binds the composer.
+const motion = await build({
+  entryPoints: [fileURLToPath(new URL('src/lib/composer-motion.ts', root))],
+  platform: 'browser',
+  format: 'iife',
+  target: 'es2022',
+  bundle: true,
+  minify: true,
+  write: false,
+});
+const classic = header + motion.outputFiles[0].text + '\n' + body + '\n';
 
 const moduleSource =
   `// @ts-nocheck — generated from the classic TypeScript ports.\n` +
-  classic +
-  '\nexport {};\n';
+  header + body +
+  '\n\nexport {};\n';
 
 writeFileSync(new URL('src/js/app.bundle.js', root), classic);
 writeFileSync(new URL('src/app-generated.ts', root), moduleSource);

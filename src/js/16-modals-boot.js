@@ -218,21 +218,57 @@ function _wireCapsuleModal() {
     let pendingTimer = 0;
     let restingHeight = window.innerHeight;
     let keyboardOpen = false;
-    let previousViewportBottom = window.innerHeight;
     let composerOwnedKeyboard = false;
     let swipeDismissed = false;
-    let composerSettle;
     let composerEngaged = false;
     let bottomAnchor = null;
     let drag = null;
-    let dismissProgress = 0;
-    const clearDismissPreview = () => {
+    let collapsedByScroll = false;
+    let visualProgress = 0;
+    let previewFrame = 0;
+    const inChat = () => $('main').dataset.page === 'welcome' && !body.classList.contains('on-welcome');
+    const canCollapse = () => !field.value && !attachments.length &&
+        !composer.querySelector('#micBtn:is(.listening, .transcribing), #toneDrop.on, .musa-composer-tools-trigger[aria-expanded="true"]');
+    const reduceMotion = () => motion.matches || body.classList.contains('reduce-motion');
+    const writeProgress = (progress) => {
+        visualProgress = progress;
+        composer.style.setProperty('--dismiss-progress', String(progress));
+    };
+    const driveProgress = window.musaComposerProgress?.(writeProgress) ??
+        ((progress, _immediate, done) => { writeProgress(progress); done?.(); });
+    const setExpanded = () => {
         drag = null;
-        dismissProgress = 0;
-        composer.classList.remove('keyboard-dragging');
+        cancelAnimationFrame(previewFrame);
+        previewFrame = 0;
+        collapsedByScroll = false;
+        driveProgress(0, true);
+        composer.classList.remove('keyboard-adapting');
         composer.style.removeProperty('--dismiss-progress');
     };
-    const inChat = () => $('main').dataset.page === 'welcome' && !body.classList.contains('on-welcome');
+    const preview = () => {
+        previewFrame = 0;
+        if (!drag || !canCollapse() || reduceMotion())
+            return;
+        composer.classList.add('keyboard-adapting');
+        const direction = drag.distance >= 0 ? 1 : -1;
+        const travel = direction * Math.max(0, Math.abs(drag.distance) - 8) / 88;
+        driveProgress(Math.max(0, Math.min(1, drag.origin + travel)), true);
+    };
+    const settle = (collapse) => {
+        cancelAnimationFrame(previewFrame);
+        previewFrame = 0;
+        const target = collapse && canCollapse() ? 1 : 0;
+        collapsedByScroll = target === 1;
+        body.classList.toggle('kb-dismissed', target === 0);
+        if (canCollapse())
+            composer.classList.add('keyboard-adapting');
+        driveProgress(target, reduceMotion() || !canCollapse(), () => {
+            if (target === 0 || !keyboardOpen) {
+                composer.classList.remove('keyboard-adapting');
+                composer.style.removeProperty('--dismiss-progress');
+            }
+        });
+    };
     const captureAnchor = () => {
         if (keyboardOpen)
             return;
@@ -254,7 +290,8 @@ function _wireCapsuleModal() {
     const prepareKeyboard = () => {
         if (!mobile.matches || keyboardOpen)
             return;
-        composerSettle?.cancel();
+        setExpanded();
+        body.classList.remove('kb-dismissed');
         composerEngaged = true;
         restingHeight = Math.max(window.innerHeight, vv.height);
         clearPending();
@@ -267,7 +304,6 @@ function _wireCapsuleModal() {
             return;
         const viewportHeight = Math.round(vv.height);
         const viewportTop = mobile.matches ? Math.round(vv.offsetTop) : 0;
-        const viewportBottom = viewportTop + viewportHeight;
         root.style.setProperty('--app-h', viewportHeight + 'px');
         root.style.setProperty('--app-top', viewportTop + 'px');
         body.classList.toggle('composer-keyboard-aware', mobile.matches);
@@ -278,39 +314,31 @@ function _wireCapsuleModal() {
         keyboardOpen = mobile.matches && (wasOpen ? inset > 28 : inset >= 80);
         body.classList.toggle('kb-open', keyboardOpen);
         if (keyboardOpen) {
-            const preview = !!(drag || swipeDismissed) && !motion.matches && !body.classList.contains('reduce-motion');
-            composer.classList.toggle('keyboard-dragging', preview);
-            if (preview) {
-                composer.style.setProperty('--dismiss-progress', String(dismissProgress));
-            }
-            else {
-                composer.style.removeProperty('--dismiss-progress');
-            }
             if (document.activeElement === field)
                 composerOwnedKeyboard = true;
-            body.classList.remove('kb-dismissed');
             clearPending();
         }
         if (wasOpen && !keyboardOpen) {
-            // Some browsers report only the final frame of the native keyboard animation.
-            // Smooth that last layout step for a chat swipe.
-            const step = viewportBottom - previousViewportBottom;
-            if (swipeDismissed && step > 40 && inChat() && !motion.matches && !body.classList.contains('reduce-motion')) {
-                composerSettle?.cancel();
-                composerSettle = composer.animate([{ translate: '0 -' + step + 'px' }, { translate: '0 0' }], { duration: 180, easing: 'cubic-bezier(.2,.75,.25,1)' });
-            }
             const active = document.activeElement;
-            body.classList.toggle('kb-dismissed', mobile.matches && composerOwnedKeyboard && !swipeDismissed && (active === field || active === body));
+            if (!swipeDismissed) {
+                body.classList.toggle('kb-dismissed', mobile.matches && composerOwnedKeyboard && (active === field || active === body));
+                setExpanded();
+            }
+            if (!drag && collapsedByScroll && visualProgress >= .999) {
+                composer.classList.remove('keyboard-adapting');
+                composer.style.removeProperty('--dismiss-progress');
+            }
             closeSlashMenu();
             bottomAnchor = null;
             composerEngaged = false;
             composerOwnedKeyboard = false;
             swipeDismissed = false;
-            clearDismissPreview();
         }
-        if (!mobile.matches)
+        if (!mobile.matches) {
             body.classList.remove('kb-dismissed');
-        previousViewportBottom = viewportBottom;
+            if (drag || visualProgress > 0)
+                setExpanded();
+        }
     };
     const schedule = () => { if (!raf)
         raf = requestAnimationFrame(apply); };
@@ -342,6 +370,16 @@ function _wireCapsuleModal() {
         if (pendingTimer || keyboardOpen || document.activeElement !== field)
             return;
         prepareKeyboard();
+    });
+    field.addEventListener('input', () => {
+        if (mobile.matches && !canCollapse())
+            setExpanded();
+    });
+    composer.addEventListener('click', event => {
+        if (!mobile.matches || keyboardOpen || !(event.target instanceof Element) ||
+            event.target.closest('button, input, textarea, [role="button"]'))
+            return;
+        HTMLElement.prototype.focus.call(field, { preventScroll: true });
     });
     field.addEventListener('blur', () => {
         clearPending();
@@ -375,59 +413,72 @@ function _wireCapsuleModal() {
     }).observe(thread);
     const interactiveContent = 'button, a, input, textarea, [role="button"], [contenteditable], pre, .diagram-canvas, .mind-map-wrap';
     thread.addEventListener('touchstart', event => {
-        bottomAnchor = null;
-        if (!swipeDismissed)
-            clearDismissPreview();
-        if (swipeDismissed || !keyboardOpen || document.activeElement !== field || event.touches.length !== 1 ||
+        if (!mobile.matches || !inChat() || event.touches.length !== 1 ||
             !(event.target instanceof Element) || event.target.closest(interactiveContent))
             return;
+        const ownsKeyboard = keyboardOpen && document.activeElement === field;
+        if (!ownsKeyboard && (!canCollapse() || (!collapsedByScroll && !body.classList.contains('kb-dismissed'))))
+            return;
         const touch = event.touches[0];
-        drag = { id: touch.identifier, x: touch.clientX, y: touch.clientY, lastY: touch.clientY, at: event.timeStamp, speed: 0, readyAt: null };
+        drag = {
+            id: touch.identifier, x: touch.clientX, y: touch.clientY, lastY: touch.clientY,
+            at: event.timeStamp, speed: 0, origin: visualProgress, peak: 0, distance: 0,
+        };
+        // Interrupt an in-flight spring at the visible progress.
+        if (composer.classList.contains('keyboard-adapting'))
+            driveProgress(visualProgress, true);
     }, { passive: true });
+    const finishDrag = (cancelled) => {
+        if (!drag)
+            return;
+        const { distance, peak } = drag;
+        drag = null;
+        if (Math.abs(distance) < 8 && !composer.classList.contains('keyboard-adapting'))
+            return;
+        if (cancelled || keyboardOpen && document.activeElement === field) {
+            settle(collapsedByScroll);
+            return;
+        }
+        // Reversing travel restores the composer without focusing the textarea.
+        if (distance < -24 || peak - distance > 24)
+            settle(false);
+        else if (distance > 28)
+            settle(true);
+        else
+            settle(collapsedByScroll);
+    };
     thread.addEventListener('touchmove', event => {
         if (!drag)
             return;
         const touch = event.touches[0];
-        if (event.touches.length !== 1 || touch.identifier !== drag.id) {
-            clearDismissPreview();
+        if (event.touches.length !== 1 || touch.identifier !== drag.id ||
+            Math.abs(touch.clientX - drag.x) > Math.max(16, Math.abs(touch.clientY - drag.y))) {
+            finishDrag(true);
             return;
         }
         const distance = touch.clientY - drag.y;
-        if (distance < -12 || Math.abs(touch.clientX - drag.x) > Math.max(16, distance)) {
-            clearDismissPreview();
-            return;
-        }
         const delta = touch.clientY - drag.lastY;
         const elapsed = Math.max(8, event.timeStamp - drag.at);
         drag.speed = drag.speed * .35 + (delta / elapsed) * .65;
         drag.lastY = touch.clientY;
         drag.at = event.timeStamp;
-        dismissProgress = Math.min(1, Math.max(0, (distance - 8) / 92));
-        schedule();
-        // Let the scroll stay under the finger once the gesture is recognized.
-        // A deliberate reversal can still cancel before release.
-        if (drag.readyAt !== null) {
-            drag.readyAt = Math.max(drag.readyAt, distance);
-            if (distance < drag.readyAt - 24)
-                drag.readyAt = null;
+        drag.distance = distance;
+        drag.peak = Math.max(drag.peak, distance);
+        if (Math.abs(distance) > 8) {
+            bottomAnchor = null;
+            if (distance > 8 && thread.scrollTop > 0)
+                pauseChatFollow();
         }
-        else if (delta > 0 && distance >= Math.max(34, 106 - Math.max(0, drag.speed) * 72)) {
-            drag.readyAt = distance;
-        }
-    }, { passive: true });
-    thread.addEventListener('touchend', () => {
-        const shouldDismiss = drag && drag.readyAt !== null && keyboardOpen && document.activeElement === field;
-        drag = null;
-        if (shouldDismiss) {
+        if (!previewFrame)
+            previewFrame = requestAnimationFrame(preview);
+        const threshold = Math.max(32, 52 - Math.max(0, drag.speed) * 20);
+        if (keyboardOpen && document.activeElement === field && delta > 0 && distance >= threshold) {
             swipeDismissed = true;
-            schedule();
             field.blur();
         }
-        else {
-            clearDismissPreview();
-        }
     }, { passive: true });
-    thread.addEventListener('touchcancel', clearDismissPreview, { passive: true });
+    thread.addEventListener('touchend', () => finishDrag(false), { passive: true });
+    thread.addEventListener('touchcancel', () => finishDrag(true), { passive: true });
     thread.addEventListener('wheel', () => { bottomAnchor = null; }, { passive: true });
     apply();
 })();

@@ -60,13 +60,12 @@ test('app.bundle.js and app-generated.ts contain every fragment once', () => {
     new RegExp(`generated from ${fragmentFiles.length} TypeScript ports`),
     'bundle header is stale; run npm run build:classic',
   );
-  for (const f of fragmentFiles) {
-    const source = read('../src/js/' + f).trimEnd();
-    assert.ok(bundle.includes(source), `${f} is missing from app.bundle.js`);
-  }
+  const fragments = fragmentFiles.map(f => read('../src/js/' + f).replace(/^"use strict";\s*\n/, '').trimEnd()).join('\n\n');
+  assert.ok(bundle.endsWith(fragments + '\n'), 'classic app is out of sync with the fragments');
+  assert.match(bundle.slice(0, -fragments.length - 1), /musaComposerProgress/, 'static composer motion must load before the app');
   assert.match(moduleSource, /@ts-nocheck/);
-  assert.match(moduleSource, /export \{\};/);
-  assert.ok(moduleSource.includes(bundle.trimEnd()), 'generated module is out of sync with the bundle');
+  assert.ok(moduleSource.endsWith(fragments + '\n\nexport {};\n'), 'generated module is out of sync with the fragments');
+  assert.match(read('../src/main.ts'), /import '\.\/lib\/composer-motion';\s*import '\.\/app-generated';/);
 });
 
 test('index.html loads one JS bundle and all CSS fragments in lexical order', () => {

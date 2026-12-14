@@ -13,4 +13,5 @@
  */
 
 import './lib/shadcn-bridge';
+import './lib/composer-motion';
 import './app-generated';

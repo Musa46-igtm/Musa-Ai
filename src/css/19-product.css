@@ -1681,22 +1681,6 @@ body:not(.on-welcome) #main[data-page="welcome"]:has(#branchBar.on, #pinnedBar.o
     box-shadow: 0 5px 28px -5px color-mix(in srgb, var(--accent) 26%, transparent),
                 0 0 16px rgb(0 0 0 / 6%) !important;
   }
-  body.kb-open & {
-    border-radius: calc(24px + 5px * var(--dismiss-progress, 0));
-
-    & #inp {
-      margin-bottom: calc(10px - 18px * var(--dismiss-progress, 0));
-      max-height: calc(120px - 76px * var(--dismiss-progress, 0));
-    }
-    & :is(#toneBtn, #expandComposerBtn, #chaosToggleBtn, #imageModeBtn) {
-      opacity: calc(1 - .68 * var(--dismiss-progress, 0));
-    }
-  }
-  &.keyboard-dragging {
-    &, & #inp, & :is(#toneBtn, #expandComposerBtn, #chaosToggleBtn, #imageModeBtn) {
-      transition: none;
-    }
-  }
   & .input-row {
     display: grid;
     grid-template-columns: minmax(0, 1fr) 48px;
@@ -1742,7 +1726,7 @@ body:not(.on-welcome) #main[data-page="welcome"]:has(#branchBar.on, #pinnedBar.o
 
   /* Overlap the two rows at rest so both layouts share the same touch targets. */
   body:not(.composer-keyboard-aware) &:not(.opening):not(:has(#inp:focus, #inp:not(:placeholder-shown), #attachPreview.has, #sendBtn:enabled, #micBtn:is(.listening, .transcribing), #toneBtn:focus, #toneDrop.on, #slashMenu.on)),
-  body.composer-keyboard-aware:not(.kb-open, .kb-pending, .kb-dismissed) &:not(.opening):not(:has(#micBtn:is(.listening, .transcribing), #toneDrop.on, #slashMenu.on)) {
+  body.composer-keyboard-aware:not(.kb-open, .kb-pending, .kb-dismissed) &:not(.opening, .keyboard-adapting):not(:has(#inp:not(:placeholder-shown), #attachPreview.has, #micBtn:is(.listening, .transcribing), #toneDrop.on, #slashMenu.on)) {
     border-radius: 29px;
     & .input-row { grid-template-columns: minmax(0, 1fr) 0px; }
     & #inp {
@@ -1764,6 +1748,26 @@ body:not(.on-welcome) #main[data-page="welcome"]:has(#branchBar.on, #pinnedBar.o
       & .input-row { grid-template-columns: minmax(0, 1fr) 44px; }
       & #inp { grid-column: 1; padding-inline-end: 8px; }
       & #micBtn { display: none; }
+    }
+  }
+  &.keyboard-adapting:not(:has(#inp:not(:placeholder-shown), #attachPreview.has)) {
+    --compact: var(--dismiss-progress, 0);
+    border-radius: calc(24px + 5px * var(--compact));
+    transition: none;
+
+    & #inp {
+      max-height: calc(120px - 76px * var(--compact));
+      margin-bottom: calc(10px - 54px * var(--compact));
+      padding-inline: calc(12px + 42px * var(--compact));
+      transition: none;
+    }
+    & .input-row { transition: none; }
+    &:not(:has(#sendBtn:enabled)) .input-row {
+      grid-template-columns: minmax(0, 1fr) calc(48px * (1 - var(--compact)));
+    }
+    & :is(#toneBtn, #expandComposerBtn, #chaosToggleBtn, #imageModeBtn) {
+      opacity: calc(1 - var(--compact));
+      transition: none;
     }
   }
   @media (prefers-reduced-motion: reduce) {
