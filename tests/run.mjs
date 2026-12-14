@@ -15,6 +15,17 @@ vm.runInContext(read('./specs.js'), ctx, { filename: 'specs.js' });
 
 ctx.musaSpecs(ctx, test, assert);
 
+test('mobile keyboard geometry uses a single visible edge and ignores floating keyboards', () => {
+  const frame = (...args) => ({ ...ctx.mobileKeyboardFrame(...args) });
+  const docked = { top: 510, bottom: 844, width: 390, height: 334 };
+  const expected = { top: 0, height: 510, inset: 334, docked: true };
+  assert.deepEqual(frame(0, 844, 390, 844, docked), expected, 'Chromium keyboard overlay');
+  assert.deepEqual(frame(0, 510, 390, 844, docked), expected, 'overlap must be applied once');
+  assert.deepEqual(frame(36, 474, 390, 844), { ...expected, top: 36, height: 474, docked: false });
+  assert.deepEqual(frame(0, 844, 390, 844, { ...docked, width: 180, bottom: 740 }),
+    { top: 0, height: 844, inset: 0, docked: false });
+});
+
 const jsFiles = readdirSync(new URL('../src/js/', import.meta.url))
   .filter(f => f.endsWith('.js'))
   .sort();
@@ -471,7 +482,7 @@ test('Vite config injects the ESM entry and strips the classic bundle', () => {
   assert.match(config, /src="\/src\/main\.ts"/, 'TS entry is not injected into the Vite build');
   assert.ok(config.includes('src\\/js\\/'), 'Vite build would execute classic src/js scripts twice');
   assert.doesNotMatch(config, /'src\/js'/, 'unused classic fragments should not ship in dist');
-  assert.match(config, /Object\.keys\(bundle\)\.filter/, 'the Vite worker must list emitted assets');
+  assert.match(config, /Object\.keys\(bundle\)\s*\.filter/, 'the Vite worker must list emitted assets');
   assert.match(config, /'vendor'/, 'vendored libraries would be missing from dist');
 
   const main = read('../src/main.ts');

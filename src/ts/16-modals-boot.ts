@@ -188,14 +188,14 @@ function _wireCapsuleModal() {
 
 /* ════════════════════════════════════════
    ON-SCREEN KEYBOARD AWARENESS
-   Size the app to the VISIBLE viewport so the composer's bottom edge rides
-   along with the soft keyboard (WhatsApp-style) instead of hiding behind it.
-   visualViewport is the only thing that reports the keyboard across iOS and
-   Android, so we drive a --app-h variable from it on every change.
+   Commit a single workspace frame from the visible viewport and, on Chromium,
+   the docked keyboard's geometry. Composer motion only controls its own size.
    ════════════════════════════════════════ */
 (function setupKeyboardAwareViewport() {
   const vv = window.visualViewport;
-  if (!vv) return;
+  const keyboard = (navigator as Navigator & { virtualKeyboard?: EventTarget & {
+    boundingRect: DOMRectReadOnly; overlaysContent: boolean; hide?: () => void;
+  } }).virtualKeyboard;
   const root = document.documentElement;
   const body = document.body;
   const field = $('inp') as HTMLTextAreaElement;
@@ -203,14 +203,17 @@ function _wireCapsuleModal() {
   const thread = $('chat') as HTMLElement;
   const mobile = matchMedia('(max-width: 767px) and (pointer: coarse)');
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
+  const originalOverlay = keyboard?.overlaysContent ?? false;
+  const editable = 'textarea, select, input:not([type]), input:is([type="text"], [type="search"], [type="email"], [type="password"], [type="tel"], [type="url"], [type="number"]), [contenteditable]:not([contenteditable="false"])';
   let raf = 0;
   let pendingTimer = 0;
-  let restingHeight = window.innerHeight;
+  let restingBottom = (vv?.offsetTop ?? 0) + (vv?.height ?? window.innerHeight);
+  let appliedTop = NaN;
+  let appliedHeight = NaN;
   let keyboardOpen = false;
   let composerOwnedKeyboard = false;
   let swipeDismissed = false;
-  let composerEngaged = false;
-  let bottomAnchor: { chat: typeof chatId; branch: typeof activeBranch } | null = null;
+  let bottomAnchor: { chat: typeof chatId; branch: typeof activeBranch; top: number } | null = null;
   let drag: {
     id: number; x: number; y: number; lastY: number; at: number; speed: number;
     origin: number; peak: number; distance: number;
@@ -250,11 +253,12 @@ function _wireCapsuleModal() {
   const settle = (collapse: boolean) => {
     cancelAnimationFrame(previewFrame);
     previewFrame = 0;
-    const target = collapse && canCollapse() ? 1 : 0;
+    const eligible = canCollapse();
+    const target = collapse && eligible ? 1 : 0;
     collapsedByScroll = target === 1;
     body.classList.toggle('kb-dismissed', target === 0);
-    if (canCollapse()) composer.classList.add('keyboard-adapting');
-    driveProgress(target, reduceMotion() || !canCollapse(), () => {
+    if (eligible) composer.classList.add('keyboard-adapting');
+    driveProgress(target, reduceMotion() || !eligible, () => {
       if (target === 0 || !keyboardOpen) {
         composer.classList.remove('keyboard-adapting');
         composer.style.removeProperty('--dismiss-progress');
@@ -265,13 +269,19 @@ function _wireCapsuleModal() {
   const captureAnchor = () => {
     if (keyboardOpen) return;
     bottomAnchor = inChat() && thread.scrollHeight - thread.scrollTop - thread.clientHeight <= 6
-      ? { chat: chatId, branch: activeBranch }
+      ? { chat: chatId, branch: activeBranch, top: thread.scrollTop }
       : null;
   };
+  const releaseBottomIfMoved = () => {
+    if (bottomAnchor && thread.scrollTop < bottomAnchor.top - 2 &&
+        thread.scrollHeight - thread.scrollTop - thread.clientHeight > 6) bottomAnchor = null;
+  };
   const holdBottom = () => {
+    releaseBottomIfMoved();
     if (bottomAnchor && (keyboardOpen || pendingTimer) && inChat() &&
         bottomAnchor.chat === chatId && bottomAnchor.branch === activeBranch) {
       thread.scrollTop = thread.scrollHeight;
+      bottomAnchor.top = thread.scrollTop;
     }
   };
   const clearPending = () => {
@@ -283,8 +293,6 @@ function _wireCapsuleModal() {
     if (!mobile.matches || keyboardOpen) return;
     setExpanded();
     body.classList.remove('kb-dismissed');
-    composerEngaged = true;
-    restingHeight = Math.max(window.innerHeight, vv.height);
     clearPending();
     body.classList.add('kb-pending');
     pendingTimer = window.setTimeout(clearPending, 500);
@@ -292,53 +300,74 @@ function _wireCapsuleModal() {
 
   const apply = () => {
     raf = 0;
-    if (Math.abs(vv.scale - 1) > .01) return;
-    const viewportHeight = Math.round(vv.height);
-    const viewportTop = mobile.matches ? Math.round(vv.offsetTop) : 0;
-    root.style.setProperty('--app-h', viewportHeight + 'px');
-    root.style.setProperty('--app-top', viewportTop + 'px');
-    body.classList.toggle('composer-keyboard-aware', mobile.matches);
-    if (!keyboardOpen && !pendingTimer && !composerEngaged) restingHeight = window.innerHeight;
-    const inset = Math.max(0, Math.max(restingHeight, window.innerHeight) - vv.height);
+    if (vv && Math.abs(vv.scale - 1) > .01) return;
+    const enabled = mobile.matches;
+    const viewportTop = enabled ? vv?.offsetTop ?? 0 : 0;
+    const viewportHeight = vv?.height ?? window.innerHeight;
+    const active = document.activeElement;
+    const editing = !!active?.closest(editable);
+    if (!keyboardOpen && !pendingTimer && !editing && !keyboard?.boundingRect.height) {
+      restingBottom = viewportTop + viewportHeight;
+    }
+    const frame = mobileKeyboardFrame(viewportTop, viewportHeight, vv?.width ?? window.innerWidth,
+      restingBottom, enabled ? keyboard?.boundingRect : undefined);
+    if (appliedHeight !== frame.height) {
+      root.style.setProperty('--app-h', frame.height + 'px');
+      appliedHeight = frame.height;
+    }
+    if (appliedTop !== frame.top) {
+      root.style.setProperty('--app-top', frame.top + 'px');
+      appliedTop = frame.top;
+    }
+    body.classList.toggle('composer-keyboard-aware', enabled);
     const wasOpen = keyboardOpen;
-    keyboardOpen = mobile.matches && (wasOpen ? inset > 28 : inset >= 80);
+    keyboardOpen = enabled && (frame.docked || (wasOpen ? frame.inset > 28 : editing && frame.inset >= 80));
     body.classList.toggle('kb-open', keyboardOpen);
     if (keyboardOpen) {
-      if (document.activeElement === field) composerOwnedKeyboard = true;
-      clearPending();
+      if (active === field) composerOwnedKeyboard = true;
+      if (pendingTimer) clearPending();
     }
     if (wasOpen && !keyboardOpen) {
-      const active = document.activeElement;
-      if (!swipeDismissed) {
-        body.classList.toggle('kb-dismissed',
-          mobile.matches && composerOwnedKeyboard && (active === field || active === body));
-        setExpanded();
-      }
-      if (!drag && collapsedByScroll && visualProgress >= .999) {
+      if (enabled && !swipeDismissed && composerOwnedKeyboard) {
+        drag = null;
+        // The system hide button can leave the textarea focused.
+        if (canCollapse()) settle(true);
+        else setExpanded();
+        body.classList.remove('kb-dismissed');
+        collapsedByScroll = false;
+      } else if (!drag && collapsedByScroll && visualProgress >= .999) {
         composer.classList.remove('keyboard-adapting');
         composer.style.removeProperty('--dismiss-progress');
       }
       closeSlashMenu();
       bottomAnchor = null;
-      composerEngaged = false;
       composerOwnedKeyboard = false;
       swipeDismissed = false;
     }
-    if (!mobile.matches) {
+    if (!enabled) {
       body.classList.remove('kb-dismissed');
       if (drag || visualProgress > 0) setExpanded();
     }
   };
   const schedule = () => { if (!raf) raf = requestAnimationFrame(apply); };
-  vv.addEventListener('resize', schedule);
-  vv.addEventListener('scroll', schedule);
+  const syncKeyboardMode = () => {
+    // Chromium can provide docked keyboard geometry without scrolling the viewport.
+    if (keyboard) {
+      try { keyboard.overlaysContent = mobile.matches || originalOverlay; } catch { /* use browser resizing */ }
+    }
+    schedule();
+  };
+  vv?.addEventListener('resize', schedule);
+  vv?.addEventListener('scroll', schedule);
+  keyboard?.addEventListener('geometrychange', schedule);
   window.addEventListener('resize', schedule);
   window.addEventListener('orientationchange', () => {
-    restingHeight = window.innerHeight;
+    restingBottom = window.innerHeight;
     bottomAnchor = null;
     schedule();
   });
-  mobile.addEventListener('change', schedule);
+  mobile.addEventListener('change', syncKeyboardMode);
+  syncKeyboardMode();
 
   field.addEventListener('touchstart', event => {
     if (mobile.matches && event.touches.length === 1) captureAnchor();
@@ -368,7 +397,6 @@ function _wireCapsuleModal() {
     clearPending();
     if (!keyboardOpen) {
       bottomAnchor = null;
-      composerEngaged = false;
     }
   });
   document.addEventListener('focusin', event => {
@@ -448,12 +476,16 @@ function _wireCapsuleModal() {
     const threshold = Math.max(32, 52 - Math.max(0, drag.speed) * 20);
     if (keyboardOpen && document.activeElement === field && delta > 0 && distance >= threshold) {
       swipeDismissed = true;
+      if (keyboard?.boundingRect.height) {
+        try { keyboard.hide?.(); } catch { /* blur is the native fallback */ }
+      }
       field.blur();
     }
   }, { passive: true });
   thread.addEventListener('touchend', () => finishDrag(false), { passive: true });
   thread.addEventListener('touchcancel', () => finishDrag(true), { passive: true });
   thread.addEventListener('wheel', () => { bottomAnchor = null; }, { passive: true });
+  thread.addEventListener('scroll', releaseBottomIfMoved, { passive: true });
   apply();
 })();
 

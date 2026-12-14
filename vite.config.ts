@@ -26,6 +26,12 @@ function copyLegacyAssets(): Plugin {
   return {
     name: 'musa-copy-legacy-assets',
     apply: 'build',
+    transformIndexHtml: {
+      order: 'post',
+      // The relative start URL, scope and icons are resolved against the manifest.
+      // Use the copy at the app root instead of Vite's hashed assets directory.
+      handler: html => html.replace(/(<link rel="manifest" href=")[^"]+"/, '$1./manifest.webmanifest"'),
+    },
     writeBundle(_options, bundle) {
       const dist = resolve(root, 'dist');
       for (const asset of legacyAssets) {
@@ -33,7 +39,9 @@ function copyLegacyAssets(): Plugin {
         if (existsSync(from)) cpSync(from, resolve(dist, asset), { recursive: true });
       }
       const template = readFileSync(resolve(root, 'sw.js'), 'utf8');
-      const assets = Object.keys(bundle).filter(file => file.startsWith('assets/') && !file.endsWith('.map')).sort();
+      const assets = Object.keys(bundle)
+        .filter(file => file.startsWith('assets/') && !file.endsWith('.map') && !file.endsWith('.webmanifest'))
+        .sort();
       const html = readFileSync(resolve(dist, 'index.html'));
       const htmlHash = createHash('sha256').update(html).digest('hex').slice(0, 16);
       const version = createHash('sha256').update(template).update(html).update(assets.join('\n')).digest('hex').slice(0, 10);

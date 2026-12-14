@@ -2594,6 +2594,9 @@ body #sidebar {
     background: color-mix(in srgb, var(--mobile-drawer-tint) 46%, transparent);
   }
   #sbOverlay.on ~ #main { filter: blur(var(--mobile-drawer-blur)); }
+  body:is(.kb-open, .kb-pending, .sb-keyboard-motion) #sbOverlay.on ~ #main {
+    filter: none !important;
+  }
   @media (prefers-reduced-transparency: reduce), (forced-colors: active) {
     #sidebar::before { inset: 0; background: var(--bg-1); }
     #main { filter: none !important; }

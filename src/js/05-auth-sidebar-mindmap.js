@@ -258,11 +258,17 @@ const sidebarTransform = (progress) => `translate3d(${(progress - 1) * 100}%, 0,
 const sidebarBackdropRamp = 0.45;
 const sidebarBackdropOpacity = (progress) => Math.min(1, progress / sidebarBackdropRamp);
 const sidebarWorkspaceFilter = (progress) => `blur(calc(var(--mobile-drawer-blur) * ${sidebarBackdropOpacity(progress)}))`;
+const sidebarSuppressBlur = () => document.body.matches('.kb-open, .kb-pending, .sb-keyboard-motion');
+function holdSidebarBlurForKeyboard() {
+    if (sidebarSuppressBlur())
+        document.body.classList.add('sb-keyboard-motion');
+}
 function paintSidebarMotion(progress) {
     sidebarMotionProgress = Math.max(0, Math.min(1, progress));
     sidebar.style.transform = sidebarTransform(sidebarMotionProgress);
     sidebarOverlay.style.opacity = String(sidebarBackdropOpacity(sidebarMotionProgress));
-    sidebarWorkspace.style.filter = sidebarWorkspaceFilter(sidebarMotionProgress);
+    if (!sidebarSuppressBlur())
+        sidebarWorkspace.style.filter = sidebarWorkspaceFilter(sidebarMotionProgress);
 }
 function stopSidebarMotion() {
     if (!sidebarSlide)
@@ -295,8 +301,10 @@ function finishSidebarMotion() {
     sidebar.style.removeProperty('transform');
     sidebarOverlay.style.removeProperty('opacity');
     sidebarWorkspace.style.removeProperty('filter');
+    document.body.classList.remove('sb-keyboard-motion');
 }
 function animateSidebarTo(target) {
+    holdSidebarBlurForKeyboard();
     stopSidebarMotion();
     sidebarMotionTarget = target;
     const distance = Math.abs(target - sidebarMotionProgress);
@@ -324,7 +332,8 @@ function animateSidebarTo(target) {
     backdropFrames.push({ opacity: sidebarBackdropOpacity(target) });
     blurFrames.push({ filter: sidebarWorkspaceFilter(target) });
     sidebarFade = sidebarOverlay.animate(backdropFrames, timing);
-    sidebarBlur = sidebarWorkspace.animate(blurFrames, timing);
+    if (!sidebarSuppressBlur())
+        sidebarBlur = sidebarWorkspace.animate(blurFrames, timing);
     slide.onfinish = () => {
         if (sidebarSlide !== slide)
             return;
@@ -339,6 +348,7 @@ function animateSidebarTo(target) {
 function openSb() {
     if (desktopSidebarQuery.matches || sidebarMotionTarget === 1)
         return;
+    holdSidebarBlurForKeyboard();
     sidebar.classList.add('open');
     sidebarOverlay.classList.add('on');
     sidebar.inert = false;
@@ -474,6 +484,7 @@ $('sbBottomSettings')?.addEventListener('click', () => openProfile());
                 active = false;
                 return;
             }
+            holdSidebarBlurForKeyboard();
             stopSidebarMotion();
             dragStartProgress = sidebarMotionProgress;
             horizontal = true;
@@ -520,7 +531,10 @@ $('sbBottomSettings')?.addEventListener('click', () => openProfile());
            is moving, otherwise a conventional 38% position snap is sufficient. */
         const open = moving && Math.abs(vel) > 0.25 ? vel > 0 : prog > 0.38;
         paintSidebarMotion(prog);
-        animateSidebarTo((cancelled ? startOpen : open) ? 1 : 0);
+        const target = cancelled ? startOpen : open;
+        animateSidebarTo(target ? 1 : 0);
+        if (target && document.activeElement === $('inp'))
+            $('inp').blur();
     }
     document.addEventListener('touchend', () => end(false), { passive: true });
     document.addEventListener('touchcancel', () => end(true), { passive: true });
