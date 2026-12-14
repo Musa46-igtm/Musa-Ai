@@ -1767,6 +1767,13 @@ body:not(.on-welcome) #main[data-page="welcome"]:has(#branchBar.on, #pinnedBar.o
     opacity: 1;
   }
 }
+/* Let the page surface continue up to the mobile keyboard. */
+body:is(.kb-open, .kb-pending) #main[data-page="welcome"] > .input-zone {
+  background: transparent;
+}
+body:not(.on-welcome):is(.kb-open, .kb-pending) #main[data-page="welcome"] > .input-zone::before {
+  content: none;
+}
 body:not(.on-welcome) #main[data-page="welcome"] > header :is(.hdr-btn, .model-btn, #menuBtn) {
   background: var(--surface-raised);
 }
