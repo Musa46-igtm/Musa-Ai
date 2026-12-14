@@ -6158,27 +6158,6 @@ function setGreeting() {
     $('wGreetSalutation').textContent = name ? context.greeting + ', ' + name + '. ' : '';
     $('wGreetQuestion').textContent = "What's on your mind " + context.phrase + '?';
 }
-function renderWelcomeRecent(chats) {
-    const button = $('welcomeRecent');
-    if (!button)
-        return;
-    let recent;
-    let latestTime = -Infinity;
-    if (user && !tempChat) {
-        for (const chat of chats) {
-            if (!chat.msgs?.length)
-                continue;
-            const time = chat.updatedAt || Date.parse(chat.ts) || 0;
-            if (time > latestTime) {
-                recent = chat;
-                latestTime = time;
-            }
-        }
-    }
-    button.hidden = !recent;
-    $('welcomeRecentTitle').textContent = recent ? titleText(recent.title) : '';
-    button.onclick = recent ? () => openSavedChat(recent.id) : null;
-}
 /* Small home-screen marker for temporary mode. Kept in one place so every
    route back to the welcome screen stays in sync with the sidebar label. */
 function syncWelcomeTempNote() {
@@ -6239,7 +6218,7 @@ function restoreDraftText(input) {
     hint.append(discard);
     input.parentElement.parentElement.after(hint);
 }
-for (const input of [$('inp'), $('welcomeInput')]) {
+for (const input of [$('inp')]) {
     input.addEventListener('input', () => {
         saveDraftText(input.value);
         document.querySelector('.draft-recovered')?.remove();
@@ -6266,8 +6245,8 @@ function showWelcome() {
     syncWelcomeTempNote();
     renderHistory();
     document.body.classList.add('on-welcome');
-    initWelcomeComposer();
-    restoreDraftText($('welcomeInput'));
+    initHomeComposer();
+    restoreDraftText($('inp'));
 }
 /* ═══════════════════════════════════════════════════════════════════
    SCREEN NAVIGATION — Home / Discover / Library (reference ui-2, ui-4, ui-5)
@@ -6305,7 +6284,7 @@ function showScreen(id) {
         else if (chatId)
             startNewChat();
         else if (document.body.classList.contains('on-welcome'))
-            $('welcomeInput').focus();
+            $('inp').focus();
         else
             showWelcome();
         return;
@@ -6433,7 +6412,7 @@ function startPrompt(prompt, mode = null) {
         return;
     }
     const homeKey = user && !tempChat ? 'musa_draft_' + JSON.stringify([user, null]) : null;
-    let draft = !chatId && !activeProjectId ? String($('welcomeInput')?.value || '') : '';
+    let draft = !chatId && !activeProjectId ? String($('inp')?.value || '') : '';
     try {
         if (homeKey)
             draft = localStorage.getItem(homeKey) || draft;
@@ -6443,7 +6422,7 @@ function startPrompt(prompt, mode = null) {
         startNewChat();
         if (mode)
             applyMode(mode, { resetChat: false });
-        const input = $('welcomeInput');
+        const input = $('inp');
         if (input && prompt) {
             const previousDraft = input.value;
             const previousAttachments = attachments.slice();
@@ -6850,38 +6829,11 @@ function wireScreenNav() {
     /* Paint the default tab */
     renderLibraryTab('images');
 }
-/* ══════════════════════════════════════════════════
-   WELCOME SCREEN COMPOSER — ChatGPT-style centered input
-   ══════════════════════════════════════════════════ */
-function initWelcomeComposer() {
-    const input = $('welcomeInput');
-    const sendBtn = $('welcomeSendBtn');
-    const attachBtn = $('welcomeAttachBtn');
-    const micBtn = $('welcomeMicBtn');
-    if (!input || !sendBtn)
-        return;
-    /* Auto-resize + enable/disable send button */
-    input.oninput = () => {
-        autoResize(input);
-        updateSendBtn();
-    };
-    /* Enter inserts a newline; sending is an explicit button action. */
-    /* Send button click */
-    sendBtn.onclick = () => {
-        if (!busy && !sendBtn.disabled)
-            doSend();
-    };
-    /* Attach button — reuse file input */
-    if (attachBtn) {
-        attachBtn.onclick = () => $('fileInput').click();
-    }
-    /* Mic button — adapt voice input for welcome composer */
-    if (micBtn) {
-        micBtn.onclick = () => startWelcomeVoiceInput();
-    }
+/* Home keeps the starter deck in sync while the shared chat composer stays mounted. */
+function initHomeComposer() {
     renderWelcomeSuggestions();
     renderAttachPreview();
-    input.oninput();
+    updateSendBtn();
 }
 function renderWelcomeSuggestions() {
     const container = $('welcomeSuggestions');
@@ -6903,7 +6855,7 @@ function renderWelcomeSuggestions() {
         button.onclick = () => {
             if (busy)
                 return;
-            const input = $('welcomeInput');
+            const input = $('inp');
             if (input.value.trim() && input.value !== chip.p) {
                 toast('Clear your draft to use a different starter.');
             }
@@ -6919,7 +6871,7 @@ function renderWelcomeSuggestions() {
 function refreshWelcomeContext() {
     if (!document.body.classList.contains('on-welcome') || document.hidden)
         return;
-    const input = $('welcomeInput');
+    const input = $('inp');
     if (input && (input.value.trim() || document.activeElement === input))
         return;
     setGreeting();
@@ -6928,169 +6880,6 @@ function refreshWelcomeContext() {
 let _welcomeClockTimer = 0;
 if (typeof window !== 'undefined' && !_welcomeClockTimer) {
     _welcomeClockTimer = window.setInterval(refreshWelcomeContext, 60_000);
-}
-/* Voice input for welcome screen — mirrors main mic logic but targets welcomeInput */
-let _welcomeVoiceBase = '';
-let _welcomeRecogListening = false;
-let _welcomeRecog = null;
-function startWelcomeVoiceInput() {
-    const input = $('welcomeInput');
-    const micBtn = $('welcomeMicBtn');
-    if (!input || !micBtn)
-        return;
-    if (!SpeechRecognition) {
-        startWelcomePuterRecording();
-        return;
-    }
-    if (_welcomeRecogListening) {
-        try {
-            _welcomeRecog.stop();
-        }
-        catch { }
-        stopWelcomeVoiceInput(false);
-        return;
-    }
-    if (!_welcomeRecog)
-        _welcomeRecog = initRecognition('welcome');
-    if (!_welcomeRecog) {
-        startWelcomePuterRecording();
-        return;
-    }
-    _welcomeRecogListening = true;
-    _welcomeVoiceBase = input.value.trim();
-    micBtn.classList.add('listening');
-    autoResize(input);
-    const sendBtn = $('welcomeSendBtn');
-    if (sendBtn)
-        sendBtn.disabled = !(_welcomeVoiceBase.length > 0 || attachments.length > 0);
-    try {
-        _welcomeRecog.start();
-    }
-    catch { /* already started */ }
-    toast('Listening… tap mic again to stop', 'ok');
-}
-function stopWelcomeVoiceInput(errored) {
-    _welcomeRecogListening = false;
-    const micBtn = $('welcomeMicBtn');
-    const input = $('welcomeInput');
-    if (micBtn)
-        micBtn.classList.remove('listening');
-    if (input) {
-        autoResize(input);
-    }
-    const sendBtn = $('welcomeSendBtn');
-    if (sendBtn)
-        sendBtn.disabled = !(input.value.trim().length > 0 || attachments.length > 0);
-    if (errored)
-        toast('Voice input stopped', 'err');
-}
-/* Record → Puter speech2txt for welcome screen */
-let _welcomeMediaRec = null;
-let _welcomeMediaStream = null;
-let _welcomeMediaChunks = [];
-let _welcomeTranscribing = false;
-async function startWelcomePuterRecording() {
-    const input = $('welcomeInput');
-    const micBtn = $('welcomeMicBtn');
-    if (!input || !micBtn)
-        return;
-    if (_welcomeTranscribing)
-        return;
-    if (_welcomeMediaRec && _welcomeMediaRec.state === 'recording') {
-        try {
-            _welcomeMediaRec.stop();
-        }
-        catch { }
-        return;
-    }
-    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof MediaRecorder === 'undefined') {
-        toast('Voice input is not supported in this browser', 'err');
-        return;
-    }
-    if (!window.puter || !puter.ai || typeof puter.ai.speech2txt !== 'function') {
-        toast('Voice input is not supported in this browser', 'err');
-        return;
-    }
-    try {
-        _welcomeMediaStream = await navigator.mediaDevices.getUserMedia({ audio: true });
-    }
-    catch {
-        toast('Microphone permission denied', 'err');
-        return;
-    }
-    _welcomeVoiceBase = input.value.trim();
-    _welcomeMediaChunks = [];
-    const mime = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4']
-        .find(t => { try {
-        return MediaRecorder.isTypeSupported(t);
-    }
-    catch {
-        return false;
-    } }) || '';
-    try {
-        _welcomeMediaRec = new MediaRecorder(_welcomeMediaStream, mime ? { mimeType: mime } : undefined);
-    }
-    catch {
-        try {
-            _welcomeMediaStream.getTracks().forEach(t => t.stop());
-        }
-        catch { }
-        toast('Could not start recording', 'err');
-        return;
-    }
-    _welcomeMediaRec.ondataavailable = e => { if (e.data && e.data.size)
-        _welcomeMediaChunks.push(e.data); };
-    _welcomeMediaRec.onstop = async () => {
-        try {
-            _welcomeMediaStream.getTracks().forEach(t => t.stop());
-        }
-        catch { }
-        const micBtn = $('welcomeMicBtn');
-        if (micBtn)
-            micBtn.classList.remove('listening');
-        const blob = new Blob(_welcomeMediaChunks, { type: _welcomeMediaRec.mimeType || 'audio/webm' });
-        if (!blob.size) {
-            toast('No audio captured', 'err');
-            return;
-        }
-        _welcomeTranscribing = true;
-        const micBtn2 = $('welcomeMicBtn');
-        if (micBtn2)
-            micBtn2.classList.add('transcribing');
-        try {
-            const res = await puter.ai.speech2txt(blob, { provider: 'openai', response_format: 'text' });
-            const text = typeof res === 'string' ? res : ((res && res.text) || '');
-            if (text.trim()) {
-                const input = $('welcomeInput');
-                if (input) {
-                    input.value = _welcomeVoiceBase + (_welcomeVoiceBase ? ' ' : '') + text.trim();
-                    autoResize(input);
-                    const sendBtn = $('welcomeSendBtn');
-                    if (sendBtn)
-                        sendBtn.disabled = false;
-                    input.focus();
-                }
-            }
-            else {
-                toast('No speech detected — try again', 'err');
-            }
-        }
-        catch (e) {
-            devLog('Transcription failed: ' + (e && e.message || e), 'err');
-            toast('Could not transcribe that — please try again', 'err');
-        }
-        finally {
-            _welcomeTranscribing = false;
-            const micBtn3 = $('welcomeMicBtn');
-            if (micBtn3)
-                micBtn3.classList.remove('transcribing');
-        }
-    };
-    _welcomeMediaRec.start();
-    const micBtn4 = $('welcomeMicBtn');
-    if (micBtn4)
-        micBtn4.classList.add('listening');
-    toast('Recording… tap mic again to transcribe', 'ok');
 }
 /* Soft cross-fade around a full message-list swap (opening a saved chat),
    so the switch glides instead of flashing. */
@@ -7681,7 +7470,6 @@ function showEmptyHistory(list, message) {
 }
 function renderHistory() {
     const d = store();
-    renderWelcomeRecent(d.chats);
     const list = $('histList');
     if (!list)
         return;
@@ -8482,51 +8270,34 @@ async function compressImage(file, maxDim = 1280, quality = 0.82) {
    ════════════════════════════════════════ */
 let _recog = null, _recogListening = false, _voiceBase = '';
 let _mediaRec = null, _mediaStream = null, _mediaChunks = [], _transcribing = false;
-/* `target` lets the welcome composer reuse this machinery without the
-   transcript landing in the (hidden) main chat box. */
-function initRecognition(target = 'main') {
+function initRecognition() {
     if (!SpeechRecognition)
         return null;
     const r = new SpeechRecognition();
     r.lang = (navigator.language || 'en-US');
     r.interimResults = true;
     r.continuous = false;
-    r._target = target;
     r.onresult = e => {
         let transcript = '';
         for (let i = e.resultIndex; i < e.results.length; i++)
             transcript += e.results[i][0].transcript;
-        const welcome = r._target === 'welcome';
-        const inp = $(welcome ? 'welcomeInput' : 'inp');
+        const inp = $('inp');
         if (!inp)
             return;
-        const base = welcome ? _welcomeVoiceBase : _voiceBase;
         /* Rebuild the field from the text that existed before dictation plus the
            live transcript, so interim results replace each other cleanly. */
-        inp.value = base + (base && transcript ? ' ' : '') + transcript;
+        inp.value = _voiceBase + (_voiceBase && transcript ? ' ' : '') + transcript;
         autoResize(inp);
-        if (welcome) {
-            const b = $('welcomeSendBtn');
-            if (b)
-                b.disabled = !(inp.value.trim() || attachments.length);
-        }
-        else
-            updateSendBtn();
+        updateSendBtn();
     };
     r.onerror = ev => {
-        if (r._target === 'welcome')
-            stopWelcomeVoiceInput(false);
-        else
-            stopVoiceInput(false);
+        stopVoiceInput(false);
         if (ev && ev.error === 'not-allowed')
             toast('Microphone permission denied', 'err');
         else if (ev && ev.error === 'network')
             toast('Speech service unreachable — try recording instead', 'err');
     };
-    r.onend = () => { if (r._target === 'welcome')
-        stopWelcomeVoiceInput(false);
-    else
-        stopVoiceInput(false); };
+    r.onend = () => stopVoiceInput(false);
     return r;
 }
 function startVoiceInput() {
@@ -8670,7 +8441,7 @@ $('micBtn').onclick = () => {
    ATTACH PREVIEW  (restore — was clobbered by voice-input patch)
    ════════════════════════════════════════ */
 function renderAttachPreview() {
-    for (const id of ['attachPreview', 'welcomeAttachPreview', 'expandedAttachPreview']) {
+    for (const id of ['attachPreview', 'expandedAttachPreview']) {
         const preview = $(id);
         if (preview)
             renderAttachmentList(preview);
@@ -13056,21 +12827,10 @@ function setBusy(state) {
 function updateSendBtn() {
     if (busy)
         return;
-    /* Update send button for whichever screen is visible */
-    const isWelcome = document.body.classList.contains('on-welcome');
-    if (isWelcome) {
-        const btn = $('welcomeSendBtn');
-        const input = $('welcomeInput');
-        if (btn && input) {
-            btn.disabled = !(input.value.trim().length > 0 || attachments.length > 0);
-        }
-    }
-    else {
-        const btn = $('sendBtn');
-        if (btn) {
-            btn.disabled = !($('inp').value.trim().length > 0 || attachments.length > 0);
-        }
-    }
+    const btn = $('sendBtn');
+    const input = $('inp');
+    if (btn && input)
+        btn.disabled = !(input.value.trim().length > 0 || attachments.length > 0);
 }
 /* ════════════════════════════════════════
    SEND / STOP — single unified handler
@@ -13095,7 +12855,7 @@ window.addEventListener('beforeunload', e => {
     try {
         if (!getSetting('draftwarn', true) || busy)
             return;
-        has = Boolean($('inp')?.value.trim() || $('welcomeInput')?.value.trim() || attachments.length);
+        has = Boolean($('inp')?.value.trim() || attachments.length);
     }
     catch {
         return;
@@ -13158,7 +12918,7 @@ document.addEventListener('keydown', e => {
         e.preventDefault();
         if (!busy) {
             startNewChat();
-            $('welcomeInput').focus();
+            $('inp').focus();
         }
     }
     if ((e.metaKey || e.ctrlKey) && e.key === '/') {
@@ -13168,7 +12928,7 @@ document.addEventListener('keydown', e => {
             $(workspace === 'discoverScreen' ? 'discSearch' : 'libSearch')?.focus();
         }
         else {
-            $(document.body.classList.contains('on-welcome') ? 'welcomeInput' : 'inp')?.focus();
+            $('inp')?.focus();
         }
     }
     if ((e.metaKey || e.ctrlKey) && !e.shiftKey && e.key === 'f') {
@@ -13864,15 +13624,13 @@ function undoPendingSend() {
 }
 $('undoSendBtn').onclick = () => {
     undoPendingSend();
-    (document.body.classList.contains('on-welcome') ? $('welcomeInput') : $('inp')).focus();
+    $('inp').focus();
 };
-for (const composer of [$('welcomeInput'), $('inp')]) {
-    composer.addEventListener('input', undoPendingSend);
-}
+$('inp').addEventListener('input', undoPendingSend);
 function doSend(onCommit, sourceCard) {
     if (busy || window.__aiRunning || pendingSendTimer !== undefined)
         return;
-    const input = document.body.classList.contains('on-welcome') ? $('welcomeInput') : $('inp');
+    const input = $('inp');
     const draft = input.value;
     const files = [...attachments];
     if (!draft.trim() && !files.length)
@@ -13899,7 +13657,7 @@ function doSend(onCommit, sourceCard) {
     }, 100);
     pendingSendTimer = setTimeout(() => {
         undoPendingSend();
-        const visible = document.body.classList.contains('on-welcome') ? $('welcomeInput') : $('inp');
+        const visible = $('inp');
         if (visible !== input || input.value !== draft || chatId !== owner.chatId ||
             activeBranch !== owner.activeBranch || tempChat !== owner.tempChat || user !== owner.user ||
             attachments.length !== files.length || attachments.some((file, i) => file !== files[i]))
@@ -13922,9 +13680,8 @@ async function sendConfirmedDraft(sourceCard) {
         clearTimeout(_rateRetryTimer);
         _rateRetryTimer = null;
     }
-    /* Get input value from welcome screen or chat composer */
-    const isWelcome = document.body.classList.contains('on-welcome');
-    const inputEl = isWelcome ? $('welcomeInput') : $('inp');
+    /* Home and conversations use the same composer. */
+    const inputEl = $('inp');
     const val = inputEl ? inputEl.value.trim() : '';
     if (!val && !attachments.length)
         return;
@@ -14027,9 +13784,8 @@ async function sendConfirmedDraft(sourceCard) {
         }
     }
     showChat();
-    /* Clear whichever composer actually held the text — on the welcome screen
-       that's welcomeInput, not the main #inp. */
-    const clearEl = isWelcome ? $('welcomeInput') : $('inp');
+    /* Clear the shared composer after moving into the conversation. */
+    const clearEl = $('inp');
     if (clearEl) {
         clearEl.value = '';
         clearEl.style.height = 'auto';
@@ -14462,7 +14218,7 @@ setInterval(updateRateLimitChip, 30000);
 function expandComposer() {
     if (busy)
         return;
-    const input = document.body.classList.contains('on-welcome') ? $('welcomeInput') : $('inp');
+    const input = $('inp');
     const owner = chatId;
     openModal('Edit message', '<textarea class="expanded-draft" aria-label="Message draft"></textarea><button type="button" class="msg-act" id="saveExpandedDraft">Done</button>');
     const editor = document.querySelector('.expanded-draft');
@@ -14519,9 +14275,8 @@ function expandComposer() {
     editor.focus();
 }
 $('expandComposerBtn').onclick = expandComposer;
-$('welcomeExpandBtn').onclick = expandComposer;
 function openCommandSearch() {
-    const composer = document.body.classList.contains('on-welcome') ? $('welcomeInput') : $('inp');
+    const composer = $('inp');
     function insert(text) {
         composer.setRangeText(text, composer.selectionStart, composer.selectionEnd, 'end');
         composer.dispatchEvent(new Event('input', { bubbles: true }));

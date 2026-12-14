@@ -348,7 +348,6 @@ function showEmptyHistory(list: HTMLElement, message: string) {
 
 function renderHistory() {
   const d = store();
-  renderWelcomeRecent(d.chats);
   const list = $('histList');
   if (!list) return;
   renderFolderBar(Array.isArray(d.folders) ? d.folders : []);

@@ -501,7 +501,6 @@ button:focus-visible,
 }
 
 #welcome.gone { display: none; }
-body.on-welcome .input-zone { display: none; }
 
 .welcome-center {
   width: min(100%, 780px);

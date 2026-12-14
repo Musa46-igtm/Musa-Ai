@@ -214,15 +214,13 @@ function undoPendingSend() {
 }
 $('undoSendBtn').onclick = () => {
     undoPendingSend();
-    (document.body.classList.contains('on-welcome') ? $('welcomeInput') : $('inp')).focus();
+    $('inp').focus();
 };
-for (const composer of [$('welcomeInput'), $('inp')]) {
-    composer.addEventListener('input', undoPendingSend);
-}
+$('inp').addEventListener('input', undoPendingSend);
 function doSend(onCommit, sourceCard) {
     if (busy || window.__aiRunning || pendingSendTimer !== undefined)
         return;
-    const input = document.body.classList.contains('on-welcome') ? $('welcomeInput') : $('inp');
+    const input = $('inp');
     const draft = input.value;
     const files = [...attachments];
     if (!draft.trim() && !files.length)
@@ -249,7 +247,7 @@ function doSend(onCommit, sourceCard) {
     }, 100);
     pendingSendTimer = setTimeout(() => {
         undoPendingSend();
-        const visible = document.body.classList.contains('on-welcome') ? $('welcomeInput') : $('inp');
+        const visible = $('inp');
         if (visible !== input || input.value !== draft || chatId !== owner.chatId ||
             activeBranch !== owner.activeBranch || tempChat !== owner.tempChat || user !== owner.user ||
             attachments.length !== files.length || attachments.some((file, i) => file !== files[i]))
@@ -272,9 +270,8 @@ async function sendConfirmedDraft(sourceCard) {
         clearTimeout(_rateRetryTimer);
         _rateRetryTimer = null;
     }
-    /* Get input value from welcome screen or chat composer */
-    const isWelcome = document.body.classList.contains('on-welcome');
-    const inputEl = isWelcome ? $('welcomeInput') : $('inp');
+    /* Home and conversations use the same composer. */
+    const inputEl = $('inp');
     const val = inputEl ? inputEl.value.trim() : '';
     if (!val && !attachments.length)
         return;
@@ -377,9 +374,8 @@ async function sendConfirmedDraft(sourceCard) {
         }
     }
     showChat();
-    /* Clear whichever composer actually held the text — on the welcome screen
-       that's welcomeInput, not the main #inp. */
-    const clearEl = isWelcome ? $('welcomeInput') : $('inp');
+    /* Clear the shared composer after moving into the conversation. */
+    const clearEl = $('inp');
     if (clearEl) {
         clearEl.value = '';
         clearEl.style.height = 'auto';

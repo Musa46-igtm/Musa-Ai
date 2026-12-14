@@ -167,36 +167,28 @@ async function compressImage(file, maxDim = 1280, quality = 0.82) {
    ════════════════════════════════════════ */
 let _recog = null, _recogListening = false, _voiceBase = '';
 let _mediaRec = null, _mediaStream = null, _mediaChunks = [], _transcribing = false;
-/* `target` lets the welcome composer reuse this machinery without the
-   transcript landing in the (hidden) main chat box. */
-function initRecognition(target = 'main') {
+function initRecognition() {
   if (!SpeechRecognition) return null;
   const r = new SpeechRecognition();
   r.lang = (navigator.language || 'en-US');
   r.interimResults = true; r.continuous = false;
-  r._target = target;
   r.onresult = e => {
     let transcript = '';
     for (let i = e.resultIndex; i < e.results.length; i++) transcript += e.results[i][0].transcript;
-    const welcome = r._target === 'welcome';
-    const inp = $(welcome ? 'welcomeInput' : 'inp');
+    const inp = $('inp');
     if (!inp) return;
-    const base = welcome ? _welcomeVoiceBase : _voiceBase;
     /* Rebuild the field from the text that existed before dictation plus the
        live transcript, so interim results replace each other cleanly. */
-    inp.value = base + (base && transcript ? ' ' : '') + transcript;
+    inp.value = _voiceBase + (_voiceBase && transcript ? ' ' : '') + transcript;
     autoResize(inp);
-    if (welcome) {
-      const b = $('welcomeSendBtn');
-      if (b) b.disabled = !(inp.value.trim() || attachments.length);
-    } else updateSendBtn();
+    updateSendBtn();
   };
   r.onerror = ev => {
-    if (r._target === 'welcome') stopWelcomeVoiceInput(false); else stopVoiceInput(false);
+    stopVoiceInput(false);
     if (ev && ev.error === 'not-allowed') toast('Microphone permission denied', 'err');
     else if (ev && ev.error === 'network') toast('Speech service unreachable — try recording instead', 'err');
   };
-  r.onend = () => { if (r._target === 'welcome') stopWelcomeVoiceInput(false); else stopVoiceInput(false); };
+  r.onend = () => stopVoiceInput(false);
   return r;
 }
 function startVoiceInput() {
@@ -283,7 +275,7 @@ $('micBtn').onclick = () => {
    ATTACH PREVIEW  (restore — was clobbered by voice-input patch)
    ════════════════════════════════════════ */
 function renderAttachPreview() {
-  for (const id of ['attachPreview', 'welcomeAttachPreview', 'expandedAttachPreview']) {
+  for (const id of ['attachPreview', 'expandedAttachPreview']) {
     const preview = $(id);
     if (preview) renderAttachmentList(preview);
   }

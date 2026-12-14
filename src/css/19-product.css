@@ -1829,8 +1829,8 @@ body:not(.on-welcome) #main[data-page="welcome"] > header :is(.hdr-btn, .model-b
   body.sb-dragging #sidebar #newChatBtn { transform: none; }
 }
 
-/* Keep the desktop Home screen within the workspace viewport by moving
-   starters beside the composer instead of stacking them below it. */
+/* Keep desktop Home content compact while the shared composer stays docked
+   below the welcome area. */
 @media (min-width: 768px) {
   @container (min-width: 780px) {
   #main #welcome {
@@ -1843,8 +1843,6 @@ body:not(.on-welcome) #main[data-page="welcome"] > header :is(.hdr-btn, .model-b
     grid-template-areas:
       "hero starters-title"
       "temp starters"
-      "composer starters"
-      "recent starters"
       "tools starters"
       "disclaimer starters";
     align-content: center;
@@ -1857,8 +1855,6 @@ body:not(.on-welcome) #main[data-page="welcome"] > header :is(.hdr-btn, .model-b
   #main #welcome .welcome-work { display: contents; }
   #main #welcome .welcome-hero { grid-area: hero; min-height: 150px; margin: 0; padding: 22px; }
   #main #welcome .welcome-temp-note { grid-area: temp; width: 100%; margin: 0; }
-  #main #welcome .welcome-composer { grid-area: composer; }
-  #main #welcome .welcome-recent { grid-area: recent; margin: 0; }
   #main #welcome .welcome-starters-head { grid-area: starters-title; align-self: end; margin: 0; }
   #main #welcome .welcome-suggestions {
     grid-area: starters;

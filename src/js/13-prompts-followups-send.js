@@ -293,21 +293,10 @@ function setBusy(state) {
 function updateSendBtn() {
     if (busy)
         return;
-    /* Update send button for whichever screen is visible */
-    const isWelcome = document.body.classList.contains('on-welcome');
-    if (isWelcome) {
-        const btn = $('welcomeSendBtn');
-        const input = $('welcomeInput');
-        if (btn && input) {
-            btn.disabled = !(input.value.trim().length > 0 || attachments.length > 0);
-        }
-    }
-    else {
-        const btn = $('sendBtn');
-        if (btn) {
-            btn.disabled = !($('inp').value.trim().length > 0 || attachments.length > 0);
-        }
-    }
+    const btn = $('sendBtn');
+    const input = $('inp');
+    if (btn && input)
+        btn.disabled = !(input.value.trim().length > 0 || attachments.length > 0);
 }
 /* ════════════════════════════════════════
    SEND / STOP — single unified handler
@@ -332,7 +321,7 @@ window.addEventListener('beforeunload', e => {
     try {
         if (!getSetting('draftwarn', true) || busy)
             return;
-        has = Boolean($('inp')?.value.trim() || $('welcomeInput')?.value.trim() || attachments.length);
+        has = Boolean($('inp')?.value.trim() || attachments.length);
     }
     catch {
         return;

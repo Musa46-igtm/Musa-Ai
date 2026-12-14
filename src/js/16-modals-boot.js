@@ -239,7 +239,7 @@ setInterval(updateRateLimitChip, 30000);
 function expandComposer() {
     if (busy)
         return;
-    const input = document.body.classList.contains('on-welcome') ? $('welcomeInput') : $('inp');
+    const input = $('inp');
     const owner = chatId;
     openModal('Edit message', '<textarea class="expanded-draft" aria-label="Message draft"></textarea><button type="button" class="msg-act" id="saveExpandedDraft">Done</button>');
     const editor = document.querySelector('.expanded-draft');
@@ -296,9 +296,8 @@ function expandComposer() {
     editor.focus();
 }
 $('expandComposerBtn').onclick = expandComposer;
-$('welcomeExpandBtn').onclick = expandComposer;
 function openCommandSearch() {
-    const composer = document.body.classList.contains('on-welcome') ? $('welcomeInput') : $('inp');
+    const composer = $('inp');
     function insert(text) {
         composer.setRangeText(text, composer.selectionStart, composer.selectionEnd, 'end');
         composer.dispatchEvent(new Event('input', { bubbles: true }));

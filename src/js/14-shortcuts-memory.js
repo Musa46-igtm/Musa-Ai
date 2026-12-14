@@ -14,7 +14,7 @@ document.addEventListener('keydown', e => {
         e.preventDefault();
         if (!busy) {
             startNewChat();
-            $('welcomeInput').focus();
+            $('inp').focus();
         }
     }
     if ((e.metaKey || e.ctrlKey) && e.key === '/') {
@@ -24,7 +24,7 @@ document.addEventListener('keydown', e => {
             $(workspace === 'discoverScreen' ? 'discSearch' : 'libSearch')?.focus();
         }
         else {
-            $(document.body.classList.contains('on-welcome') ? 'welcomeInput' : 'inp')?.focus();
+            $('inp')?.focus();
         }
     }
     if ((e.metaKey || e.ctrlKey) && !e.shiftKey && e.key === 'f') {

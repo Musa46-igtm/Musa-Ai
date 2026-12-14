@@ -534,8 +534,8 @@ test('web access is wired through prompts, loops, commands and settings', () => 
   const workspace = read('../src/ts/07-tone-branches-history.ts');
   assert.match(auth, /async function authOK[\s\S]*?showWelcome\(\);/,
     'sign-in must open the workspace through the welcome initialization');
-  assert.match(workspace, /function showWelcome[\s\S]*?initWelcomeComposer\(\);\s*restoreDraftText\(\$\('welcomeInput'\)\);/,
-    'the welcome flow must initialize the composer and restore its draft');
+  assert.ok(workspace.includes('initHomeComposer();'), 'Home must initialize the shared composer');
+  assert.ok(workspace.includes("restoreDraftText($('inp'))"), 'Home must restore drafts into the shared composer');
 
   assert.match(html, /id="swWebAccess"/);
   assert.match(settings, /ringSw\('swWebAccess'/);

@@ -94,7 +94,7 @@ if (!jsdom) {
     const page = new jsdom.JSDOM('<!doctype html><body></body>', { runScripts: 'outside-only' }).window;
     const source = read('src/js/07-tone-branches-history.js');
     const start = source.indexOf('function welcomeTimeContext');
-    const end = source.indexOf('function renderWelcomeRecent', start);
+    const end = source.indexOf('function syncWelcomeTempNote', start);
     assert.ok(start >= 0 && end > start, 'welcome prompt selection helpers missing');
     const chips = Array.from({ length: 4 }, (_, i) => ({ icon: `<svg>${i}</svg>`, title: `Mode ${i}`, sub: '', p: `Prompt ${i}` }));
     page.eval('var CHIP_DATA = ' + JSON.stringify({ norm: chips, dev: chips, root: chips }) + ';\n' + source.slice(start, end));
@@ -787,50 +787,41 @@ if (!jsdom) {
     assert.equal(prose.querySelector('.render-skeleton'), null);
   });
 
-  test('welcome send button enables on typing and calls doSend', () => {
-    const src = read('src/js/07-tone-branches-history.js');
-    const fn = /function initWelcomeComposer\(\) \{[\s\S]*?\n\}/.exec(src);
-    assert.ok(fn, 'welcome composer initializer missing');
+  test('Home reuses the in-chat composer and omits Resume chat', () => {
+    const index = new jsdom.JSDOM(read('index.html')).window.document;
+    const homeScreen = index.getElementById('welcome');
+    assert.ok(homeScreen, 'Home screen must exist');
+    assert.equal(homeScreen.querySelector('.welcome-composer'), null, 'Home must not render a duplicate composer');
+    assert.equal(homeScreen.querySelector('.welcome-recent'), null, 'Home must not render Resume chat');
+    assert.equal(index.querySelectorAll('.input-zone').length, 1, 'the shared composer must remain unique');
+    assert.ok(index.querySelector('.input-zone #inputBox #inp'), 'Home and chat must share the existing input');
+
     const sendSource = read('src/js/13-prompts-followups-send.js');
     const sendState = /function updateSendBtn\(\) \{[\s\S]*?\n\}/.exec(sendSource);
     assert.ok(sendState, 'shared send state helper missing');
 
-    const home = new jsdom.JSDOM(
-      '<!doctype html><body class="on-welcome"><textarea id="welcomeInput"></textarea>'
-      + '<button id="welcomeSendBtn" disabled></button></body>',
+    const homeDom = new jsdom.JSDOM(
+      '<!doctype html><body class="on-welcome"><textarea id="inp"></textarea>'
+      + '<button id="sendBtn" disabled></button></body>',
       { runScripts: 'outside-only', url: 'https://musa.test/' }
     );
-    const doc = home.window.document;
-    let sends = 0;
+    const doc = homeDom.window.document;
     const scope = {
       document: doc,
       $: id => doc.getElementById(id),
       attachments: [],
       busy: false,
-      autoResize: () => {},
-      renderWelcomeSuggestions: () => {},
-      startWelcomeVoiceInput: () => {},
-      doSend: () => { sends++; },
-      renderAttachPreview: () => {},
     };
-    const init = new Function(...Object.keys(scope), sendState[0] + '\n' + fn[0] + '\nreturn initWelcomeComposer;')(
-      ...Object.values(scope)
-    );
-    init();
-
-    const input = doc.getElementById('welcomeInput');
-    const btn = doc.getElementById('welcomeSendBtn');
+    const update = new Function(...Object.keys(scope), sendState[0] + '\nreturn updateSendBtn;')(...Object.values(scope));
+    const input = doc.getElementById('inp');
+    const btn = doc.getElementById('sendBtn');
     assert.equal(btn.disabled, true, 'button must start disabled');
     input.value = 'hello';
-    input.dispatchEvent(new home.window.Event('input'));
+    update();
     assert.equal(btn.disabled, false, 'typing must enable the home send button');
-    input.dispatchEvent(new home.window.KeyboardEvent('keydown', { key: 'Enter', isComposing: true }));
-    assert.equal(sends, 0, 'completing IME composition must not send the draft');
-    btn.click();
-    assert.equal(sends, 1, 'clicking the home send button must call doSend');
     input.value = '';
     scope.attachments.push({ name: 'notes.txt' });
-    input.dispatchEvent(new home.window.Event('input'));
+    update();
     assert.equal(btn.disabled, false, 'an attachment also enables sending');
   });
 }

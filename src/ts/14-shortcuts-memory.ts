@@ -11,7 +11,7 @@ document.addEventListener('keydown', e => {
   }
   if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
     e.preventDefault();
-    if (!busy) { startNewChat(); $('welcomeInput').focus(); }
+    if (!busy) { startNewChat(); $('inp').focus(); }
   }
   if ((e.metaKey || e.ctrlKey) && e.key === '/') {
     e.preventDefault();
@@ -19,7 +19,7 @@ document.addEventListener('keydown', e => {
     if (workspace === 'discoverScreen' || workspace === 'libraryScreen') {
       $(workspace === 'discoverScreen' ? 'discSearch' : 'libSearch')?.focus();
     } else {
-      $(document.body.classList.contains('on-welcome') ? 'welcomeInput' : 'inp')?.focus();
+      $('inp')?.focus();
     }
   }
   if ((e.metaKey || e.ctrlKey) && !e.shiftKey && e.key === 'f') {
