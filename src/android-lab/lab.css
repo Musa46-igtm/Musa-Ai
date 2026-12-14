@@ -1,5 +1,18 @@
 body.android-keyboard-lab.composer-keyboard-aware { height: var(--app-h, 100dvh); }
 body.android-keyboard-lab.kb-open .input-zone { padding-bottom: 13px; }
+/* Keep the composer gap consistent during partial open/close gestures. */
+body.android-keyboard-lab.native-keyboard-adapting .input-zone {
+  padding-bottom: calc(13px * var(--native-expand, 0));
+}
+body.android-keyboard-lab.native-keyboard-adapting #main[data-page="welcome"] > .input-zone {
+  background: transparent;
+}
+body.android-keyboard-lab:not(.on-welcome).native-keyboard-adapting #main[data-page="welcome"] > .input-zone::before {
+  content: none;
+}
+body.android-keyboard-lab.native-keyboard-adapting #main[data-page="welcome"] > header :is(.hdr-btn, .model-btn, #menuBtn) {
+  background: var(--surface-raised);
+}
 
 body.android-keyboard-lab #main[data-page="welcome"] > .input-zone > #inputBox {
   --composer-tint: color-mix(in srgb, var(--surface-raised) 76%, transparent);

@@ -142,6 +142,7 @@ if (Capacitor.getPlatform() === 'android' && Capacitor.isPluginAvailable('MusaIm
       }
       touch.claimed = true;
       touch.y += touch.opening ? -5 : 5;
+      touch.latestY += touch.opening ? -5 : 5;
       if (touch.scrollStart !== undefined) {
         window.dispatchEvent(new Event('musa-native-keyboard-history-drag'));
       }

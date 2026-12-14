@@ -169,6 +169,13 @@ class MusaImePlugin : Plugin() {
         }
         cancelGesture()
         val request = Gesture(id, opening, call.getBoolean("reducedMotion", false) == true)
+        // Seed scale from the real web/client ratio so the first gesture frame
+        // doesn't jump from a 1:1 assumption to the measured ratio.
+        decor.getLocationOnScreen(rootLocation)
+        webView.getLocationOnScreen(webLocation)
+        val clientWidth = decor.width
+        val webWidth = webView.width
+        request.scale = if (clientWidth > 0) webWidth.toFloat() / clientWidth else 1f
         current = request
         val controller = decor.windowInsetsController
         if (controller == null) request.denied = true
@@ -246,8 +253,11 @@ class MusaImePlugin : Plugin() {
     private fun write(control: WindowInsetsAnimationController, inset: Int) {
         if (!control.isReady) return
         val shown = control.shownStateInsets
-        control.setInsetsAndAlpha(Insets.of(shown.left, shown.top, shown.right, inset), 1f,
-            ImeMotion.fraction(inset, control.hiddenStateInsets.bottom, shown.bottom))
+        val fraction = ImeMotion.fraction(inset, control.hiddenStateInsets.bottom, shown.bottom)
+        // Fade the inset area in with the gesture so there is no hard dark strip
+        // at the keyboard edge while dragging open or closed.
+        control.setInsetsAndAlpha(Insets.of(shown.left, shown.top, shown.right, inset), fraction,
+            fraction)
         lastInset = inset
         publishFrame()
     }
