@@ -1726,7 +1726,7 @@ body:not(.on-welcome) #main[data-page="welcome"]:has(#branchBar.on, #pinnedBar.o
 
   /* Overlap the two rows at rest so both layouts share the same touch targets. */
   body:not(.composer-keyboard-aware) &:not(.opening):not(:has(#inp:focus, #inp:not(:placeholder-shown), #attachPreview.has, #sendBtn:enabled, #micBtn:is(.listening, .transcribing), #toneBtn:focus, #toneDrop.on, #slashMenu.on)),
-  body.composer-keyboard-aware:not(.kb-open, .kb-pending) &:not(.opening):not(:has(#micBtn:is(.listening, .transcribing), #toneDrop.on, #slashMenu.on)) {
+  body.composer-keyboard-aware:not(.kb-open, .kb-pending, .kb-dismissed) &:not(.opening):not(:has(#micBtn:is(.listening, .transcribing), #toneDrop.on, #slashMenu.on)) {
     border-radius: 29px;
     & .input-row { grid-template-columns: minmax(0, 1fr) 0px; }
     & #inp {

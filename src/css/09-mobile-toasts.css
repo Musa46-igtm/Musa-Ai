@@ -5,7 +5,7 @@
 /* ══════ MOBILE POLISH ══════ */
 @media (max-width: 767px) {
   html, body { height: var(--app-h, 100dvh); }
-  body.kb-open .input-zone { padding-bottom: max(12px, env(safe-area-inset-bottom, 12px)); }
+  body.kb-open .input-zone { padding-bottom: 13px; }
   body.kb-open:not(.on-welcome) #chat { padding-block-end: 24px; }
 
   header { height: 54px; min-height: 54px; padding: 0 10px; }

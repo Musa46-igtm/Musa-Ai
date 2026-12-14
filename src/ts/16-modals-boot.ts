@@ -199,15 +199,21 @@ function _wireCapsuleModal() {
   const root = document.documentElement;
   const body = document.body;
   const field = $('inp') as HTMLTextAreaElement;
+  const composer = $('inputBox') as HTMLElement;
   const thread = $('chat') as HTMLElement;
   const mobile = matchMedia('(max-width: 767px) and (pointer: coarse)');
+  const motion = matchMedia('(prefers-reduced-motion: reduce)');
   let raf = 0;
   let pendingTimer = 0;
   let restingHeight = window.innerHeight;
   let keyboardOpen = false;
+  let previousInset = 0;
+  let composerOwnedKeyboard = false;
+  let swipeDismissed = false;
+  let composerSettle: Animation | undefined;
   let composerEngaged = false;
   let bottomAnchor: { chat: typeof chatId; branch: typeof activeBranch } | null = null;
-  let drag: { id: number; x: number; y: number; lastY: number; at: number; speed: number } | null = null;
+  let drag: { id: number; x: number; y: number; lastY: number; at: number; speed: number; readyAt: number | null } | null = null;
 
   const inChat = () => $('main').dataset.page === 'welcome' && !body.classList.contains('on-welcome');
   const captureAnchor = () => {
@@ -229,6 +235,7 @@ function _wireCapsuleModal() {
   };
   const prepareKeyboard = () => {
     if (!mobile.matches || keyboardOpen) return;
+    composerSettle?.cancel();
     composerEngaged = true;
     restingHeight = Math.max(window.innerHeight, vv.height);
     clearPending();
@@ -242,17 +249,38 @@ function _wireCapsuleModal() {
     root.style.setProperty('--app-h', Math.round(vv.height) + 'px');
     body.classList.toggle('composer-keyboard-aware', mobile.matches);
     if (!keyboardOpen && !pendingTimer && !composerEngaged) restingHeight = window.innerHeight;
-    const inset = Math.max(restingHeight, window.innerHeight) - vv.height;
+    const inset = Math.max(0, Math.max(restingHeight, window.innerHeight) - vv.height);
     const wasOpen = keyboardOpen;
     keyboardOpen = mobile.matches && (wasOpen ? inset > 28 : inset >= 80);
     body.classList.toggle('kb-open', keyboardOpen);
-    if (keyboardOpen) clearPending();
+    if (keyboardOpen) {
+      if (document.activeElement === field) composerOwnedKeyboard = true;
+      body.classList.remove('kb-dismissed');
+      clearPending();
+    }
     if (wasOpen && !keyboardOpen) {
+      // Some browsers report only the final frame of the native keyboard animation.
+      // Smooth that last layout step for a chat swipe.
+      const step = previousInset - inset;
+      if (swipeDismissed && step > 40 && inChat() && !motion.matches && !body.classList.contains('reduce-motion')) {
+        composerSettle?.cancel();
+        composerSettle = composer.animate(
+          [{ translate: '0 -' + step + 'px' }, { translate: '0 0' }],
+          { duration: 180, easing: 'cubic-bezier(.2,.75,.25,1)' }
+        );
+      }
+      const active = document.activeElement;
+      body.classList.toggle('kb-dismissed',
+        mobile.matches && composerOwnedKeyboard && !swipeDismissed && (active === field || active === body));
       closeSlashMenu();
       bottomAnchor = null;
       composerEngaged = false;
+      composerOwnedKeyboard = false;
+      swipeDismissed = false;
       drag = null;
     }
+    if (!mobile.matches) body.classList.remove('kb-dismissed');
+    previousInset = inset;
   };
   const schedule = () => { if (!raf) raf = requestAnimationFrame(apply); };
   vv.addEventListener('resize', schedule);
@@ -269,8 +297,12 @@ function _wireCapsuleModal() {
     if (mobile.matches && event.touches.length === 1) captureAnchor();
   }, { capture: true, passive: true });
   field.addEventListener('focus', () => {
-    if (!mobile.matches || keyboardOpen) return;
-    if (!$('inputBox').classList.contains('opening')) captureAnchor();
+    if (!mobile.matches) return;
+    if (keyboardOpen) {
+      composerOwnedKeyboard = true;
+      return;
+    }
+    if (!composer.classList.contains('opening')) captureAnchor();
     prepareKeyboard();
   });
   field.addEventListener('click', () => {
@@ -282,6 +314,13 @@ function _wireCapsuleModal() {
     if (!keyboardOpen) {
       bottomAnchor = null;
       composerEngaged = false;
+    }
+  });
+  document.addEventListener('focusin', event => {
+    if (event.target instanceof HTMLElement && event.target !== field &&
+        event.target.matches('input, textarea, select, [contenteditable="true"]')) {
+      body.classList.remove('kb-dismissed');
+      composerOwnedKeyboard = false;
     }
   });
 
@@ -308,7 +347,7 @@ function _wireCapsuleModal() {
     if (!keyboardOpen || document.activeElement !== field || event.touches.length !== 1 ||
         !(event.target instanceof Element) || event.target.closest(interactiveContent)) return;
     const touch = event.touches[0];
-    drag = { id: touch.identifier, x: touch.clientX, y: touch.clientY, lastY: touch.clientY, at: event.timeStamp, speed: 0 };
+    drag = { id: touch.identifier, x: touch.clientX, y: touch.clientY, lastY: touch.clientY, at: event.timeStamp, speed: 0, readyAt: null };
   }, { passive: true });
   thread.addEventListener('touchmove', event => {
     if (!drag) return;
@@ -327,16 +366,24 @@ function _wireCapsuleModal() {
     drag.speed = drag.speed * .35 + (delta / elapsed) * .65;
     drag.lastY = touch.clientY;
     drag.at = event.timeStamp;
-    // Faster scrolls need less travel. The OS owns the actual keyboard animation.
-    const threshold = Math.max(34, 106 - Math.max(0, drag.speed) * 72);
-    if (delta > 0 && distance >= threshold && keyboardOpen && document.activeElement === field) {
-      drag = null;
+    // Let the scroll stay under the finger once the gesture is recognized.
+    // A deliberate reversal can still cancel before release.
+    if (drag.readyAt !== null) {
+      drag.readyAt = Math.max(drag.readyAt, distance);
+      if (distance < drag.readyAt - 24) drag.readyAt = null;
+    } else if (delta > 0 && distance >= Math.max(34, 106 - Math.max(0, drag.speed) * 72)) {
+      drag.readyAt = distance;
+    }
+  }, { passive: true });
+  thread.addEventListener('touchend', () => {
+    const shouldDismiss = drag && drag.readyAt !== null && keyboardOpen && document.activeElement === field;
+    drag = null;
+    if (shouldDismiss) {
+      swipeDismissed = true;
       field.blur();
     }
   }, { passive: true });
-  const stopDrag = () => { drag = null; };
-  thread.addEventListener('touchend', stopDrag, { passive: true });
-  thread.addEventListener('touchcancel', stopDrag, { passive: true });
+  thread.addEventListener('touchcancel', () => { drag = null; }, { passive: true });
   thread.addEventListener('wheel', () => { bottomAnchor = null; }, { passive: true });
   apply();
 })();
