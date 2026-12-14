@@ -2570,3 +2570,92 @@ body #sidebar {
     #main { filter: none !important; }
   }
 }
+
+/* Mobile Home: a quiet, text-first landing area with prompts above the existing
+   composer. These overrides are limited to Home and its suggestion list. */
+@media (max-width: 767px) {
+  #main #welcome {
+    display: flex;
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    padding: clamp(14px, 3.2vh, 28px) 24px calc(10px + env(safe-area-inset-bottom, 0px));
+    background: var(--bg-0);
+  }
+  #main #welcome .welcome-center {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    width: min(100%, 480px);
+    min-height: 100%;
+    margin: 0 auto;
+    text-align: start;
+  }
+  #main #welcome .welcome-work {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-height: 100%;
+  }
+  #welcome .welcome-hero {
+    flex: 1 1 auto;
+    min-height: 190px;
+    padding: 0;
+    margin: 0;
+    overflow: visible;
+    border: 0;
+    border-radius: 0;
+    background: none;
+  }
+  #welcome .welcome-hero-copy { width: 100%; }
+  #welcome .welcome-hero .welcome-mark { display: none; }
+  #welcome .welcome-hero .welcome-headline {
+    max-width: 14ch;
+    color: var(--text-0);
+    font-size: clamp(2rem, 8vw, 2.7rem);
+    font-weight: 610;
+    line-height: 1.12;
+    letter-spacing: -.052em;
+    text-wrap: balance;
+  }
+  #welcome #wGreetSalutation { display: none; }
+  #welcome #wGreetSalutation:not(:empty) + .welcome-greeting-question { display: inline; }
+  #main #welcome .welcome-starters-head { display: none; }
+  #main #welcome .welcome-suggestions {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+    margin: 0 0 15px;
+  }
+  #main #welcome .welcome-suggestions .suggestion-chip {
+    min-height: 56px;
+    align-items: center;
+    flex-direction: row;
+    gap: 13px;
+    padding: 6px 0;
+    border-color: transparent;
+    border-radius: 12px;
+    background: transparent;
+  }
+  #main #welcome .welcome-suggestions .suggestion-chip:is(:hover, :focus-visible) {
+    border-color: transparent;
+    background: color-mix(in srgb, var(--text-0) 5%, transparent);
+  }
+  #main #welcome .welcome-suggestions .starter-icon {
+    width: 42px;
+    height: 42px;
+    border: 1px solid color-mix(in srgb, var(--accent) 14%, var(--product-line));
+    border-radius: 13px;
+    background: color-mix(in srgb, var(--accent) 11%, var(--bg-1));
+    color: var(--accent);
+  }
+  #main #welcome .welcome-suggestions .starter-copy { min-width: 0; }
+  #main #welcome .welcome-suggestions .starter-copy strong {
+    color: var(--text-0);
+    font-size: .98rem;
+    font-weight: 540;
+    line-height: 1.35;
+  }
+  #main #welcome .welcome-suggestions .starter-copy > span { display: none; }
+  #welcome .welcome-tools,
+  #welcome .welcome-disclaimer { display: none; }
+}

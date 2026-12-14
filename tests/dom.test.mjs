@@ -70,7 +70,7 @@ if (!jsdom) {
     assert.equal(completed, 1, 'artifacts did not render after the prose animation');
   });
 
-  test('welcome greeting uses the cached first name before revealing Home', () => {
+  test('welcome greeting uses the cached first name and current time period', () => {
     const page = new jsdom.JSDOM(read('index.html'), {
       runScripts: 'outside-only',
       pretendToBeVisual: true,
@@ -79,11 +79,37 @@ if (!jsdom) {
     page.getUserProfile = () => ({ fullName: 'Musa Example', username: 'musa', dateOfBirth: '', avatar: '', updatedAt: 0 });
     page.getSetting = () => '';
     page.user = 'account@example.com';
-    const greeting = /function setGreeting\(\) \{[\s\S]*?\n\}/.exec(read('src/js/07-tone-branches-history.js'));
+    const source = read('src/js/07-tone-branches-history.js');
+    const context = /function welcomeTimeContext\(date = new Date\(\)\) \{[\s\S]*?\n\}/.exec(source);
+    const greeting = /function setGreeting\(\) \{[\s\S]*?\n\}/.exec(source);
+    assert.ok(context, 'welcome time context helper missing');
     assert.ok(greeting, 'welcome greeting helper missing');
-    page.eval(greeting[0]);
+    page.eval(context[0] + '\n' + greeting[0]);
     page.setGreeting();
-    assert.match(page.$('wGreet').textContent, /, Musa\. What are we working on today\?$/);
+    assert.match(page.$('wGreet').textContent, /, Musa\. What's on your mind (this morning|this afternoon|this evening|tonight)\?$/);
+    page.close();
+  });
+
+  test('Home prompt selection changes by time period and date but stays stable within a slot', () => {
+    const page = new jsdom.JSDOM('<!doctype html><body></body>', { runScripts: 'outside-only' }).window;
+    const source = read('src/js/07-tone-branches-history.js');
+    const start = source.indexOf('function welcomeTimeContext');
+    const end = source.indexOf('function renderWelcomeRecent', start);
+    assert.ok(start >= 0 && end > start, 'welcome prompt selection helpers missing');
+    const chips = Array.from({ length: 4 }, (_, i) => ({ icon: `<svg>${i}</svg>`, title: `Mode ${i}`, sub: '', p: `Prompt ${i}` }));
+    page.eval('var CHIP_DATA = ' + JSON.stringify({ norm: chips, dev: chips, root: chips }) + ';\n' + source.slice(start, end));
+    const morningDate = new page.Date(2026, 11, 14, 8);
+    const morning = page.welcomePromptSelection(morningDate, 'norm');
+    const morningAgain = page.welcomePromptSelection(new page.Date(2026, 11, 14, 10), 'norm');
+    const evening = page.welcomePromptSelection(new page.Date(2026, 11, 14, 20), 'norm');
+    const nextMorning = page.welcomePromptSelection(new page.Date(2026, 11, 15, 8), 'norm');
+    assert.equal(morning.context.period, 'morning');
+    assert.equal(evening.context.period, 'evening');
+    assert.equal(page.welcomeTimeContext(new page.Date(2026, 11, 14, 23)).phrase, 'tonight');
+    assert.equal(morning.chips.length, 3);
+    assert.deepEqual(Array.from(morning.chips, chip => chip.title), Array.from(morningAgain.chips, chip => chip.title));
+    assert.notDeepEqual(Array.from(morning.chips, chip => chip.title), Array.from(evening.chips, chip => chip.title));
+    assert.notDeepEqual(Array.from(morning.chips, chip => chip.title), Array.from(nextMorning.chips, chip => chip.title));
     page.close();
   });
 

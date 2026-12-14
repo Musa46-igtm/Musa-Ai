@@ -52,7 +52,7 @@
   <link rel="stylesheet" href="./src/css/16-features.css?v=3bfb4631">
   <link rel="stylesheet" href="./src/css/17-workspace.css?v=5d300eff">
   <link rel="stylesheet" href="./src/css/18-local.css?v=962eedd9">
-  <link rel="stylesheet" href="./src/css/19-product.css?v=19848511">
+  <link rel="stylesheet" href="./src/css/19-product.css?v=b4cd6e73">
   <link rel="stylesheet" href="./src/css/20-projects.css?v=639b3b19">
   <link rel="stylesheet" href="./src/css/20-render-output.css?v=33ee5dc3">
 <!-- /build:css -->
@@ -433,7 +433,7 @@
         <path d="M22 2L38.17 11.5L38.17 30.5L22 40L5.83 30.5L5.83 11.5Z" fill="currentColor"/>
         <path d="M14 29L14 17L22 25.5L30 17L30 29" stroke="var(--workspace-brand-on)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
       </svg>
-      <h1 class="welcome-headline" id="wGreet" tabindex="-1"><span id="wGreetSalutation"></span><span class="welcome-greeting-question">What are we working on today?</span></h1>
+      <h1 class="welcome-headline" id="wGreet" tabindex="-1"><span id="wGreetSalutation"></span><span class="welcome-greeting-question" id="wGreetQuestion">What's on your mind today?</span></h1>
       </div>
       </div>
 
@@ -444,6 +444,9 @@
           <span>Musa AI leaves this conversation out of history and memory. Model providers still process your messages.</span>
         </div>
       </div>
+
+      <div class="welcome-starters-head">Try a starter</div>
+      <div class="welcome-suggestions" id="welcomeSuggestions" role="group" aria-label="Conversation starters"></div>
 
       <div class="welcome-composer">
         <div class="attachment-preview" id="welcomeAttachPreview" aria-label="Attachments"></div>
@@ -470,9 +473,6 @@
         <span class="welcome-recent-copy"><span>Resume chat</span><strong id="welcomeRecentTitle"></strong></span>
         <svg class="welcome-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg>
       </button>
-
-      <div class="welcome-starters-head">Try a starter</div>
-      <div class="welcome-suggestions" id="welcomeSuggestions" role="group" aria-label="Conversation starters"></div>
       </div>
 
       <aside class="welcome-tools" aria-label="Workspace shortcuts">
@@ -1075,7 +1075,7 @@
 </dialog>
 
 <!-- build:js -->
-  <script src="./src/js/app.bundle.js?v=406bb59a"></script>
+  <script src="./src/js/app.bundle.js?v=fa8c78a2"></script>
 <!-- /build:js -->
 
 <script>

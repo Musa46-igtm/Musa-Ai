@@ -385,15 +385,70 @@ function rebuildChatFromMsgs(msgs, brId) {
 /* ════════════════════════════════════════
    GREETING & CHIPS
    ════════════════════════════════════════ */
+function welcomeTimeContext(date = new Date()) {
+  const hour = date.getHours();
+  const period = hour < 5 || hour >= 22 ? 'night' : hour < 12 ? 'morning' : hour < 17 ? 'afternoon' : 'evening';
+  const phrase = period === 'night' ? 'tonight' : 'this ' + period;
+  const greeting = period === 'night' ? 'Good evening' : period === 'morning' ? 'Good morning' : period === 'afternoon' ? 'Good afternoon' : 'Good evening';
+  const periodIndex = { morning: 0, afternoon: 1, evening: 2, night: 3 }[period];
+  const key = [date.getFullYear(), date.getMonth() + 1, date.getDate(), period].join('-');
+  const rotation = (date.getDate() + date.getDay() * 2 + periodIndex * 3) % 5;
+  return { period, phrase, greeting, key, rotation };
+}
+
+const WELCOME_PROMPT_ICONS = {
+  write: CHIP_DATA.norm[0].icon,
+  build: CHIP_DATA.norm[1].icon,
+  learn: CHIP_DATA.norm[2].icon,
+  image: CHIP_DATA.norm[3].icon
+};
+const WELCOME_TIME_PROMPTS = {
+  morning: [
+    { icon: WELCOME_PROMPT_ICONS.build, title: 'Plan my day with me', sub: 'Turn priorities into a realistic plan', p: 'Help me plan today. Ask for my top priorities, available time, and any fixed commitments, then make a flexible schedule.' },
+    { icon: WELCOME_PROMPT_ICONS.learn, title: 'Explain a topic simply', sub: 'Clear steps and one useful example', p: 'Explain a topic I choose in plain language. Ask what I want to understand, then use one everyday example and check what still feels unclear.' },
+    { icon: WELCOME_PROMPT_ICONS.image, title: 'Create an image', sub: 'Bring a visual idea to life', p: 'Create an image of a bright, calm workspace at sunrise, with warm natural light and a few thoughtful details.' },
+    { icon: WELCOME_PROMPT_ICONS.write, title: 'Draft a message', sub: 'Make it sound clear and natural', p: 'Help me write a clear message for something I need to handle today. Ask who it is for and what outcome I want before drafting.' },
+    { icon: WELCOME_PROMPT_ICONS.build, title: 'Find a better way to work', sub: 'Improve one task or routine', p: 'Help me make one task I have today easier. Ask how I do it now, then suggest the smallest useful improvement.' }
+  ],
+  afternoon: [
+    { icon: WELCOME_PROMPT_ICONS.build, title: 'Help me focus for an hour', sub: 'Choose one next step and get moving', p: 'Help me make progress on one thing this afternoon. Ask what matters most, break it into a first 25-minute step, and keep the plan realistic.' },
+    { icon: WELCOME_PROMPT_ICONS.learn, title: 'Explain it without jargon', sub: 'Make a tricky idea easier to grasp', p: 'Explain a topic I choose without jargon. Start with the core idea, give one practical example, and tell me what people often misunderstand.' },
+    { icon: WELCOME_PROMPT_ICONS.write, title: 'Brainstorm a fresh angle', sub: 'Get unstuck on an idea', p: 'Help me find a fresh angle on a project. Ask what I am trying to achieve, then offer a few distinct approaches and their trade-offs.' },
+    { icon: WELCOME_PROMPT_ICONS.learn, title: 'Summarize what matters', sub: 'Pull out key points and next steps', p: 'Help me summarize some information I will share. Pull out the main points, what is uncertain, and the next useful action.' },
+    { icon: WELCOME_PROMPT_ICONS.image, title: 'Make a quick visual', sub: 'Turn an idea into an image', p: 'Create a clean, modern visual that explains a simple idea with one strong focal point and a restrained color palette.' }
+  ],
+  evening: [
+    { icon: WELCOME_PROMPT_ICONS.write, title: 'Reflect on today', sub: 'Capture a win and one lesson', p: 'Help me reflect on today without overthinking it. Ask about one thing that went well and one thing I would change, then summarize what I learned.' },
+    { icon: WELCOME_PROMPT_ICONS.build, title: 'Get tomorrow ready', sub: 'Choose a calm first step', p: 'Help me prepare for tomorrow. Ask what is already on my calendar and what matters most, then suggest a short, achievable plan.' },
+    { icon: WELCOME_PROMPT_ICONS.learn, title: 'Recap a recent game', sub: 'Scores, key moments, and context', p: 'Find a recent major game in the sport or league I name and give me a concise recap with the score, key moments, and why it mattered.' },
+    { icon: WELCOME_PROMPT_ICONS.write, title: 'Write a thoughtful note', sub: 'Say it warmly and clearly', p: 'Help me write a thoughtful note to someone. Ask what I want them to know and the tone I want, then draft something natural and specific.' },
+    { icon: WELCOME_PROMPT_ICONS.image, title: 'Create an evening scene', sub: 'Set a mood with a visual', p: 'Create an image of a peaceful evening city scene after rain, with soft reflections, warm windows, and a cinematic but understated mood.' }
+  ],
+  night: [
+    { icon: WELCOME_PROMPT_ICONS.write, title: 'Clear my head', sub: 'Turn scattered thoughts into a next step', p: 'Help me sort through a few thoughts that are on my mind. Ask one gentle question at a time and help me find a small next step.' },
+    { icon: WELCOME_PROMPT_ICONS.learn, title: 'Explore a late-night question', sub: 'Follow curiosity wherever it leads', p: 'I have a question I am curious about. Ask me what it is, then explain the answer clearly and point out what is still unknown.' },
+    { icon: WELCOME_PROMPT_ICONS.image, title: 'Create a calm night scene', sub: 'Make a quiet visual escape', p: 'Create an image of a quiet moonlit landscape with deep blue tones, soft silver light, and a peaceful, spacious feeling.' },
+    { icon: WELCOME_PROMPT_ICONS.build, title: 'Plan a gentle start tomorrow', sub: 'One simple first move', p: 'Help me choose one easy first step for tomorrow morning based on what I need to get done.' },
+    { icon: WELCOME_PROMPT_ICONS.write, title: 'Explore a big question', sub: 'Think it through without rushing', p: 'Help me think through a big question I have. Ask what I think first, then explore a few perspectives and the strongest reasons behind them.' }
+  ]
+};
+
+function welcomePromptSelection(date = new Date(), mode = currentMode) {
+  const context = welcomeTimeContext(date);
+  const pool = mode === 'norm' ? WELCOME_TIME_PROMPTS[context.period] : (CHIP_DATA[mode] || CHIP_DATA.norm);
+  const start = context.rotation % pool.length;
+  return { context, chips: Array.from({ length: Math.min(3, pool.length) }, (_, i) => pool[(start + i) % pool.length]) };
+}
+
 function setGreeting() {
   const profile = typeof getUserProfile === 'function' ? getUserProfile() : null;
   const nickname = String(getSetting('nickname', '') || '').trim();
   const fullName = profile?.fullName?.trim();
   const name = (fullName || nickname || profile?.username || (user ? user.split('@')[0] : ''))
     .trim().split(/\s+/)[0];
-  const hour = new Date().getHours();
-  const greeting = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
-  $('wGreetSalutation').textContent = name ? greeting + ', ' + name + '. ' : '';
+  const context = welcomeTimeContext();
+  $('wGreetSalutation').textContent = name ? context.greeting + ', ' + name + '. ' : '';
+  $('wGreetQuestion').textContent = "What's on your mind " + context.phrase + '?';
 }
 
 function renderWelcomeRecent(chats) {
@@ -1071,8 +1126,12 @@ function initWelcomeComposer() {
 
 function renderWelcomeSuggestions() {
   const container = $('welcomeSuggestions');
-  if (!container || container.dataset.mode === currentMode) return;
-  const chips = CHIP_DATA[currentMode] || CHIP_DATA.norm;
+  if (!container) return;
+  const selection = welcomePromptSelection(new Date(), currentMode);
+  const renderKey = currentMode + ':' + selection.context.key;
+  if (container.dataset.renderKey === renderKey) return;
+  const chips = selection.chips;
+  container.dataset.renderKey = renderKey;
   container.dataset.mode = currentMode;
   container.innerHTML = '';
   chips.forEach(chip => {
@@ -1093,6 +1152,18 @@ function renderWelcomeSuggestions() {
     };
     container.appendChild(button);
   });
+}
+
+function refreshWelcomeContext() {
+  if (!document.body.classList.contains('on-welcome') || document.hidden) return;
+  const input = $('welcomeInput');
+  if (input && (input.value.trim() || document.activeElement === input)) return;
+  setGreeting();
+  renderWelcomeSuggestions();
+}
+let _welcomeClockTimer = 0;
+if (typeof window !== 'undefined' && !_welcomeClockTimer) {
+  _welcomeClockTimer = window.setInterval(refreshWelcomeContext, 60_000);
 }
 
 /* Voice input for welcome screen — mirrors main mic logic but targets welcomeInput */
