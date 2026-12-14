@@ -207,13 +207,21 @@ function _wireCapsuleModal() {
   let pendingTimer = 0;
   let restingHeight = window.innerHeight;
   let keyboardOpen = false;
-  let previousInset = 0;
+  let previousViewportBottom = window.innerHeight;
   let composerOwnedKeyboard = false;
   let swipeDismissed = false;
   let composerSettle: Animation | undefined;
   let composerEngaged = false;
   let bottomAnchor: { chat: typeof chatId; branch: typeof activeBranch } | null = null;
   let drag: { id: number; x: number; y: number; lastY: number; at: number; speed: number; readyAt: number | null } | null = null;
+  let dismissProgress = 0;
+
+  const clearDismissPreview = () => {
+    drag = null;
+    dismissProgress = 0;
+    composer.classList.remove('keyboard-dragging');
+    composer.style.removeProperty('--dismiss-progress');
+  };
 
   const inChat = () => $('main').dataset.page === 'welcome' && !body.classList.contains('on-welcome');
   const captureAnchor = () => {
@@ -246,7 +254,11 @@ function _wireCapsuleModal() {
   const apply = () => {
     raf = 0;
     if (Math.abs(vv.scale - 1) > .01) return;
-    root.style.setProperty('--app-h', Math.round(vv.height) + 'px');
+    const viewportHeight = Math.round(vv.height);
+    const viewportTop = mobile.matches ? Math.round(vv.offsetTop) : 0;
+    const viewportBottom = viewportTop + viewportHeight;
+    root.style.setProperty('--app-h', viewportHeight + 'px');
+    root.style.setProperty('--app-top', viewportTop + 'px');
     body.classList.toggle('composer-keyboard-aware', mobile.matches);
     if (!keyboardOpen && !pendingTimer && !composerEngaged) restingHeight = window.innerHeight;
     const inset = Math.max(0, Math.max(restingHeight, window.innerHeight) - vv.height);
@@ -254,6 +266,13 @@ function _wireCapsuleModal() {
     keyboardOpen = mobile.matches && (wasOpen ? inset > 28 : inset >= 80);
     body.classList.toggle('kb-open', keyboardOpen);
     if (keyboardOpen) {
+      const preview = !!(drag || swipeDismissed) && !motion.matches && !body.classList.contains('reduce-motion');
+      composer.classList.toggle('keyboard-dragging', preview);
+      if (preview) {
+        composer.style.setProperty('--dismiss-progress', String(dismissProgress));
+      } else {
+        composer.style.removeProperty('--dismiss-progress');
+      }
       if (document.activeElement === field) composerOwnedKeyboard = true;
       body.classList.remove('kb-dismissed');
       clearPending();
@@ -261,7 +280,7 @@ function _wireCapsuleModal() {
     if (wasOpen && !keyboardOpen) {
       // Some browsers report only the final frame of the native keyboard animation.
       // Smooth that last layout step for a chat swipe.
-      const step = previousInset - inset;
+      const step = viewportBottom - previousViewportBottom;
       if (swipeDismissed && step > 40 && inChat() && !motion.matches && !body.classList.contains('reduce-motion')) {
         composerSettle?.cancel();
         composerSettle = composer.animate(
@@ -277,10 +296,10 @@ function _wireCapsuleModal() {
       composerEngaged = false;
       composerOwnedKeyboard = false;
       swipeDismissed = false;
-      drag = null;
+      clearDismissPreview();
     }
     if (!mobile.matches) body.classList.remove('kb-dismissed');
-    previousInset = inset;
+    previousViewportBottom = viewportBottom;
   };
   const schedule = () => { if (!raf) raf = requestAnimationFrame(apply); };
   vv.addEventListener('resize', schedule);
@@ -343,8 +362,8 @@ function _wireCapsuleModal() {
   const interactiveContent = 'button, a, input, textarea, [role="button"], [contenteditable], pre, .diagram-canvas, .mind-map-wrap';
   thread.addEventListener('touchstart', event => {
     bottomAnchor = null;
-    drag = null;
-    if (!keyboardOpen || document.activeElement !== field || event.touches.length !== 1 ||
+    if (!swipeDismissed) clearDismissPreview();
+    if (swipeDismissed || !keyboardOpen || document.activeElement !== field || event.touches.length !== 1 ||
         !(event.target instanceof Element) || event.target.closest(interactiveContent)) return;
     const touch = event.touches[0];
     drag = { id: touch.identifier, x: touch.clientX, y: touch.clientY, lastY: touch.clientY, at: event.timeStamp, speed: 0, readyAt: null };
@@ -353,12 +372,12 @@ function _wireCapsuleModal() {
     if (!drag) return;
     const touch = event.touches[0];
     if (event.touches.length !== 1 || touch.identifier !== drag.id) {
-      drag = null;
+      clearDismissPreview();
       return;
     }
     const distance = touch.clientY - drag.y;
     if (distance < -12 || Math.abs(touch.clientX - drag.x) > Math.max(16, distance)) {
-      drag = null;
+      clearDismissPreview();
       return;
     }
     const delta = touch.clientY - drag.lastY;
@@ -366,6 +385,8 @@ function _wireCapsuleModal() {
     drag.speed = drag.speed * .35 + (delta / elapsed) * .65;
     drag.lastY = touch.clientY;
     drag.at = event.timeStamp;
+    dismissProgress = Math.min(1, Math.max(0, (distance - 8) / 92));
+    schedule();
     // Let the scroll stay under the finger once the gesture is recognized.
     // A deliberate reversal can still cancel before release.
     if (drag.readyAt !== null) {
@@ -380,10 +401,13 @@ function _wireCapsuleModal() {
     drag = null;
     if (shouldDismiss) {
       swipeDismissed = true;
+      schedule();
       field.blur();
+    } else {
+      clearDismissPreview();
     }
   }, { passive: true });
-  thread.addEventListener('touchcancel', () => { drag = null; }, { passive: true });
+  thread.addEventListener('touchcancel', clearDismissPreview, { passive: true });
   thread.addEventListener('wheel', () => { bottomAnchor = null; }, { passive: true });
   apply();
 })();

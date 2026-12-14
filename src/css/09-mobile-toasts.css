@@ -5,6 +5,8 @@
 /* ══════ MOBILE POLISH ══════ */
 @media (max-width: 767px) {
   html, body { height: var(--app-h, 100dvh); }
+  body { top: var(--app-top, 0px); }
+  #chat, #welcome { overscroll-behavior-y: none; }
   body.kb-open .input-zone { padding-bottom: 13px; }
   body.kb-open:not(.on-welcome) #chat { padding-block-end: 24px; }
 

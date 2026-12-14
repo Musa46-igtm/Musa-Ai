@@ -1681,6 +1681,22 @@ body:not(.on-welcome) #main[data-page="welcome"]:has(#branchBar.on, #pinnedBar.o
     box-shadow: 0 5px 28px -5px color-mix(in srgb, var(--accent) 26%, transparent),
                 0 0 16px rgb(0 0 0 / 6%) !important;
   }
+  body.kb-open & {
+    border-radius: calc(24px + 5px * var(--dismiss-progress, 0));
+
+    & #inp {
+      margin-bottom: calc(10px - 18px * var(--dismiss-progress, 0));
+      max-height: calc(120px - 76px * var(--dismiss-progress, 0));
+    }
+    & :is(#toneBtn, #expandComposerBtn, #chaosToggleBtn, #imageModeBtn) {
+      opacity: calc(1 - .68 * var(--dismiss-progress, 0));
+    }
+  }
+  &.keyboard-dragging {
+    &, & #inp, & :is(#toneBtn, #expandComposerBtn, #chaosToggleBtn, #imageModeBtn) {
+      transition: none;
+    }
+  }
   & .input-row {
     display: grid;
     grid-template-columns: minmax(0, 1fr) 48px;
