@@ -22,6 +22,7 @@ declare const renderMathInElement: any;
 declare function clearPendingLearnFns(): void;
 
 interface Window {
+  musaAndroidKeyboard?: { overlap: number; interactive: boolean };
   musaComposerProgress?: (write: (progress: number) => void) => (progress: number, immediate: boolean, onComplete?: () => void) => void;
   musaUiSearch?: (source: HTMLInputElement) => HTMLElement;
   musaUiElement?: (name: string, className: string, attributes?: Record<string, unknown>) => HTMLElement;

@@ -159,3 +159,21 @@ MUSA_JSDOM_DIR="$HOME/.musa-test-deps" node --test tests/dom.test.mjs
 ```
 
 Created by **Musa** — a software, web and game developer who likes building fast, private tools.
+
+## Android keyboard lab
+
+The temporary Capacitor build bundles the existing Musa UI with sample conversations and a local reply simulator. It works without a Puter account. The Android 11+ debug app uses the separate application ID `com.musaai.keyboardlab`.
+
+Use Node 22+, JDK 21 and the Android SDK with Platform 36 and Build Tools 36.0.0. Set `ANDROID_HOME` to the SDK directory and run:
+
+```sh
+npm ci
+npm run apk:android-lab
+adb install -r android/app/build/outputs/apk/debug/app-debug.apk
+```
+
+Open the sidebar and select a sample conversation. Tap the composer normally or hold and drag its handle upward to request interactive opening. With the keyboard up, pull down on the conversation to reveal earlier messages and lower the keyboard together. Drag down from the composer handle to lower just the keyboard. Hold or reverse direction before release to exercise the native controller. If Android declines animation control, release to let the system show or hide the keyboard normally.
+
+Before moving the UI to Kotlin, verify both gestures on a physical Android device with Gboard and a second keyboard. Check the 13px gap, message position during a simulated reply, drafts and attachments, sidebar opening, Android Back, and backgrounding mid-gesture. Run the native motion unit tests with `cd android && ./gradlew :app:testDebugUnitTest`.
+
+The next on-device pass should address the reported composer lag, small jumps, and dark strip at the keyboard edge. Reproduce on Android during tap-to-open, drag, reversal, and release. Compare the native insets in `MusaImePlugin.kt` with the lab web bridge in `src/android-lab/keyboard.ts`, and check that the gap and background stay consistent at the first and last animation frames.

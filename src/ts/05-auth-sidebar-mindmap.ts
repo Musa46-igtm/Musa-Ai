@@ -224,9 +224,9 @@ const sidebarTransform = (progress: number) => `translate3d(${(progress - 1) * 1
 const sidebarBackdropRamp = 0.45;
 const sidebarBackdropOpacity = (progress: number) => Math.min(1, progress / sidebarBackdropRamp);
 const sidebarWorkspaceFilter = (progress: number) => `blur(calc(var(--mobile-drawer-blur) * ${sidebarBackdropOpacity(progress)}))`;
-const sidebarSuppressBlur = () => document.body.matches('.kb-open, .kb-pending, .sb-keyboard-motion');
+const sidebarSuppressBlur = () => document.body.matches('.android-keyboard-lab, .kb-open, .kb-pending, .sb-keyboard-motion');
 function holdSidebarBlurForKeyboard() {
-  if (sidebarSuppressBlur()) document.body.classList.add('sb-keyboard-motion');
+  if (document.body.matches('.kb-open, .kb-pending')) document.body.classList.add('sb-keyboard-motion');
 }
 
 function paintSidebarMotion(progress: number) {

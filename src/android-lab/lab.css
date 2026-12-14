@@ -1,0 +1,55 @@
+body.android-keyboard-lab.composer-keyboard-aware { height: var(--app-h, 100dvh); }
+body.android-keyboard-lab.kb-open .input-zone { padding-bottom: 13px; }
+
+body.android-keyboard-lab #main[data-page="welcome"] > .input-zone > #inputBox {
+  --composer-tint: color-mix(in srgb, var(--surface-raised) 76%, transparent);
+  background: linear-gradient(160deg, color-mix(in srgb, var(--accent) 6%, var(--composer-tint)), var(--composer-tint)) !important;
+  border-color: color-mix(in srgb, var(--accent) 16%, transparent);
+  box-shadow: 0 10px 24px -14px rgb(0 0 0 / 28%) !important;
+}
+
+.lab-keyboard-handle {
+  position: absolute;
+  z-index: 1;
+  inset: -13px auto auto 50%;
+  translate: -50% 0;
+  width: 76px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  touch-action: none;
+}
+.lab-keyboard-handle::after {
+  content: '';
+  width: 30px;
+  height: 3px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--text-2) 66%, var(--accent));
+  opacity: .7;
+  scale: calc(1 + .16 * var(--native-expand, 0)) 1;
+  transition: opacity 120ms ease;
+}
+.lab-keyboard-handle:active::after, .lab-keyboard-handle:focus-visible::after { opacity: 1; }
+
+@media (max-width: 767px) {
+  body.android-keyboard-lab :is(#sidebar, #sbOverlay) {
+    top: 0;
+    height: 100dvh;
+  }
+  body.android-keyboard-lab #sidebar::before {
+    background: linear-gradient(90deg,
+      color-mix(in srgb, var(--mobile-drawer-tint) 95%, transparent) 65%,
+      color-mix(in srgb, var(--mobile-drawer-tint) 84%, transparent) 84%, transparent);
+  }
+  body.android-keyboard-lab #sbOverlay {
+    background: color-mix(in srgb, var(--bg-0) 42%, transparent);
+  }
+  body.android-keyboard-lab #sbOverlay.on ~ #main { filter: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lab-keyboard-handle::after { transition: none; }
+}

@@ -4067,9 +4067,9 @@ const sidebarTransform = (progress) => `translate3d(${(progress - 1) * 100}%, 0,
 const sidebarBackdropRamp = 0.45;
 const sidebarBackdropOpacity = (progress) => Math.min(1, progress / sidebarBackdropRamp);
 const sidebarWorkspaceFilter = (progress) => `blur(calc(var(--mobile-drawer-blur) * ${sidebarBackdropOpacity(progress)}))`;
-const sidebarSuppressBlur = () => document.body.matches('.kb-open, .kb-pending, .sb-keyboard-motion');
+const sidebarSuppressBlur = () => document.body.matches('.android-keyboard-lab, .kb-open, .kb-pending, .sb-keyboard-motion');
 function holdSidebarBlurForKeyboard() {
-    if (sidebarSuppressBlur())
+    if (document.body.matches('.kb-open, .kb-pending'))
         document.body.classList.add('sb-keyboard-motion');
 }
 function paintSidebarMotion(progress) {
@@ -14369,17 +14369,18 @@ function _wireCapsuleModal() {
     };
     const apply = () => {
         raf = 0;
-        if (vv && Math.abs(vv.scale - 1) > .01)
+        const native = window.musaAndroidKeyboard;
+        if (!native && vv && Math.abs(vv.scale - 1) > .01)
             return;
-        const enabled = mobile.matches;
-        const viewportTop = enabled ? vv?.offsetTop ?? 0 : 0;
-        const viewportHeight = vv?.height ?? window.innerHeight;
+        const enabled = !!native || mobile.matches;
+        const viewportTop = enabled && !native ? vv?.offsetTop ?? 0 : 0;
+        const viewportHeight = native ? Math.max(1, window.innerHeight - native.overlap) : vv?.height ?? window.innerHeight;
         const active = document.activeElement;
         const editing = !!active?.closest(editable);
         if (!keyboardOpen && !pendingTimer && !editing && !keyboard?.boundingRect.height) {
             restingBottom = viewportTop + viewportHeight;
         }
-        const frame = mobileKeyboardFrame(viewportTop, viewportHeight, vv?.width ?? window.innerWidth, restingBottom, enabled ? keyboard?.boundingRect : undefined);
+        const frame = mobileKeyboardFrame(viewportTop, viewportHeight, vv?.width ?? window.innerWidth, restingBottom, enabled && !native ? keyboard?.boundingRect : undefined);
         if (appliedHeight !== frame.height) {
             root.style.setProperty('--app-h', frame.height + 'px');
             appliedHeight = frame.height;
@@ -14390,7 +14391,7 @@ function _wireCapsuleModal() {
         }
         body.classList.toggle('composer-keyboard-aware', enabled);
         const wasOpen = keyboardOpen;
-        keyboardOpen = enabled && (frame.docked || (wasOpen ? frame.inset > 28 : editing && frame.inset >= 80));
+        keyboardOpen = native ? native.overlap > 0 : enabled && (frame.docked || (wasOpen ? frame.inset > 28 : editing && frame.inset >= 80));
         body.classList.toggle('kb-open', keyboardOpen);
         if (keyboardOpen) {
             if (active === field)
@@ -14402,7 +14403,7 @@ function _wireCapsuleModal() {
             if (enabled && !swipeDismissed && composerOwnedKeyboard) {
                 drag = null;
                 // The system hide button can leave the textarea focused.
-                if (canCollapse())
+                if (!native && canCollapse())
                     settle(true);
                 else
                     setExpanded();
@@ -14430,7 +14431,7 @@ function _wireCapsuleModal() {
         // Chromium can provide docked keyboard geometry without scrolling the viewport.
         if (keyboard) {
             try {
-                keyboard.overlaysContent = mobile.matches || originalOverlay;
+                keyboard.overlaysContent = !window.musaAndroidKeyboard && (mobile.matches || originalOverlay);
             }
             catch { /* use browser resizing */ }
         }
@@ -14440,6 +14441,15 @@ function _wireCapsuleModal() {
     vv?.addEventListener('scroll', schedule);
     keyboard?.addEventListener('geometrychange', schedule);
     window.addEventListener('resize', schedule);
+    window.addEventListener('musa-native-keyboard-frame', () => {
+        if (raf)
+            cancelAnimationFrame(raf);
+        apply();
+    });
+    window.addEventListener('musa-native-keyboard-history-drag', () => {
+        bottomAnchor = null;
+        pauseChatFollow();
+    });
     window.addEventListener('orientationchange', () => {
         restingBottom = window.innerHeight;
         bottomAnchor = null;
@@ -14508,7 +14518,7 @@ function _wireCapsuleModal() {
     }).observe(thread);
     const interactiveContent = 'button, a, input, textarea, [role="button"], [contenteditable], pre, .diagram-canvas, .mind-map-wrap';
     thread.addEventListener('touchstart', event => {
-        if (!mobile.matches || !inChat() || event.touches.length !== 1 ||
+        if (window.musaAndroidKeyboard?.interactive || !mobile.matches || !inChat() || event.touches.length !== 1 ||
             !(event.target instanceof Element) || event.target.closest(interactiveContent))
             return;
         const ownsKeyboard = keyboardOpen && document.activeElement === field;
