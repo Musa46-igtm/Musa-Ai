@@ -1665,7 +1665,7 @@ body:not(.on-welcome) #main.chat-scrolled[data-page="welcome"] > :is(header, .in
 body:not(.on-welcome) #main[data-page="welcome"]:has(#branchBar.on, #pinnedBar.on) > header::before {
   inset-block-end: 0;
 }
-body:not(.on-welcome) #main[data-page="welcome"] > .input-zone > #inputBox {
+#main[data-page="welcome"] > .input-zone > #inputBox {
   --composer-motion: 160ms cubic-bezier(.2,.8,.2,1);
   --composer-tint: color-mix(in srgb, var(--surface-raised) 55%, transparent);
   padding: 6px;

@@ -547,9 +547,14 @@ function showWelcome() {
     sourcesPanel?.close();
     setGreeting();
     const w = $('welcome'), c = $('chatWrap');
-    w?.classList.remove('gone');
-    if (c)
+    if (w) {
+        w.classList.remove('gone');
+        w.inert = false;
+    }
+    if (c) {
         c.classList.add('gone');
+        c.inert = true;
+    }
     resetBranches();
     const pb = $('pinnedBar');
     if (pb) {
@@ -1214,8 +1219,15 @@ function showChat() {
     const sourcesPanel = document.querySelector('#sourcesPanel[open]');
     sourcesPanel?.close();
     document.body.classList.remove('on-welcome');
-    $('welcome')?.classList.add('gone');
-    $('chatWrap')?.classList.remove('gone');
+    const welcome = $('welcome'), chat = $('chatWrap');
+    if (welcome) {
+        welcome.classList.add('gone');
+        welcome.inert = true;
+    }
+    if (chat) {
+        chat.classList.remove('gone');
+        chat.inert = false;
+    }
     restoreDraftText($('inp'));
     updateSendBtn();
 }

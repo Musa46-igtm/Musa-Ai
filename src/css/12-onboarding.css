@@ -500,7 +500,7 @@ button:focus-visible,
     var(--workspace-canvas);
 }
 
-#welcome.gone { display: none; }
+#welcome.gone { display: none !important; }
 
 .welcome-center {
   width: min(100%, 780px);

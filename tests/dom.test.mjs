@@ -796,6 +796,13 @@ if (!jsdom) {
     assert.equal(index.querySelectorAll('.input-zone').length, 1, 'the shared composer must remain unique');
     assert.ok(index.querySelector('.input-zone #inputBox #inp'), 'Home and chat must share the existing input');
 
+    const composerCss = read('src/css/19-product.css');
+    assert.match(composerCss, /#main\[data-page="welcome"\] > \.input-zone > #inputBox\s*\{/, 'the minimized composer style must apply on Home');
+    assert.match(read('src/css/12-onboarding.css'), /#welcome\.gone\s*\{\s*display:\s*none !important;/, 'Home must not render above an open chat');
+    const showChat = /function showChat\(\) \{[\s\S]*?\n\}/.exec(read('src/ts/07-tone-branches-history.ts'));
+    assert.ok(showChat, 'chat visibility transition must exist');
+    assert.match(showChat[0], /welcome\.classList\.add\('gone'\); welcome\.inert = true;/, 'Home must be hidden and inert while a chat is open');
+
     const sendSource = read('src/js/13-prompts-followups-send.js');
     const sendState = /function updateSendBtn\(\) \{[\s\S]*?\n\}/.exec(sendSource);
     assert.ok(sendState, 'shared send state helper missing');
