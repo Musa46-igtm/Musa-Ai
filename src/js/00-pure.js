@@ -136,14 +136,3 @@ function mergeStore(local, remote) {
 function isLegacyStore(remote) {
     return !!(remote && !remote.v && Array.isArray(remote.chats));
 }
-/** All inputs are CSS pixels in layout-viewport coordinates. */
-function mobileKeyboardFrame(viewportTop, viewportHeight, viewportWidth, restingBottom, keyboard) {
-    const top = Math.max(0, Math.round(viewportTop));
-    const visibleBottom = Math.round(viewportTop + viewportHeight);
-    // A floating keyboard should not shrink the entire workspace.
-    const docked = !!keyboard && keyboard.height > 0 && keyboard.top >= top &&
-        keyboard.width >= viewportWidth * .7 && keyboard.bottom >= restingBottom - 32;
-    // Geometry providers can describe the same keyboard. Use the nearer edge once.
-    const bottom = docked ? Math.min(visibleBottom, Math.round(keyboard.top)) : visibleBottom;
-    return { top, height: Math.max(1, bottom - top), inset: Math.max(0, restingBottom - bottom), docked };
-}

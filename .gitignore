@@ -9,6 +9,3 @@ dist/
 .env
 .DS_Store
 Thumbs.db
-
-# Android keyboard lab output
-dist-android-lab/

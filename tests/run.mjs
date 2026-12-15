@@ -15,17 +15,6 @@ vm.runInContext(read('./specs.js'), ctx, { filename: 'specs.js' });
 
 ctx.musaSpecs(ctx, test, assert);
 
-test('mobile keyboard geometry uses a single visible edge and ignores floating keyboards', () => {
-  const frame = (...args) => ({ ...ctx.mobileKeyboardFrame(...args) });
-  const docked = { top: 510, bottom: 844, width: 390, height: 334 };
-  const expected = { top: 0, height: 510, inset: 334, docked: true };
-  assert.deepEqual(frame(0, 844, 390, 844, docked), expected, 'Chromium keyboard overlay');
-  assert.deepEqual(frame(0, 510, 390, 844, docked), expected, 'overlap must be applied once');
-  assert.deepEqual(frame(36, 474, 390, 844), { ...expected, top: 36, height: 474, docked: false });
-  assert.deepEqual(frame(0, 844, 390, 844, { ...docked, width: 180, bottom: 740 }),
-    { top: 0, height: 844, inset: 0, docked: false });
-});
-
 const jsFiles = readdirSync(new URL('../src/js/', import.meta.url))
   .filter(f => f.endsWith('.js'))
   .sort();
@@ -73,10 +62,8 @@ test('app.bundle.js and app-generated.ts contain every fragment once', () => {
   );
   const fragments = fragmentFiles.map(f => read('../src/js/' + f).replace(/^"use strict";\s*\n/, '').trimEnd()).join('\n\n');
   assert.ok(bundle.endsWith(fragments + '\n'), 'classic app is out of sync with the fragments');
-  assert.match(bundle.slice(0, -fragments.length - 1), /musaComposerProgress/, 'static composer motion must load before the app');
   assert.match(moduleSource, /@ts-nocheck/);
   assert.ok(moduleSource.endsWith(fragments + '\n\nexport {};\n'), 'generated module is out of sync with the fragments');
-  assert.match(read('../src/main.ts'), /import '\.\/lib\/composer-motion';\s*import '\.\/app-generated';/);
 });
 
 test('index.html loads one JS bundle and all CSS fragments in lexical order', () => {

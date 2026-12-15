@@ -90,41 +90,6 @@ function closeSlashMenu() {
 }
 
 /* Input event handler for slash detection */
-// Start on contact. Focus on release within the native gesture so mobile
-// browsers can show the keyboard without a timer or a second tap.
-{
-  const field = $('inp');
-  const box = $('inputBox');
-  let start: Touch | undefined;
-  const cancelOpening = () => {
-    start = undefined;
-    box.classList.remove('opening');
-  };
-  field.addEventListener('touchstart', event => {
-    if (event.touches.length === 1 && !field.disabled) {
-      start = event.touches[0];
-      box.classList.add('opening');
-    }
-  }, { passive: true });
-  field.addEventListener('touchcancel', cancelOpening);
-  field.addEventListener('touchmove', event => {
-    if (!start) return;
-    const touch = event.touches[0];
-    if (event.touches.length !== 1 || Math.hypot(touch.clientX - start.clientX, touch.clientY - start.clientY) > 10) {
-      cancelOpening();
-    }
-  }, { passive: true });
-  field.addEventListener('touchend', event => {
-    if (!start) return;
-    if (document.activeElement !== field) {
-      // The toolbar now occupies the original tap position.
-      event.preventDefault();
-      field.focus({ preventScroll: true });
-    }
-    cancelOpening();
-  }, { passive: false });
-}
-
 $('inp').addEventListener('input', () => {
   const v = $('inp').value;
   if (v.startsWith('/') && v.length > 0) {
@@ -162,6 +127,13 @@ $('inp').addEventListener('keydown', e => {
 /* Close slash menu on outside click */
 document.addEventListener('click', e => {
   if (!$('slashMenu').contains(e.target) && e.target !== $('inp')) closeSlashMenu();
+});
+
+$('inputBox').addEventListener('click', event => {
+  if (!matchMedia('(max-width: 767px) and (pointer: coarse)').matches ||
+      !(event.target instanceof Element) ||
+      event.target.closest('button, input, textarea, a, [role="button"]')) return;
+  $('inp').focus({ preventScroll: true });
 });
 
 /* ════════════════════════════════════════

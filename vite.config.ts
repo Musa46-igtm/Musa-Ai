@@ -22,7 +22,7 @@ const legacyAssets = [
   'vendor',
 ];
 
-function copyLegacyAssets(outDir: string, androidLab: boolean): Plugin {
+function copyLegacyAssets(): Plugin {
   return {
     name: 'musa-copy-legacy-assets',
     apply: 'build',
@@ -33,12 +33,11 @@ function copyLegacyAssets(outDir: string, androidLab: boolean): Plugin {
       handler: html => html.replace(/(<link rel="manifest" href=")[^"]+"/, '$1./manifest.webmanifest"'),
     },
     writeBundle(_options, bundle) {
-      const dist = resolve(root, outDir);
+      const dist = resolve(root, 'dist');
       for (const asset of legacyAssets) {
         const from = resolve(root, asset);
         if (existsSync(from)) cpSync(from, resolve(dist, asset), { recursive: true });
       }
-      if (androidLab) return;
       const template = readFileSync(resolve(root, 'sw.js'), 'utf8');
       const assets = Object.keys(bundle)
         .filter(file => file.startsWith('assets/') && !file.endsWith('.map') && !file.endsWith('.webmanifest'))
@@ -62,18 +61,12 @@ function copyLegacyAssets(outDir: string, androidLab: boolean): Plugin {
  * generated page) must be removed, or the app would bind handlers twice. The
  * `pre` order lets Vite rewrite the injected module to a hashed asset.
  */
-function injectTypeScriptEntry(androidLab: boolean): Plugin {
+function injectTypeScriptEntry(): Plugin {
   return {
     name: 'musa-inject-ts-entry',
     transformIndexHtml: {
       order: 'pre',
       handler(html: string) {
-        if (androidLab) {
-          html = html.replace(/<script src="https:\/\/js\.puter\.com\/v2\/"><\/script>/, '')
-            .replace(/<script>\s*\/\* A complete release takes control together[\s\S]*?<\/script>/, '')
-            .replace('<meta charset="UTF-8">', '<meta charset="UTF-8">\n' +
-              '<meta http-equiv="Content-Security-Policy" content="default-src \'self\'; script-src \'self\' \'unsafe-inline\'; style-src \'self\' \'unsafe-inline\'; connect-src \'self\' blob:; font-src \'self\' data:; img-src \'self\' data: blob:; media-src \'self\' blob:; object-src \'none\'; base-uri \'none\'">');
-        }
         const withoutClassicApp = html.replace(
           /^[ \t]*<script\b[^>]*\bsrc=["'][^"']*src\/js\/[^"']+\.js(?:\?[^"']*)?["'][^>]*>\s*<\/script>[ \t]*(?:\r?\n)?/gim,
           '',
@@ -81,44 +74,36 @@ function injectTypeScriptEntry(androidLab: boolean): Plugin {
         if (withoutClassicApp.includes('data-musa-ts-entry')) return withoutClassicApp;
         return withoutClassicApp.replace(
           '</body>',
-          androidLab
-            ? '  <script type="module" src="/src/android-lab/main.ts" data-musa-ts-entry></script>\n  </body>'
-            : '  <script type="module" src="/src/main.ts" data-musa-ts-entry></script>\n  </body>',
+          '  <script type="module" src="/src/main.ts" data-musa-ts-entry></script>\n  </body>',
         );
       },
     },
   };
 }
 
-const androidLabMode = ({ mode }: { mode: string }) => {
-  const androidLab = mode === 'android-lab';
-  const outDir = androidLab ? 'dist-android-lab' : 'dist';
-  return {
-    root,
-    resolve: { alias: { '@': resolve(root, 'src') } },
-    publicDir: false,
-    build: {
-      outDir,
-      assetsDir: 'assets',
-      emptyOutDir: true,
-      sourcemap: true,
-      minify: 'esbuild',
-      cssCodeSplit: false,
+export default defineConfig({
+  root,
+  resolve: { alias: { '@': resolve(root, 'src') } },
+  publicDir: false,
+  build: {
+    assetsDir: 'assets',
+    emptyOutDir: true,
+    sourcemap: true,
+    minify: 'esbuild',
+    cssCodeSplit: false,
+  },
+  server: {
+    port: 3000,
+    host: true,
+    allowedHosts: true,
+    headers: {
+      'Cross-Origin-Opener-Policy': 'same-origin-allow-popups',
+      'Cross-Origin-Embedder-Policy': 'credentialless',
     },
-    server: {
-      port: 3000,
-      host: true,
-      allowedHosts: true,
-      headers: {
-        'Cross-Origin-Opener-Policy': 'same-origin-allow-popups',
-        'Cross-Origin-Embedder-Policy': 'credentialless',
-      },
-    },
-    plugins: [
-      tailwindcss(),
-      copyLegacyAssets(outDir, androidLab),
-      injectTypeScriptEntry(androidLab),
-    ],
-  } satisfies import('vite').UserConfig;
-};
-export default defineConfig(androidLabMode);
+  },
+  plugins: [
+    tailwindcss(),
+    copyLegacyAssets(),
+    injectTypeScriptEntry(),
+  ],
+});

@@ -1346,7 +1346,7 @@ body:not(.on-welcome) #main[data-page="welcome"] > header {
 #main #moreMenu.chat-more-panel, .musa-header-dropdown.chat-more-panel[data-slot="dropdown-menu-content"] {
   width: clamp(220px, 59vw, 276px);
   max-width: calc(100vw - 24px);
-  max-height: min(var(--radix-dropdown-menu-content-available-height, 550px), calc(var(--app-h, 100dvh) - 72px));
+  max-height: min(var(--radix-dropdown-menu-content-available-height, 550px), calc(100dvh - 72px));
   overflow: auto;
   overscroll-behavior: contain;
   gap: 0;
@@ -1577,7 +1577,7 @@ body:not(.on-welcome) :is(#sidebar #navHome, #workspaceRail [data-target="navHom
   #sidebar .sb-nav-item, #sidebar .sb-tools-btn, #sidebar #sbSearchAll { min-height: 44px; }
   #sidebar #sbSearchAll { width: 44px; }
   #main[data-page="welcome"] > header #modelDrop {
-    max-height: calc(var(--app-h, 100dvh) - var(--thread-header-height, 56px) - 14px);
+    max-height: calc(100dvh - var(--thread-header-height, 56px) - 14px);
     overflow: hidden;
   }
   #modelList { min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
@@ -1658,6 +1658,7 @@ body:not(.on-welcome) #main[data-page="welcome"] > .input-zone {
 body:not(.on-welcome) #main[data-page="welcome"] > .input-zone::before {
   inset: -48px 0 0;
   background: linear-gradient(to top, var(--bg-0), color-mix(in srgb, var(--bg-0) 55%, transparent) 48%, transparent);
+  transition: none;
 }
 body:not(.on-welcome) #main.chat-scrolled[data-page="welcome"] > :is(header, .input-zone)::before {
   opacity: 1;
@@ -1666,14 +1667,13 @@ body:not(.on-welcome) #main[data-page="welcome"]:has(#branchBar.on, #pinnedBar.o
   inset-block-end: 0;
 }
 #main[data-page="welcome"] > .input-zone > #inputBox {
-  --composer-motion: 160ms cubic-bezier(.2,.8,.2,1);
   --composer-tint: color-mix(in srgb, var(--surface-raised) 55%, transparent);
   padding: 6px;
   border-color: transparent;
   border-radius: 24px;
   background: var(--composer-tint) !important;
   box-shadow: 0 6px 26px -6px rgb(0 0 0 / 14%), 0 0 16px rgb(0 0 0 / 5%) !important;
-  transition: border-radius var(--composer-motion);
+  transition: none;
   -webkit-backdrop-filter: none !important;
   backdrop-filter: none !important;
 
@@ -1686,7 +1686,6 @@ body:not(.on-welcome) #main[data-page="welcome"]:has(#branchBar.on, #pinnedBar.o
     grid-template-columns: minmax(0, 1fr) 48px;
     align-items: center;
     gap: 0;
-    transition: grid-template-columns var(--composer-motion);
   }
   & #inp {
     grid-area: 1 / 1 / 2 / -1;
@@ -1696,7 +1695,6 @@ body:not(.on-welcome) #main[data-page="welcome"]:has(#branchBar.on, #pinnedBar.o
     margin-bottom: 10px;
     caret-color: var(--accent);
     outline: none;
-    transition: margin-bottom var(--composer-motion), padding-inline var(--composer-motion);
   }
   & .input-left {
     grid-area: 2 / 1;
@@ -1715,18 +1713,12 @@ body:not(.on-welcome) #main[data-page="welcome"]:has(#branchBar.on, #pinnedBar.o
     border-radius: 50%;
   }
   & #sendBtn { grid-area: 2 / 2; justify-self: end; align-self: center; }
-  & #micBtn { transition: background-color var(--composer-motion), color var(--composer-motion); }
+  & :is(.input-row, #inp, .input-row button) { transition: none; }
 
-  @media (prefers-reduced-motion: no-preference) {
-    & :is(#sendBtn, #toneBtn, #expandComposerBtn, #chaosToggleBtn, #imageModeBtn) {
-      transition: opacity var(--composer-motion), transform var(--composer-motion);
-      @starting-style { opacity: 0; transform: scale(.86); }
-    }
-  }
-
-  /* Overlap the two rows at rest so both layouts share the same touch targets. */
-  body:not(.composer-keyboard-aware) &:not(.opening):not(:has(#inp:focus, #inp:not(:placeholder-shown), #attachPreview.has, #sendBtn:enabled, #micBtn:is(.listening, .transcribing), #toneBtn:focus, #toneDrop.on, #slashMenu.on)),
-  body.composer-keyboard-aware:not(.kb-open, .kb-pending, .kb-dismissed) &:not(.opening, .keyboard-adapting, .native-keyboard-adapting):not(:has(#inp:not(:placeholder-shown), #attachPreview.has, #micBtn:is(.listening, .transcribing), #toneDrop.on, #slashMenu.on)) {
+  /* The empty field and the compact tools share one row until editing starts. */
+  &:not(:has(#inp:is(:focus, :not(:placeholder-shown)), #attachPreview.has, #sendBtn:enabled,
+    #micBtn:is(.listening, .transcribing), #toneDrop.on, #slashMenu.on,
+    :is(#toneBtn, #expandComposerBtn, #chaosToggleBtn, #imageModeBtn):focus)) {
     border-radius: 29px;
     & .input-row { grid-template-columns: minmax(0, 1fr) 0px; }
     & #inp {
@@ -1744,34 +1736,6 @@ body:not(.on-welcome) #main[data-page="welcome"]:has(#branchBar.on, #pinnedBar.o
     & :is(#expandComposerBtn, #chaosToggleBtn, #imageModeBtn, #sendBtn:disabled, .input-left > :has(> #toneBtn)) {
       display: none;
     }
-    &:has(#sendBtn:enabled) {
-      & .input-row { grid-template-columns: minmax(0, 1fr) 44px; }
-      & #inp { grid-column: 1; padding-inline-end: 8px; }
-      & #micBtn { display: none; }
-    }
-  }
-  &:is(.keyboard-adapting, .native-keyboard-adapting):not(:has(#inp:not(:placeholder-shown), #attachPreview.has)) {
-    --compact: var(--dismiss-progress, calc(1 - var(--native-expand, 1)));
-    border-radius: calc(24px + 5px * var(--compact));
-    transition: none;
-
-    & #inp {
-      max-height: calc(120px - 76px * var(--compact));
-      margin-bottom: calc(10px - 54px * var(--compact));
-      padding-inline: calc(12px + 42px * var(--compact));
-      transition: none;
-    }
-    & .input-row { transition: none; }
-    &:not(:has(#sendBtn:enabled)) .input-row {
-      grid-template-columns: minmax(0, 1fr) calc(48px * (1 - var(--compact)));
-    }
-    & :is(#toneBtn, #expandComposerBtn, #chaosToggleBtn, #imageModeBtn) {
-      opacity: calc(1 - var(--compact));
-      transition: none;
-    }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    &, & .input-row, & #inp, & #micBtn { transition: none; }
   }
   @media (prefers-reduced-transparency: reduce), (forced-colors: active) {
     --composer-tint: var(--bg-1);
@@ -1786,13 +1750,6 @@ body:not(.on-welcome) #main[data-page="welcome"]:has(#branchBar.on, #pinnedBar.o
     background: var(--bg-0);
     opacity: 1;
   }
-}
-/* Let the page surface continue up to the mobile keyboard. */
-body:is(.kb-open, .kb-pending) #main[data-page="welcome"] > .input-zone {
-  background: transparent;
-}
-body:not(.on-welcome):is(.kb-open, .kb-pending) #main[data-page="welcome"] > .input-zone::before {
-  content: none;
 }
 body:not(.on-welcome) #main[data-page="welcome"] > header :is(.hdr-btn, .model-btn, #menuBtn) {
   background: var(--surface-raised);
@@ -2594,9 +2551,6 @@ body #sidebar {
     background: color-mix(in srgb, var(--mobile-drawer-tint) 46%, transparent);
   }
   #sbOverlay.on ~ #main { filter: blur(var(--mobile-drawer-blur)); }
-  body:is(.kb-open, .kb-pending, .sb-keyboard-motion) #sbOverlay.on ~ #main {
-    filter: none !important;
-  }
   @media (prefers-reduced-transparency: reduce), (forced-colors: active) {
     #sidebar::before { inset: 0; background: var(--bg-1); }
     #main { filter: none !important; }

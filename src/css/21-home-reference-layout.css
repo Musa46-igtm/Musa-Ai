@@ -124,43 +124,18 @@ body.on-welcome #main #welcome .welcome-suggestions .starter-copy > span { displ
 @media (max-width: 767px) {
   body.on-welcome #main #welcome {
     padding-block: clamp(36px, 13.5dvh, 112px) 16px;
-    transition: padding-block-start 220ms var(--motion-out);
   }
   body.on-welcome #main #welcome .welcome-work { margin-block: 0 auto; }
-
-  body.on-welcome #welcome .welcome-hero {
-    display: grid;
-    grid-template-rows: 1fr;
-    transition: grid-template-rows 220ms var(--motion-out), margin-block-end 220ms var(--motion-out);
-  }
-  body.on-welcome #welcome .welcome-hero-copy {
-    min-height: 0;
-    overflow: hidden;
-    transition: opacity 150ms ease, translate 220ms var(--motion-out), visibility 0s;
-  }
-  body.on-welcome.kb-open #main #welcome { padding-block-start: 10px; }
-  body.on-welcome.kb-open #welcome .welcome-hero {
-    grid-template-rows: 0fr;
-    margin-block-end: 0;
-  }
-  body.on-welcome.kb-open #welcome .welcome-hero-copy {
-    opacity: 0;
-    translate: 0 -12px;
-    visibility: hidden;
-    transition-delay: 0s, 0s, 150ms;
-  }
-  body.on-welcome.kb-open #main #welcome .welcome-suggestions { gap: 10px; }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  body.on-welcome #main #welcome,
-  body.on-welcome #welcome .welcome-hero,
-  body.on-welcome.kb-open #welcome .welcome-hero-copy,
-  body.on-welcome #welcome .welcome-hero-copy { transition: none; }
 }
 
 @media (max-height: 640px) {
   body.on-welcome #main #welcome { padding-block-start: clamp(16px, 8dvh, 42px); }
   body.on-welcome #welcome .welcome-hero { margin-block-end: 26px; }
   body.on-welcome #main #welcome .welcome-suggestions { gap: 12px; }
+}
+
+@media (max-width: 767px) and (max-height: 640px) {
+  body.on-welcome:has(#inp:focus) #main #welcome { padding-block-start: 10px; }
+  body.on-welcome:has(#inp:focus) #main #welcome .welcome-hero { display: none; }
+  body.on-welcome:has(#inp:focus) #main #welcome .welcome-suggestions { gap: 10px; }
 }
