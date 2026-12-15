@@ -4103,7 +4103,7 @@ function animateSidebarTo(target) {
         return;
     }
     const timing = {
-        duration: Math.round(85 + distance * 125),
+        duration: Math.round(100 + distance * 130),
         easing: 'cubic-bezier(.2,.75,.25,1)',
         fill: 'both',
     };
