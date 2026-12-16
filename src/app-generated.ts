@@ -17574,10 +17574,10 @@ if (authLottieHost && authLottieScreen) {
         return loadingLottie;
     };
     const showLottie = async () => {
-        if (reducedLottie() || authLottieScreen.classList.contains('gone'))
+        if (authLottieScreen.classList.contains('gone'))
             return;
         const runtime = await loadRuntime();
-        if (!runtime || reducedLottie() || authLottieScreen.classList.contains('gone'))
+        if (!runtime || authLottieScreen.classList.contains('gone'))
             return;
         try {
             const data = await fetch('./src/media/login-character.json', { cache: 'force-cache' }).then(response => {
@@ -17600,12 +17600,12 @@ if (authLottieHost && authLottieScreen) {
         authLottieHost.classList.remove('ready');
     };
     new MutationObserver(() => {
-        if (authLottieScreen.classList.contains('gone') || reducedLottie())
+        if (authLottieScreen.classList.contains('gone'))
             stopLottie();
     }).observe(authLottieScreen, { attributes: true, attributeFilter: ['class'] });
     window.matchMedia?.('(prefers-reduced-motion: reduce)').addEventListener?.('change', event => {
-        if (event.matches)
-            stopLottie();
+        if (authLottie)
+            authLottie.setSpeed(event.matches ? 0 : 1);
         else
             void showLottie();
     });

@@ -2637,6 +2637,6 @@ body #sidebar {
 #authScreen #authLottie.ready + #authOrb { opacity: 0; }
 @media (prefers-reduced-motion: reduce) {
   #authScreen #authLottie { transition: none; }
-  #authScreen #authLottie.ready { opacity: 0; }
-  #authScreen #authLottie.ready + #authOrb { opacity: 1; }
+  #authScreen #authLottie.ready { opacity: 1; transform: none; }
+  #authScreen #authLottie.ready + #authOrb { opacity: 0; }
 }
