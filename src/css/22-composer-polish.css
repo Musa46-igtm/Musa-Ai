@@ -53,12 +53,16 @@ html.kb-open #main > .input-zone {
         solid interactive surface. Let the conversation show through and fade
         into the controls instead of stopping at a panel edge. */
 body:not(.on-welcome) #main[data-page="welcome"] > .input-zone {
-  position: relative;
+  position: absolute;
+  inset: auto 0 0;
   z-index: 5;
   isolation: isolate;
   background: transparent !important;
   -webkit-backdrop-filter: none !important;
   backdrop-filter: none !important;
+}
+body:not(.on-welcome) #main[data-page="welcome"] #chat {
+  padding-bottom: clamp(132px, 22vh, 240px);
 }
 body:not(.on-welcome) #main[data-page="welcome"] > .input-zone::before {
   content: '';
@@ -68,9 +72,9 @@ body:not(.on-welcome) #main[data-page="welcome"] > .input-zone::before {
   pointer-events: none;
   background: linear-gradient(
     to top,
-    color-mix(in srgb, var(--bg-0) 92%, transparent) 8%,
-    color-mix(in srgb, var(--bg-0) 66%, transparent) 38%,
-    color-mix(in srgb, var(--bg-0) 28%, transparent) 70%,
+    color-mix(in srgb, var(--bg-0) 72%, transparent) 0%,
+    color-mix(in srgb, var(--bg-0) 42%, transparent) 34%,
+    color-mix(in srgb, var(--bg-0) 16%, transparent) 68%,
     transparent 100%
   );
 }
