@@ -3801,6 +3801,20 @@ function setCapsules(v) { setSetting('capsules', { ts: Date.now(), items: Array.
 /* ════════════════════════════════════════
    AUTH
    ════════════════════════════════════════ */
+const AUTH_USED_KEY = 'musa_auth_used';
+function hasUsedMusaBefore() {
+    try {
+        return localStorage.getItem(AUTH_USED_KEY) === '1';
+    }
+    catch {
+        return false;
+    }
+}
+function syncResumeLogin() {
+    const button = $('resumeLoginBtn');
+    if (button)
+        button.disabled = !hasUsedMusaBefore();
+}
 async function boot() {
     document.body.setAttribute('data-theme', effectiveTheme(storedThemeChoice()));
     try {
@@ -3832,15 +3846,21 @@ async function boot() {
     catch (e) {
         devLog('Auth check: ' + e.message, 'err');
     }
-    /* No active Puter session — clear any stale cache and show auth screen */
+    /* No active Puter session — clear the session cache, but preserve only the
+       non-sensitive fact that this device has used Musa before. */
     localStorage.removeItem('musa_user_id');
-    /* Auth screen is visible by default — nothing more needed */
+    syncResumeLogin();
+    $('authScreen')?.classList.remove('auth-checking');
 }
 async function authOK(id, email = '') {
     user = id;
     profileEmail = email;
     profileEditorDirty = false;
     pendingProfileAvatar = null;
+    try {
+        localStorage.setItem(AUTH_USED_KEY, '1');
+    }
+    catch { }
     localStorage.setItem('musa_user_id', id);
     undoPendingSend();
     clearComposerAttachments();
@@ -3971,8 +3991,7 @@ async function authOK(id, email = '') {
         })();
     }
 }
-$('googleBtn').onclick = async () => {
-    const btn = $('googleBtn');
+async function startPuterSignIn(button) {
     const errDiv = $('authErrMsg');
     if (errDiv)
         errDiv.style.display = 'none';
@@ -3983,8 +4002,8 @@ $('googleBtn').onclick = async () => {
         }
         return;
     }
-    btn.disabled = true;
-    btn.classList.add('loading');
+    button.disabled = true;
+    button.classList.add('loading');
     try {
         await puter.auth.signIn();
         const u = await puter.auth.getUser();
@@ -4008,10 +4027,14 @@ $('googleBtn').onclick = async () => {
             toast(text, 'err');
     }
     finally {
-        btn.classList.remove('loading');
-        btn.disabled = false;
+        button.classList.remove('loading');
+        button.disabled = false;
+        syncResumeLogin();
     }
-};
+}
+$('googleBtn').onclick = () => startPuterSignIn($('googleBtn'));
+$('resumeLoginBtn').onclick = () => startPuterSignIn($('resumeLoginBtn'));
+syncResumeLogin();
 $('authPrivacyBtn').addEventListener('click', () => {
     openModal('Privacy', `
     <div class="privacy-sheet">
