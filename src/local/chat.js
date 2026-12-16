@@ -427,7 +427,7 @@ document.querySelector('#localExport').addEventListener('click', () => {
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 });
-document.querySelector('#authLocalBtn').addEventListener('click', () => openLocalChat());
+document.querySelector('#authLocalBtn')?.addEventListener('click', () => openLocalChat());
 document.querySelector('#sbLocalBtn').addEventListener('click', () => openLocalChat());
 document.querySelector('#localClose').addEventListener('click', () => dialog.close());
 window.addEventListener('online', inspectCache);

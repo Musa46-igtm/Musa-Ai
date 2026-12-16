@@ -52,7 +52,7 @@
   <link rel="stylesheet" href="./src/css/16-features.css?v=fca56117">
   <link rel="stylesheet" href="./src/css/17-workspace.css?v=5d300eff">
   <link rel="stylesheet" href="./src/css/18-local.css?v=962eedd9">
-  <link rel="stylesheet" href="./src/css/19-product.css?v=35dbb7ce">
+  <link rel="stylesheet" href="./src/css/19-product.css?v=5191b699">
   <link rel="stylesheet" href="./src/css/20-projects.css?v=639b3b19">
   <link rel="stylesheet" href="./src/css/20-render-output.css?v=33ee5dc3">
   <link rel="stylesheet" href="./src/css/21-home-reference-layout.css?v=8f6d9913">
@@ -97,34 +97,47 @@
 </script>
 
 <!-- AUTH SCREEN -->
-<div id="authScreen">
+<div id="authScreen" class="auth-checking">
+  <div class="auth-glow" aria-hidden="true"></div>
   <div class="auth-content">
-  <main class="auth-card" role="main">
-    <div class="auth-brand">
-      <div class="auth-logo brand-mark">
-        <svg viewBox="0 0 44 44"><path d="M22 2L38.17 11.5L38.17 30.5L22 40L5.83 30.5L5.83 11.5Z"/><path d="M14 29L14 17L22 25.5L30 17L30 29" stroke-width="3" fill="none"/></svg>
+    <main class="auth-card" role="main">
+      <div class="auth-sculpture" aria-hidden="true">
+        <svg id="authSculpture" viewBox="0 0 240 240" role="presentation">
+          <defs>
+            <linearGradient id="authSculptureGradient" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0" stop-color="var(--accent)" stop-opacity=".95"/>
+              <stop offset="1" stop-color="var(--auth-ink)" stop-opacity=".42"/>
+            </linearGradient>
+            <filter id="authSculptureGlow" x="-40%" y="-40%" width="180%" height="180%">
+              <feGaussianBlur stdDeviation="7" result="blur"/>
+              <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+            </filter>
+          </defs>
+          <g class="auth-sculpture-orbit">
+            <ellipse class="auth-sculpture-ring" cx="120" cy="120" rx="92" ry="42" transform="rotate(-28 120 120)"/>
+            <ellipse class="auth-sculpture-ring auth-sculpture-ring-alt" cx="120" cy="120" rx="84" ry="54" transform="rotate(38 120 120)"/>
+          </g>
+          <g class="auth-sculpture-core" filter="url(#authSculptureGlow)">
+            <path d="M120 47 181 83 174 154 120 193 65 155 58 84Z" fill="url(#authSculptureGradient)" opacity=".2"/>
+            <path class="auth-sculpture-face" d="m120 47 61 36-7 71-54 39-55-38-7-71Z" fill="url(#authSculptureGradient)"/>
+            <path class="auth-sculpture-cut" d="m85 91 35 21 35-21M85 91l35 22v42M155 91l-35 22v42"/>
+            <circle class="auth-sculpture-dot" cx="120" cy="113" r="5"/>
+          </g>
+        </svg>
       </div>
-      <span class="auth-wordmark">Musa&nbsp;AI</span>
-    </div>
-
-    <h1 class="auth-h">Sign in to Musa AI</h1>
-    <p class="auth-sub">Chat, research, and create in a workspace that syncs across your devices.</p>
-
-    <button class="auth-google" id="googleBtn" type="button">
-      <svg class="auth-google-ico" width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M17.64 9.2c0-.637-.057-1.251-.164-1.84H9v3.481h4.844c-.209 1.125-.843 2.078-1.796 2.717v2.258h2.908c1.702-1.567 2.684-3.875 2.684-6.615z" fill="#4285F4"/><path d="M9 18c2.43 0 4.467-.806 5.956-2.18l-2.908-2.259c-.806.54-1.837.86-3.048.86-2.344 0-4.328-1.584-5.036-3.711H.957v2.332A8.997 8.997 0 0 0 9 18z" fill="#34A853"/><path d="M3.964 10.71A5.41 5.41 0 0 1 3.682 9c0-.593.102-1.17.282-1.71V4.958H.957A8.996 8.996 0 0 0 0 9c0 1.452.348 2.827.957 4.042l3.007-2.332z" fill="#FBBC05"/><path d="M9 3.58c1.321 0 2.508.454 3.44 1.345l2.582-2.58C13.463.891 11.426 0 9 0A8.997 8.997 0 0 0 .957 4.958L3.964 7.29C4.672 5.163 6.656 3.58 9 3.58z" fill="#EA4335"/></svg>
-      <span class="auth-google-label">Continue with Google</span>
-      <span class="auth-google-spin" aria-hidden="true"></span>
-    </button>
-    <button type="button" id="authLocalBtn" class="local-entry">Use on-device chat</button>
-    <div id="authErrMsg" class="auth-err" role="alert" style="display:none"></div>
-
-    <div class="auth-secure">
-      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg><span>Sign-in and chat sync are powered by Puter.</span>
-    </div>
-  </main>
-  <footer class="auth-foot"><button type="button" class="auth-foot-link" id="authPrivacyBtn">Privacy</button></footer>
+      <p class="auth-kicker">Musa AI</p>
+      <h1 class="auth-h">Intelligence, made yours.</h1>
+      <p class="auth-sub">A space to think, create and discover.</p>
+      <button class="auth-google" id="googleBtn" type="button">
+        <span class="auth-google-label">Get started</span>
+        <span class="auth-google-spin" aria-hidden="true"></span>
+      </button>
+      <button class="auth-resume" id="resumeLoginBtn" type="button" disabled>Resume login</button>
+      <div id="authErrMsg" class="auth-err" role="alert" style="display:none"></div>
+      <div class="auth-secure"><span>Authentication is securely handled by Puter.</span></div>
+    </main>
+    <footer class="auth-foot"><span>Designed for the curious.</span><button type="button" class="auth-foot-link" id="authPrivacyBtn">Privacy</button></footer>
   </div>
-  <div class="auth-art" aria-hidden="true"></div>
 </div>
 
 <dialog id="localChat" aria-labelledby="localTitle">
