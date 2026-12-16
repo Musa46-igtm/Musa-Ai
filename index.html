@@ -52,7 +52,7 @@
   <link rel="stylesheet" href="./src/css/16-features.css?v=fca56117">
   <link rel="stylesheet" href="./src/css/17-workspace.css?v=5d300eff">
   <link rel="stylesheet" href="./src/css/18-local.css?v=962eedd9">
-  <link rel="stylesheet" href="./src/css/19-product.css?v=93dbb4bd">
+  <link rel="stylesheet" href="./src/css/19-product.css?v=1c70cde5">
   <link rel="stylesheet" href="./src/css/20-projects.css?v=639b3b19">
   <link rel="stylesheet" href="./src/css/20-render-output.css?v=33ee5dc3">
   <link rel="stylesheet" href="./src/css/21-home-reference-layout.css?v=8f6d9913">
@@ -103,26 +103,30 @@
   <div class="auth-content">
     <main class="auth-card" role="main">
       <div class="auth-sculpture" aria-hidden="true">
-        <svg id="authSculpture" viewBox="0 0 240 240" role="presentation">
+        <svg id="authOrb" viewBox="0 0 240 240" role="presentation">
           <defs>
-            <linearGradient id="authSculptureGradient" x1="0" y1="0" x2="1" y2="1">
-              <stop offset="0" stop-color="var(--accent)" stop-opacity=".95"/>
-              <stop offset="1" stop-color="var(--auth-ink)" stop-opacity=".42"/>
+            <radialGradient id="authOrbGradient" cx="35%" cy="28%" r="78%">
+              <stop offset="0" stop-color="var(--accent)" stop-opacity=".98"/>
+              <stop offset=".48" stop-color="var(--accent-strong)" stop-opacity=".72"/>
+              <stop offset="1" stop-color="var(--auth-ink)" stop-opacity=".16"/>
             </linearGradient>
-            <filter id="authSculptureGlow" x="-40%" y="-40%" width="180%" height="180%">
-              <feGaussianBlur stdDeviation="7" result="blur"/>
+            <filter id="authOrbGlow" x="-50%" y="-50%" width="200%" height="200%">
+              <feGaussianBlur stdDeviation="9" result="blur"/>
               <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
             </filter>
           </defs>
-          <g class="auth-sculpture-orbit">
-            <ellipse class="auth-sculpture-ring" cx="120" cy="120" rx="92" ry="42" transform="rotate(-28 120 120)"/>
-            <ellipse class="auth-sculpture-ring auth-sculpture-ring-alt" cx="120" cy="120" rx="84" ry="54" transform="rotate(38 120 120)"/>
+          <circle class="auth-orb-halo" cx="120" cy="120" r="76"/>
+          <g class="auth-orb-orbit">
+            <ellipse class="auth-orb-ring" cx="120" cy="120" rx="94" ry="37" transform="rotate(-25 120 120)"/>
+            <ellipse class="auth-orb-ring auth-orb-ring-alt" cx="120" cy="120" rx="83" ry="50" transform="rotate(42 120 120)"/>
           </g>
-          <g class="auth-sculpture-core" filter="url(#authSculptureGlow)">
-            <path d="M120 47 181 83 174 154 120 193 65 155 58 84Z" fill="url(#authSculptureGradient)" opacity=".2"/>
-            <path class="auth-sculpture-face" d="m120 47 61 36-7 71-54 39-55-38-7-71Z" fill="url(#authSculptureGradient)"/>
-            <path class="auth-sculpture-cut" d="m85 91 35 21 35-21M85 91l35 22v42M155 91l-35 22v42"/>
-            <circle class="auth-sculpture-dot" cx="120" cy="113" r="5"/>
+          <g class="auth-orb-core" filter="url(#authOrbGlow)">
+            <path class="auth-orb-blob auth-orb-blob-a" fill="url(#authOrbGradient)" d="M120 48C157 47 184 72 181 110C178 148 155 181 120 187C82 193 57 163 59 124C61 85 83 49 120 48Z">
+              <animate attributeName="d" dur="13s" repeatCount="indefinite" values="M120 48C157 47 184 72 181 110C178 148 155 181 120 187C82 193 57 163 59 124C61 85 83 49 120 48Z;M120 57C153 40 183 66 188 103C194 140 164 174 128 186C91 198 57 177 55 137C53 98 84 73 120 57Z;M120 48C157 47 184 72 181 110C178 148 155 181 120 187C82 193 57 163 59 124C61 85 83 49 120 48Z"/>
+            </path>
+            <path class="auth-orb-blob auth-orb-blob-b" d="M91 93C106 72 136 67 154 84C172 101 164 130 148 148C132 166 104 161 87 146C69 129 76 113 91 93Z"/>
+            <path class="auth-orb-cut" d="M87 113C103 124 132 125 157 104M102 151C111 132 119 109 124 78"/>
+            <circle class="auth-orb-dot" cx="122" cy="116" r="4"/>
           </g>
         </svg>
       </div>
