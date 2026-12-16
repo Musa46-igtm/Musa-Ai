@@ -45,6 +45,13 @@ h="$(hash_of "$BUNDLE")"
 printf '  <script src="./%s?v=%s"></script>\n' "$BUNDLE" "$h" >> "$JS_BLOCK"
 printf "  './%s?v=%s',\n" "$BUNDLE" "$h" >> "$SHELL_BLOCK"
 
+# The auth illustration is loaded dynamically so the main bundle stays focused,
+# but it must still be available on the first offline revisit.
+for f in vendor/lottie/lottie.min.js src/media/login-character.json; do
+  [ -e "$f" ] || continue
+  printf "  './%s',\n" "$f" >> "$SHELL_BLOCK"
+done
+
 # Replace everything between two marker lines, keeping the markers themselves.
 replace_block() {
   local file="$1" start="$2" end="$3" block="$4"
