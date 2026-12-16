@@ -471,6 +471,7 @@ test('Vite config injects the ESM entry and strips the classic bundle', () => {
   assert.doesNotMatch(config, /'src\/js'/, 'unused classic fragments should not ship in dist');
   assert.match(config, /Object\.keys\(bundle\)\s*\.filter/, 'the Vite worker must list emitted assets');
   assert.match(config, /'vendor'/, 'vendored libraries would be missing from dist');
+  assert.match(config, /'src\/media'/, 'runtime-fetched auth animation data would be missing from dist');
 
   const main = read('../src/main.ts');
   assert.match(main, /import '\.\/app-generated';/, 'main.ts no longer loads the full app');

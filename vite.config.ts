@@ -20,6 +20,8 @@ const legacyAssets = [
   'icon-maskable-512.png',
   'manifest.webmanifest',
   'vendor',
+  // The auth Lottie JSON is fetched at runtime, so Vite cannot discover it from a source import.
+  'src/media',
 ];
 
 function copyLegacyAssets(): Plugin {
