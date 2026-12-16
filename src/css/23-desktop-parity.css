@@ -81,14 +81,16 @@
     border-radius: 999px 0 0 999px;
   }
   body.on-welcome #main[data-page="welcome"] > header .hdr-actions #threadProfile {
-    border-inline-start: 1px solid color-mix(in srgb, var(--text-0) 13%, transparent);
     border-radius: 0 999px 999px 0;
   }
   body:not(.on-welcome) #main[data-page="welcome"] > header .hdr-actions #mobileShareBtn {
     border-radius: 999px 0 0 999px;
   }
   body:not(.on-welcome) #main[data-page="welcome"] > header .hdr-actions #moreBtn {
-    border-inline-start: 1px solid color-mix(in srgb, var(--text-0) 13%, transparent);
     border-radius: 0 999px 999px 0;
+  }
+  body #main[data-page="welcome"] > header .hdr-actions :is(#moreBtn, #mobileShareBtn, #threadProfile):hover,
+  body #main[data-page="welcome"] > header .hdr-actions :is(#moreBtn, #mobileShareBtn, #threadProfile):active {
+    background: transparent;
   }
 }
