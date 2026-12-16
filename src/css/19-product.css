@@ -2627,3 +2627,16 @@ body #sidebar {
 @media (prefers-reduced-motion: reduce) {
   #authScreen .auth-orb-halo, #authScreen .auth-orb-orbit, #authScreen .auth-orb-ring-alt, #authScreen .auth-orb-core, #authScreen .auth-orb-blob-b, #authScreen .auth-orb-dot { animation: none; }
 }
+
+
+/* User-selected Lottie login character, composed inside Musa's sculpture slot. */
+#authScreen .auth-sculpture { position: relative; }
+#authScreen #authLottie { position: absolute; inset: 0; z-index: 2; display: grid; place-items: center; opacity: 0; transform: scale(.94); transition: opacity 260ms ease, transform 420ms cubic-bezier(.2,.8,.2,1); }
+#authScreen #authLottie.ready { opacity: 1; transform: scale(1); }
+#authScreen #authLottie svg { display: block; width: 100%; height: 100%; overflow: visible; }
+#authScreen #authLottie.ready + #authOrb { opacity: 0; }
+@media (prefers-reduced-motion: reduce) {
+  #authScreen #authLottie { transition: none; }
+  #authScreen #authLottie.ready { opacity: 0; }
+  #authScreen #authLottie.ready + #authOrb { opacity: 1; }
+}
