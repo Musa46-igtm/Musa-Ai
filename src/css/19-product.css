@@ -2582,3 +2582,27 @@ body #sidebar {
 @media (prefers-reduced-motion: reduce) {
   #authScreen .auth-card, #authScreen .auth-sculpture-orbit, #authScreen .auth-sculpture-ring-alt, #authScreen .auth-sculpture-core, #authScreen .auth-sculpture-dot { animation: none; }
 }
+
+
+/* Ambient network field inspired by the current lightweight particle-background
+   direction; canvas stays behind the sculpture and never captures input. */
+#authScreen #authParticles {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  opacity: .9;
+}
+#authScreen .auth-glow { z-index: 1; }
+#authScreen .auth-glow::before { opacity: .72; }
+#authScreen .auth-glow::after { opacity: .8; }
+#authScreen .auth-content, #authScreen .auth-foot { z-index: 2; }
+@media (max-width: 520px), (max-device-memory: 4gb) {
+  #authScreen #authParticles { opacity: .68; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #authScreen #authParticles { display: none; }
+}
