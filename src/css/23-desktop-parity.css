@@ -81,7 +81,9 @@
     border-radius: 999px 0 0 999px;
   }
   body.on-welcome #main[data-page="welcome"] > header .hdr-actions #threadProfile {
-    border-radius: 0 999px 999px 0;
+    border-radius: 50% !important;
+    overflow: hidden;
+    background-clip: padding-box;
   }
   body:not(.on-welcome) #main[data-page="welcome"] > header .hdr-actions #mobileShareBtn {
     border-radius: 999px 0 0 999px;
