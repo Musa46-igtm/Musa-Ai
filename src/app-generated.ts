@@ -17250,6 +17250,17 @@ $('sbConnectionsBtn').onclick = () => {
     const vv = window.visualViewport;
     const root = document.documentElement;
     const isTouch = () => matchMedia('(pointer: coarse)').matches;
+    /* The chat composer overlays #chat, so keep the scroll-to-bottom control
+       above its live height rather than letting the two controls overlap. */
+    const inputZone = document.querySelector('#main > .input-zone');
+    const syncScrollButtonOffset = () => {
+        if (inputZone)
+            root.style.setProperty('--scroll-button-bottom', `${Math.ceil(inputZone.getBoundingClientRect().height + 12)}px`);
+    };
+    syncScrollButtonOffset();
+    window.addEventListener('resize', syncScrollButtonOffset);
+    if (inputZone && typeof ResizeObserver === 'function')
+        new ResizeObserver(syncScrollButtonOffset).observe(inputZone);
     /* ── 1 + 2. Keyboard ─────────────────────────────── */
     let baseW = window.innerWidth;
     let baseH = window.innerHeight;

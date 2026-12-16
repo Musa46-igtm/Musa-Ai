@@ -88,6 +88,9 @@ body:not(.on-welcome) #main[data-page="welcome"] > .input-zone > #inputBox {
   border-color: var(--glass-border);
   box-shadow: 0 8px 26px -14px rgb(0 0 0 / 42%);
 }
+body:not(.on-welcome) #main[data-page="welcome"] #scrollToBottomBtn {
+  bottom: var(--scroll-button-bottom, 16px);
+}
 
 /* 6 ── Phones: when the keyboard is up on a short screen the greeting used to
         vanish with display:none. Collapse and fade it instead so the layout
