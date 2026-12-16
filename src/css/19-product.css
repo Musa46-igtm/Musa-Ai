@@ -2608,35 +2608,12 @@ body #sidebar {
 }
 
 
-/* Organic orb replacement for the former faceted sculpture. */
-#authScreen #authOrb { width: 100%; height: 100%; overflow: visible; }
-#authScreen .auth-orb-halo { fill: color-mix(in srgb, var(--accent) 12%, transparent); opacity: .6; animation: authOrbHalo 8s ease-in-out infinite alternate; }
-#authScreen .auth-orb-orbit { transform-origin: 120px 120px; animation: authOrbOrbit 30s linear infinite; }
-#authScreen .auth-orb-ring { fill: none; stroke: color-mix(in srgb, var(--accent) 54%, transparent); stroke-width: 1.1; stroke-dasharray: 2 9; opacity: .62; }
-#authScreen .auth-orb-ring-alt { stroke-dasharray: 1 12; opacity: .34; animation: authOrbRing 13s ease-in-out infinite alternate; }
-#authScreen .auth-orb-core { transform-origin: 120px 120px; animation: authOrbFloat 10s ease-in-out infinite alternate; }
-#authScreen .auth-orb-blob-b { fill: color-mix(in srgb, var(--auth-ink) 16%, transparent); opacity: .72; animation: authOrbInner 8s ease-in-out infinite alternate; }
-#authScreen .auth-orb-cut { fill: none; stroke: color-mix(in srgb, var(--auth-bg) 78%, transparent); stroke-width: 3; stroke-linecap: round; opacity: .62; }
-#authScreen .auth-orb-dot { fill: var(--auth-bg); stroke: var(--auth-ink); stroke-width: 1.2; animation: authOrbPulse 5s ease-in-out infinite; }
-@keyframes authOrbHalo { from { transform: scale(.92); opacity: .42; } to { transform: scale(1.08); opacity: .72; } }
-@keyframes authOrbOrbit { to { transform: rotate(360deg); } }
-@keyframes authOrbRing { from { transform: rotate(-8deg) scale(.96); } to { transform: rotate(9deg) scale(1.05); } }
-@keyframes authOrbFloat { from { transform: translate(-2px, 2px) rotate(-2deg) scale(.97); } to { transform: translate(2px, -2px) rotate(3deg) scale(1.03); } }
-@keyframes authOrbInner { from { transform: translate(-4px, 3px) rotate(-8deg) scale(.94); } to { transform: translate(5px, -3px) rotate(8deg) scale(1.06); } }
-@keyframes authOrbPulse { 0%, 100% { r: 4px; opacity: .68; } 50% { r: 6px; opacity: 1; } }
-@media (prefers-reduced-motion: reduce) {
-  #authScreen .auth-orb-halo, #authScreen .auth-orb-orbit, #authScreen .auth-orb-ring-alt, #authScreen .auth-orb-core, #authScreen .auth-orb-blob-b, #authScreen .auth-orb-dot { animation: none; }
-}
-
-
 /* User-selected Lottie login character, composed inside Musa's sculpture slot. */
 #authScreen .auth-sculpture { position: relative; }
 #authScreen #authLottie { position: absolute; inset: 0; z-index: 2; display: grid; place-items: center; opacity: 0; transform: scale(.94); transition: opacity 260ms ease, transform 420ms cubic-bezier(.2,.8,.2,1); }
 #authScreen #authLottie.ready { opacity: 1; transform: scale(1); }
 #authScreen #authLottie svg { display: block; width: 100%; height: 100%; overflow: visible; }
-#authScreen #authLottie.ready + #authOrb { opacity: 0; }
 @media (prefers-reduced-motion: reduce) {
   #authScreen #authLottie { transition: none; }
   #authScreen #authLottie.ready { opacity: 1; transform: none; }
-  #authScreen #authLottie.ready + #authOrb { opacity: 0; }
 }

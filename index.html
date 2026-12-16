@@ -52,7 +52,7 @@
   <link rel="stylesheet" href="./src/css/16-features.css?v=fca56117">
   <link rel="stylesheet" href="./src/css/17-workspace.css?v=5d300eff">
   <link rel="stylesheet" href="./src/css/18-local.css?v=962eedd9">
-  <link rel="stylesheet" href="./src/css/19-product.css?v=1f8527ef">
+  <link rel="stylesheet" href="./src/css/19-product.css?v=3707603f">
   <link rel="stylesheet" href="./src/css/20-projects.css?v=639b3b19">
   <link rel="stylesheet" href="./src/css/20-render-output.css?v=33ee5dc3">
   <link rel="stylesheet" href="./src/css/21-home-reference-layout.css?v=8f6d9913">
@@ -104,32 +104,6 @@
     <main class="auth-card" role="main">
       <div class="auth-sculpture" aria-hidden="true">
         <div id="authLottie" aria-label="Musa AI animated welcome illustration"></div>
-        <svg id="authOrb" viewBox="0 0 240 240" role="presentation">
-          <defs>
-            <radialGradient id="authOrbGradient" cx="35%" cy="28%" r="78%">
-              <stop offset="0" stop-color="var(--accent)" stop-opacity=".98"/>
-              <stop offset=".48" stop-color="var(--accent-strong)" stop-opacity=".72"/>
-              <stop offset="1" stop-color="var(--auth-ink)" stop-opacity=".16"/>
-            </linearGradient>
-            <filter id="authOrbGlow" x="-50%" y="-50%" width="200%" height="200%">
-              <feGaussianBlur stdDeviation="9" result="blur"/>
-              <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
-            </filter>
-          </defs>
-          <circle class="auth-orb-halo" cx="120" cy="120" r="76"/>
-          <g class="auth-orb-orbit">
-            <ellipse class="auth-orb-ring" cx="120" cy="120" rx="94" ry="37" transform="rotate(-25 120 120)"/>
-            <ellipse class="auth-orb-ring auth-orb-ring-alt" cx="120" cy="120" rx="83" ry="50" transform="rotate(42 120 120)"/>
-          </g>
-          <g class="auth-orb-core" filter="url(#authOrbGlow)">
-            <path class="auth-orb-blob auth-orb-blob-a" fill="url(#authOrbGradient)" d="M120 48C157 47 184 72 181 110C178 148 155 181 120 187C82 193 57 163 59 124C61 85 83 49 120 48Z">
-              <animate attributeName="d" dur="13s" repeatCount="indefinite" values="M120 48C157 47 184 72 181 110C178 148 155 181 120 187C82 193 57 163 59 124C61 85 83 49 120 48Z;M120 57C153 40 183 66 188 103C194 140 164 174 128 186C91 198 57 177 55 137C53 98 84 73 120 57Z;M120 48C157 47 184 72 181 110C178 148 155 181 120 187C82 193 57 163 59 124C61 85 83 49 120 48Z"/>
-            </path>
-            <path class="auth-orb-blob auth-orb-blob-b" d="M91 93C106 72 136 67 154 84C172 101 164 130 148 148C132 166 104 161 87 146C69 129 76 113 91 93Z"/>
-            <path class="auth-orb-cut" d="M87 113C103 124 132 125 157 104M102 151C111 132 119 109 124 78"/>
-            <circle class="auth-orb-dot" cx="122" cy="116" r="4"/>
-          </g>
-        </svg>
       </div>
       <p class="auth-kicker">Musa AI</p>
       <h1 class="auth-h">Intelligence, made yours.</h1>
@@ -1073,7 +1047,7 @@
 </dialog>
 
 <!-- build:js -->
-  <script src="./src/js/app.bundle.js?v=dc7abac6"></script>
+  <script src="./src/js/app.bundle.js?v=2e983266"></script>
 <!-- /build:js -->
 
 <script>

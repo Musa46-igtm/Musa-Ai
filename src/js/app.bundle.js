@@ -17548,8 +17548,8 @@ if (authParticleCanvas && authParticleScreen) {
 }
 
 /* The supplied Login Character Animation is stored locally under the Lottie
-   Simple License. The organic orb remains available if the runtime or asset
-   cannot load, so the welcome screen never depends on a network request. */
+   Simple License. If it cannot load, the sculpture area stays clean rather
+   than substituting another illustration. */
 const authLottieHost = document.querySelector('#authLottie');
 const authLottieScreen = document.querySelector('#authScreen');
 if (authLottieHost && authLottieScreen) {
@@ -17589,7 +17589,7 @@ if (authLottieHost && authLottieScreen) {
             authLottie = runtime.loadAnimation({ container: authLottieHost, renderer: 'svg', loop: true, autoplay: !reducedLottie(), animationData: data });
             authLottieHost.classList.add('ready');
         }
-        catch { /* The CSS orb fallback stays visible. */ }
+        catch { /* Keep the sculpture area clean if the asset cannot load. */ }
     };
     const stopLottie = () => {
         if (!authLottie)
