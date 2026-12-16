@@ -89,6 +89,11 @@
   body:not(.on-welcome) #main[data-page="welcome"] > header .hdr-actions #moreBtn {
     border-radius: 0 999px 999px 0;
   }
+  body:not(.on-welcome) #main[data-page="welcome"] > header .hdr-actions :is(#mobileShareBtn, #moreBtn) {
+    border: 0;
+    background: transparent !important;
+    box-shadow: none;
+  }
   body #main[data-page="welcome"] > header .hdr-actions :is(#moreBtn, #mobileShareBtn, #threadProfile):hover,
   body #main[data-page="welcome"] > header .hdr-actions :is(#moreBtn, #mobileShareBtn, #threadProfile):active {
     background: transparent;
