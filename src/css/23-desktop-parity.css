@@ -64,3 +64,31 @@
     font-size: clamp(1.9rem, 2.6vw, 2.6rem);
   }
 }
+
+/* Mobile Home and chat headers use the same two-button action capsule. Keep
+   the pair joined as one control instead of showing two floating circles. */
+@media (max-width: 767px) {
+  body #main[data-page="welcome"] > header .hdr-actions {
+    padding: 0;
+    overflow: hidden;
+  }
+  body #main[data-page="welcome"] > header .hdr-actions #moreBtn,
+  body #main[data-page="welcome"] > header .hdr-actions #mobileShareBtn,
+  body #main[data-page="welcome"] > header .hdr-actions #threadProfile {
+    border-radius: 0;
+  }
+  body.on-welcome #main[data-page="welcome"] > header .hdr-actions #moreBtn {
+    border-radius: 999px 0 0 999px;
+  }
+  body.on-welcome #main[data-page="welcome"] > header .hdr-actions #threadProfile {
+    border-inline-start: 1px solid color-mix(in srgb, var(--text-0) 13%, transparent);
+    border-radius: 0 999px 999px 0;
+  }
+  body:not(.on-welcome) #main[data-page="welcome"] > header .hdr-actions #mobileShareBtn {
+    border-radius: 999px 0 0 999px;
+  }
+  body:not(.on-welcome) #main[data-page="welcome"] > header .hdr-actions #moreBtn {
+    border-inline-start: 1px solid color-mix(in srgb, var(--text-0) 13%, transparent);
+    border-radius: 0 999px 999px 0;
+  }
+}
