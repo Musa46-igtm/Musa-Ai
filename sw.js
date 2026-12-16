@@ -3,8 +3,8 @@
    every API call always go straight to the network. Every rendering library
    and font is same-origin (./vendor). Text, markdown, code and maths work
    offline from a fresh install; model weights remain opt-in downloads. */
-const CACHE = 'musa-ai-268b9aeef2';
-const HTML_HASH = '1345b59254fcbc5e';
+const CACHE = 'musa-ai-1fee42e602';
+const HTML_HASH = 'da4b7751810bd7d1';
 const SHELL = [
   './index.html',
   './manifest.webmanifest',
@@ -19,7 +19,7 @@ const SHELL = [
   /* Source fragments, regenerated in load order by tools/build.sh. */
   /* build:src */
   './src/css/00-base.css?v=3c9dd17b',
-  './src/css/01-auth.css?v=b4ed524c',
+  './src/css/01-auth.css?v=74bed8e9',
   './src/css/02-layout-sidebar.css?v=01ed5747',
   './src/css/03-header.css?v=2da8af04',
   './src/css/04-chat-input.css?v=764855f7',
@@ -43,7 +43,7 @@ const SHELL = [
   './src/css/21-home-reference-layout.css?v=8f6d9913',
   './src/css/22-composer-polish.css?v=9413cdd3',
   './src/css/23-desktop-parity.css?v=82415cd3',
-  './src/js/app.bundle.js?v=74ed899a',
+  './src/js/app.bundle.js?v=18d78853',
   './vendor/lottie/lottie.min.js',
   './src/media/login-character.json',
   /* /build:src */

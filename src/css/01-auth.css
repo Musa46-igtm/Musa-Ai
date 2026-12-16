@@ -145,7 +145,7 @@
 
 /* Musa welcome authentication — quiet sculpture-led composition. */
 #authScreen {
-  --auth-bg: #f4eee4;
+  --auth-bg: #f8f8fc;
   --auth-ink: #332a22;
   --auth-muted: #766b5f;
   --auth-line: color-mix(in srgb, var(--auth-ink) 18%, transparent);
@@ -165,18 +165,20 @@ body[data-theme="dark"] #authScreen {
 }
 .auth-theme-toggle {
   position: absolute;
-  z-index: 2;
+  z-index: 5;
   inset-block-start: max(16px, env(safe-area-inset-top, 0px));
   inset-inline-end: max(16px, env(safe-area-inset-right, 0px));
   display: grid;
-  width: 42px;
-  height: 42px;
+  width: 44px;
+  height: 44px;
   place-items: center;
   border: 1px solid var(--auth-line);
   border-radius: 50%;
   background: color-mix(in srgb, var(--auth-ink) 5%, transparent);
   color: var(--auth-ink);
   cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
   transition: background 160ms ease, transform 160ms ease;
 }
 .auth-theme-toggle:hover { background: color-mix(in srgb, var(--auth-ink) 10%, transparent); transform: translateY(-1px); }
@@ -187,6 +189,7 @@ body[data-theme="dark"] #authScreen {
   position: absolute;
   inset: 0;
   background: var(--auth-bg);
+  pointer-events: none;
 }
 #authScreen.auth-checking .auth-content { opacity: 0; }
 .auth-content {

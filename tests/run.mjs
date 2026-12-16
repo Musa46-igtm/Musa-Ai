@@ -240,26 +240,83 @@ test('auth theme toggle reuses the Settings icon and syncs its choice after sign
   assert.match(auth, /user = id;[\s\S]*adoptPendingAuthTheme\(\);/, 'auth must adopt the selected theme before entering the app');
 });
 
-test('dark is the theme on first entry, and System still follows the device', () => {
+test('auth theme toggle responds to clicks and updates the visible theme immediately', () => {
+  const source = read('../src/js/06-theme-model-selector.js').split('function applyDevCollapsed')[0];
+  const attributes = new Map();
+  const settings = new Map();
+  const local = new Map();
+  let activeTheme = 'light';
+  let clickHandler;
+  const button = {
+    dataset: {},
+    innerHTML: '',
+    title: '',
+    onclick: null,
+    setAttribute(name, value) { attributes.set(name, value); },
+  };
+  const body = {
+    classList: { add() {}, remove() {} },
+    getAttribute(name) { return name === 'data-theme' ? activeTheme : null; },
+    setAttribute(name, value) { if (name === 'data-theme') activeTheme = value; },
+  };
+  const context = vm.createContext({
+    document: { body, querySelector: () => null },
+    window: { matchMedia: () => ({ matches: false, addEventListener() {} }) },
+    $: id => id === 'authThemeBtn' ? button : null,
+    user: '',
+    getSetting: (key, fallback) => settings.has(key) ? settings.get(key) : fallback,
+    setSetting: (key, value) => settings.set(key, value),
+    localStorage: { setItem: (key, value) => local.set(key, value) },
+    requestAnimationFrame: callback => callback(),
+    setTimeout: () => 0,
+  });
+  vm.runInContext(source, context, { filename: '06-theme-model-selector.js' });
+
+  assert.equal(vm.runInContext('storedThemeChoice()', context), 'light', 'no saved choice must default to light');
+  assert.equal(typeof button.onclick, 'function', 'the auth button must use the same direct click binding as Settings');
+  clickHandler = button.onclick;
+  clickHandler();
+  assert.equal(activeTheme, 'dark');
+  assert.equal(button.dataset.theme, 'dark', 'the icon should update with the new theme');
+  assert.equal(attributes.get('aria-label'), 'Switch to light theme');
+  assert.equal(JSON.parse(local.get('musa_auth_theme_pending')).v, 'dark');
+  assert.equal(settings.get('theme').v, 'dark');
+  clickHandler();
+  assert.equal(activeTheme, 'light', 'a second tap should switch back');
+  assert.equal(button.dataset.theme, 'light');
+  settings.set('theme', { v: 'dark', ts: 10 });
+  assert.equal(vm.runInContext('storedThemeChoice()', context), 'dark',
+    'an explicit saved dark preference must be preserved');
+});
+
+test('light is the theme on first entry, and System still follows the device', () => {
   const html = read('../index.html');
   const theme = read('../src/ts/06-theme-model-selector.ts');
   const sync = read('../src/ts/04-storage-sync-settings.ts');
   const bootStart = html.indexOf('Apply saved theme instantly');
   const boot = html.slice(bootStart, html.indexOf('</script>', bootStart));
 
-  assert.match(html, /<body data-theme="dark"/,
-    'the static document must paint dark before any script runs');
-  assert.doesNotMatch(html, /<body data-theme="light"/);
-  assert.match(boot, /var t='dark'/, 'no saved choice must start from dark');
-  assert.equal((boot.match(/musa_theme'\)\|\|'dark'/g) || []).length, 2,
-    'both legacy-key fallbacks must use dark');
+  assert.match(html, /<body data-theme="light"/,
+    'the static document must paint light before any script runs');
+  assert.doesNotMatch(html, /<body data-theme="dark"/);
+  assert.match(boot, /var t='light'/, 'no saved choice must start from light');
+  assert.equal((boot.match(/musa_theme'\)\|\|'light'/g) || []).length, 2,
+    'both legacy-key fallbacks must use light');
   assert.match(boot, /t==='system'/, 'System must remain a selectable choice');
-  assert.match(boot, /\?t:'dark'\)/, 'an unknown stored value must fall back to dark');
+  assert.match(boot, /\?t:'light'\)/, 'an unknown stored value must fall back to light');
 
-  assert.match(theme, /getSetting\('theme', \{ v: 'dark', ts: 0 \}\)/);
-  assert.match(theme, /includes\(v\) \? v : 'dark'/);
-  assert.match(theme, /catch \{ return 'dark'; \}/);
-  assert.match(sync, /data-theme'\) \|\| 'dark'/);
+  assert.match(theme, /getSetting\('theme', \{ v: 'light', ts: 0 \}\)/);
+  assert.match(theme, /includes\(v\) \? v : 'light'/);
+  assert.match(theme, /catch \{ return 'light'; \}/);
+  assert.match(sync, /data-theme'\) \|\| 'light'/);
+
+  const authCss = read('../src/css/01-auth.css');
+  assert.match(authCss, /--auth-bg:\s*#f8f8fc/,
+    'the first-user auth surface should use the white light theme');
+  assert.match(authCss, /\.auth-theme-toggle\s*\{[^}]*touch-action:\s*manipulation/,
+    'the toggle must accept responsive touch input');
+  assert.match(authCss, /#authScreen\.auth-checking::before\s*\{[^}]*pointer-events:\s*none/,
+    'the auth loading veil must not intercept toggle taps');
 });
 
 test('dark-theme controls read as borderless like light, with states intact', () => {

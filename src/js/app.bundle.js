@@ -3441,7 +3441,7 @@ async function pullSettingsUsage() {
                     else
                         winner = local;
                 }
-                const current = document.body.getAttribute('data-theme') || 'dark';
+                const current = document.body.getAttribute('data-theme') || 'light';
                 const choice = (winner && ['dark', 'light', 'system'].includes(winner.v)) ? winner.v : 'light';
                 if (winner && winner.v)
                     setSetting('theme', winner);
@@ -4549,9 +4549,9 @@ $('sbSearchAll').onclick = () => openGlobalSearch();
 /* Theme choice is 'dark' | 'light' | 'system' (follows the device). */
 const AUTH_THEME_PENDING_KEY = 'musa_auth_theme_pending';
 function storedThemeChoice() {
-    const s = getSetting('theme', { v: 'dark', ts: 0 });
-    const v = (s && s.v) || 'dark';
-    return ['dark', 'light', 'system'].includes(v) ? v : 'dark';
+    const s = getSetting('theme', { v: 'light', ts: 0 });
+    const v = (s && s.v) || 'light';
+    return ['dark', 'light', 'system'].includes(v) ? v : 'light';
 }
 function effectiveTheme(choice) {
     if (choice === 'system') {
@@ -4559,7 +4559,7 @@ function effectiveTheme(choice) {
             return window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
         }
         catch {
-            return 'dark';
+            return 'light';
         }
     }
     return choice;
@@ -4573,6 +4573,9 @@ function effectiveTheme(choice) {
    transitions for one paint. */
 function applyThemeAttribute(theme) {
     const body = document.body;
+    const themeMeta = document.querySelector('meta[name="theme-color"]');
+    if (themeMeta)
+        themeMeta.setAttribute('content', theme === 'dark' ? '#11121b' : '#f8f8fc');
     if (body.getAttribute('data-theme') === theme)
         return;
     body.classList.add('theme-switching');
@@ -4603,23 +4606,33 @@ async function setThemeChoice(choice, silent = false) {
     }
     catch { }
 }
-async function toggleTheme() {
+function nextThemeChoice() {
     const cur = storedThemeChoice();
-    const eff = document.body.getAttribute('data-theme') || 'dark';
-    await setThemeChoice(cur === 'system' ? (eff === 'dark' ? 'light' : 'dark') : (cur === 'dark' ? 'light' : 'dark'));
+    const eff = document.body.getAttribute('data-theme') || 'light';
+    return cur === 'system' ? (eff === 'dark' ? 'light' : 'dark') : (cur === 'dark' ? 'light' : 'dark');
 }
+async function toggleTheme() {
+    await setThemeChoice(nextThemeChoice());
+}
+const AUTH_THEME_ICON_LIGHT = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/></svg>';
+const AUTH_THEME_ICON_DARK = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.463.402.807a6.998 6.998 0 0 0 8.268 10.205c.385-.127.837.109.803.526z"/></svg>';
 function syncAuthThemeButton() {
     const button = $('authThemeBtn');
     if (!button)
         return;
     const isLight = document.body.getAttribute('data-theme') === 'light';
+    const activeTheme = isLight ? 'light' : 'dark';
     const label = 'Switch to ' + (isLight ? 'dark' : 'light') + ' theme';
+    if (button.dataset.theme !== activeTheme) {
+        button.innerHTML = isLight ? AUTH_THEME_ICON_LIGHT : AUTH_THEME_ICON_DARK;
+        button.dataset.theme = activeTheme;
+    }
     button.setAttribute('aria-pressed', String(isLight));
     button.setAttribute('aria-label', label);
     button.title = label;
 }
 async function toggleAuthTheme() {
-    const choice = document.body.getAttribute('data-theme') === 'light' ? 'dark' : 'light';
+    const choice = nextThemeChoice();
     if (user) {
         await setThemeChoice(choice, true);
     }
@@ -4666,7 +4679,8 @@ function adoptPendingAuthTheme() {
     catch { }
 }
 const authThemeButton = $('authThemeBtn');
-authThemeButton?.addEventListener('click', () => { void toggleAuthTheme(); });
+if (authThemeButton)
+    authThemeButton.onclick = () => { void toggleAuthTheme(); };
 syncAuthThemeButton();
 /* Follow the OS while the choice is System. */
 try {

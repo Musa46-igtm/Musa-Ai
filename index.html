@@ -13,7 +13,7 @@
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 44 44'><path d='M22 2L38.17 11.5L38.17 30.5L22 40L5.83 30.5L5.83 11.5Z' fill='%236366f1'/><path d='M14 29L14 17L22 25.5L30 17L30 29' stroke='white' stroke-width='3' fill='none' stroke-linecap='round' stroke-linejoin='round'/></svg>">
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" href="./apple-touch-icon.png">
-<meta name="theme-color" content="#121212">
+<meta name="theme-color" content="#f8f8fc">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Musa AI">
@@ -34,7 +34,7 @@
      never keep a stale copy. Add files to src/, run the build, commit. -->
 <!-- build:css -->
   <link rel="stylesheet" href="./src/css/00-base.css?v=3c9dd17b">
-  <link rel="stylesheet" href="./src/css/01-auth.css?v=b4ed524c">
+  <link rel="stylesheet" href="./src/css/01-auth.css?v=74bed8e9">
   <link rel="stylesheet" href="./src/css/02-layout-sidebar.css?v=01ed5747">
   <link rel="stylesheet" href="./src/css/03-header.css?v=2da8af04">
   <link rel="stylesheet" href="./src/css/04-chat-input.css?v=764855f7">
@@ -61,7 +61,7 @@
 <!-- /build:css -->
 </head>
 <!-- on-welcome controls which composer is available. -->
-<body data-theme="dark" data-accent="sand" class="on-welcome" style="overflow-anchor: none;">
+<body data-theme="light" data-accent="sand" class="on-welcome" style="overflow-anchor: none;">
 <template id="replyPendingTemplate">
   <span class="reply-pending" role="status">
     <span class="sr-only">Musa AI is typing</span>
@@ -75,7 +75,7 @@
 </template>
 <script>/* Apply saved theme instantly — prevents flash of wrong theme */
 (function(){
-  var t='dark', found=false, newest=-1;
+  var t='light', found=false, newest=-1;
   try {
     for (var i=0;i<localStorage.length;i++) {
       var k=localStorage.key(i)||'';
@@ -84,15 +84,17 @@
       var ts=(v && typeof v.ts==='number')?v.ts:0;
       if (v && v.v && ts>=newest) { newest=ts; t=v.v; found=true; }
     }
-    if (!found) t=localStorage.getItem('musa_theme')||'dark';
+    if (!found) t=localStorage.getItem('musa_theme')||'light';
   } catch(e) {
-    try { t=localStorage.getItem('musa_theme')||'dark'; } catch(_){}
+    try { t=localStorage.getItem('musa_theme')||'light'; } catch(_){}
   }
   if (t==='system') {
     try { t=window.matchMedia('(prefers-color-scheme: light)').matches?'light':'dark'; }
-    catch(e){ t='dark'; }
+    catch(e){ t='light'; }
   }
-  document.body.setAttribute('data-theme',(t==='light'||t==='dark')?t:'dark');
+  document.body.setAttribute('data-theme',(t==='light'||t==='dark')?t:'light');
+  var themeMeta=document.querySelector('meta[name="theme-color"]');
+  if (themeMeta) themeMeta.content=t==='dark'?'#11121b':'#f8f8fc';
 })();
 </script>
 
@@ -100,7 +102,7 @@
 <div id="authScreen" class="auth-checking">
   <canvas id="authParticles" aria-hidden="true"></canvas>
   <div class="auth-glow" aria-hidden="true"></div>
-  <button class="auth-theme-toggle" id="authThemeBtn" type="button" aria-label="Switch to light theme" aria-pressed="false" title="Switch to light theme">
+  <button class="auth-theme-toggle" id="authThemeBtn" type="button" aria-label="Switch to dark theme" aria-pressed="true" title="Switch to dark theme">
     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/></svg>
   </button>
   <div class="auth-content">
@@ -1050,7 +1052,7 @@
 </dialog>
 
 <!-- build:js -->
-  <script src="./src/js/app.bundle.js?v=74ed899a"></script>
+  <script src="./src/js/app.bundle.js?v=18d78853"></script>
 <!-- /build:js -->
 
 <script>
