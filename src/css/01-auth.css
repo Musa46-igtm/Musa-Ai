@@ -163,6 +163,25 @@ body[data-theme="dark"] #authScreen {
   --auth-line: color-mix(in srgb, var(--auth-ink) 20%, transparent);
   color-scheme: dark;
 }
+.auth-theme-toggle {
+  position: absolute;
+  z-index: 2;
+  inset-block-start: max(16px, env(safe-area-inset-top, 0px));
+  inset-inline-end: max(16px, env(safe-area-inset-right, 0px));
+  display: grid;
+  width: 42px;
+  height: 42px;
+  place-items: center;
+  border: 1px solid var(--auth-line);
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--auth-ink) 5%, transparent);
+  color: var(--auth-ink);
+  cursor: pointer;
+  transition: background 160ms ease, transform 160ms ease;
+}
+.auth-theme-toggle:hover { background: color-mix(in srgb, var(--auth-ink) 10%, transparent); transform: translateY(-1px); }
+.auth-theme-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.auth-theme-toggle svg { display: block; width: 18px; height: 18px; }
 #authScreen.auth-checking::before {
   content: "";
   position: absolute;

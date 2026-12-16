@@ -4,6 +4,7 @@
 
    ═══════════════════════════════════════ */
 /* Theme choice is 'dark' | 'light' | 'system' (follows the device). */
+const AUTH_THEME_PENDING_KEY = 'musa_auth_theme_pending';
 function storedThemeChoice() {
     const s = getSetting('theme', { v: 'dark', ts: 0 });
     const v = (s && s.v) || 'dark';
@@ -33,6 +34,7 @@ function applyThemeAttribute(theme) {
         return;
     body.classList.add('theme-switching');
     body.setAttribute('data-theme', theme);
+    syncAuthThemeButton();
     const done = () => body.classList.remove('theme-switching');
     requestAnimationFrame(() => requestAnimationFrame(done));
     setTimeout(done, 200); // background tabs suspend rAF
@@ -45,6 +47,12 @@ async function setThemeChoice(choice, silent = false) {
     setSetting('theme', payload); // update localStorage via per-user key
     await cloudPush(userKey('theme'), payload); // AWAIT the cloud write
     bumpCloudVersion(); // bump rev AFTER theme is confirmed in cloud
+    if (user) {
+        try {
+            localStorage.removeItem(AUTH_THEME_PENDING_KEY);
+        }
+        catch { }
+    }
     if (!silent)
         toast(choice === 'system' ? 'Following system theme' : (choice === 'dark' ? 'Dark mode' : 'Light mode'));
     try {
@@ -57,6 +65,66 @@ async function toggleTheme() {
     const eff = document.body.getAttribute('data-theme') || 'dark';
     await setThemeChoice(cur === 'system' ? (eff === 'dark' ? 'light' : 'dark') : (cur === 'dark' ? 'light' : 'dark'));
 }
+function syncAuthThemeButton() {
+    const button = $('authThemeBtn');
+    if (!button)
+        return;
+    const isLight = document.body.getAttribute('data-theme') === 'light';
+    const label = 'Switch to ' + (isLight ? 'dark' : 'light') + ' theme';
+    button.setAttribute('aria-pressed', String(isLight));
+    button.setAttribute('aria-label', label);
+    button.title = label;
+}
+async function toggleAuthTheme() {
+    const choice = document.body.getAttribute('data-theme') === 'light' ? 'dark' : 'light';
+    if (user) {
+        await setThemeChoice(choice, true);
+    }
+    else {
+        const payload = { v: choice, ts: Date.now() };
+        applyThemeAttribute(choice);
+        setSetting('theme', payload, false);
+        try {
+            localStorage.setItem(AUTH_THEME_PENDING_KEY, JSON.stringify(payload));
+        }
+        catch { }
+    }
+    syncAuthThemeButton();
+}
+function adoptPendingAuthTheme() {
+    if (!user)
+        return;
+    let raw = null;
+    try {
+        raw = localStorage.getItem(AUTH_THEME_PENDING_KEY);
+    }
+    catch { }
+    if (!raw)
+        return;
+    try {
+        const pending = JSON.parse(raw);
+        if (!pending || !['dark', 'light'].includes(pending.v))
+            return;
+        const payload = { v: pending.v, ts: Date.now() };
+        setSetting('theme', payload, false);
+        applyThemeAttribute(effectiveTheme(payload.v));
+        syncAuthThemeButton();
+        void cloudPush(userKey('theme'), payload).then(saved => {
+            if (!saved)
+                return;
+            bumpCloudVersion();
+            try {
+                if (localStorage.getItem(AUTH_THEME_PENDING_KEY) === raw)
+                    localStorage.removeItem(AUTH_THEME_PENDING_KEY);
+            }
+            catch { }
+        });
+    }
+    catch { }
+}
+const authThemeButton = $('authThemeBtn');
+authThemeButton?.addEventListener('click', () => { void toggleAuthTheme(); });
+syncAuthThemeButton();
 /* Follow the OS while the choice is System. */
 try {
     window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {

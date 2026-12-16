@@ -48,6 +48,7 @@ async function boot() {
 async function authOK(id, email = '') {
   user = id;
   profileEmail = email;
+  adoptPendingAuthTheme();
   profileEditorDirty = false;
   pendingProfileAvatar = null;
   try { localStorage.setItem(AUTH_USED_KEY, '1'); } catch {}

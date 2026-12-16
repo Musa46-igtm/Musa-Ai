@@ -223,6 +223,23 @@ test('theme switching is instant and does not snapshot the whole page', () => {
     'diagram re-renders after a theme flip must be debounced');
 });
 
+test('auth theme toggle reuses the Settings icon and syncs its choice after sign-in', () => {
+  const html = read('../index.html');
+  const authButton = /<button[^>]*id="authThemeBtn"[^>]*>([\s\S]*?)<\/button>/.exec(html);
+  const settingsButton = /<button[^>]*id="profThemeBtn"[^>]*>([\s\S]*?)<\/button>/.exec(html);
+  assert.ok(authButton, 'auth screen theme toggle is missing');
+  assert.ok(settingsButton, 'Settings theme icon is missing');
+  const svg = content => /<svg[\s\S]*?<\/svg>/.exec(content)?.[0];
+  assert.equal(svg(authButton[1])?.replace(' aria-hidden="true"', ''), svg(settingsButton[1]), 'auth must reuse the Settings theme SVG');
+
+  const theme = read('../src/ts/06-theme-model-selector.ts');
+  const auth = read('../src/ts/05-auth-sidebar-mindmap.ts');
+  assert.match(theme, /setSetting\('theme', payload, false\)/, 'pre-login choice must persist locally without an anon KV write');
+  assert.match(theme, /localStorage\.setItem\(AUTH_THEME_PENDING_KEY, JSON\.stringify\(payload\)\)/, 'pre-login choice must survive until authentication');
+  assert.match(theme, /cloudPush\(userKey\('theme'\), payload\)/, 'signed-in theme must be saved to Puter KV');
+  assert.match(auth, /user = id;[\s\S]*adoptPendingAuthTheme\(\);/, 'auth must adopt the selected theme before entering the app');
+});
+
 test('dark is the theme on first entry, and System still follows the device', () => {
   const html = read('../index.html');
   const theme = read('../src/ts/06-theme-model-selector.ts');
