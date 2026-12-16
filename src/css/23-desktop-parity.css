@@ -123,3 +123,14 @@
     transform: none !important;
   }
 }
+
+/* The More control is icon-only; its parent capsule supplies the surface. */
+#main > header #moreBtn,
+#main > header #moreBtn:hover,
+#main > header #moreBtn:active,
+#main > header #moreBtn:focus,
+#main > header #moreBtn:focus-visible,
+#main > header #moreBtn[aria-expanded="true"] {
+  background: transparent !important;
+  box-shadow: none !important;
+}
