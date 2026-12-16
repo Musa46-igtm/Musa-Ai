@@ -2617,3 +2617,81 @@ body #sidebar {
   #authScreen #authLottie { transition: none; }
   #authScreen #authLottie.ready { opacity: 1; transform: none; }
 }
+
+
+/* Conversation layout refinement: preserve existing colors, typeface, renderers and actions. */
+#chat > .msg {
+  justify-content: flex-start;
+  padding: 12px 16px;
+}
+#chat > .msg > .msg-inner {
+  width: 100%;
+  max-width: none;
+  gap: 0;
+}
+#chat > .msg.user {
+  justify-content: flex-end;
+}
+#chat > .msg.user > .msg-inner {
+  justify-content: flex-end;
+}
+#chat > .msg.user .msg-body {
+  flex: 0 1 auto;
+  width: fit-content;
+  max-width: 78%;
+}
+#chat > .msg.user .msg-prose {
+  box-sizing: border-box;
+  width: fit-content;
+  max-width: 100%;
+  padding: 14px 16px;
+  border-radius: 27px;
+  font-size: 17px;
+  line-height: 1.5;
+}
+#chat > .msg.ai .ai-av,
+#chat > .msg.ai .msg-meta {
+  display: none;
+}
+#chat > .msg.ai .msg-body {
+  width: 100%;
+  min-width: 0;
+}
+#chat > .msg.ai .msg-prose {
+  max-width: none;
+  font-size: 17px;
+  line-height: 1.65;
+}
+#chat > .msg.ai .msg-prose p {
+  margin-block: 0 20px;
+}
+#chat > .msg.ai .msg-prose ul,
+#chat > .msg.ai .msg-prose ol {
+  margin-block: 0 20px;
+}
+#chat > .msg.ai .msg-prose li {
+  margin-block: 0 10px;
+}
+#chat > .msg.ai .msg-prose li:last-child {
+  margin-block-end: 0;
+}
+#chat .msg-prose strong {
+  font-size: inherit;
+}
+#chat > .msg.ai .msg-actions {
+  margin-top: 8px;
+}
+#chat > .msg.user .msg-actions {
+  gap: 4px;
+  margin-top: 4px;
+}
+#chat > .msg.user .msg-actions .msg-act {
+  min-width: 30px;
+  min-height: 30px;
+  padding: 3px 6px;
+  font-size: 11px;
+}
+
+#chat > .msg.ai .msg-prose > p {
+  max-width: none;
+}
