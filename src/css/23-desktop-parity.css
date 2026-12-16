@@ -111,4 +111,15 @@
   body #main[data-page="welcome"] > header .hdr-actions :is(#moreBtn, #mobileShareBtn, #threadProfile):active {
     background: transparent;
   }
+  body:not(.on-welcome) #main[data-page="welcome"] > header .hdr-actions #mobileShareBtn + #moreBtn {
+    width: 40px;
+    height: 40px;
+    min-width: 40px;
+    min-height: 40px;
+    border-radius: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    outline: none !important;
+    transform: none !important;
+  }
 }
