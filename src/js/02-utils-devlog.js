@@ -76,7 +76,7 @@ function isOverlayOpen() {
         !!(onboard && onboard.classList.contains('on'));
 }
 function renderMarkdown(text) {
-    const raw = window.marked ? marked.parse(String(text || '')) : esc(text).replace(/\n/g, '<br>');
+    const raw = window.marked ? window.marked.parse(String(text || '')) : esc(text).replace(/\n/g, '<br>');
     return sanitizeHtml(raw);
 }
 /* Lazily pull in a same-origin script the first time a feature needs it. The

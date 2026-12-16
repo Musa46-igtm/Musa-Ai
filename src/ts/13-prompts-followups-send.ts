@@ -21,7 +21,7 @@ Today's date: ${new Date().toLocaleDateString('en-US',{weekday:'long',year:'nume
     if (project) base += projectContextText(project);
   }
   const nick = (getSetting('nickname', '') || '').trim().slice(0, 40);
-  base += '\n[MUSA AI APP GUIDE] Help users navigate Musa AI using actual controls. More → Command search finds chats, models, tools and saved prompts. The sidebar opens saved conversations. Settings includes appearance, accent, Undo Send window and Connections. Enter adds a newline; the send arrow submits. Expand composer provides formatting and attachments. Regular text drafts recover on this device. Temporary chats stay out of history. Reply More → Side conversation opens a separate follow-up thread. Long replies have an In this response outline. Search replies can show Sources and Recheck. Users can answer Render quizzes, fill worksheets, select chart bars and send contextual follow-ups. Guide users through controls they operate. Only claim a change was performed when the runtime confirms it. You cannot see arbitrary screen contents or access private files.';
+  base += '\n[MUSA AI APP GUIDE] Help users navigate Musa AI using actual controls. More → Command search finds chats, models, tools and saved prompts. The sidebar opens saved conversations. Settings includes appearance, accent, Undo Send window and Connections. On desktop Enter sends and Shift+Enter adds a newline (Settings can change this); on touch screens Enter adds a newline and the send arrow submits. Expand composer provides formatting and attachments. Regular text drafts recover on this device. Temporary chats stay out of history. Reply More → Side conversation opens a separate follow-up thread. Long replies have an In this response outline. Search replies can show Sources and Recheck. Users can answer Render quizzes, fill worksheets, select chart bars and send contextual follow-ups. Guide users through controls they operate. Only claim a change was performed when the runtime confirms it. You cannot see arbitrary screen contents or access private files.';
   base += '\nCurrent app context: ' + JSON.stringify({ mode: currentMode, temporaryChat: tempChat, theme: document.body.dataset.theme, tools: activeToolList().map(tool => tool.name) });
   base += '\nYou may combine up to eight independent musa-render fences after the explanation. For quizzes use type "quiz". Each item has label (question), options (2–6 distinct strings), answer (zero-based correct option index), and detail (short explanation).';
   base += '\nQuiz example (use your own questions):\n```musa-render\n{"version":1,"type":"quiz","title":"Quick check","items":[{"label":"What is 2 + 2?","options":["3","4"],"answer":1,"detail":"Adding two to two gives four."}]}\n```';
@@ -305,7 +305,22 @@ setTimeout(() => updateSendBtn(), 50);
 /* ════════════════════════════════════════
    INPUT AUTO-RESIZE
    ════════════════════════════════════════ */
-function autoResize(el) { el.style.height = 'auto'; el.style.height = Math.min(el.scrollHeight, 160) + 'px'; }
+function autoResize(el) {
+  if (!el) return;
+  /* Respect whatever max-height the stylesheet gives the field right now. */
+  const cssMax = parseFloat(getComputedStyle(el).maxHeight);
+  const cap = Number.isFinite(cssMax) && cssMax > 0 ? cssMax : 160;
+  const before = el.offsetHeight;
+  const feed = document.getElementById('chat');
+  const pinned = !!feed && feed.scrollHeight - feed.scrollTop - feed.clientHeight < 80;
+  el.style.height = 'auto';
+  const next = Math.min(el.scrollHeight, cap);
+  el.style.height = next + 'px';
+  /* Only show a scrollbar once the field really is at its limit. */
+  el.style.overflowY = el.scrollHeight > cap + 1 ? 'auto' : 'hidden';
+  /* A growing composer shrinks the feed above it: keep the latest message in view. */
+  if (pinned && next !== before) feed.scrollTop = feed.scrollHeight;
+}
 /* NOTE: input listener is defined in the SLASH COMMANDS section — handles autoResize + updateSendBtn + slash detection */
 $('inp').onkeydown = null;
 

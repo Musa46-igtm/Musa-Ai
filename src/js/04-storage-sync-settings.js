@@ -844,7 +844,7 @@ async function pullSettingsUsage() {
                         ringSw('swMemory', !!remote);
                         if (!remote) {
                             try {
-                                window.clearPendingLearnFns && clearPendingLearnFns();
+                                window.clearPendingLearnFns?.();
                             }
                             catch { }
                         }

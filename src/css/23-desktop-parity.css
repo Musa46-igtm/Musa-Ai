@@ -1,0 +1,66 @@
+/* Desktop parity: give the ≥768px header and home hero the same visual language
+   as the phone layout (glass circles, outlined model pill, grouped actions
+   capsule). The values mirror the mobile header block in 19-product.css so
+   the two stay recognisably one design. Layout (persistent sidebar) is unchanged. */
+@media (min-width: 768px) {
+  #main > header {
+    min-height: 64px;
+    padding-block: 7px;
+  }
+
+  /* Sidebar toggle ⇄ the phone's round menu button */
+  #main > header :is(.hdr-btn, #menuBtn).desktop-sidebar-toggle {
+    width: 44px; height: 44px; padding: 0;
+    border: 1px solid color-mix(in srgb, var(--text-0) 14%, transparent);
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--bg-2) 88%, transparent);
+    box-shadow: 0 5px 18px color-mix(in srgb, #000 22%, transparent),
+                inset 0 1px 0 color-mix(in srgb, #fff 8%, transparent);
+  }
+  #main > header :is(.hdr-btn, #menuBtn).desktop-sidebar-toggle:hover {
+    background: color-mix(in srgb, var(--text-0) 8%, var(--bg-2));
+  }
+
+  /* Model selector ⇄ the phone's outlined pill */
+  #main > header #modelBtn.model-btn {
+    min-height: 44px;
+    padding-inline: 14px;
+    font-size: 14px;
+    font-weight: 700;
+    border: 1px solid color-mix(in srgb, var(--text-0) 12%, transparent);
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--bg-2) 78%, transparent);
+    box-shadow: inset 0 1px 0 color-mix(in srgb, #fff 8%, transparent);
+  }
+  #main > header #modelBtn.model-btn:hover {
+    background: color-mix(in srgb, var(--text-0) 8%, var(--bg-2));
+  }
+
+  /* Actions ⇄ the phone's grouped capsule with round buttons */
+  #main > header .hdr-actions {
+    align-items: center;
+    gap: 0;
+    padding: 4px;
+    border: 1px solid color-mix(in srgb, var(--text-0) 13%, transparent);
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--bg-2) 82%, transparent);
+    box-shadow: 0 5px 18px color-mix(in srgb, #000 18%, transparent),
+                inset 0 1px 0 color-mix(in srgb, #fff 8%, transparent);
+  }
+  #main > header .hdr-actions :is(.hdr-btn, #moreBtn, #tempChatBtn) {
+    width: 40px; height: 40px; flex: 0 0 40px;
+    border-radius: 50%;
+  }
+  /* Buttons that carry a text label keep their natural width, still pill-shaped. */
+  #main > header .hdr-actions .desktop-header-tools :is(.hdr-btn) {
+    width: auto; flex: 0 0 auto; border-radius: 999px;
+  }
+  #main > header .hdr-actions :is(.hdr-btn, #moreBtn, #tempChatBtn):hover {
+    background: color-mix(in srgb, var(--text-0) 10%, transparent);
+  }
+
+  /* Home headline: same left-aligned voice as phone, scaled sensibly for a wide canvas. */
+  body.on-welcome #welcome .welcome-hero .welcome-headline {
+    font-size: clamp(1.9rem, 2.6vw, 2.6rem);
+  }
+}

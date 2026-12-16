@@ -668,7 +668,7 @@ async function pullSettingsUsage() {
           else if (base === 'nickname') { const n = $('profNick'); if (n && document.activeElement !== n) n.value = remote; }
           else if (base === 'tone') { currentTone = remote; const ti = $('toneIndicator'); if (ti) ti.style.background = TONES[remote]?.color || ''; document.querySelectorAll('.tone-opt').forEach(o => o.classList.toggle('active', o.dataset.tone === remote)); }
           else if (base === 'chaos') { chaosMode = !!remote; const cb = $('chaosToggleBtn'); if (cb) cb.classList.toggle('active', chaosMode); }
-          else if (base === 'memlearning') { ringSw('swMemory', !!remote); if (!remote) { try { window.clearPendingLearnFns && clearPendingLearnFns(); } catch {} } }
+          else if (base === 'memlearning') { ringSw('swMemory', !!remote); if (!remote) { try { window.clearPendingLearnFns?.(); } catch {} } }
         }
       } catch { /* ignore per-setting */ }
     }

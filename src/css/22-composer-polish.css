@@ -1,0 +1,49 @@
+/* Composer polish: calm morphing, keyboard-aware layout, sane sizing.
+   Loaded last so it can refine the layered composer rules above. */
+
+/* 1 ── The home composer grows from the one-row pill to the full card on focus.
+        The base rules animate only the collapse; animate the expansion too, and
+        fade the tool icons in so nothing pops. */
+@media (prefers-reduced-motion: no-preference) {
+  body:not(.reduce-motion) #main[data-page="welcome"] > .input-zone > #inputBox {
+    transition: border-radius 200ms cubic-bezier(.2, .8, .2, 1);
+  }
+  body:not(.reduce-motion) #main[data-page="welcome"] > .input-zone > #inputBox #inp {
+    transition: margin-bottom 200ms cubic-bezier(.2, .8, .2, 1),
+                padding-inline 200ms cubic-bezier(.2, .8, .2, 1);
+  }
+  body:not(.reduce-motion) #inputBox .input-left > *,
+  body:not(.reduce-motion) #inputBox #sendBtn:not(:disabled) {
+    animation: composerToolsIn 200ms cubic-bezier(.2, .8, .2, 1) both;
+  }
+}
+@keyframes composerToolsIn {
+  from { opacity: 0; transform: translateY(4px) scale(.96); }
+  to   { opacity: 1; transform: none; }
+}
+
+/* 2 ── Let the field grow like the big apps do: up to ~40% of the screen. */
+#main .input-row #inp {
+  max-height: min(calc(var(--app-h, 100dvh) * .4), 280px);
+  overscroll-behavior: contain;
+}
+
+/* The send / stop control is a circle, like the other composer buttons. */
+#main #inputBox #sendBtn { border-radius: 50%; }
+
+/* 3 ── Touch screens of any width (iPad too): 16px stops Safari zooming on focus. */
+@media (pointer: coarse) {
+  #main .input-row #inp { font-size: 16px; }
+}
+
+/* 4 ── Keyboard open (see 20-composer-viewport.ts): size to the visible
+        viewport and drop the home-indicator gap that now sits under the keyboard. */
+html.kb-open,
+html.kb-open body {
+  height: var(--app-h, 100dvh);
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+html.kb-open #main > .input-zone {
+  padding-bottom: 8px !important;
+}

@@ -125,6 +125,36 @@ $('inp').addEventListener('keydown', e => {
         closeSlashMenu();
     }
 });
+/* Enter sends on desktop (Shift+Enter = new line); touch keyboards keep Enter as a
+   newline. Cmd/Ctrl+Enter always sends. Settings → "Press Enter to send" overrides. */
+function enterSendsMessage() {
+    let mode = 'auto';
+    try {
+        mode = String(getSetting('enterSends', 'auto'));
+    }
+    catch { }
+    if (mode === 'on')
+        return true;
+    if (mode === 'off')
+        return false;
+    /* Anything that isn't a touch-first device counts as desktop. */
+    return !matchMedia('(pointer: coarse)').matches;
+}
+$('inp').addEventListener('keydown', e => {
+    if (e.key !== 'Enter' || e.defaultPrevented)
+        return;
+    if (e.isComposing || e.keyCode === 229)
+        return; // confirming an IME candidate
+    if (e.shiftKey || e.altKey)
+        return; // explicit new line
+    if (!(e.ctrlKey || e.metaKey) && !enterSendsMessage())
+        return;
+    e.preventDefault();
+    const send = $('sendBtn');
+    if (busy || window.__aiRunning || !send || send.disabled)
+        return;
+    send.click();
+});
 /* Close slash menu on outside click */
 document.addEventListener('click', e => {
     if (!$('slashMenu').contains(e.target) && e.target !== $('inp'))
@@ -198,7 +228,7 @@ function doSend(onCommit, sourceCard) {
     const files = [...attachments];
     if (!draft.trim() && !files.length)
         return;
-    const preference = Number(getSetting('sendDelay', 3));
+    const preference = Number(getSetting('sendDelay', 0));
     const delay = [0, 3, 5, 10].includes(preference) ? preference : 3;
     if (!delay) {
         sendConfirmedDraft(sourceCard);

@@ -1,4 +1,4 @@
-/* Musa AI classic bundle — generated from 24 TypeScript ports.
+/* Musa AI classic bundle — generated from 25 TypeScript ports.
    Do not edit. Run npm run build:classic. */
 /* ════════════════════════════════════════
    POLYFILLS
@@ -1190,7 +1190,7 @@ function isOverlayOpen() {
         !!(onboard && onboard.classList.contains('on'));
 }
 function renderMarkdown(text) {
-    const raw = window.marked ? marked.parse(String(text || '')) : esc(text).replace(/\n/g, '<br>');
+    const raw = window.marked ? window.marked.parse(String(text || '')) : esc(text).replace(/\n/g, '<br>');
     return sanitizeHtml(raw);
 }
 /* Lazily pull in a same-origin script the first time a feature needs it. The
@@ -1885,8 +1885,12 @@ function syncProfileUI() {
     applyAccent(getSetting('accent', 'sand'));
     ringSw('swMotion', !!getSetting('reducemotion', false));
     ringSw('swDraftWarn', !!getSetting('draftwarn', true));
-    $('sendDelay').value = String(getSetting('sendDelay', 3));
+    $('sendDelay').value = String(getSetting('sendDelay', 0));
     $('sendDelay').onchange = () => setSetting('sendDelay', Number($('sendDelay').value));
+    if ($('enterSends')) {
+        $('enterSends').value = String(getSetting('enterSends', 'auto'));
+        $('enterSends').onchange = () => setSetting('enterSends', $('enterSends').value);
+    }
     ringSw('swAutospeak', !!getSetting('autospeak', false));
     fillVoiceSelect();
     fillTtsVoiceSelect();
@@ -2477,7 +2481,7 @@ function initProfileModal() {
         toast(v ? 'Background memory on' : 'Background memory off');
         if (!v) {
             try {
-                window.clearPendingLearnFns && clearPendingLearnFns();
+                window.clearPendingLearnFns?.();
             }
             catch { }
         }
@@ -3560,7 +3564,7 @@ async function pullSettingsUsage() {
                         ringSw('swMemory', !!remote);
                         if (!remote) {
                             try {
-                                window.clearPendingLearnFns && clearPendingLearnFns();
+                                window.clearPendingLearnFns?.();
                             }
                             catch { }
                         }
@@ -11695,8 +11699,11 @@ async function generateImage(prompt, opts = {}) {
         renderMsg('Image generation failed: ' + msg, 'ai', false);
     }
     finally {
+        // Intentional: the Stop handler already reset busy state for an aborted run.
+        /* eslint-disable no-unsafe-finally */
         if (controller.signal.aborted)
             return;
+        /* eslint-enable no-unsafe-finally */
         _stopSignal = null;
         window.__aiRunning = false;
         setBusy(false);
@@ -12615,7 +12622,7 @@ Today's date: ${new Date().toLocaleDateString('en-US', { weekday: 'long', year: 
             base += projectContextText(project);
     }
     const nick = (getSetting('nickname', '') || '').trim().slice(0, 40);
-    base += '\n[MUSA AI APP GUIDE] Help users navigate Musa AI using actual controls. More → Command search finds chats, models, tools and saved prompts. The sidebar opens saved conversations. Settings includes appearance, accent, Undo Send window and Connections. Enter adds a newline; the send arrow submits. Expand composer provides formatting and attachments. Regular text drafts recover on this device. Temporary chats stay out of history. Reply More → Side conversation opens a separate follow-up thread. Long replies have an In this response outline. Search replies can show Sources and Recheck. Users can answer Render quizzes, fill worksheets, select chart bars and send contextual follow-ups. Guide users through controls they operate. Only claim a change was performed when the runtime confirms it. You cannot see arbitrary screen contents or access private files.';
+    base += '\n[MUSA AI APP GUIDE] Help users navigate Musa AI using actual controls. More → Command search finds chats, models, tools and saved prompts. The sidebar opens saved conversations. Settings includes appearance, accent, Undo Send window and Connections. On desktop Enter sends and Shift+Enter adds a newline (Settings can change this); on touch screens Enter adds a newline and the send arrow submits. Expand composer provides formatting and attachments. Regular text drafts recover on this device. Temporary chats stay out of history. Reply More → Side conversation opens a separate follow-up thread. Long replies have an In this response outline. Search replies can show Sources and Recheck. Users can answer Render quizzes, fill worksheets, select chart bars and send contextual follow-ups. Guide users through controls they operate. Only claim a change was performed when the runtime confirms it. You cannot see arbitrary screen contents or access private files.';
     base += '\nCurrent app context: ' + JSON.stringify({ mode: currentMode, temporaryChat: tempChat, theme: document.body.dataset.theme, tools: activeToolList().map(tool => tool.name) });
     base += '\nYou may combine up to eight independent musa-render fences after the explanation. For quizzes use type "quiz". Each item has label (question), options (2–6 distinct strings), answer (zero-based correct option index), and detail (short explanation).';
     base += '\nQuiz example (use your own questions):\n```musa-render\n{"version":1,"type":"quiz","title":"Quick check","items":[{"label":"What is 2 + 2?","options":["3","4"],"answer":1,"detail":"Adding two to two gives four."}]}\n```';
@@ -12927,7 +12934,24 @@ setTimeout(() => updateSendBtn(), 50);
 /* ════════════════════════════════════════
    INPUT AUTO-RESIZE
    ════════════════════════════════════════ */
-function autoResize(el) { el.style.height = 'auto'; el.style.height = Math.min(el.scrollHeight, 160) + 'px'; }
+function autoResize(el) {
+    if (!el)
+        return;
+    /* Respect whatever max-height the stylesheet gives the field right now. */
+    const cssMax = parseFloat(getComputedStyle(el).maxHeight);
+    const cap = Number.isFinite(cssMax) && cssMax > 0 ? cssMax : 160;
+    const before = el.offsetHeight;
+    const feed = document.getElementById('chat');
+    const pinned = !!feed && feed.scrollHeight - feed.scrollTop - feed.clientHeight < 80;
+    el.style.height = 'auto';
+    const next = Math.min(el.scrollHeight, cap);
+    el.style.height = next + 'px';
+    /* Only show a scrollbar once the field really is at its limit. */
+    el.style.overflowY = el.scrollHeight > cap + 1 ? 'auto' : 'hidden';
+    /* A growing composer shrinks the feed above it: keep the latest message in view. */
+    if (pinned && next !== before)
+        feed.scrollTop = feed.scrollHeight;
+}
 /* NOTE: input listener is defined in the SLASH COMMANDS section — handles autoResize + updateSendBtn + slash detection */
 $('inp').onkeydown = null;
 /* ════════════════════════════════════════
@@ -13593,6 +13617,36 @@ $('inp').addEventListener('keydown', e => {
         closeSlashMenu();
     }
 });
+/* Enter sends on desktop (Shift+Enter = new line); touch keyboards keep Enter as a
+   newline. Cmd/Ctrl+Enter always sends. Settings → "Press Enter to send" overrides. */
+function enterSendsMessage() {
+    let mode = 'auto';
+    try {
+        mode = String(getSetting('enterSends', 'auto'));
+    }
+    catch { }
+    if (mode === 'on')
+        return true;
+    if (mode === 'off')
+        return false;
+    /* Anything that isn't a touch-first device counts as desktop. */
+    return !matchMedia('(pointer: coarse)').matches;
+}
+$('inp').addEventListener('keydown', e => {
+    if (e.key !== 'Enter' || e.defaultPrevented)
+        return;
+    if (e.isComposing || e.keyCode === 229)
+        return; // confirming an IME candidate
+    if (e.shiftKey || e.altKey)
+        return; // explicit new line
+    if (!(e.ctrlKey || e.metaKey) && !enterSendsMessage())
+        return;
+    e.preventDefault();
+    const send = $('sendBtn');
+    if (busy || window.__aiRunning || !send || send.disabled)
+        return;
+    send.click();
+});
 /* Close slash menu on outside click */
 document.addEventListener('click', e => {
     if (!$('slashMenu').contains(e.target) && e.target !== $('inp'))
@@ -13666,7 +13720,7 @@ function doSend(onCommit, sourceCard) {
     const files = [...attachments];
     if (!draft.trim() && !files.length)
         return;
-    const preference = Number(getSetting('sendDelay', 3));
+    const preference = Number(getSetting('sendDelay', 0));
     const delay = [0, 3, 5, 10].includes(preference) ? preference : 3;
     if (!delay) {
         sendConfirmedDraft(sourceCard);
@@ -17173,3 +17227,51 @@ $('sbConnectionsBtn').onclick = () => {
     openProfile();
     openSettingsPage('connection');
 };
+
+/* ════════════════════════════════════════
+   ON-SCREEN KEYBOARD — keep the layout on the visible viewport
+   ════════════════════════════════════════
+   Android Chrome resizes the layout when the keyboard opens
+   (interactive-widget=resizes-content), so nothing is needed there.
+   iOS Safari keeps the layout viewport full height and instead scrolls the
+   page up, which pushes the header away and leaves a dead gap above the
+   keyboard. When the visual viewport is meaningfully shorter than the window
+   we mark <html class="kb-open">, size the app to the visual viewport via
+   --app-h, and pin the page so the composer sits directly on the keyboard. */
+(() => {
+    const vv = window.visualViewport;
+    if (!vv)
+        return;
+    const root = document.documentElement;
+    let frame = 0;
+    let wasOpen = false;
+    const sync = () => {
+        frame = 0;
+        const covered = Math.round(window.innerHeight - vv.height);
+        const open = covered > 120 && matchMedia('(pointer: coarse)').matches;
+        if (open) {
+            root.style.setProperty('--app-h', Math.round(vv.height) + 'px');
+            if (vv.offsetTop || window.scrollY)
+                window.scrollTo(0, 0);
+        }
+        else {
+            root.style.removeProperty('--app-h');
+        }
+        root.classList.toggle('kb-open', open);
+        if (open !== wasOpen) {
+            wasOpen = open;
+            /* Keep the newest message visible when the feed gets shorter or taller. */
+            try {
+                if (typeof scrollBot === 'function')
+                    scrollBot(false);
+            }
+            catch { }
+        }
+    };
+    const queue = () => { if (!frame)
+        frame = requestAnimationFrame(sync); };
+    vv.addEventListener('resize', queue);
+    vv.addEventListener('scroll', queue);
+    window.addEventListener('orientationchange', () => setTimeout(queue, 250));
+    sync();
+})();

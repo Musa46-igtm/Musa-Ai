@@ -571,8 +571,11 @@ async function generateImage(prompt, opts = {}) {
         renderMsg('Image generation failed: ' + msg, 'ai', false);
     }
     finally {
+        // Intentional: the Stop handler already reset busy state for an aborted run.
+        /* eslint-disable no-unsafe-finally */
         if (controller.signal.aborted)
             return;
+        /* eslint-enable no-unsafe-finally */
         _stopSignal = null;
         window.__aiRunning = false;
         setBusy(false);

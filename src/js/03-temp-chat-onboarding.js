@@ -352,8 +352,12 @@ function syncProfileUI() {
     applyAccent(getSetting('accent', 'sand'));
     ringSw('swMotion', !!getSetting('reducemotion', false));
     ringSw('swDraftWarn', !!getSetting('draftwarn', true));
-    $('sendDelay').value = String(getSetting('sendDelay', 3));
+    $('sendDelay').value = String(getSetting('sendDelay', 0));
     $('sendDelay').onchange = () => setSetting('sendDelay', Number($('sendDelay').value));
+    if ($('enterSends')) {
+        $('enterSends').value = String(getSetting('enterSends', 'auto'));
+        $('enterSends').onchange = () => setSetting('enterSends', $('enterSends').value);
+    }
     ringSw('swAutospeak', !!getSetting('autospeak', false));
     fillVoiceSelect();
     fillTtsVoiceSelect();
@@ -944,7 +948,7 @@ function initProfileModal() {
         toast(v ? 'Background memory on' : 'Background memory off');
         if (!v) {
             try {
-                window.clearPendingLearnFns && clearPendingLearnFns();
+                window.clearPendingLearnFns?.();
             }
             catch { }
         }

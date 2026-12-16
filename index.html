@@ -56,6 +56,8 @@
   <link rel="stylesheet" href="./src/css/20-projects.css?v=639b3b19">
   <link rel="stylesheet" href="./src/css/20-render-output.css?v=33ee5dc3">
   <link rel="stylesheet" href="./src/css/21-home-reference-layout.css?v=8f6d9913">
+  <link rel="stylesheet" href="./src/css/22-composer-polish.css?v=74dfe4b9">
+  <link rel="stylesheet" href="./src/css/23-desktop-parity.css?v=576bfe4a">
 <!-- /build:css -->
 </head>
 <!-- on-welcome controls which composer is available. -->
@@ -797,7 +799,8 @@
                 <div class="pref-row-h"><span class="pref-label">Warn about unsent text</span><span class="pref-hint">Ask before leaving with a draft</span></div>
                 <button class="sw" id="swDraftWarn" role="switch" aria-label="Warn about unsent text"></button>
               </div>
-              <label class="pref-row"><span class="pref-label">Undo Send window</span><select id="sendDelay"><option value="0">Off</option><option value="3" selected>3 seconds</option><option value="5">5 seconds</option><option value="10">10 seconds</option></select></label>
+              <label class="pref-row"><span class="pref-label">Press Enter to send</span><select id="enterSends"><option value="auto" selected>Automatic (desktop only)</option><option value="on">Always</option><option value="off">Never (Enter adds a line)</option></select></label>
+              <label class="pref-row"><span class="pref-label">Undo Send window</span><select id="sendDelay"><option value="0" selected>Off</option><option value="3">3 seconds</option><option value="5">5 seconds</option><option value="10">10 seconds</option></select></label>
               <div class="pref-row">
                 <div class="pref-row-h"><span class="pref-label">Agent mode</span><span class="pref-hint">Let Musa use safe tools to finish multi-step tasks</span></div>
                 <button class="sw" id="swAgentMode" role="switch" aria-label="Agent mode"></button>
@@ -1051,7 +1054,7 @@
 </dialog>
 
 <!-- build:js -->
-  <script src="./src/js/app.bundle.js?v=dba5c235"></script>
+  <script src="./src/js/app.bundle.js?v=b5042c37"></script>
 <!-- /build:js -->
 
 <script>
