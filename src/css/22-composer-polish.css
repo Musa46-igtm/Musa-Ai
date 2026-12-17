@@ -31,11 +31,10 @@
 /* The send / stop control is a circle, like the other composer buttons. */
 #main #inputBox #sendBtn { border-radius: 50%; }
 
-/* The three response tiers stay reachable when the composer is compact. */
+/* Keep response tiers beside the upload control in the expanded composer. */
 #inputBox .composer-model-picker {
   position: relative;
   flex: 0 0 auto;
-  margin-inline-start: auto;
 }
 #inputBox .composer-tier-trigger::after {
   content: "";
@@ -66,7 +65,7 @@
   position: absolute;
   z-index: 12;
   inset-block-end: calc(100% + 8px);
-  inset-inline-end: 0;
+  inset-inline-start: 0;
   min-width: 166px;
   padding: 5px;
   border: 1px solid var(--surface-edge);
@@ -160,6 +159,27 @@
 }
 .composer-mode-panel > button:is(:hover, :focus-visible, [aria-pressed="true"]),
 .musa-composer-tools-menu .musa-mode-menu-item[data-state="checked"] { background: var(--accent-soft); }
+.musa-composer-tools-menu .musa-mode-menu-item {
+  display: grid;
+  grid-template-columns: 8px minmax(0, 1fr) 14px;
+  padding: 7px 10px;
+  margin-block: 2px;
+  border-radius: 8px;
+  color: var(--text-0);
+}
+.musa-composer-tools-menu .musa-mode-menu-item > [data-slot="dropdown-menu-radio-indicator"] { display: none; }
+.musa-composer-tools-menu .musa-mode-menu-item[data-highlighted]:not([data-state="checked"]) {
+  background: var(--bg-hover);
+}
+.musa-composer-tools-menu .musa-mode-menu-item[data-state="checked"]::after {
+  content: "";
+  justify-self: center;
+  width: 6px;
+  height: 11px;
+  border: solid var(--accent);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
 .composer-mode-panel .mode-dot, .musa-mode-menu-item .mode-dot { flex: none; }
 .composer-mode-panel strong, .composer-mode-copy strong { display: block; font: 700 .86rem/1.25 var(--font); }
 .composer-mode-panel small, .composer-mode-copy small { display: block; color: var(--text-2); font: 400 .72rem/1.35 var(--font); }

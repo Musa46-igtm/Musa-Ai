@@ -835,13 +835,8 @@ async function pullSettingsUsage() {
                         if (n && document.activeElement !== n)
                             n.value = remote;
                     }
-                    else if (base === 'tone') {
+                    else if (base === 'tone' && Object.hasOwn(TONES, remote))
                         currentTone = remote;
-                        const ti = $('toneIndicator');
-                        if (ti)
-                            ti.style.background = TONES[remote]?.color || '';
-                        document.querySelectorAll('.tone-opt').forEach(o => o.classList.toggle('active', o.dataset.tone === remote));
-                    }
                     else if (base === 'chaos') {
                         chaosMode = !!remote;
                         const cb = $('chaosToggleBtn');

@@ -52,11 +52,11 @@
   <link rel="stylesheet" href="./src/css/16-features.css?v=fca56117">
   <link rel="stylesheet" href="./src/css/17-workspace.css?v=5d300eff">
   <link rel="stylesheet" href="./src/css/18-local.css?v=962eedd9">
-  <link rel="stylesheet" href="./src/css/19-product.css?v=be99a97b">
+  <link rel="stylesheet" href="./src/css/19-product.css?v=1f08531e">
   <link rel="stylesheet" href="./src/css/20-projects.css?v=639b3b19">
   <link rel="stylesheet" href="./src/css/20-render-output.css?v=33ee5dc3">
   <link rel="stylesheet" href="./src/css/21-home-reference-layout.css?v=8f6d9913">
-  <link rel="stylesheet" href="./src/css/22-composer-polish.css?v=0a07f477">
+  <link rel="stylesheet" href="./src/css/22-composer-polish.css?v=1516a755">
   <link rel="stylesheet" href="./src/css/23-desktop-parity.css?v=82415cd3">
   <link rel="stylesheet" href="./src/css/24-message-menu.css?v=558ef79f">
 <!-- /build:css -->
@@ -627,26 +627,6 @@
           <button class="in-btn" id="attachBtn" title="Attach image or document">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
           </button>
-          <div style="position:relative;">
-            <button class="in-btn has-chev" id="toneBtn" title="Response tone" aria-haspopup="listbox" aria-controls="toneDrop" aria-expanded="false">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>
-              <span class="tone-indicator" id="toneIndicator" style="background:var(--tone-default);"></span>
-              <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
-            </button>
-            <div class="tone-drop" id="toneDrop">
-              <div class="tone-opt active" data-tone="default"><span class="t-dot" style="background:var(--tone-default)"></span>Default</div>
-              <div class="tone-opt" data-tone="creative"><span class="t-dot" style="background:var(--tone-creative)"></span>Creative</div>
-              <div class="tone-opt" data-tone="concise"><span class="t-dot" style="background:var(--tone-concise)"></span>Concise</div>
-              <div class="tone-opt" data-tone="brutal"><span class="t-dot" style="background:var(--tone-brutal)"></span>Brutally Honest</div>
-              <div class="tone-opt" data-tone="playful"><span class="t-dot" style="background:var(--tone-playful)"></span>Playful</div>
-            </div>
-          </div>
-          <button class="in-btn" id="chaosToggleBtn" title="Chaos Mode">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
-          </button>
-          <button class="in-btn" id="imageModeBtn" title="Image generation">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>
-          </button>
           <div class="composer-model-picker">
             <button type="button" id="modelBtn" class="composer-tier-trigger" aria-label="Response model tier: Instant" aria-haspopup="menu" aria-expanded="false" aria-controls="composerTierMenu"><span>Instant</span></button>
             <div id="composerTierMenu" class="composer-tier-menu" role="menu" aria-label="Response model tier" hidden>
@@ -655,6 +635,12 @@
               <button type="button" role="menuitemradio" aria-checked="false" tabindex="-1" data-tier="smart">Super Smart</button>
             </div>
           </div>
+          <button class="in-btn" id="chaosToggleBtn" title="Chaos Mode">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+          </button>
+          <button class="in-btn" id="imageModeBtn" title="Image generation">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>
+          </button>
           <button class="in-btn" id="micBtn" title="Voice input">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
           </button>
@@ -1055,7 +1041,7 @@
 </dialog>
 
 <!-- build:js -->
-  <script src="./src/js/app.bundle.js?v=abd38b69"></script>
+  <script src="./src/js/app.bundle.js?v=c34fa3b5"></script>
 <!-- /build:js -->
 
 <script>

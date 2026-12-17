@@ -1,33 +1,6 @@
 /* ════════════════════════════════════════
    TONE & CHAOS
    ════════════════════════════════════════ */
-/* Drives the tone dropdown and its chevron together — every option carrier
-   animates its indicator the same way, so keep them in one place. */
-function setToneDrop(open) {
-  $('toneDrop').classList.toggle('on', !!open);
-  $('toneBtn').setAttribute('aria-expanded', open ? 'true' : 'false');
-}
-$('toneBtn').onclick = e => { e.stopPropagation(); setToneDrop(!$('toneDrop').classList.contains('on')); };
-document.addEventListener('click', e => {
-  if (!$('toneBtn').contains(e.target) && !$('toneDrop').contains(e.target)) setToneDrop(false);
-}, true);
-document.addEventListener('keydown', e => {
-  const drop = $('toneDrop');
-  if (e.key !== 'Escape' || !drop.classList.contains('on')) return;
-  const restoreFocus = drop.contains(document.activeElement);
-  setToneDrop(false);
-  if (restoreFocus) $('toneBtn').focus();
-});
-$('toneDrop').addEventListener('click', e => {
-  const opt = e.target.closest('.tone-opt'); if (!opt) return;
-  currentTone = opt.dataset.tone;
-  setSetting('tone', currentTone); // push tone to cloud for cross-device sync
-  document.querySelectorAll('.tone-opt').forEach(o => o.classList.remove('active'));
-  opt.classList.add('active');
-  $('toneIndicator').style.background = TONES[currentTone].color;
-  setToneDrop(false);
-  toast('Tone: ' + TONES[currentTone].label);
-});
 $('chaosToggleBtn').onclick = () => {
   chaosMode = !chaosMode;
   setSetting('chaos', chaosMode); // push chaos mode to cloud for cross-device sync
