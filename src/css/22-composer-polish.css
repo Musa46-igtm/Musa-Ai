@@ -31,6 +31,47 @@
 /* The send / stop control is a circle, like the other composer buttons. */
 #main #inputBox #sendBtn { border-radius: 50%; }
 
+/* The three response tiers stay reachable when the composer is compact. */
+#inputBox .composer-model-picker {
+  position: relative;
+  flex: 0 0 auto;
+  margin-inline-start: auto;
+}
+#main #inputBox #micBtn { margin-inline-start: 0; }
+#inputBox .composer-model-picker::after {
+  content: "";
+  position: absolute;
+  inset-inline-end: 11px;
+  top: calc(50% - 4px);
+  width: 6px;
+  height: 6px;
+  border-inline-end: 1.5px solid currentColor;
+  border-block-end: 1.5px solid currentColor;
+  transform: rotate(45deg);
+  pointer-events: none;
+}
+#inputBox .composer-model-picker select {
+  appearance: none;
+  width: 128px;
+  min-height: 40px;
+  padding-inline: 10px 23px;
+  border: 1px solid var(--surface-edge);
+  border-radius: 999px;
+  background: var(--surface-raised);
+  color: var(--text-0);
+  font: 650 .82rem var(--font);
+  cursor: pointer;
+}
+#inputBox .composer-model-picker select:disabled { cursor: default; opacity: .65; }
+#inputBox .composer-model-picker .rate-restore-chip {
+  position: absolute;
+  inset: auto 0 calc(100% + 4px) auto;
+  pointer-events: none;
+}
+@media (pointer: coarse) {
+  #inputBox .composer-model-picker select { font-size: 16px; }
+}
+
 /* 3 ── Touch screens of any width (iPad too): 16px stops Safari zooming on focus. */
 @media (pointer: coarse) {
   #main .input-row #inp { font-size: 16px; }

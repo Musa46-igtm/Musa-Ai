@@ -21,6 +21,48 @@
    Inlined so the static app stays a single classic bundle — no extra script. */
 const CORSFIX_PROXY = 'https://proxy.corsfix.com/?sdk=1&url=';
 
+const MODEL_TIERS = {
+  instant: 'Instant',
+  thinking: 'Thinking',
+  smart: 'Super Smart',
+} as const;
+type ModelTier = keyof typeof MODEL_TIERS;
+
+const TIER_PREFERENCES: Record<string, Record<ModelTier, string[]>> = {
+  puter: {
+    instant: ['gpt-5.4-nano', 'gemini-3.5-flash-lite', 'deepseek-chat'],
+    thinking: ['gpt-5.5', 'claude-sonnet-5', 'gpt-5.6-luna'],
+    smart: ['claude-opus-4-8', 'gpt-5.6-luna', 'gpt-5.5', 'claude-sonnet-5'],
+  },
+  openai: {
+    instant: ['gpt-5.4-nano', 'gpt-4.1-mini', 'gpt-4o-mini'],
+    thinking: ['gpt-5.4-mini', 'o4-mini', 'gpt-4.1'],
+    smart: ['gpt-5.5', 'gpt-5.4', 'gpt-4.1', 'gpt-4o'],
+  },
+  nvidia: {
+    instant: ['nvidia/nemotron-3.5-lightning-30b-a3b', 'z-ai/glm-5.3-flash'],
+    thinking: ['moonshotai/kimi-k3.1-pro', 'mistralai/mistral-large-4-1t-a52b'],
+    smart: ['nvidia/nemotron-3-ultra-550b-a55b', 'mistralai/mistral-large-4-1t-a52b'],
+  },
+};
+
+function modelTierForId(id: string): ModelTier {
+  const name = String(id || '').split('/').pop().toLowerCase();
+  if (/(^o[134](?:$|-)|reason|think|deepseek-r1|sonnet|gpt-5\.5)/.test(name)) return 'thinking';
+  if (/(nano|mini|flash|lite|lightning|small|haiku|turbo)/.test(name)) return 'instant';
+  return 'smart';
+}
+
+function rankTierModels(tier: ModelTier, provider: string, ids: string[], fallback = '') {
+  const textModels = ids.filter(id => !/(embed|rerank|whisper|speech|transcri|moderation|image|dall-e|tts|realtime|audio)/i.test(id));
+  const preferred = (TIER_PREFERENCES[provider]?.[tier] || []).map(id =>
+    textModels.find(available => available === id || available.endsWith('/' + id)),
+  ).filter(Boolean);
+  const matches = textModels.filter(id => modelTierForId(id) === tier &&
+    (provider !== 'custom' || tier !== 'smart' || /(?:opus|ultra|max|large|pro|gpt-5|kimi-k)/i.test(id)));
+  return [...new Set([...preferred, ...matches, fallback, ...textModels])].filter(Boolean);
+}
+
 const AI_PROVIDERS: any = {
   openai: {
     label: 'OpenAI',
@@ -34,6 +76,7 @@ const AI_PROVIDERS: any = {
       { id: 'gpt-4o', name: 'GPT-4o', context: 128000 },
       { id: 'gpt-4.1-mini', name: 'GPT-4.1 mini', context: 1047576 },
       { id: 'gpt-4.1', name: 'GPT-4.1', context: 1047576 },
+      { id: 'o4-mini', name: 'o4-mini', context: 200000 },
     ],
   },
   nvidia: {
@@ -146,6 +189,49 @@ function aiConfigured() {
   const cfg = getAIConfig();
   return !!(cfg.enabled && cfg.baseUrl && cfg.apiKey);
 }
+
+/* Connections may expose a model catalog. Keep discoveries in memory
+   and associate them with the exact connection that returned them. */
+let connectionCatalog: {
+  baseUrl: string; apiKey: string; ids: string[]; until: number; loading?: Promise<void>;
+} | undefined;
+
+function connectionCatalogMatches(cfg) {
+  return !!connectionCatalog && connectionCatalog.baseUrl === cfg.baseUrl && connectionCatalog.apiKey === cfg.apiKey;
+}
+
+function connectionCatalogModels(cfg): string[] {
+  return connectionCatalogMatches(cfg) ? connectionCatalog.ids : [];
+}
+
+function refreshConnectionCatalog(cfg = getAIConfig()) {
+  if (!cfg.enabled || !cfg.apiKey || !cfg.baseUrl) return;
+  if (connectionCatalogMatches(cfg) && (connectionCatalog.loading || connectionCatalog.until > Date.now())) {
+    return connectionCatalog.loading;
+  }
+  const catalog: NonNullable<typeof connectionCatalog> = { baseUrl: cfg.baseUrl, apiKey: cfg.apiKey, ids: [], until: 0 };
+  connectionCatalog = catalog;
+  catalog.loading = (async () => {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 3000);
+    try {
+      const response = await relayFetch(cfg.baseUrl.replace(/\/+$/, '') + '/models', {
+        headers: { Authorization: 'Bearer ' + cfg.apiKey, Accept: 'application/json' },
+        signal: controller.signal,
+      }, cfg.corsProxy);
+      if (!response.ok) return;
+      const payload = await response.json();
+      const data = Array.isArray(payload) ? payload : payload?.data;
+      if (Array.isArray(data)) catalog.ids = data.flatMap(model => typeof model?.id === 'string' ? [model.id] : []);
+    } catch { /* Some endpoints only support chat completions. */ }
+    finally {
+      clearTimeout(timeout);
+      catalog.until = Date.now() + (catalog.ids.length ? 300000 : 60000);
+      catalog.loading = undefined;
+    }
+  })();
+  return catalog.loading;
+}
 /* Third-party error bodies are untrusted and sometimes echo request data.
    Keep only status-safe punctuation so they can be shown in a toast safely. */
 function safeProviderError(err) {
@@ -218,16 +304,14 @@ async function relayFetch(url: string, init: any, proxy: any) {
   return res;
 }
 
-/* Keep the user's key out of dev logs and error strings. A model picked from
-   the header dropdown is an explicit choice and wins over the saved default;
-   everything else (titles, follow-ups, memory) still honours the fast model. */
-function customApiModel(requested, cfg) {
-  if (requested === UTILITY_MODEL && cfg.utilityModel) return cfg.utilityModel;
+/* Keep background work on the utility model and respect the chat route. */
+function customApiModel(requested, cfg, chatModel = false) {
+  if (!chatModel && requested === UTILITY_MODEL && cfg.utilityModel) return cfg.utilityModel;
   /* The catalog inserts a placeholder model id; never send it literally. */
   if (!requested || requested === 'custom-model') {
     return cfg.model || (AI_PROVIDERS[cfg.provider] || AI_PROVIDERS.custom).model || 'gpt-4o-mini';
   }
-  const known = aiProviderModels(cfg.provider).some(m => m.id === requested);
+  const known = aiProviderModels(cfg.provider).some(m => m.id === requested) || connectionCatalogModels(cfg).includes(requested);
   return known ? requested : (cfg.model || requested);
 }
 
@@ -351,11 +435,12 @@ async function* openAiStream(body, signal, nvidia = false) {
 }
 
 async function aiChat(messages: any, opts: any = {}, cfg = getAIConfig()) {
+  const { chatModel, ...providerOptions } = opts;
   if (!cfg.enabled || !cfg.baseUrl || !cfg.apiKey) {
     if (typeof assertPuterModelAvailable === 'function') {
       await assertPuterModelAvailable(opts.model || selectedModel);
     }
-    return puter.ai.chat(messages, opts);
+    return puter.ai.chat(messages, providerOptions);
   }
   const base = cfg.baseUrl.replace(/\/+$/, '');
   const endpoint = base + '/chat/completions';
@@ -369,7 +454,7 @@ async function aiChat(messages: any, opts: any = {}, cfg = getAIConfig()) {
       'Authorization': 'Bearer ' + cfg.apiKey,
     },
     body: JSON.stringify({
-      model: customApiModel(opts.model, cfg),
+      model: customApiModel(opts.model, cfg, chatModel),
       messages: messages,
       stream: stream,
       ...(opts.response_format ? { response_format: opts.response_format } : {}),

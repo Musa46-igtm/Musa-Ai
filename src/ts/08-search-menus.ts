@@ -464,20 +464,19 @@ function openSavedChat(id, branchId?: string) {
   return { prefixLength: branch ? Math.max(0, Math.min((chat.msgs || []).length, Number(branch.forkIndex) + 1)) : 0 };
 }
 
-/* Re-render the CURRENTLY OPEN chat from the store if it changed remotely.
-   This is what makes the same chat, open on two devices, show each other's
-   new messages live. Only re-renders when the message count (or last msg
-   content) actually differs, so it's cheap and never clobbers your own typing
-   or a message that's mid-stream on this device. */
+/* Refresh the open conversation after a remote sync without disturbing its draft. */
 function renderActiveChat() {
   if (tempChat || !chatId || busy) return;
   const c = store().chats.find(x => x.id === chatId);
   if (!c) {
-    // Active chat was deleted remotely (or locally) — redirect to fresh chat
-    _modeLocked = false;
-    chatId = null; chatMsgs = []; $('chat').innerHTML = '';
-    showWelcome(); return;
+    clearComposerAttachments();
+    saveDraftText('');
+    startNewChat();
+    return;
   }
+  const thread = $('chat');
+  const top = thread.scrollTop;
+  const atEnd = !_userScrolled && thread.scrollHeight - thread.clientHeight - top <= 4;
   if (activeBranch !== null) {
     // In branch view: reload branch data from store and rebuild
     const br = (c.branches || []).find(b => b.id === activeBranch);
@@ -485,8 +484,8 @@ function renderActiveChat() {
       const saved = JSON.stringify(br.msgs);
       const current = JSON.stringify(chatMsgs);
       if (saved !== current) {
-        chatMsgs = [...br.msgs];
         rebuildChatForBranch(br);
+        thread.scrollTop = atEnd ? thread.scrollHeight : top;
       }
       loadBranchesFromStore();
       return;
@@ -496,22 +495,17 @@ function renderActiveChat() {
   }
   // Main thread
   const msgs = c.msgs || [];
-  const sameCount = msgs.length === chatMsgs.length;
-  const lastSame = sameCount && msgs.length > 0 &&
-    JSON.stringify(msgs[msgs.length - 1]) === JSON.stringify(chatMsgs[chatMsgs.length - 1]);
-  const stillGenerating = busy && chatMsgs.length > 0 && chatMsgs[chatMsgs.length - 1].role === 'user';
-  if (sameCount && lastSame && !stillGenerating) return; // nothing new for this open chat
   /* Our in-memory thread can run ahead of the saved store — e.g. a freshly
      generated image that is painted instantly but only persisted to the cloud
      a moment later. If the store is just a prefix of what's on screen, keep the
      richer local copy instead of wiping the message that's still in flight. */
-  if (msgs.length < chatMsgs.length && msgs.every((m, i) => JSON.stringify(m) === JSON.stringify(chatMsgs[i]))) return;
+  if (msgs.length <= chatMsgs.length && msgs.every((m, i) => JSON.stringify(m) === JSON.stringify(chatMsgs[i]))) return;
   chatMsgs = [...msgs];
-  $('chat').innerHTML = '';
+  thread.innerHTML = '';
   renderSavedMessages(msgs);
   updatePinnedBar();
-  requestAnimationFrame(() => { $('chat').scrollTop = $('chat').scrollHeight; });
   if (typeof loadBranchesFromStore === 'function') loadBranchesFromStore();
+  thread.scrollTop = atEnd ? thread.scrollHeight : top;
 }
 
 /* ════════════════════════════════════════
@@ -743,7 +737,7 @@ function doDelete(id) {
   }
   if (chatId === id) { clearComposerAttachments(); saveDraftText(''); }
   tombstoneChat(id); // marks deleted everywhere + pushes to cloud
-  if (chatId === id) { _modeLocked = false; chatId = null; chatMsgs = []; $('chat').innerHTML = ''; showWelcome(); }
+  if (chatId === id) startNewChat();
   renderHistory(); devLog('Deleted chat ' + id);
 }
 

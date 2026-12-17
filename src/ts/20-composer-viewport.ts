@@ -23,14 +23,18 @@
   /* The chat composer overlays #chat, so keep the scroll-to-bottom control
      above its live height rather than letting the two controls overlap. */
   const inputZone = document.querySelector<HTMLElement>('#main > .input-zone');
+  const composer = document.getElementById('inp');
+  let composerHeight = -1;
   const syncScrollButtonOffset = () => {
     if (!inputZone) return;
-    const feed = document.getElementById('chat');
-    const pinned = !!feed && feed.scrollHeight - feed.scrollTop - feed.clientHeight < 80;
     const height = Math.ceil(inputZone.getBoundingClientRect().height);
+    if (height === composerHeight) return;
+    composerHeight = height;
+    const feed = document.getElementById('chat');
+    const pinned = !!feed && feed.scrollHeight - feed.scrollTop - feed.clientHeight <= 4;
     root.style.setProperty('--scroll-button-bottom', `${height + 12}px`);
     root.style.setProperty('--composer-h', `${height}px`);   // the feed pads/fades by this much
-    if (pinned && feed) feed.scrollTop = feed.scrollHeight;  // a taller composer must not hide the latest message
+    if (pinned) scrollBot(false);
   };
   syncScrollButtonOffset();
   window.addEventListener('resize', syncScrollButtonOffset);
@@ -42,7 +46,7 @@
   let widthChangedAt = 0;
   let keyboardOpen = false;
   let frame = 0;
-  let dismissTimer: any = 0;
+  let dismissTimer = 0;
 
   const keyboardHeight = () => {
     if (window.innerWidth !== baseW) {          // rotation / window resize: re-baseline
@@ -54,9 +58,6 @@
     const visible = vv ? vv.height : window.innerHeight;
     return Math.round(baseH - visible);
   };
-
-  const isTextField = (el: Element | null) =>
-    !!el && (el.tagName === 'TEXTAREA' || (el.tagName === 'INPUT' && !/^(checkbox|radio|button|submit|range|file|color)$/i.test((el as HTMLInputElement).type)) || (el as HTMLElement).isContentEditable);
 
   const syncKeyboard = () => {
     frame = 0;
@@ -71,13 +72,11 @@
     if (open === keyboardOpen) return;
     keyboardOpen = open;
     clearTimeout(dismissTimer);
-    try { if (typeof scrollBot === 'function') scrollBot(false); } catch {}
-    if (!open) {
-      /* Keyboard closed but the caret is still in a field: that is the hide-keyboard key. */
-      dismissTimer = setTimeout(() => {
+    if (!open && composer && document.activeElement === composer) {
+      /* The hide-keyboard key can leave the caret in the composer. */
+      dismissTimer = window.setTimeout(() => {
         if (keyboardOpen || Date.now() - widthChangedAt < 800) return;
-        const active = document.activeElement as HTMLElement | null;
-        if (isTextField(active)) active!.blur();
+        if (document.activeElement === composer) composer.blur();
       }, 120);
     }
   };
@@ -164,7 +163,7 @@
   }
   /* Changes that move blocks without resizing anything (padding, hidden hero): reading
      layout inside the event forces it to be current, so we animate before the next paint. */
-  for (const type of ['focusin', 'focusout', 'input']) document.addEventListener(type, glide, true);
+  for (const type of ['focusin', 'focusout', 'input']) inputZone?.addEventListener(type, glide);
 
   /* Entering/leaving the home screen is not a glide — just re-baseline. */
   let wasWelcome = document.body.classList.contains('on-welcome');

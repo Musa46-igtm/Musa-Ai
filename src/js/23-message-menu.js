@@ -33,7 +33,8 @@
     let menu = null;
     let current = null;
     let openedAt = 0;
-    let openedByKeyboard = false;
+    let focusReturn;
+    let ignoreLongPressRelease = false;
     let showTimer = 0;
     let hideTimer = 0;
     /* Move focus without letting the browser scroll the page to reveal the element. */
@@ -219,8 +220,8 @@
             button.appendChild(label);
             button.addEventListener('click', event => {
                 event.stopPropagation();
-                if (!openedByKeyboard && Date.now() - openedAt < 350)
-                    return; // ignore the lift-off of the long-press
+                if (ignoreLongPressRelease && event.detail !== 0)
+                    return;
                 if (item.keepOpen) {
                     item.run();
                     return;
@@ -264,7 +265,10 @@
         menu = el;
         current = row;
         openedAt = Date.now();
-        openedByKeyboard = !!options.keyboard;
+        focusReturn = options.focusReturn;
+        ignoreLongPressRelease = !!options.longPress;
+        // A fresh press on the menu is intentional, even immediately after it opened.
+        el.addEventListener('pointerdown', () => { ignoreLongPressRelease = false; });
         document.body.appendChild(el);
         place(el, row, variant, options.point);
         row.classList.add('msg-menu-open');
@@ -278,7 +282,7 @@
             el.addEventListener('pointerenter', () => clearTimeout(hideTimer));
             el.addEventListener('pointerleave', scheduleHide);
         }
-        if (options.keyboard)
+        if (focusReturn)
             focusQuiet(el.querySelector('.msg-menu-item'));
         else if (variant === 'menu' && isCoarse()) {
             try {
@@ -307,8 +311,9 @@
         /* A reaction picker that was never used: let its own click-away logic reset itself. */
         if (hadPicker)
             document.dispatchEvent(new MouseEvent('click'));
-        if (!silent && openedByKeyboard && row?.isConnected)
-            focusQuiet(row);
+        if (!silent && focusReturn?.isConnected)
+            focusQuiet(focusReturn);
+        focusReturn = undefined;
     }
     /* ── Dismissal ── */
     function onOutsidePointer(event) {
@@ -386,7 +391,7 @@
                 return;
             press = null;
             swallowClickUntil = Date.now() + 600;
-            open(row, 'menu', {});
+            open(row, 'menu', { longPress: true });
         }, LONG_PRESS_MS);
         press = started;
     }, { passive: true });
@@ -424,10 +429,10 @@
             selection.anchorNode && row.contains(selection.anchorNode))
             return; // keep the browser's Copy / Search menu
         event.preventDefault();
-        if (menu && current === row)
-            return; // already opened by the long-press
+        if (menu && current === row && menu.dataset.variant === 'menu')
+            return;
         const fromTouch = event.pointerType === 'touch';
-        open(row, 'menu', fromTouch ? {} : { point: { x: event.clientX, y: event.clientY } });
+        open(row, 'menu', fromTouch ? { longPress: true } : { point: { x: event.clientX, y: event.clientY } });
     }, true);
     /* ── Mouse: hover bar ── */
     function scheduleHide() {
@@ -488,9 +493,9 @@
         const isMenuKey = event.key === 'ContextMenu' || (event.key === 'F10' && event.shiftKey);
         if (event.key === 'Enter' || event.key === ' ' || isMenuKey) {
             event.preventDefault();
-            open(row, 'menu', { keyboard: true });
+            open(row, 'menu', { focusReturn: row });
         }
     });
     /* Other modules (the swipe tray's "More") can open the menu directly. */
-    window.openMessageMenu = (row, variant = 'menu') => open(row, variant, {});
+    window.openMessageMenu = (row, variant = 'menu', trigger) => open(row, variant, { focusReturn: trigger });
 })();

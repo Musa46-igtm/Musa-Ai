@@ -241,6 +241,8 @@ function setBusy(state) {
   document.body.classList.toggle('ai-busy', state);
   const btn = $('sendBtn'), inp = $('inp');
   inp.disabled = state;
+  const modelPicker = $('modelBtn');
+  if (modelPicker) modelPicker.disabled = state;
   inp.placeholder = state ? 'Generating…' : 'Message Musa AI…';
   /* Sidebar generating indicator */
   if (state) {

@@ -154,7 +154,6 @@ async function authOK(id, email = '') {
     restoreMode();
     initDevToggle();
     updateModeUI(currentMode);
-    applyModelUI(getSetting('model', null));
     syncConnectivityModel();
     /* Restore the temporary-chat preference (the conversation itself never persists). */
     try {

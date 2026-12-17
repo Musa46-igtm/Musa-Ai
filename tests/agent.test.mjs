@@ -176,7 +176,7 @@ test('NVIDIA NIM preset and legacy URL inference stay local-only', () => {
   assert.equal(ctx.getAIConfig().corsProxy, 'direct');
 });
 
-test('a NIM model picked from the header actually goes to the API', async () => {
+test('a selected NIM model actually goes to the API', async () => {
   const ctx = loadDispatch();
   ctx.setAIConfig({
     enabled: true,
@@ -207,6 +207,44 @@ test('a NIM model picked from the header actually goes to the API', async () => 
   assert.equal(captured.opts.headers.Authorization, 'Bearer nvapi-1');
   assert.equal(JSON.parse(captured.opts.body).model, 'nvidia/nemotron-3.5-lightning-30b-a3b');
   assert.equal(res.text, 'nim reply');
+});
+
+test('tier routing prefers available chat models from each connection', () => {
+  const ctx = loadDispatch();
+  assert.equal(ctx.rankTierModels('instant', 'puter', ['openai/gpt-5.4-nano', 'gpt-5.5'])[0], 'openai/gpt-5.4-nano');
+  assert.equal(ctx.rankTierModels('thinking', 'openai', ['gpt-4.1', 'o4-mini'])[0], 'o4-mini');
+  assert.equal(ctx.rankTierModels('smart', 'openai', ['gpt-4.1', 'gpt-5.4'])[0], 'gpt-5.4');
+  assert.equal(ctx.rankTierModels('smart', 'nvidia', ['z-ai/glm-5.3-flash', 'nvidia/nemotron-3-ultra-550b-a55b'])[0],
+    'nvidia/nemotron-3-ultra-550b-a55b');
+  assert.equal(ctx.rankTierModels('smart', 'custom', ['some-random-id', 'text-embedding-model'], 'configured-model')[0],
+    'configured-model');
+});
+
+test('BYOK uses discovered tier models and keeps the configured fallback', async () => {
+  const ctx = loadDispatch({ AbortController, setTimeout, clearTimeout });
+  const requests = [];
+  ctx.fetch = async (url, options) => {
+    requests.push({ url, options });
+    return url.endsWith('/models')
+      ? { ok: true, json: async () => ({ data: [{ id: 'gpt-5.4-nano' }, { id: 'qwen-thinking' }, { id: 'writer-pro' }] }) }
+      : { ok: true, json: async () => ({ choices: [{ message: { content: 'Reply' } }] }) };
+  };
+  const cfg = ctx.setAIConfig({
+    enabled: true, provider: 'custom', baseUrl: 'https://example.test/v1',
+    apiKey: 'test-key', model: 'configured-model', utilityModel: 'utility-model',
+  });
+  await ctx.refreshConnectionCatalog(cfg);
+  const models = ctx.connectionCatalogModels(cfg);
+  for (const [tier, expected] of [['instant', 'gpt-5.4-nano'], ['thinking', 'qwen-thinking'], ['smart', 'writer-pro']]) {
+    const model = ctx.rankTierModels(tier, 'custom', models, cfg.model)[0];
+    await ctx.aiChat([], { model, chatModel: true }, cfg);
+    assert.equal(JSON.parse(requests.at(-1).options.body).model, expected);
+  }
+  assert.equal(ctx.customApiModel('gpt-5.4-nano', cfg), 'utility-model');
+  const other = { ...cfg, apiKey: 'other-key' };
+  ctx.fetch = async () => ({ ok: false, status: 404 });
+  await ctx.refreshConnectionCatalog(other);
+  assert.equal(ctx.rankTierModels('smart', 'custom', ctx.connectionCatalogModels(other), other.model)[0], 'configured-model');
 });
 
 test('legacy NIM Bolt settings migrate to Lightning', () => {

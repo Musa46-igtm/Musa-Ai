@@ -327,62 +327,58 @@ new MutationObserver(function () {
 function isLocalModel(id) {
     return LOCAL_MODEL_CATALOG.some(m => m.id === id) || window.musaLocalIsModel?.(id) === true;
 }
-/* Single source of truth for the model UI. Call this whenever selectedModel
-
-   changes so the button label, dot and dropdown highlight never drift from
-
-   the model actually used for generation. */
-function applyModelUI(model) {
-    if (aiConfigured() && !isLocalModel(model)) {
-        const cfg = getAIConfig();
-        const providerModels = aiProviderModels(cfg.provider);
-        if (providerModels.length && !providerModels.some(function (m) { return m.id === model; })) {
-            model = cfg.model || providerModels[0].id;
-        }
+function getModelTier() {
+    const stored = getSetting('modelTier', '');
+    if (Object.hasOwn(MODEL_TIERS, stored))
+        return stored;
+    const legacy = getSetting('model', '');
+    return legacy ? modelTierForId(legacy) : 'instant';
+}
+function tierModelOrder(tier = getModelTier()) {
+    const cfg = getAIConfig();
+    if (!navigator.onLine) {
+        const models = LOCAL_MODEL_CATALOG.map(model => model.id);
+        const cached = models.filter(id => window.musaLocalModelStatus?.[id]?.cached);
+        if (tier !== 'instant')
+            cached.reverse();
+        return [...cached, ...models.filter(id => !cached.includes(id))];
     }
-    if (!modelEntry(model))
-        model = defaultModelId();
-    selectedModel = model;
-    const e = modelEntry(model) || { name: model, provider: 'other' };
-    if ($('modelLabel')) {
-        const label = navigator.onLine || window.musaLocalModelStatus?.[model]?.cached ? e.name : 'Offline models';
-        $('modelLabel').textContent = label;
-        const compact = $('modelLabelCompact');
-        if (compact)
-            compact.textContent = label.replace(/^GPT-/, '').replace(/^Claude (Sonnet|Opus|Haiku) /, '$1 ');
-        $('modelLabel').removeAttribute('aria-busy');
+    if (aiConfigured()) {
+        const available = connectionCatalogModels(cfg);
+        const preset = aiProviderModels(cfg.provider).map(model => model.id);
+        const preferred = TIER_PREFERENCES[cfg.provider]?.[tier] || [];
+        const ids = cfg.provider === 'custom' ? available
+            : available.length ? [...new Set([...preferred, ...preset])].filter(id => available.includes(id)) : preset;
+        const fallback = cfg.model || AI_PROVIDERS[cfg.provider]?.model || 'custom-model';
+        return rankTierModels(tier, cfg.provider, ids, fallback);
     }
-    $('modelBtn')?.setAttribute('data-connectivity', navigator.onLine ? 'online' : 'offline');
-    if ($('modelDot')) {
-        const dot = $('modelDot');
-        dot.className = 'model-dot ' + (e.provider || 'other');
-        dot.style.background = providerDotColor(e.provider || 'other');
-    }
-    if ($('profModelHint'))
-        $('profModelHint').textContent = e.name;
-    document.querySelectorAll('.model-opt').forEach(function (o) {
-        var on = o.dataset.model === model;
-        o.classList.toggle('selected', on);
-        o.setAttribute('aria-selected', on ? 'true' : 'false');
-    });
-    updateRateLimitChip();
+    return rankTierModels(tier, 'puter', _models.map(model => model.id), MODEL_FALLBACK[0].id);
 }
 function defaultModelId() {
-    if (aiConfigured()) {
-        const cfg = getAIConfig();
-        const providerModels = aiProviderModels(cfg.provider);
-        if (cfg.model && providerModels.some(function (m) { return m.id === cfg.model; }))
-            return cfg.model;
-        if (providerModels.length)
-            return providerModels[0].id;
+    const order = tierModelOrder();
+    if (navigator.onLine && aiConfigured())
+        return order[0];
+    return order.find(id => !isModelLimited(id)) || order[0];
+}
+function applyModelUI(model = defaultModelId()) {
+    selectedModel = model || defaultModelId();
+    const tier = getModelTier();
+    const picker = $('modelBtn');
+    picker.value = tier;
+    picker.title = modelLabel(selectedModel);
+    if ($('profModelHint'))
+        $('profModelHint').textContent = MODEL_TIERS[tier] + ' · ' + modelLabel(selectedModel);
+    updateRateLimitChip();
+}
+function selectModelTier(tier) {
+    if (!Object.hasOwn(MODEL_TIERS, tier))
+        return;
+    if (busy || window.__aiRunning) {
+        $('modelBtn').value = getModelTier();
+        return;
     }
-    var pref = getSetting('model', null);
-    if (pref && modelEntry(pref))
-        return pref;
-    for (var i = 0; i < RECOMMENDED_IDS.length; i++)
-        if (modelEntry(RECOMMENDED_IDS[i]))
-            return RECOMMENDED_IDS[i];
-    return (_models[0] && _models[0].id) || 'gpt-5.4-nano';
+    setSetting('modelTier', tier);
+    syncConnectivityModel();
 }
 function prettyModelName(id) {
     var base = String(id).split('/').pop().replace(/:[a-z]+$/i, '');
@@ -398,17 +394,6 @@ function prettyModelName(id) {
         return p.charAt(0).toUpperCase() + p.slice(1);
     }).join(' ');
 }
-function contextLabel(n) {
-    if (!n)
-        return '';
-    if (n >= 1000000) {
-        var v = n / 1000000;
-        return (Number.isInteger(v) ? v : v.toFixed(1)) + 'M';
-    }
-    if (n >= 1000)
-        return Math.round(n / 1000) + 'K';
-    return String(n);
-}
 function modelEntry(id) {
     if (!id)
         return null;
@@ -417,6 +402,8 @@ function modelEntry(id) {
         var providerModel = aiProviderModels(cfg.provider).find(function (m) { return m.id === id; });
         if (providerModel)
             return { ...providerModel, provider: cfg.provider };
+        if (cfg.model === id || connectionCatalogModels(cfg).includes(id))
+            return { id, name: id, provider: cfg.provider, context: 0 };
     }
     var m = LOCAL_MODEL_CATALOG.find(function (x) { return x.id === id; }) || _models.find(function (x) { return x.id === id; }) || MODEL_FALLBACK.find(function (x) { return x.id === id; });
     if (m)
@@ -456,250 +443,63 @@ try {
 catch {
     _models = MODEL_FALLBACK.slice();
 }
-/* ═══════════════════════════════════════
-
-   MODEL DOT COLOR HELPER — provided by fragment 01 (providerDotColor)
-
-   ════════════════════════════════════════ */
-/* ═══════════════════════════════════════
-
-   MODEL SELECTOR RENDERER
-
-   ════════════════════════════════════════ */
-function modelProviderMark(provider) {
-    var p = String(provider || 'other').toLowerCase();
-    var mark = p === 'openai' || p === 'gpt' ? '<path d="M12 3.5a4 4 0 0 1 3.9 3.1 4 4 0 0 1 2.2 6.9 4 4 0 0 1-4.9 5.8 4 4 0 0 1-6.4-3.2 4 4 0 0 1-2.2-6.9 4 4 0 0 1 4.9-5.8A4 4 0 0 1 12 3.5Z"/><path d="m8.4 8.2 7.2 7.6M15.6 8.2l-7.2 7.6"/>'
-        : p === 'anthropic' || p === 'claude' ? '<path d="M7 4h3l5 16h-3L7 4Zm6 0h3l-3 8h-3l3-8Z"/>'
-            : p === 'google' || p === 'gemini' ? '<path d="m12 2 1.9 6.1L20 10l-6.1 1.9L12 18l-1.9-6.1L4 10l6.1-1.9L12 2Z"/><path d="m19 16 .8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8L19 16Z"/>'
-                : p === 'deepseek' ? '<path d="M4 15.5c1.9-5.7 5.4-8.7 9.1-8.7 3.1 0 5.1 1.8 6.9 4.7-2.2-.9-4.1-.5-5.5 1.1-1.5 1.8-3.3 2.8-5.5 2.8H4Z"/><circle cx="15.5" cy="9.5" r="1"/>'
-                    : p === 'mistral' ? '<path d="m5 5 3 3 4-4 4 4 3-3v14H5V5Z"/><path d="M8 12h8M8 16h8"/>'
-                        : '<circle cx="12" cy="12" r="7"/><path d="M9 12h6M12 9v6"/>';
-    return '<span class="model-mark model-mark-' + esc(p) + '" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">' + mark + '</svg></span>';
-}
-let renderedModelOptions = "";
-function renderModelPicker(searchValue) {
-    var cfg = getAIConfig();
-    var customModels = aiConfigured() ? aiProviderModels(cfg.provider).map(function (m) {
-        return { ...m, provider: cfg.provider };
-    }) : [];
-    var offline = !navigator.onLine;
-    var models = customModels.length ? customModels : _models;
-    if (offline)
-        models = LOCAL_MODEL_CATALOG;
-    var activeModel = !offline && customModels.length ? (cfg.model || selectedModel) : selectedModel;
-    var query = String(searchValue || '').toLowerCase().trim();
-    var displayed = models.filter(function (m) {
-        return !query || [m.name, m.id, m.provider, m.blurb].some(value => String(value || '').toLowerCase().includes(query));
-    });
-    var items = [];
-    const groups = new Map();
-    for (const model of displayed) {
-        const provider = model.provider || 'other';
-        if (!groups.has(provider))
-            groups.set(provider, []);
-        groups.get(provider).push(model);
-    }
-    displayed = Array.from(groups.values()).flat();
-    let previousProvider = '';
-    for (var i = 0; i < displayed.length; i++) {
-        var m = displayed[i];
-        if (m.provider !== previousProvider) {
-            previousProvider = m.provider;
-            items.push('<div class="model-provider-heading" role="presentation">' + esc(PROVIDER_LABEL[m.provider] || m.provider || 'Other') + '</div>');
-        }
-        var sel = m.id === activeModel;
-        var lim = isModelLimited(m.id);
-        var localState = window.musaLocalModelStatus?.[m.id];
-        var localStatus = localState?.status === 'downloading' ? 'Downloading · ' + Math.round(localState.percent || 0) + '%' : localState?.status === 'error' ? 'Download failed · retry' : localState?.cached ? 'Downloaded · ready offline' : null;
-        var sub = localStatus || (m.blurb || MODEL_BLURBS[m.id] || PROVIDER_LABEL[m.provider] || m.provider);
-        var localProgress = localState && (localState.status === 'downloading' || localState.cached) ? '<span class="model-opt-progress" aria-hidden="true"><i style="width:' + Math.max(0, Math.min(100, localState.percent || (localState.cached ? 100 : 0))) + '%"></i></span>' : '';
-        items.push('<button type="button" class="model-opt' + (sel ? ' selected' : '') + (lim ? ' limited' : '') + (localState?.cached ? ' local-ready' : '') + '" data-model="' + esc(m.id) + '" role="option" aria-selected="' + (sel ? 'true' : 'false') + '" tabindex="0">' + modelProviderMark(m.provider) + '<span class="model-opt-main">' + '<span class="model-opt-name">' + esc(m.name) + '</span>' + '<span class="model-opt-sub">' + esc(sub) + (m.context ? ' · ' + contextLabel(m.context) : '') + '</span>' + localProgress + '</span>' + (sel ? '<span class="model-opt-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span>' : '') + '</button>');
-    }
-    var html = items.join('');
-    var listEl = $('modelList');
-    const nextOptions = html || '<div class="model-empty">No models available.</div>';
-    if (listEl && nextOptions !== renderedModelOptions) {
-        listEl.innerHTML = nextOptions;
-        renderedModelOptions = nextOptions;
-    }
-    var cnt = $('modelCount');
-    if (cnt)
-        cnt.textContent = offline ? displayed.length + ' offline models · cache-aware' : displayed.length + ' models available';
-}
+/* Refresh availability without delaying the composer menu. */
 let catalogLoading = false;
-async function refreshPickerCatalog(force = false) {
-    if (catalogLoading || aiConfigured() || !navigator.onLine || !window.puter?.ai?.listModels)
-        return;
-    if (!force && Date.now() - _modelsLoadedAt < 300000)
+async function refreshPickerCatalog() {
+    if (catalogLoading || aiConfigured() || !navigator.onLine || !window.puter?.ai?.listModels ||
+        Date.now() - _modelsLoadedAt < 300000)
         return;
     catalogLoading = true;
     try {
         const response = await puter.ai.listModels();
         const list = normalizeModels(Array.isArray(response) ? response : response?.models);
         if (!list.length)
-            throw new Error('Empty catalog');
+            return;
         _models = list;
         _modelsLoadedAt = Date.now();
         try {
             localStorage.setItem('musa_models_v1', JSON.stringify({ list }));
         }
         catch { }
-        if ($('modelDrop').classList.contains('on'))
-            renderModelPicker($('modelSearchInput').value);
+        if (!busy && !window.__aiRunning)
+            applyModelUI();
     }
-    catch {
-        if (force)
-            toast('Could not refresh models. Showing the saved catalog.');
-    }
+    catch { /* Keep using the cached catalog. */ }
     finally {
         catalogLoading = false;
     }
 }
-$('modelRefreshBtn').onclick = () => refreshPickerCatalog(true);
-function openModelDrop() {
-    var drop = $('modelDrop'), btn = $('modelBtn');
-    if (!drop)
-        return;
-    drop.inert = false;
-    drop.classList.add('on');
-    if (btn)
-        btn.setAttribute('aria-expanded', 'true');
-    let input = $('modelSearchInput');
-    if (input && window.musaUiElement && !input.dataset.slot) {
-        const enhanced = window.musaUiElement('input', 'model-search-input', { type: 'search', id: 'modelSearchInput', placeholder: 'Search models…', 'aria-label': 'Search models', autoComplete: 'off' });
-        input.replaceWith(enhanced);
-        input = enhanced;
+function focusModelPicker() {
+    if ($('main').dataset.page !== 'welcome')
+        returnFromWorkspace();
+    const picker = $('modelBtn');
+    picker.focus();
+    try {
+        picker.showPicker?.();
     }
-    if (input) {
-        input.setAttribute('role', 'combobox');
-        input.setAttribute('aria-controls', 'modelList');
-        input.setAttribute('aria-autocomplete', 'list');
-        input.setAttribute('aria-expanded', 'true');
-        input.value = '';
-        input.oninput = () => renderModelPicker(input.value);
-    }
-    renderModelPicker('');
-    if (input && matchMedia('(pointer: fine)').matches)
-        input.focus({ preventScroll: true });
-    else if (!input)
-        btn?.focus({ preventScroll: true });
-    void refreshPickerCatalog();
-}
-function closeModelDrop() {
-    var drop = $('modelDrop'), btn = $('modelBtn');
-    if (!drop)
-        return;
-    drop.inert = true;
-    drop.classList.remove('on');
-    $('modelSearchInput')?.setAttribute('aria-expanded', 'false');
-    if (btn)
-        btn.setAttribute('aria-expanded', 'false');
-}
-$('modelBtn').onclick = function (e) {
-    e.stopPropagation();
-    $('modelDrop').classList.contains('on') ? closeModelDrop() : openModelDrop();
-};
-document.addEventListener('click', function (e) {
-    if (!$('modelDrop').contains(e.target) && !$('modelBtn').contains(e.target))
-        closeModelDrop();
-}, true);
-document.addEventListener('keydown', e => {
-    const drop = $('modelDrop');
-    if (e.key !== 'Escape' || !drop.classList.contains('on'))
-        return;
-    const restoreFocus = drop.contains(document.activeElement);
-    closeModelDrop();
-    if (restoreFocus)
-        $('modelBtn').focus();
-});
-// Model option selection via event delegation on modelList
-var modelListEl = $('modelList');
-if (modelListEl) {
-    modelListEl.addEventListener('click', function (e) {
-        var opt = e.target.closest('.model-opt');
-        if (opt && opt.dataset.model) {
-            var modelId = opt.dataset.model;
-            var localEntry = LOCAL_MODEL_CATALOG.find(function (m) { return m.id === modelId; });
-            if (localEntry) {
-                closeModelDrop();
-                if (window.musaLocalModelStatus?.[modelId]?.cached) {
-                    applyModelUI(modelId);
-                    setSetting('offlineModel', modelId, false);
-                    $('modelBtn').focus();
-                }
-                else {
-                    window.musaLocalPrepareModel?.(modelId).catch(function () { });
-                }
-                return;
-            }
-            if (aiConfigured()) {
-                const cfg = getAIConfig();
-                const picked = modelId;
-                setAIConfig({ ...cfg, model: picked });
-            }
-            applyModelUI(modelId);
-            setSetting('model', modelId);
-            closeModelDrop();
-        }
-    });
+    catch { /* Keyboard selection still works. */ }
 }
 function syncConnectivityModel() {
-    if (navigator.onLine) {
-        if (isLocalModel(selectedModel)) {
-            const preferred = getSetting('model', null);
-            applyModelUI(isLocalModel(preferred) ? null : preferred);
-        }
-    }
-    else {
-        const cached = window.musaLocalModelStatus;
-        const preferred = getSetting('offlineModel', null);
-        const ready = LOCAL_MODEL_CATALOG.find(model => cached?.[model.id]?.cached);
-        applyModelUI(cached?.[preferred]?.cached ? preferred : ready?.id || LOCAL_MODEL_CATALOG[0].id);
-    }
-    $('modelBtn')?.setAttribute('data-connectivity', navigator.onLine ? 'online' : 'offline');
-    if ($('modelDrop')?.classList.contains('on'))
-        renderModelPicker($('modelSearchInput')?.value || '');
+    if (busy || window.__aiRunning)
+        return;
+    applyModelUI();
+    if (!navigator.onLine)
+        return;
+    const discovery = refreshConnectionCatalog();
+    if (discovery)
+        void discovery.then(() => {
+            if (!busy && !window.__aiRunning)
+                applyModelUI();
+        });
+    void refreshPickerCatalog();
 }
+$('modelBtn').addEventListener('change', event => selectModelTier(event.target.value));
 window.addEventListener('online', syncConnectivityModel);
 window.addEventListener('offline', syncConnectivityModel);
 window.addEventListener('musa-local-cache-change', syncConnectivityModel);
 syncConnectivityModel();
-/* ═══════════════════════════════════════
-
-   MODEL OPT NAVIGATION
-
-   ════════════════════════════════════════ */
-function modelOpts() {
-    var list = $('modelList');
-    return list ? Array.from(list.querySelectorAll('.model-opt')).filter(function (opt) {
-        return opt instanceof HTMLElement;
-    }) : [];
-}
-function focusModelOpt(dir) {
-    var opts = modelOpts();
-    if (!opts.length)
-        return;
-    var active = document.activeElement;
-    var i = active instanceof HTMLElement ? opts.indexOf(active) : -1;
-    var next = i === -1 ? (dir > 0 ? 0 : opts.length - 1) : Math.min(opts.length - 1, Math.max(0, i + dir));
-    opts[next].focus();
-}
-/* ═══════════════════════════════════════
-
-   RATE-LIMIT FALLBACK
-
-   ═══════════════════════════════════════ */
 function pickFallbackModel(exclude) {
-    var seen = new Set();
-    var order = [...RECOMMENDED_IDS, ..._models.map(function (m) { return m.id; })];
-    for (var id of order) {
-        if (!id || id === exclude || seen.has(id))
-            continue;
-        seen.add(id);
-        if (modelEntry(id) && !isModelLimited(id))
-            return id;
-    }
-    return null;
+    return tierModelOrder().find(id => id !== exclude && !isModelLimited(id)) || null;
 }
 let _puterLimitNoticeAt = 0;
 function openConnectionsFromLimit() {
@@ -714,12 +514,9 @@ function markModelLimited(id, dailyQuota = false) {
         ? Math.max(60 * 1000, (typeof getUsage === 'function' ? getUsage().resetAt : nextMidnight()) - Date.now())
         : 5 * 60 * 1000;
     _limitedModels.set(id, Date.now() + restoreIn);
-    renderModelPicker('');
     var next = pickFallbackModel(id);
-    if (next) {
+    if (next)
         applyModelUI(next);
-        setSetting('model', selectedModel);
-    }
     if (dailyQuota) {
         if (Date.now() - _puterLimitNoticeAt > 60000) {
             _puterLimitNoticeAt = Date.now();
@@ -733,10 +530,7 @@ function markModelLimited(id, dailyQuota = false) {
     }
     else if (next) {
         toast(modelLabel(id) + ' limit reached — switched to ' + modelLabel(next), 'err', 5500, 'toast', {
-            label: 'Retry', handler: function () { if (!isModelLimited(id)) {
-                applyModelUI(id);
-                setSetting('model', id);
-            } }
+            label: 'Retry', handler: syncConnectivityModel
         });
     }
     else {
@@ -745,7 +539,6 @@ function markModelLimited(id, dailyQuota = false) {
     updateRateLimitChip();
     setTimeout(function () {
         _limitedModels.delete(id);
-        renderModelPicker('');
         updateRateLimitChip();
         toast(modelLabel(id) + ' is available again', 'ok');
     }, restoreIn);
@@ -999,7 +792,7 @@ async function callAI(userMsg, imgDataUrl, isRegen, rawWebQuery, previousSources
         lastFlush = 0;
         activity.report('Waiting for the model…');
         armWatchdog();
-        var res = await aiChat(msgs, { model: selectedModel, signal: _signal, stream: true });
+        var res = await aiChat(msgs, { model: selectedModel, chatModel: true, signal: _signal, stream: true });
         if (res && typeof res[Symbol.asyncIterator] === 'function') {
             var text = '';
             var prose = null;
@@ -1051,6 +844,12 @@ async function callAI(userMsg, imgDataUrl, isRegen, rawWebQuery, previousSources
         return String(res ?? '');
     };
     try {
+        if (navigator.onLine && aiConfigured()) {
+            await refreshConnectionCatalog();
+            if (abortRequested)
+                return;
+            applyModelUI();
+        }
         if (rawWebQuery !== undefined) {
             const commandPrompt = await resolveWebCommand(rawWebQuery, userMsg, _signal, activity.report, collectSources);
             userMsg = await autoWebPrompt(commandPrompt, rawWebQuery, _signal, activity.report, collectSources);
@@ -1234,7 +1033,7 @@ function updateRateLimitChip() {
     chip.id = 'rateLimitChip';
     chip.title = modelLabel(soonestId) + ' restores in about ' + (mins >= 60 ? Math.ceil(mins / 60) + ' hours' : mins + ' min');
     chip.innerHTML = '<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>' + eta;
-    var modelPick = document.querySelector('.model-pick');
+    var modelPick = document.querySelector('.composer-model-picker');
     if (modelPick)
         modelPick.appendChild(chip);
 }

@@ -1723,11 +1723,12 @@ body:not(.on-welcome) #main[data-page="welcome"]:has(#branchBar.on, #pinnedBar.o
     & .input-row { grid-template-columns: minmax(0, 1fr) 0px; }
     & #inp {
       max-height: 44px;
-      padding-inline: 54px;
+      padding-inline: 54px 184px;
       margin-bottom: -44px;
       overflow: hidden;
     }
     & .input-left { pointer-events: none; }
+    & .composer-model-picker { pointer-events: auto; }
     & :is(#attachBtn, .musa-composer-tools-host, #micBtn) { pointer-events: auto; position: relative; }
     & #micBtn {
       background: var(--accent);

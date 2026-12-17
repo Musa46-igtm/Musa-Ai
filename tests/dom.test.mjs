@@ -555,6 +555,58 @@ if (!jsdom) {
     browser.window.close();
   });
 
+  test('live sync shows an earlier message edit and keeps the reading position', () => {
+    const browser = new jsdom.JSDOM('<div id="chat"></div>', { runScripts: 'outside-only' });
+    const page = browser.window;
+    const thread = page.document.getElementById('chat');
+    Object.defineProperties(thread, { scrollHeight: { value: 900 }, clientHeight: { value: 400 } });
+    thread.scrollTop = 120;
+    page.$ = id => page.document.getElementById(id);
+    page.chatId = 'notes';
+    page.activeBranch = null;
+    page.tempChat = page.busy = page._userScrolled = false;
+    page.chatMsgs = [{ text: 'Old message' }, { text: 'Latest message' }];
+    const saved = [{ text: 'Edited remotely' }, { text: 'Latest message' }];
+    page.store = () => ({ chats: [{ id: 'notes', msgs: saved }] });
+    page.updatePinnedBar = () => {};
+    let renders = 0;
+    page.renderSavedMessages = messages => { thread.textContent = messages[0].text; renders++; };
+    const source = read('src/js/08-search-menus.js');
+    page.eval(source.slice(source.indexOf('function renderActiveChat'), source.indexOf('const ctx =')));
+    page.renderActiveChat();
+    assert.equal(thread.textContent, 'Edited remotely');
+    assert.equal(thread.scrollTop, 120);
+    page.renderActiveChat();
+    assert.equal(renders, 1);
+    browser.window.close();
+  });
+
+  test('hydrate an open empty chat without pre-filling its displayed message state', async () => {
+    const browser = new jsdom.JSDOM('', { runScripts: 'outside-only', url: 'https://musa.test/' });
+    const page = browser.window;
+    page.user = 'account';
+    page.chatId = 'notes';
+    page.chatMsgs = [];
+    page.busy = false;
+    page.store = () => ({ chats: [{ id: 'notes', msgs: [] }] });
+    page.cloudPull = async () => ({ id: 'notes', msgs: [{ role: 'ai', text: 'Downloaded reply' }] });
+    page.chatCloudKey = id => id;
+    page.sigOf = () => '';
+    page._chatPushSigs = new Map();
+    page.renderHistory = () => {};
+    let rendered = false;
+    page.renderActiveChat = () => {
+      assert.equal(page.chatMsgs.length, 0);
+      assert.equal(JSON.parse(page.localStorage.getItem('musa2_account')).chats[0].msgs[0].text, 'Downloaded reply');
+      rendered = true;
+    };
+    const source = read('src/js/04-storage-sync-settings.js');
+    page.eval(source.slice(source.indexOf('let _hydratingChats'), source.indexOf('let _syncChain')));
+    await page.hydrateMissingChats(['notes']);
+    assert.equal(rendered, true);
+    browser.window.close();
+  });
+
   test('desktop sidebar toggles persist and leave the mobile drawer interactive', () => {
     const sidebarDom = new jsdom.JSDOM(read('index.html'), { runScripts: 'outside-only', url: 'https://musa.test/' });
     const page = sidebarDom.window;

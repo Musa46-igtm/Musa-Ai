@@ -426,7 +426,7 @@ function syncConnectionUI() {
             ? 'Example: nvidia/nemotron-3.5-lightning-30b-a3b'
             : cfg.provider === 'openai'
                 ? 'Example: gpt-4o-mini'
-                : 'The model id sent to your endpoint';
+                : 'Used if your endpoint does not list a suitable tier model';
     const fastHint = $('aiFastHint');
     if (fastHint)
         fastHint.textContent = 'Optional — used for titles, follow-ups and memory';
@@ -468,6 +468,7 @@ function applyAIProviderPreset(provider) {
         next.corsProxy = preset.corsProxy || 'direct';
     const saved = setAIConfig(next);
     syncConnectionUI();
+    syncConnectivityModel();
     return saved;
 }
 /* Read the current form without changing the active connection. */
@@ -487,10 +488,7 @@ function readConnectionFromUI() {
 function saveConnectionFromUI() {
     const cfg = setAIConfig(readConnectionFromUI());
     syncConnectionUI();
-    if (aiConfigured())
-        applyModelUI(cfg.model || defaultModelId());
-    else
-        applyModelUI(getSetting('model', null));
+    syncConnectivityModel();
     return cfg;
 }
 /* Highlight the currently-active choice inside a segmented control. */
@@ -825,14 +823,12 @@ function initProfileModal() {
         renderHistory();
         toast('All chats deleted', 'ok');
     };
-    /* Model — one picker, opened from here or the header. Settings came from
-       the sidebar drawer, so close that too or it hangs open behind the picker
-       on mobile (the header dropdown lives back on the home screen). */
+    /* The composer owns the tier picker on both Home and chat. */
     $('profModelOpen').onclick = () => {
         if (!closeProfile())
             return;
         closeSb();
-        setTimeout(openModelDrop, 160);
+        focusModelPicker();
     };
     /* Mode */
     $('profMode').addEventListener('click', e => {

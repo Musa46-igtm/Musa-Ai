@@ -333,7 +333,7 @@ function modeChip(m) { return (MODE_META[m] || MODE_META.norm).chip; }
 /* ════════════════════════════════════════
    MODEL CATALOG
    The live list comes from puter.ai.listModels(); this curated set is the
-   offline/fallback view and defines the recommended order.
+   fallback when the live catalog is unavailable.
    ════════════════════════════════════════ */
 const MODEL_FALLBACK = [
     { id: 'gpt-5.4-nano', name: 'GPT-5.4 Nano', provider: 'openai', context: 128000 },
@@ -349,56 +349,6 @@ const LOCAL_MODEL_CATALOG = [
     { id: 'gemma-3-1b-it-q4', name: 'Gemma 3 · 1B IT', provider: 'gemma', context: 4096, local: true, autoDownload: false, blurb: 'On-device · manual download' },
     { id: 'llama-3.2-1b-it-q4', name: 'Llama 3.2 · 1B IT', provider: 'llama', context: 4096, local: true, autoDownload: false, blurb: 'On-device · manual download' },
 ];
-const RECOMMENDED_IDS = ['gpt-5.4-nano', 'gpt-5.5', 'gpt-5.6-luna', 'claude-sonnet-5', 'gemini-3.5-flash-lite', 'claude-opus-4-8'];
-const MODEL_BLURBS = {
-    'gpt-5.4-nano': 'Fast · everyday tasks',
-    'gpt-5.5': 'Smart · best all-round',
-    'gpt-5.6-luna': 'Smart · long context',
-    'claude-sonnet-5': 'Strong writing & code',
-    'claude-opus-4-8': 'Deepest reasoning',
-    'gemini-3.5-flash-lite': 'Fast · huge context',
-    'deepseek-chat': 'Fast · low cost',
-};
-const PROVIDER_LABEL = {
-    openai: 'OpenAI', nvidia: 'NVIDIA NIM', claude: 'Anthropic', anthropic: 'Anthropic', gemini: 'Google', google: 'Google',
-    deepseek: 'DeepSeek', xai: 'xAI', meta: 'Meta', mistral: 'Mistral', openrouter: 'OpenRouter',
-    infron: 'Infron', reka: 'Reka', alibaba: 'Alibaba', qwen: 'Qwen', perplexity: 'Perplexity',
-};
-/* Every provider gets its own dot colour. Known brands keep the exact colours
-   the stylesheet already uses; anything else gets a hue hashed out of its name
-   (3600 possible tenths-of-a-degree), with a golden-angle nudge to skip any
-   slot a previous provider already claimed — so no two providers in the picker
-   can end up sharing a colour. */
-const PROVIDER_DOT = {
-    gpt: '#19c37d', openai: '#19c37d', nvidia: '#76b900', musa: 'var(--accent)',
-    claude: '#d97757', anthropic: '#d97757',
-    gemini: '#4285f4', google: '#4285f4', deepseek: '#4d6bfe',
-    meta: '#0866ff', llama: '#0866ff', mistral: '#ff7000', xai: '#c9c9c9',
-    openrouter: '#4d6bfe', infron: '#8b5cf6', reka: '#ec4899', alibaba: '#ff6a00',
-    qwen: '#615ced', perplexity: '#20b8c4', other: 'var(--text-3)',
-};
-let _dotColor = {};
-const _dotUsed = new Set();
-function providerDotColor(provider) {
-    const p = String(provider || 'other').toLowerCase();
-    if (PROVIDER_DOT[p])
-        return PROVIDER_DOT[p];
-    if (_dotColor[p])
-        return _dotColor[p];
-    let h = 2166136261;
-    for (let i = 0; i < p.length; i++) {
-        h ^= p.charCodeAt(i);
-        h = Math.imul(h, 16777619);
-    }
-    /* 3600 possible tenths-of-a-degree; if two names ever land on the same one,
-       step around the wheel in golden-angle jumps until the slot is free. */
-    let hue = ((h >>> 0) % 3600) / 10;
-    for (let n = 0; n < 3600 && _dotUsed.has(hue.toFixed(1)); n++)
-        hue = (hue + 137.5) % 360;
-    const key = hue.toFixed(1);
-    _dotUsed.add(key);
-    return _dotColor[p] = 'hsl(' + key + ', 70%, 58%)';
-}
 let _models = [];
 let _modelsLoadedAt = 0;
 const _limitedModels = new Map(); // model id -> restore epoch ms

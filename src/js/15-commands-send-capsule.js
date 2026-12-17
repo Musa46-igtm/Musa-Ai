@@ -163,7 +163,7 @@ document.addEventListener('click', e => {
 $('inputBox').addEventListener('click', event => {
     if (!matchMedia('(max-width: 767px) and (pointer: coarse)').matches ||
         !(event.target instanceof Element) ||
-        event.target.closest('button, input, textarea, a, [role="button"]'))
+        event.target.closest('button, input, textarea, select, a, [role="button"]'))
         return;
     $('inp').focus({ preventScroll: true });
 });
@@ -278,6 +278,7 @@ async function sendConfirmedDraft(sourceCard) {
     const val = inputEl ? inputEl.value.trim() : '';
     if (!val && !attachments.length)
         return;
+    applyModelUI();
     saveDraftText('');
     _userScrolled = false;
     markUnansweredRenderCardsStale(sourceCard);

@@ -279,7 +279,6 @@ function openCommandSearch() {
     }
     const prompts = getSetting('commandPrompts', []);
     const saved = Array.isArray(prompts) ? prompts.filter(p => typeof p === 'string') : [];
-    const models = aiConfigured() ? aiProviderModels(getAIConfig().provider) : _models;
     const actions = [
         { label: 'New chat', keys: 'conversation', run: startNewChat },
         { label: 'Search chats', keys: 'history messages', run: () => openGlobalSearch() },
@@ -288,7 +287,7 @@ function openCommandSearch() {
         { label: 'Connections', keys: 'provider model api nvidia puter', run: () => openCommandSettings('connection') },
         { label: 'Data controls', keys: 'export import backup storage', run: () => openCommandSettings('data') },
         { label: 'Gallery', keys: 'images', run: openGallery },
-        { label: 'Choose model', keys: 'models selector', run: openModelDrop },
+        { label: 'Choose model tier', keys: 'models selector', run: focusModelPicker },
         { label: 'Keyboard shortcuts', keys: 'keys help', run: openShortcuts },
         { label: 'Expand composer', keys: 'write draft editor', run: expandComposer },
         { label: 'Save current draft as prompt', keys: 'save template', run: () => {
@@ -306,12 +305,9 @@ function openCommandSearch() {
         ...store().chats.map(chat => ({ label: String(chat.title || 'Untitled chat'), keys: 'conversation', kind: 'Chat', run: () => openSavedChat(chat.id) })),
         ...saved.map(value => ({ label: value.slice(0, 80), keys: value.toLowerCase(), kind: 'Saved prompt', run: () => insert(value) })),
         ...activeToolList().map(tool => ({ label: tool.label, keys: tool.name + ' ' + tool.description.toLowerCase(), kind: 'Tool', run: () => insert('Use ' + tool.label + ' to ') })),
-        ...models.map(m => ({ label: String(m.name || m.id), keys: String(m.id).toLowerCase(), kind: 'Model', run: () => {
-                if (aiConfigured())
-                    setAIConfig({ ...getAIConfig(), model: m.id });
-                applyModelUI(m.id);
-                setSetting('model', m.id);
-            } })),
+        ...Object.entries(MODEL_TIERS).map(([tier, label]) => ({
+            label, keys: 'model tier', kind: 'Model', run: () => selectModelTier(tier),
+        })),
     ];
     if (window.musaUiMountCommand) {
         let dispose = () => { };

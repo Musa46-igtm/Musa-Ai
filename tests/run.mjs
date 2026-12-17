@@ -407,7 +407,7 @@ test('model picker from settings does not leave the sidebar drawer open', () => 
   const modelOpen = handler.slice(0, handler.indexOf('};'));
   assert.match(modelOpen, /closeProfile\(\)/);
   assert.match(modelOpen, /closeSb\(\)/,
-    'the mobile drawer must close before the header picker is revealed on home');
+    'the mobile drawer must close before the composer picker is focused');
 
   assert.match(menus, /profileRowEl\.onclick[\s\S]{0,120}closeSb\(\)/,
     'opening settings from the sidebar should close the drawer behind it');
@@ -629,7 +629,6 @@ test('web access is wired through prompts, loops, commands and settings', () => 
 
 test('NVIDIA NIM is a first-class connection preset', () => {
   const dispatch = read('../src/ts/01a-ai-dispatch.ts');
-  const catalog = read('../src/ts/01-usage-model-catalog.ts');
   const settings = read('../src/ts/03-temp-chat-onboarding.ts');
   const theme = read('../src/ts/06-theme-model-selector.ts');
   const html = read('../index.html');
@@ -645,8 +644,6 @@ test('NVIDIA NIM is a first-class connection preset', () => {
   assert.match(dispatch, /x-corsfix-status/, 'relay errors must be surfaced instead of swallowed');
   assert.match(dispatch, /proxy === 'corsfix' \? CORSFIX_PROXY \+ encodeURIComponent\(url\) : url/,
     'Direct must stay available for trusted endpoints');
-  assert.match(catalog, /nvidia:'NVIDIA NIM'/, 'the picker must label NIM models clearly');
-  assert.match(catalog, /nvidia:'#76b900'/, 'NIM models need their own dot colour');
 
   assert.match(html, /id="aiProvider"/, 'Connections needs a provider segmented control');
   assert.match(html, /data-provider="nvidia"/);
@@ -670,13 +667,10 @@ test('NVIDIA NIM is a first-class connection preset', () => {
   assert.match(settings, /provider: active \? active\.dataset\.provider/, 'Save must keep the chosen provider');
   assert.doesNotMatch(settings, /setSetting\([^)]*apiKey/i, 'an API key must never be cloud-synced');
 
-  assert.match(theme, /aiProviderModels\(cfg\.provider\)/, 'custom connections must show their real model list');
-  assert.match(theme, /var customModels = aiConfigured\(\) \? aiProviderModels\(cfg\.provider\)/,
-    'the header picker must use the active provider model list');
-  assert.match(theme, /var models = customModels\.length \? customModels : _models/,
-    'Puter models must be hidden while a configured provider is active');
-  assert.match(theme, /if \(aiConfigured\(\)\) \{[\s\S]{0,600}?setAIConfig\(\{ \.\.\.cfg, model: picked \}\)/,
-    'picking a NIM model in the header must update the local connection');
+  assert.match(theme, /aiProviderModels\(cfg\.provider\)/, 'tier routing needs the active provider preset');
+  assert.match(theme, /rankTierModels\(tier, cfg\.provider, ids, fallback\)/,
+    'BYOK tier selection must use the provider catalog and its configured fallback');
+  assert.doesNotMatch(theme, /setAIConfig\(/, 'changing tiers must preserve the connection settings');
 });
 
 test('NVIDIA connections route text-to-image to FLUX and offer free device speech', () => {

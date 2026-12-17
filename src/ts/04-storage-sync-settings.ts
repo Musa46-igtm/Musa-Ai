@@ -366,9 +366,14 @@ async function migrateLegacyRemote(remote, local, isLive) {
 /* Fill in chat bodies for metadata rows discovered on first login. Batched
    so a large library doesn't stall or flood Puter. */
 let _hydratingChats = false;
-let _hydratePending = new Set();
+let _hydratePending = new Set<string>();
+let _hydrateOwner: string | null = null;
 async function hydrateMissingChats(ids) {
-  if (!ids || !ids.length) return;
+  if (!user || !ids?.length) return;
+  if (_hydrateOwner !== user) {
+    _hydratePending.clear();
+    _hydrateOwner = user;
+  }
   /* Requests arriving mid-hydration are queued, not dropped — otherwise new
      placeholder ids stay empty until some unrelated rev change re-queues them. */
   ids.forEach(id => _hydratePending.add(id));
@@ -376,9 +381,12 @@ async function hydrateMissingChats(ids) {
   _hydratingChats = true;
   try {
     while (_hydratePending.size) {
+      const account = _hydrateOwner;
+      if (account !== user) { _hydratePending.clear(); break; }
       const batch = [..._hydratePending].slice(0, 4);
       batch.forEach(id => _hydratePending.delete(id));
       const bodies = await Promise.all(batch.map(id => cloudPull(chatCloudKey(id))));
+      if (account !== user) continue;
       const d = store();
       let any = false, activeHydrated = false;
       bodies.forEach(b => {
@@ -397,10 +405,7 @@ async function hydrateMissingChats(ids) {
       if (any) {
         try { localStorage.setItem('musa2_' + user, JSON.stringify(d)); } catch {}
         renderHistory();
-        if (activeHydrated && chatId && !busy && !chatMsgs.length) {
-          const cur = d.chats.find(c => c.id === chatId);
-          if (cur) { chatMsgs = [...cur.msgs]; renderActiveChat(); }
-        }
+        if (activeHydrated && chatId && !busy && !chatMsgs.length) renderActiveChat();
       }
       if (_hydratePending.size) await new Promise(r => setTimeout(r, 120));
     }
@@ -591,7 +596,7 @@ async function pullSettingsUsage() {
     // Per-user settings (memory, system prompt, capsules) — always re-pull;
     // the per-key comparisons below prevent redundant writes/re-renders, and
     // relying on the local sig would miss a CHANGE made on another device.
-    for (const base of ['theme', 'rate limit', 'mode', 'model', 'autoMemory']) {
+    for (const base of ['theme', 'rate limit', 'mode', 'modelTier', 'autoMemory']) {
       const remote = await cloudPull(userKey(base));
       if (remote === null || remote === undefined) continue;
       let local;
@@ -608,9 +613,10 @@ async function pullSettingsUsage() {
         if (winner && winner.v) setSetting('theme', winner);
         const eff = effectiveTheme(choice);
         if (eff !== current) applyThemeAttribute(eff);
-      } else if (base === 'model') {
-        if (remote && modelEntry(remote) && remote !== selectedModel && !isModelLimited(remote)) {
-          applyModelUI(remote);
+      } else if (base === 'modelTier') {
+        if (!busy && !window.__aiRunning && Object.hasOwn(MODEL_TIERS, remote) && remote !== getModelTier()) {
+          setSetting('modelTier', remote, false);
+          syncConnectivityModel();
         }
       } else if (base === 'mode') {
         /* Don't override a mode adopted from the currently open chat. */

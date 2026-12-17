@@ -52,11 +52,11 @@
   <link rel="stylesheet" href="./src/css/16-features.css?v=fca56117">
   <link rel="stylesheet" href="./src/css/17-workspace.css?v=5d300eff">
   <link rel="stylesheet" href="./src/css/18-local.css?v=962eedd9">
-  <link rel="stylesheet" href="./src/css/19-product.css?v=14e9af65">
+  <link rel="stylesheet" href="./src/css/19-product.css?v=9ce1a951">
   <link rel="stylesheet" href="./src/css/20-projects.css?v=639b3b19">
   <link rel="stylesheet" href="./src/css/20-render-output.css?v=33ee5dc3">
   <link rel="stylesheet" href="./src/css/21-home-reference-layout.css?v=8f6d9913">
-  <link rel="stylesheet" href="./src/css/22-composer-polish.css?v=aadd83fd">
+  <link rel="stylesheet" href="./src/css/22-composer-polish.css?v=7fdca7dd">
   <link rel="stylesheet" href="./src/css/23-desktop-parity.css?v=82415cd3">
   <link rel="stylesheet" href="./src/css/24-message-menu.css?v=558ef79f">
 <!-- /build:css -->
@@ -119,6 +119,7 @@
         <span class="auth-google-spin" aria-hidden="true"></span>
       </button>
       <button class="auth-resume" id="resumeLoginBtn" type="button" disabled>Resume login</button>
+      <button type="button" class="local-entry" id="authLocalBtn">Use on-device chat</button>
       <div id="authErrMsg" class="auth-err" role="alert" style="display:none"></div>
       <div class="auth-secure"><span>Authentication is securely handled by Puter.</span></div>
     </main>
@@ -323,22 +324,6 @@
     </button>
     <div class="hdr-center" style="display:flex;align-items:center;gap:10px;">
       <button type="button" class="hdr-btn desktop-sidebar-toggle" aria-controls="sidebar" aria-expanded="true"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/><path class="sidebar-collapse-arrow" d="m15 9-3 3 3 3"/></svg><span class="sr-only">Hide sidebar</span></button>
-      <div class="model-pick">
-        <button class="model-btn" id="modelBtn" aria-haspopup="listbox" aria-controls="modelDrop" aria-expanded="false" title="Choose model">
-          <span class="model-dot gpt" id="modelDot"></span>
-          <span id="modelLabel" aria-busy="true">Loading model…</span>
-          <span id="modelLabelCompact" aria-hidden="true">Model</span>
-          <svg class="model-chevron" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><polyline points="6 9 12 15 18 9"/></svg>
-        </button>
-        <div class="model-drop" id="modelDrop" inert role="dialog" aria-label="Choose a model">
-          <div class="model-search-field"><input type="search" id="modelSearchInput" placeholder="Search models…" aria-label="Search models" autocomplete="off"></div>
-          <div class="model-list" id="modelList" role="listbox" aria-label="Models"><span class="loading-shape">Loading models…</span></div>
-          <div class="model-foot">
-            <span id="modelCount">Loading models…</span>
-            <button type="button" class="model-refresh" id="modelRefreshBtn">Refresh</button>
-          </div>
-        </div>
-      </div>
       <div class="mode-chip norm" id="modeChip" title="Everyday mode">Everyday</div>
       <span class="active-project-badge" id="activeProjectBadge" hidden></span>
       <span id="presenceIndicator" class="presence-dot" title="No remote activity" style="display:none"></span>
@@ -653,6 +638,13 @@
           <button class="in-btn" id="imageModeBtn" title="Image generation">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>
           </button>
+          <div class="composer-model-picker">
+            <select id="modelBtn" aria-label="Response model tier">
+              <option value="instant">Instant</option>
+              <option value="thinking">Thinking</option>
+              <option value="smart">Super Smart</option>
+            </select>
+          </div>
           <button class="in-btn" id="micBtn" title="Voice input">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
           </button>
@@ -743,7 +735,7 @@
             <div class="prof-sec">
               <h3 class="prof-sec-title">Assistant</h3>
               <div class="pref-row">
-                <div class="pref-row-h"><span class="pref-label">Preferred model</span><span class="pref-hint" id="profModelHint">GPT-5.4 Nano</span></div>
+                <div class="pref-row-h"><span class="pref-label">Response model tier</span><span class="pref-hint" id="profModelHint">Instant</span></div>
                 <button class="seg-btn pref-model-btn" id="profModelOpen" type="button">Change</button>
               </div>
               <div class="pref-row">
@@ -1001,7 +993,7 @@
                 <input class="field-input" id="aiApiKey" type="password" autocomplete="off" spellcheck="false" placeholder="sk-…">
               </div>
               <div class="pref-row">
-                <div class="pref-row-h"><span class="pref-label">Chat model</span><span class="pref-hint" id="aiModelHint">The model id sent to your endpoint</span></div>
+                <div class="pref-row-h"><span class="pref-label">Fallback chat model</span><span class="pref-hint" id="aiModelHint">Used when the server has no suitable tier model</span></div>
                 <input class="field-input" id="aiModel" type="text" spellcheck="false" placeholder="gpt-4o-mini">
               </div>
               <div class="pref-row">
@@ -1053,7 +1045,7 @@
 </dialog>
 
 <!-- build:js -->
-  <script src="./src/js/app.bundle.js?v=4e9ec235"></script>
+  <script src="./src/js/app.bundle.js?v=39d96d6d"></script>
 <!-- /build:js -->
 
 <script>
@@ -1068,7 +1060,7 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
     const reloadForUpdate = () => {
       clearTimeout(retryReload);
       if (!pendingReload || document.visibilityState === 'hidden') return;
-      const composer = document.querySelector(document.body.classList.contains('on-welcome') ? '#welcomeInput' : '#inp');
+      const composer = document.getElementById('inp');
       const hasDraft = composer?.value.trim();
       const active = document.body.classList.contains('ai-busy') || window.__aiRunning ||
         document.querySelector('#pendingSend:not([hidden]), .attachment-preview.has, #localChat[open]');
