@@ -8653,8 +8653,9 @@ function renderMsg(text, role, animate = true, imgDataUrl = null, msgTone = null
         /* A message that began the document wrapper but never finished it
            (aborted stream / malformed output) — show the cleaned body instead. */
         const docLike = !isDoc && (/\b\[DOCUMENT\]\b/i.test(text) || /\[END\s*DOCUMENT\]/i.test(text));
-        const feedbackMessage = msgIndex !== null ? chatMsgs[msgIndex] : null;
+        const feedbackMessage = msgIndex !== null && chatMsgs[msgIndex]?.role === 'ai' ? chatMsgs[msgIndex] : null;
         const feedbackState = feedbackMessage?.feedback || '';
+        let activeFeedback = feedbackState;
         if (isDoc)
             row.classList.add('msg-doc');
         /* Continue — only on the very latest text response, so it can append. */
@@ -8684,7 +8685,7 @@ function renderMsg(text, role, animate = true, imgDataUrl = null, msgTone = null
               </div>
             </details>` : ''}
           </div>
-          ${!isShared ? `<div class="ai-response-toolbar" role="toolbar" aria-label="AI response actions">
+          ${!isShared && feedbackMessage ? `<div class="ai-response-toolbar" role="toolbar" aria-label="AI response actions">
             <button type="button" class="ai-response-action act-toolbar-copy" title="Copy" aria-label="Copy response"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button>
             <button type="button" class="ai-response-action act-feedback" data-feedback="up" title="Thumbs up" aria-label="Thumbs up" aria-pressed="${feedbackState === 'up'}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 10v12"/><path d="M15 5.88 14 10h5.83a2 2 0 0 1 1.95 2.44l-1.5 7A2 2 0 0 1 18.32 21H7V10l5-8a3 3 0 0 1 3 3.88Z"/></svg></button>
             <button type="button" class="ai-response-action act-feedback" data-feedback="down" title="Thumbs down" aria-label="Thumbs down" aria-pressed="${feedbackState === 'down'}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><g transform="rotate(180 12 12)"><path d="M7 10v12"/><path d="M15 5.88 14 10h5.83a2 2 0 0 1 1.95 2.44l-1.5 7A2 2 0 0 1 18.32 21H7V10l5-8a3 3 0 0 1 3 3.88Z"/></g></svg></button>
@@ -8800,20 +8801,24 @@ function renderMsg(text, role, animate = true, imgDataUrl = null, msgTone = null
         if (btnSpeak)
             btnSpeak.onclick = () => speakText(speakContent);
         const toolbarSpeak = toolbar?.querySelector('.act-toolbar-speak');
+        /* Call the speech engine from this real user gesture. Forwarding through
+           .click() on the hidden details button can lose mobile audio permission. */
         if (toolbarSpeak)
-            toolbarSpeak.onclick = () => btnSpeak ? btnSpeak.click() : speakText(speakContent);
+            toolbarSpeak.onclick = () => speakText(speakContent);
         toolbar?.querySelectorAll('.act-feedback').forEach(button => {
             button.onclick = () => {
                 const vote = button.dataset.feedback || '';
                 if (!vote)
                     return;
-                const next = feedbackMessage?.feedback === vote ? '' : vote;
+                const next = activeFeedback === vote ? '' : vote;
+                activeFeedback = next;
                 if (feedbackMessage) {
                     if (next)
                         feedbackMessage.feedback = next;
                     else
                         delete feedbackMessage.feedback;
-                    saveChat().catch(e => devLog('saveChat failed: ' + (e && e.message || e), 'err'));
+                    saveChat().then(() => toast(next ? 'Thanks for your feedback.' : 'Feedback cleared.', 'ok'))
+                        .catch(e => { devLog('saveChat failed: ' + (e && e.message || e), 'err'); toast('Could not save feedback.', 'err'); });
                 }
                 toolbar.querySelectorAll('.act-feedback').forEach(item => {
                     item.setAttribute('aria-pressed', String(item.dataset.feedback === next));
@@ -17260,7 +17265,7 @@ if (authLottieHost && authLottieScreen) {
             if (button.hidden || button.disabled)
                 return;
             /* These are already permanently available below assistant replies. */
-            if (row.classList.contains('ai') && button.matches('.act-copy, .act-speak'))
+            if (row.classList.contains('ai') && row.querySelector('.ai-response-toolbar') && button.matches('.act-copy, .act-speak'))
                 return;
             const label = labelOf(button);
             if (!label)

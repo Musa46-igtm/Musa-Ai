@@ -202,6 +202,56 @@ if (!jsdom) {
     d.window.close();
   });
 
+  test('AI response feedback toggles and saves, and Speak preserves the direct user gesture', async () => {
+    const d = new jsdom.JSDOM('<!doctype html><body><div id="chat"></div></body>', { runScripts: 'outside-only', url: 'https://musa.test/' });
+    const page = d.window;
+    const message = { role: 'ai', text: 'A spoken answer.', ts: '2026-12-17T08:00:00.000Z' };
+    let saves = 0;
+    let spoken = '';
+    const toasts = [];
+    Object.assign(page, {
+      $: id => page.document.getElementById(id),
+      chatMsgs: [message], chatId: null, activeBranch: null, currentTone: 'default', selectedModel: 'test', busy: false,
+      TONES: { default: { label: 'Default', color: '#888' } }, ICON_PIN: '',
+      esc: value => String(value), modelLabel: () => 'Test model',
+      parseDocBlock: () => null, isLikelyComplete: () => true, parseRenderReply: () => null,
+      markUnansweredRenderCardsStale: () => {}, renderMarkdown: value => String(value),
+      applyCode: () => {}, addResponseOutline: () => {}, wireMessageSwipe: () => {},
+      openSideConversation: () => {}, togglePin: () => {}, continueMessage: () => {},
+      speakText: value => { spoken = value; }, saveChat: () => { saves++; return Promise.resolve(); },
+      toast: value => toasts.push(value), devLog: () => {}, scrollBot: () => {}, updatePinnedBar: () => {},
+    });
+    const source = read('src/js/10-render-message.js');
+    const start = source.indexOf('function renderMsg(');
+    const end = source.indexOf('function updatePinnedBar()', start);
+    assert.ok(start >= 0 && end > start, 'renderMsg function missing');
+    page.eval(source.slice(start, end));
+    const row = page.renderMsg(message.text, 'ai', false, null, null, 0, false, message.ts, 'test-model');
+    const actions = [...row.querySelectorAll('.ai-response-action')];
+    assert.equal(actions.length, 6);
+    assert.equal(row.querySelector('[data-feedback="up"]').getAttribute('aria-pressed'), 'false');
+
+    row.querySelector('[data-feedback="up"]').click();
+    assert.equal(message.feedback, 'up');
+    assert.equal(row.querySelector('[data-feedback="up"]').getAttribute('aria-pressed'), 'true');
+    assert.equal(row.querySelector('[data-feedback="down"]').getAttribute('aria-pressed'), 'false');
+    row.querySelector('[data-feedback="down"]').click();
+    assert.equal(message.feedback, 'down');
+    assert.equal(row.querySelector('[data-feedback="up"]').getAttribute('aria-pressed'), 'false');
+    assert.equal(row.querySelector('[data-feedback="down"]').getAttribute('aria-pressed'), 'true');
+    row.querySelector('[data-feedback="down"]').click();
+    assert.equal(message.feedback, undefined, 'clicking the active vote clears it');
+    assert.equal(row.querySelector('[data-feedback="down"]').getAttribute('aria-pressed'), 'false');
+    assert.equal(saves, 3);
+
+    row.querySelector('.act-speak').onclick = () => assert.fail('toolbar Speak must not proxy through a hidden control');
+    row.querySelector('.act-toolbar-speak').click();
+    assert.equal(spoken, 'A spoken answer.');
+    await Promise.resolve();
+    assert.equal(toasts.length, 3, 'each feedback change should be acknowledged');
+    d.window.close();
+  });
+
   test('mobile Settings scroll updates active navigation without changing vertical position', () => {
     const d = new jsdom.JSDOM(read('index.html'), {runScripts:'outside-only'});
     const page=d.window; page.$=id=>page.document.getElementById(id);

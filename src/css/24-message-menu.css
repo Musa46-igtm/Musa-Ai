@@ -145,10 +145,11 @@
   color: var(--text-2);
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
-  transition: color 120ms ease, background-color 120ms ease;
+  transition: color 120ms ease, background-color 120ms ease, transform 100ms ease;
 }
 #chat .msg.ai .ai-response-action svg { width: 20px; height: 20px; }
 #chat .msg.ai .ai-response-action:hover { color: var(--text-0); background: var(--bg-2); }
+#chat .msg.ai .ai-response-action:active { transform: scale(.92); }
 #chat .msg.ai .ai-response-action:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 1px;

@@ -3,8 +3,8 @@
    every API call always go straight to the network. Every rendering library
    and font is same-origin (./vendor). Text, markdown, code and maths work
    offline from a fresh install; model weights remain opt-in downloads. */
-const CACHE = 'musa-ai-921eb7e655';
-const HTML_HASH = '763859bf279362f7';
+const CACHE = 'musa-ai-e9ccece7e6';
+const HTML_HASH = '4de35968187ea57b';
 const SHELL = [
   './index.html',
   './manifest.webmanifest',
@@ -43,8 +43,8 @@ const SHELL = [
   './src/css/21-home-reference-layout.css?v=8f6d9913',
   './src/css/22-composer-polish.css?v=aadd83fd',
   './src/css/23-desktop-parity.css?v=82415cd3',
-  './src/css/24-message-menu.css?v=de6852e3',
-  './src/js/app.bundle.js?v=ba33c26d',
+  './src/css/24-message-menu.css?v=558ef79f',
+  './src/js/app.bundle.js?v=4e9ec235',
   './vendor/lottie/lottie.min.js',
   './src/media/login-character.json',
   /* /build:src */

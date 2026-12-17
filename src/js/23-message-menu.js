@@ -58,7 +58,7 @@
             if (button.hidden || button.disabled)
                 return;
             /* These are already permanently available below assistant replies. */
-            if (row.classList.contains('ai') && button.matches('.act-copy, .act-speak'))
+            if (row.classList.contains('ai') && row.querySelector('.ai-response-toolbar') && button.matches('.act-copy, .act-speak'))
                 return;
             const label = labelOf(button);
             if (!label)
