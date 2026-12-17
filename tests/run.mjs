@@ -538,6 +538,18 @@ test('message action buttons remain visible while a reply generates', () => {
   assert.doesNotMatch(css, /body\.ai-busy \.msg-actions \{[^}]*pointer-events:\s*none\s*!important/);
 });
 
+test('message actions remove Mind Map and show an SVG for Side conversation', () => {
+  const renderer = read('../src/ts/10-render-message.ts');
+  assert.doesNotMatch(renderer, /mm-btn|mind-map-wrap|extractConceptsAI|Mind Map/,
+    'the dedicated Mind Map message action and renderer should be removed');
+  assert.match(renderer, /class="msg-act act-side"><svg viewBox="0 0 24 24"[\s\S]*?Side conversation/,
+    'Side conversation should have an SVG icon for the contextual menu');
+  assert.match(read('../src/ts/23-message-menu.ts'), /button\.querySelector\('svg'\)\?\.cloneNode\(true\)/,
+    'contextual menu should reuse the Side conversation SVG');
+  assert.doesNotMatch(read('../src/css/02-layout-sidebar.css'), /mind-map-wrap|mm-canvas|mm-tool/,
+    'obsolete Mind Map canvas styles should be removed');
+});
+
 test('Vite config injects the ESM entry and strips the classic bundle', () => {
   const config = read('../vite.config.ts');
   assert.match(config, /src="\/src\/main\.ts"/, 'TS entry is not injected into the Vite build');

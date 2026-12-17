@@ -2,8 +2,8 @@
    MESSAGE ACTION MENU
    ════════════════════════════════════════
    Messages carry no visible toolbar. Every action that used to sit under a
-   message (Edit, Copy, Pin, Regenerate, Continue, Speak, Mind map, Side
-   conversation, Branch, Sources, Retry, Add reaction …) is still there, still
+   message (Edit, Copy, Pin, Regenerate, Continue, Speak, Side conversation,
+   Branch, Sources, Retry, Add reaction …) is still there, still
    wired by renderMsg(), but hidden with display:none so it takes no space.
 
    This module builds ONE floating overlay on demand from those same buttons.

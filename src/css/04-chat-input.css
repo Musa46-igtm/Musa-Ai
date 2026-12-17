@@ -97,8 +97,8 @@
 .msg:hover .msg-actions { opacity:1; transform: translateY(0); transition: opacity var(--dur-fast) ease, transform var(--dur-fast) var(--ease-spring); }
 }
 /* NOTE: action buttons are intentionally NOT hidden during generation. The old
-   blanket busy-state CSS rule made every prior message's Copy / Mind map /
-   Speak buttons vanish while a reply streamed in. Individual actions
+   blanket busy-state CSS rule made every prior message's Copy / Speak buttons
+   vanish while a reply streamed in. Individual actions
    self-guard where needed (e.g. Retry checks `busy`). */
 .msg-act {
   background:transparent; border:none; color:var(--text-2); cursor:pointer;
@@ -112,7 +112,6 @@
 }
 .msg-act:active { transform:scale(0.95); }
 .msg-act svg { width:12px; height:12px; flex-shrink:0; }
-.msg-act.mm-btn.active { color:var(--cyan); background:var(--cyan-soft); }
 
 /* Code blocks — modern dark theme */
 .msg-prose pre {

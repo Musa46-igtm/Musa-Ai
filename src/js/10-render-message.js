@@ -110,7 +110,6 @@ function renderMsg(text, role, animate = true, imgDataUrl = null, msgTone = null
         <div class="msg-body">
           <div class="msg-meta"><span class="msg-name">Musa AI</span>${modelTag}${toneTag}<span class="msg-time">${timeStr}</span></div>
           <div class="msg-prose target${isImage ? ' is-image' : ''}"></div>
-          <div class="mind-map-wrap"><canvas class="mm-canvas"></canvas></div>
           <div class="msg-actions">
             <button class="msg-act act-copy"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><span class="copy-check" aria-hidden="true">✓</span><span class="copy-label">Copy</span></button>
             ${isShared ? '' : `<button class="msg-act act-regen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>Regenerate</button>`}
@@ -121,11 +120,10 @@ function renderMsg(text, role, animate = true, imgDataUrl = null, msgTone = null
                 <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="19" cy="12" r="1.7"/></svg>
               </summary>
               <div class="reply-more-panel">
-            ${(isImage || isDoc) ? '' : `<button class="msg-act act-speak"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>Speak</button>
-            <button class="msg-act mm-btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 9V3M12 21v-6M9 12H3M21 12h-6M18.36 5.64l-4.24 4.24M9.88 14.12l-4.24 4.24M18.36 18.36l-4.24-4.24M9.88 9.88l-4.24-4.24"/></svg>Mind Map</button>`}
+            ${(isImage || isDoc) ? '' : `<button class="msg-act act-speak"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>Speak</button>`}
             ${!isShared && !isImage && !isDoc ? '<div class="hdr-menu-sep" role="separator"></div>' : ''}
             ${!isShared && msgIndex !== null ? `<button class="msg-act act-pin${isPinned ? ' active' : ''}">${ICON_PIN}${isPinned ? 'Unpin' : 'Pin'}</button>` : ''}
-                ${!isShared ? '<button type="button" class="msg-act act-side">Side conversation</button>' : ''}
+                ${!isShared ? '<button type="button" class="msg-act act-side"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4h10a3 3 0 0 1 3 3v5a3 3 0 0 1-3 3h-2.5L11 18v-3H8a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3Z"/><path d="M5 8H4a3 3 0 0 0-3 3v5a3 3 0 0 0 3 3h2"/></svg>Side conversation</button>' : ''}
                 ${branchBtn}
               </div>
             </details>` : ''}
@@ -177,7 +175,7 @@ function renderMsg(text, role, animate = true, imgDataUrl = null, msgTone = null
         const side = row.querySelector('.act-side');
         if (side)
             side.onclick = () => openSideConversation(text, msgIndex, msgTs);
-        const btnCopy = q('.act-copy'), btnSpeak = q('.act-speak'), btnMM = q('.mm-btn'), btnPin = q('.act-pin');
+        const btnCopy = q('.act-copy'), btnSpeak = q('.act-speak'), btnPin = q('.act-pin');
         const btnRegen = isShared ? null : q('.act-regen');
         const btnBranch = canBranch ? q('.act-branch') : null;
         const btnContinue = canContinue ? q('.act-continue') : null;
@@ -232,21 +230,6 @@ function renderMsg(text, role, animate = true, imgDataUrl = null, msgTone = null
             btnContinue.onclick = () => continueMessage(msgIndex);
         if (btnSpeak)
             btnSpeak.onclick = () => speakText(text);
-        if (btnMM)
-            btnMM.onclick = async () => {
-                const wrap = row.querySelector('.mind-map-wrap');
-                if (wrap.classList.contains('on')) {
-                    wrap.classList.remove('on');
-                    btnMM.classList.remove('active');
-                    return;
-                }
-                btnMM.classList.add('active');
-                btnMM.innerHTML = `<div class="spin" style="margin-right:5px"></div>Generating…`;
-                requestAnimationFrame(() => wrap.classList.add('on'));
-                const concepts = await extractConceptsAI(text);
-                btnMM.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 9V3M12 21v-6M9 12H3M21 12h-6M18.36 5.64l-4.24 4.24M9.88 14.12l-4.24 4.24M18.36 18.36l-4.24-4.24M9.88 9.88l-4.24-4.24"/></svg>Mind Map`;
-                setTimeout(() => renderMindMap(wrap.querySelector('canvas'), concepts), 50);
-            };
         if (btnRegen)
             btnRegen.onclick = () => {
                 if (busy)
@@ -608,29 +591,6 @@ function applyEditAndResend(index, text, img) {
     autoResize($('inp'));
     updateSendBtn();
     sendConfirmedDraft();
-}
-/* ════════════════════════════════════════
-   AI CONCEPT EXTRACTION
-   ════════════════════════════════════════ */
-async function extractConceptsAI(text) {
-    if (!navigator.onLine) {
-        return [...new Set(text.match(/\b([A-Z][a-z]{4,}|[a-z]{7,})\b/g) || [])].slice(0, 6);
-    }
-    try {
-        const res = await aiChat([
-            { role: 'system', content: 'You are a concept extractor. Extract 5-7 key conceptual terms from the text. Return ONLY a JSON array of strings, e.g. ["Concept A","Concept B"].' },
-            { role: 'user', content: text.substring(0, 1000) }
-        ], { model: UTILITY_MODEL });
-        let raw = typeof res === 'string' ? res : (res?.message?.content || res?.text || '[]');
-        const match = raw.match(/\[[\s\S]*?\]/);
-        raw = match ? match[0] : raw.replace(/```json|```/g, '').trim();
-        const parsed = JSON.parse(raw);
-        return Array.isArray(parsed) ? parsed : [];
-    }
-    catch (e) {
-        devLog('Concept AI failed, using fallback', 'err');
-        return [...new Set(text.match(/\b([A-Z][a-z]{4,}|[a-z]{7,})\b/g) || [])].slice(0, 6);
-    }
 }
 function parseRepairJson(raw) {
     const text = String(raw || '').trim().replace(/^```(?:json)?[ \t]*\r?\n/i, '').replace(/\r?\n```$/, '').trim();
