@@ -75,6 +75,7 @@ async function authOK(id, email = '') {
     busy = false;
     abortRequested = false;
     tempChat = false;
+    temporaryPersonalized = false;
     window.__aiRunning = false;
     if (_rateRetryTimer) {
         clearTimeout(_rateRetryTimer);

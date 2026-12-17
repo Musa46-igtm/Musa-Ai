@@ -27,7 +27,13 @@ const WEB_TOOL_LIST = [
 ];
 function webAccessEnabled() { return getSetting('webaccess', true) !== false; }
 function activeToolList() {
-    const base = getSetting('agentmode', false) ? AGENT_TOOL_LIST.slice() : [];
+    const base = getSetting('agentmode', false) ? AGENT_TOOL_LIST.filter(tool => {
+        if (tool.name === 'search_memory')
+            return chatUsesPersonalization();
+        if (tool.name === 'remember' || tool.name === 'list_chats')
+            return !tempChat;
+        return true;
+    }) : [];
     return webAccessEnabled() ? base.concat(WEB_TOOL_LIST) : base;
 }
 /* Tiny arithmetic evaluator — no eval, no identifiers, no function calls. */
@@ -316,7 +322,7 @@ async function executeAgentTool(call, ctx) {
                 date: new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }),
                 model: modelLabel(selectedModel),
                 mode: currentMode,
-                tone: currentTone,
+                tone: chatUsesPersonalization() ? currentTone : 'default',
                 messages: chatMsgs.length,
                 title: (chatId && (store().chats.find(c => c.id === chatId) || {}).title) || 'Untitled chat',
             };

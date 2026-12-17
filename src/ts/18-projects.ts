@@ -427,6 +427,7 @@ function openProjectPicker(id) {
 }
 
 function projectContextForChat() {
+  if (tempChat) return null;
   const isTemporary = !!chatId && String(chatId).startsWith('temp_');
   const saved = chatId && !isTemporary ? store().chats.find(chat => chat.id === chatId) : null;
   const id = projectIdForPrompt(saved, activeProjectId);

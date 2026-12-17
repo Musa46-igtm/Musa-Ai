@@ -42,6 +42,7 @@ let ctxTarget = null;
 let attachments = [];
 let currentMode = 'norm';
 let tempChat = false;
+let temporaryPersonalized = false;
 /* True while the active mode was adopted from the open chat. Remote/cloud
    mode updates must not override it, or opening a Dev chat would snap back
    to the remembered (norm) mode on the next 3s/15s sync. Cleared by an

@@ -45,21 +45,22 @@
   <link rel="stylesheet" href="./src/css/09-mobile-toasts.css?v=98b59422">
   <link rel="stylesheet" href="./src/css/10-docs-settings.css?v=a6842b89">
   <link rel="stylesheet" href="./src/css/11-typography-motion.css?v=de128fe9">
-  <link rel="stylesheet" href="./src/css/12-onboarding.css?v=eef57201">
+  <link rel="stylesheet" href="./src/css/12-onboarding.css?v=deb9419d">
   <link rel="stylesheet" href="./src/css/13-extras.css?v=0ba7d0db">
   <link rel="stylesheet" href="./src/css/14-mobile-overrides.css?v=27be009f">
   <link rel="stylesheet" href="./src/css/15-motion.css?v=33a1b2d3">
-  <link rel="stylesheet" href="./src/css/16-features.css?v=fca56117">
+  <link rel="stylesheet" href="./src/css/16-features.css?v=4794aec3">
   <link rel="stylesheet" href="./src/css/17-workspace.css?v=5d300eff">
   <link rel="stylesheet" href="./src/css/18-local.css?v=962eedd9">
-  <link rel="stylesheet" href="./src/css/19-product.css?v=1f08531e">
+  <link rel="stylesheet" href="./src/css/19-product.css?v=5c7bed8d">
   <link rel="stylesheet" href="./src/css/20-projects.css?v=639b3b19">
   <link rel="stylesheet" href="./src/css/20-render-output.css?v=33ee5dc3">
   <link rel="stylesheet" href="./src/css/21-home-reference-layout.css?v=8f6d9913">
   <link rel="stylesheet" href="./src/css/22-composer-polish.css?v=1516a755">
   <link rel="stylesheet" href="./src/css/23-desktop-parity.css?v=82415cd3">
   <link rel="stylesheet" href="./src/css/24-message-menu.css?v=558ef79f">
-  <link rel="stylesheet" href="./src/css/25-desktop-workspace.css?v=138cd1c1">
+  <link rel="stylesheet" href="./src/css/25-desktop-workspace.css?v=74d632bd">
+  <link rel="stylesheet" href="./src/css/26-temporary-welcome.css?v=ffbf9601">
 <!-- /build:css -->
 </head>
 <!-- on-welcome controls which composer is available. -->
@@ -430,13 +431,29 @@
       </div>
       </div>
 
-      <div class="welcome-temp-note" id="welcomeTempNote" role="status" hidden>
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 22h14"/><path d="M5 2h14"/><path d="M17 22v-4.1a2 2 0 0 0-.6-1.4L12 12l-4.4 4.4a2 2 0 0 0-.6 1.4V22"/><path d="M7 2v4.1a2 2 0 0 0 .6 1.4L12 12l4.4-4.4A2 2 0 0 0 17 6.1V2"/></svg>
-        <div class="welcome-temp-text">
-          <strong>Temporary chat</strong>
-          <span>Musa AI leaves this conversation out of history and memory. Model providers still process your messages.</span>
-        </div>
-      </div>
+      <section class="temporary-welcome" id="temporaryWelcome" aria-labelledby="temporaryTitle" hidden>
+        <h1 id="temporaryTitle" tabindex="-1">Temporary chat</h1>
+        <p>This conversation stays out of your history.</p>
+        <details class="temporary-personalization" id="temporaryPersonalization">
+          <summary>
+            <span class="sr-only">Personalization</span>
+            <span id="temporaryPersonalizationLabel">Unpersonalized</span>
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+          </summary>
+          <fieldset>
+            <legend class="sr-only">Personalization</legend>
+            <label>
+              <input type="radio" name="temporaryPersonalization" value="on" aria-labelledby="temporaryPersonalizedTitle" aria-describedby="temporaryPersonalizedHint">
+              <span><strong id="temporaryPersonalizedTitle">Personalized</strong><small id="temporaryPersonalizedHint">Use saved memory and custom instructions.</small></span>
+            </label>
+            <label>
+              <input type="radio" name="temporaryPersonalization" value="off" aria-labelledby="temporaryUnpersonalizedTitle" aria-describedby="temporaryUnpersonalizedHint" checked>
+              <span><strong id="temporaryUnpersonalizedTitle">Unpersonalized</strong><small id="temporaryUnpersonalizedHint">Leave saved context out of replies.</small></span>
+            </label>
+            <p>Neither choice saves new memories.</p>
+          </fieldset>
+        </details>
+      </section>
 
       <div class="welcome-starters-head">Try a starter</div>
       <div class="welcome-suggestions" id="welcomeSuggestions" role="group" aria-label="Conversation starters"></div>
@@ -1050,7 +1067,7 @@
 </dialog>
 
 <!-- build:js -->
-  <script src="./src/js/app.bundle.js?v=5a67a2c7"></script>
+  <script src="./src/js/app.bundle.js?v=c4a490ad"></script>
 <!-- /build:js -->
 
 <script>

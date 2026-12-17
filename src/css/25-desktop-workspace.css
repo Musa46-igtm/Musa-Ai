@@ -193,11 +193,6 @@
     text-wrap: balance;
   }
 
-  body.on-welcome #main[data-page="welcome"] > #welcome .welcome-temp-note:not([hidden]) {
-    margin: 14px auto 0;
-    text-align: start;
-  }
-
   body.on-welcome #main[data-page="welcome"] > .input-zone {
     flex: 0 0 auto;
     align-self: center;

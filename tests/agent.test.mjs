@@ -82,6 +82,8 @@ function loadAgent(extra = {}) {
     getSetting: (_k, d) => d,
     getMemory: () => '',
     getAutoMem: () => ({ items: [] }),
+    tempChat: false,
+    chatUsesPersonalization: () => true,
     saveToMemory: () => {},
     modelLabel: id => id,
     currentMode: 'norm',
@@ -105,6 +107,39 @@ function loadAgent(extra = {}) {
   vm.runInContext(read('src/js/18a-web-tools.js'), ctx, { filename: 'src/js/18a-web-tools.js' });
   return ctx;
 }
+
+test('temporary personalization controls prompt context and memory tools', async () => {
+  const ctx = loadAgent({
+    document: { body: { dataset: {} } },
+    getSysPrompt: () => 'custom-instructions-marker',
+    getMemory: () => 'saved-note-marker',
+    getAutoMem: () => ({ items: [{ text: 'learned-memory-marker' }] }),
+    getSetting: (key, fallback) => ({ agentmode: true, nickname: 'nickname-marker' })[key] ?? fallback,
+  });
+  const temporarySource = read('src/js/03-temp-chat-onboarding.js').split('function chatUsesPersonalization()')[1]
+    .split('const temporaryPersonalizationPicker')[0];
+  vm.runInContext('let temporaryPersonalized = false; function chatUsesPersonalization()' + temporarySource, ctx);
+  const promptSource = read('src/js/13-prompts-followups-send.js').split('const _followupMenus')[0];
+  vm.runInContext(promptSource, ctx);
+  const hasTool = name => ctx.activeToolList().some(tool => tool.name === name);
+  const markers = /custom-instructions-marker|saved-note-marker|learned-memory-marker|nickname-marker/;
+
+  assert.match(ctx.buildSysPrompt(), markers);
+  assert.equal(hasTool('remember'), true);
+  ctx.tempChat = true;
+  assert.doesNotMatch(ctx.buildSysPrompt(), markers);
+  assert.equal(hasTool('search_memory'), false);
+  assert.equal((await ctx.executeAgentTool({ name: 'search_memory', args: { query: 'marker' } }, {})).ok, false);
+  assert.equal(hasTool('list_chats'), false);
+
+  vm.runInContext('temporaryPersonalized = true', ctx);
+  for (const marker of ['custom-instructions-marker', 'saved-note-marker', 'learned-memory-marker', 'nickname-marker']) {
+    assert.ok(ctx.buildSysPrompt().includes(marker));
+  }
+  assert.equal(hasTool('search_memory'), true);
+  assert.equal(hasTool('remember'), false);
+  assert.equal((await ctx.executeAgentTool({ name: 'remember', args: { fact: 'private chat fact' } }, {})).ok, false);
+});
 
 /* ── Provider dispatch ─────────────────────────────────────────── */
 

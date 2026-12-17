@@ -1827,7 +1827,6 @@ body:not(.on-welcome) #main[data-page="welcome"] > header :is(.hdr-btn, .model-b
   }
   #main #welcome .welcome-work { display: contents; }
   #main #welcome .welcome-hero { grid-area: hero; min-height: 150px; margin: 0; padding: 22px; }
-  #main #welcome .welcome-temp-note { grid-area: temp; width: 100%; margin: 0; }
   #main #welcome .welcome-starters-head { grid-area: starters-title; align-self: end; margin: 0; }
   #main #welcome .welcome-suggestions {
     grid-area: starters;

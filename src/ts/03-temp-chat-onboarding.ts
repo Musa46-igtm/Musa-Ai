@@ -1,14 +1,15 @@
 /* ════════════════════════════════════════
    TEMPORARY CHAT
    Conversations in temporary mode are never persisted — no recent entry,
-   no cloud mirror, nothing on disk. Switching it on or off always starts a
-   fresh conversation.
+   no cloud mirror, nothing on disk. Personalization can read saved context
+   for this session. Switching temporary mode always starts a fresh chat.
    ════════════════════════════════════════ */
 function setTempChat(on) {
   if (busy) { toast('Wait for the current response to finish.', 'err'); return; }
   undoPendingSend();
   clearComposerAttachments();
   tempChat = !!on;
+  temporaryPersonalized = false;
   try { on ? localStorage.setItem('musa_temp_' + (user || 'anon'), '1') : localStorage.removeItem('musa_temp_' + (user || 'anon')); } catch {}
   /* Leave any open conversation — temporary is always a clean slate. */
   _modeLocked = false;
@@ -21,6 +22,38 @@ function setTempChat(on) {
   renderHistory();
   try { syncProfileUI(); } catch {}
   closeSb();
+}
+
+function chatUsesPersonalization() {
+  return !tempChat || temporaryPersonalized;
+}
+
+const temporaryPersonalizationPicker = $('temporaryPersonalization') as HTMLDetailsElement | null;
+if (temporaryPersonalizationPicker) {
+  const trigger = temporaryPersonalizationPicker.querySelector('summary');
+  temporaryPersonalizationPicker.addEventListener('change', event => {
+    const option = event.target as HTMLInputElement;
+    temporaryPersonalized = option.value === 'on';
+    $('temporaryPersonalizationLabel').textContent = temporaryPersonalized ? 'Personalized' : 'Unpersonalized';
+  });
+  temporaryPersonalizationPicker.addEventListener('click', event => {
+    if (!event.detail || !(event.target instanceof HTMLInputElement)) return;
+    queueMicrotask(() => {
+      temporaryPersonalizationPicker.open = false;
+      trigger?.focus();
+    });
+  });
+  temporaryPersonalizationPicker.addEventListener('keydown', event => {
+    if (event.key !== 'Escape' || !temporaryPersonalizationPicker.open) return;
+    event.preventDefault();
+    temporaryPersonalizationPicker.open = false;
+    trigger?.focus();
+  });
+  document.addEventListener('pointerdown', event => {
+    if (temporaryPersonalizationPicker.open && !temporaryPersonalizationPicker.contains(event.target as Node)) {
+      temporaryPersonalizationPicker.open = false;
+    }
+  });
 }
 function profileForDisplay(profile = getUserProfile()): UserProfile {
   return pendingProfileAvatar === null ? profile : { ...profile, avatar: pendingProfileAvatar };

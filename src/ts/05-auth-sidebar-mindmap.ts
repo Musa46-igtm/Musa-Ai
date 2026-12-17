@@ -59,7 +59,7 @@ async function authOK(id, email = '') {
      account's in-memory conversation/branches/temp state into the new one. */
   chatId = null; chatMsgs = []; branches = []; activeBranch = null;
   _modeLocked = false; busy = false; abortRequested = false;
-  tempChat = false; window.__aiRunning = false;
+  tempChat = false; temporaryPersonalized = false; window.__aiRunning = false;
   if (_rateRetryTimer) { clearTimeout(_rateRetryTimer); _rateRetryTimer = null; }
   const _chatEl = $('chat'); if (_chatEl) _chatEl.innerHTML = '';
   _lastUsageSig = '';

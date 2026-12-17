@@ -531,25 +531,7 @@ button:focus-visible,
   overflow-wrap: anywhere;
 }
 
-.welcome-temp-note {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  width: fit-content;
-  margin: 0 auto 14px;
-  padding: 10px 14px;
-  color: var(--text-1);
-  background: var(--workspace-surface);
-  border: 1px solid var(--workspace-line);
-  border-radius: 12px;
-  text-align: start;
-}
-
-.welcome-temp-note[hidden] { display: none; }
 .welcome-recent[hidden] { display: none; }
-.welcome-temp-note svg { flex-shrink: 0; margin-top: 2px; color: var(--amber); }
-.welcome-temp-text { display: grid; gap: 2px; font-size: 12px; line-height: 1.45; }
-.welcome-temp-text strong { color: var(--text-0); font-size: 13px; }
 
 .welcome-composer {
   background: var(--workspace-surface);

@@ -161,7 +161,7 @@ test('static index.html never references raw TypeScript', () => {
   assert.doesNotMatch(html, /<script[^>]+src=["'][^"']+\.ts/, 'the static deployment would 404');
 });
 
-test('temporary mode uses only quiet indicators on home and in the sidebar', () => {
+test('temporary mode has a dedicated welcome with a quiet sidebar indicator', () => {
   const html = read('../index.html');
   const css = cssFiles.map(f => read('../src/css/' + f)).join('\n');
   const toggle = read('../src/ts/03-temp-chat-onboarding.ts');
@@ -178,13 +178,12 @@ test('temporary mode uses only quiet indicators on home and in the sidebar', () 
     'dead notifier styles should not be reintroduced');
   assert.match(sidebar, /sb-temp-label/,
     'the quiet sidebar section label must remain as a tell');
-  assert.match(html, /id="welcomeTempNote"[^>]*hidden/,
-    'the home-screen temp pill must start hidden');
-  assert.match(css, /\.welcome-temp-note\[hidden\]\s*\{\s*display:\s*none/,
-    'the hidden pill must be forced off despite its display rule');
-  assert.match(welcome, /function syncWelcomeTempNote/);
-  assert.match(welcome, /syncWelcomeTempNote\(\);/,
-    'every route back to home must sync the pill');
+  assert.match(html, /id="temporaryWelcome"[^>]*hidden/,
+    'the temporary welcome starts hidden');
+  assert.match(html, /name="temporaryPersonalization" value="off"[^>]*checked/,
+    'a temporary session starts without personalization');
+  assert.match(welcome, /syncTemporaryWelcome\(\);/,
+    'every route back to home must sync the temporary welcome');
   assert.doesNotMatch(read('../src/header.ts'), /classList\.toggle\('active'/,
     'the header toggle must not light up in temp mode');
 });

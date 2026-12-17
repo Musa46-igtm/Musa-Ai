@@ -458,7 +458,6 @@ function setGreeting(date = new Date()) {
   const question = activeProjectId ? 'What’s next for this project?'
     : currentMode === 'dev' ? 'What are we building?'
     : currentMode === 'root' ? 'What should we dig into?'
-    : tempChat ? 'What would you like to explore?'
     : context.weekend && context.period === 'morning' ? 'What sounds good this weekend?'
     : context.weekend && context.period === 'afternoon' ? 'What would you enjoy doing today?'
     : questions[Math.abs(context.rotation) % questions.length];
@@ -466,11 +465,18 @@ function setGreeting(date = new Date()) {
   $('wGreetQuestion').textContent = question;
 }
 
-/* Small home-screen marker for temporary mode. Kept in one place so every
-   route back to the welcome screen stays in sync with the sidebar label. */
-function syncWelcomeTempNote() {
-  const note = $('welcomeTempNote');
-  if (note) note.hidden = !tempChat;
+function syncTemporaryWelcome() {
+  const welcome = $('welcome');
+  const panel = $('temporaryWelcome') as HTMLElement | null;
+  if (!panel || !welcome) return;
+  panel.hidden = !tempChat;
+  welcome.classList.toggle('temporary-mode', tempChat);
+  welcome.querySelector('.welcome-center').setAttribute('aria-labelledby', tempChat ? 'temporaryTitle' : 'wGreet');
+  const picker = panel.querySelector<HTMLDetailsElement>('details');
+  picker.open = false;
+  picker.querySelector<HTMLInputElement>('input[value="on"]').checked = temporaryPersonalized;
+  picker.querySelector<HTMLInputElement>('input[value="off"]').checked = !temporaryPersonalized;
+  $('temporaryPersonalizationLabel').textContent = temporaryPersonalized ? 'Personalized' : 'Unpersonalized';
 }
 
 /* ════════════════════════════════════════
@@ -536,7 +542,7 @@ function showWelcome() {
     pb.innerHTML = '';
     delete pb.dataset.pinnedSig;
   }
-  syncWelcomeTempNote();
+  syncTemporaryWelcome();
   renderHistory();
   document.body.classList.add('on-welcome');
 
@@ -604,7 +610,7 @@ function returnFromWorkspace() {
   document.body.classList.toggle('on-welcome', origin.home);
   if (origin.home) {
     $('welcome').classList.remove('gone');
-    $('wGreet').focus({ preventScroll: true });
+    $(tempChat ? 'temporaryTitle' : 'wGreet').focus({ preventScroll: true });
   } else {
     const thread = $('chat');
     thread.scrollTop = origin.atEnd ? thread.scrollHeight : origin.scrollTop;

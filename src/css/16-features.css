@@ -314,8 +314,7 @@ body #sidebar {
 }
 
 #main .welcome-suggestions .suggestion-chip,
-#main .welcome-recent,
-#main .welcome-temp-note {
+#main .welcome-recent {
   background: var(--workspace-panel);
   border-color: var(--glass-border);
 }
@@ -779,7 +778,6 @@ img.app-image-loading { object-position: -99999px -99999px !important; backgroun
   .welcome-hero .welcome-headline { font-size: clamp(27px, 4cqw, 43px); margin: 0; }
   .welcome-hero .welcome-mark { flex: none; width: 43px; height: 43px; margin: 0; padding: 7px; border-radius: 13px; }
   #main .welcome-composer { background: var(--workspace-panel-strong); border-color: var(--accent-line); }
-  #welcome .welcome-temp-note { margin-inline: 0 auto; }
   #main > header { border-radius: 16px; }
   #main .welcome-suggestions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   #main .welcome-suggestions .suggestion-chip { min-height: 64px; flex-direction: row; align-items: center; padding: 10px; }

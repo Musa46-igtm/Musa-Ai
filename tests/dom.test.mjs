@@ -107,7 +107,7 @@ if (!jsdom) {
     const page = new jsdom.JSDOM('<!doctype html><body></body>', { runScripts: 'outside-only' }).window;
     const source = read('src/js/07-tone-branches-history.js');
     const start = source.indexOf('function welcomeTimeContext');
-    const end = source.indexOf('function syncWelcomeTempNote', start);
+    const end = source.indexOf('function syncTemporaryWelcome', start);
     assert.ok(start >= 0 && end > start, 'welcome prompt selection helpers missing');
     const chips = Array.from({ length: 4 }, (_, i) => ({ icon: `<svg>${i}</svg>`, title: `Mode ${i}`, sub: '', p: `Prompt ${i}` }));
     const recent = page.eval('var CHIP_DATA = ' + JSON.stringify({ norm: chips, dev: chips, root: chips }) + ';\n' +
