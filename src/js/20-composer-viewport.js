@@ -23,8 +23,15 @@
        above its live height rather than letting the two controls overlap. */
     const inputZone = document.querySelector('#main > .input-zone');
     const syncScrollButtonOffset = () => {
-        if (inputZone)
-            root.style.setProperty('--scroll-button-bottom', `${Math.ceil(inputZone.getBoundingClientRect().height + 12)}px`);
+        if (!inputZone)
+            return;
+        const feed = document.getElementById('chat');
+        const pinned = !!feed && feed.scrollHeight - feed.scrollTop - feed.clientHeight < 80;
+        const height = Math.ceil(inputZone.getBoundingClientRect().height);
+        root.style.setProperty('--scroll-button-bottom', `${height + 12}px`);
+        root.style.setProperty('--composer-h', `${height}px`); // the feed pads/fades by this much
+        if (pinned && feed)
+            feed.scrollTop = feed.scrollHeight; // a taller composer must not hide the latest message
     };
     syncScrollButtonOffset();
     window.addEventListener('resize', syncScrollButtonOffset);

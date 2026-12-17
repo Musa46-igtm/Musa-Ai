@@ -48,10 +48,11 @@ html.kb-open #main > .input-zone {
   padding-bottom: 8px !important;
 }
 
-/* 5 ── The transcript continues underneath the composer. The zone is only
-        positioning and safe-area space; the composer itself stays the only
-        solid interactive surface. Let the conversation show through and fade
-        into the controls instead of stopping at a panel edge. */
+/* 5 ── The composer has no container in a conversation: no scrim, no band, no
+        layout footprint. The transcript runs to the bottom of the screen and
+        scrolls underneath the composer, fading as it goes, while the composer is
+        a frosted-glass pill, so what is passing behind it stays visible without
+        fighting the text you type. --composer-h comes from 20-composer-viewport.ts. */
 body:not(.on-welcome) #main[data-page="welcome"] > .input-zone {
   position: absolute;
   inset: auto 0 0;
@@ -60,36 +61,45 @@ body:not(.on-welcome) #main[data-page="welcome"] > .input-zone {
   background: transparent !important;
   -webkit-backdrop-filter: none !important;
   backdrop-filter: none !important;
+  pointer-events: none;              /* empty gutters pass touch and wheel to the feed */
 }
+body:not(.on-welcome) #main[data-page="welcome"] > .input-zone > * { pointer-events: auto; }
+body:not(.on-welcome) #main[data-page="welcome"] > .input-zone::before { content: none; }
+
+/* The feed leaves room for the composer, then fades as it nears and passes behind it. */
 body:not(.on-welcome) #main[data-page="welcome"] #chat {
-  padding-bottom: clamp(132px, 22vh, 240px);
+  padding-bottom: calc(var(--composer-h, 84px) + 24px);
+  scroll-padding-bottom: calc(var(--composer-h, 84px) + 24px);
+  -webkit-mask-image: linear-gradient(to bottom,
+    #000 calc(100% - var(--composer-h, 84px) - 56px),
+    rgb(0 0 0 / .5) calc(100% - var(--composer-h, 84px)),
+    rgb(0 0 0 / .16) 100%);
+  mask-image: linear-gradient(to bottom,
+    #000 calc(100% - var(--composer-h, 84px) - 56px),
+    rgb(0 0 0 / .5) calc(100% - var(--composer-h, 84px)),
+    rgb(0 0 0 / .16) 100%);
 }
-body:not(.on-welcome) #main[data-page="welcome"] > .input-zone::before {
-  content: '';
-  position: absolute;
-  z-index: 0;
-  inset: -88px 0 0;
-  pointer-events: none;
-  background: linear-gradient(
-    to top,
-    color-mix(in srgb, var(--bg-0) 72%, transparent) 0%,
-    color-mix(in srgb, var(--bg-0) 42%, transparent) 34%,
-    color-mix(in srgb, var(--bg-0) 16%, transparent) 68%,
-    transparent 100%
-  );
-}
-body:not(.on-welcome) #main[data-page="welcome"] > .input-zone > * {
-  position: relative;
-  z-index: 1;
-}
+
+/* Frosted glass: the transcript underneath reads as texture, not as text. */
 body:not(.on-welcome) #main[data-page="welcome"] > .input-zone > #inputBox {
-  z-index: 2;
-  background: var(--bg-1) !important;
-  border-color: var(--glass-border);
-  box-shadow: 0 8px 26px -14px rgb(0 0 0 / 42%);
+  background: color-mix(in srgb, var(--surface-raised) 70%, transparent) !important;
+  -webkit-backdrop-filter: blur(22px) saturate(1.2) !important;
+  backdrop-filter: blur(22px) saturate(1.2) !important;
+  box-shadow: 0 8px 30px -8px rgb(0 0 0 / 28%),
+              0 0 0 1px color-mix(in srgb, var(--text-0) 8%, transparent) !important;
 }
 body:not(.on-welcome) #main[data-page="welcome"] #scrollToBottomBtn {
   bottom: var(--scroll-button-bottom, 16px);
+}
+
+/* Reduced transparency / forced colors: solid composer, unfaded feed. */
+@media (prefers-reduced-transparency: reduce), (forced-colors: active) {
+  body:not(.on-welcome) #main[data-page="welcome"] #chat { -webkit-mask-image: none; mask-image: none; }
+  body:not(.on-welcome) #main[data-page="welcome"] > .input-zone > #inputBox {
+    background: var(--surface-raised) !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
 }
 
 /* 6 ── Phones: when the keyboard is up on a short screen the greeting used to

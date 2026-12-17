@@ -289,7 +289,7 @@ function renderMsg(text, role, animate=true, imgDataUrl=null, msgTone=null, msgI
     if (copyEl) copyEl.onclick = async () => { await navigator.clipboard.writeText(text).catch(() => {}); toast('Copied!', 'ok'); };
     const pinEl = row.querySelector('.act-pin-u');
     if (pinEl) pinEl.onclick = () => togglePin(msgIndex);
-    if (row.querySelector('.msg-actions')) wireMessageSwipe(row, () => row.classList.add('actions-revealed'));
+    if (row.querySelector('.msg-actions')) wireMessageSwipe(row, () => (window as any).openMessageMenu?.(row, 'menu'));
     const ocrEl = row.querySelector('.act-ocr');
 // @ts-ignore legacy classic-script port
     if (ocrEl) ocrEl.onclick = () => runOcr(imgDataUrl);

@@ -874,6 +874,7 @@ function showRetryableReply(message, retry) {
     const failedBranch = activeBranch;
     const lastMessage = chatMsgs.at(-1);
     const row = renderMsg(message, 'ai', true);
+    row.classList.add('has-retry');
     const actions = row.querySelector('.msg-actions') || row.querySelector('.msg-body');
     const button = document.createElement('button');
     button.type = 'button';

@@ -327,7 +327,7 @@ function renderMsg(text, role, animate = true, imgDataUrl = null, msgTone = null
         if (pinEl)
             pinEl.onclick = () => togglePin(msgIndex);
         if (row.querySelector('.msg-actions'))
-            wireMessageSwipe(row, () => row.classList.add('actions-revealed'));
+            wireMessageSwipe(row, () => window.openMessageMenu?.(row, 'menu'));
         const ocrEl = row.querySelector('.act-ocr');
         // @ts-ignore legacy classic-script port
         if (ocrEl)
