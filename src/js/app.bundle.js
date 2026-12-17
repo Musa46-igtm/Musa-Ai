@@ -4778,7 +4778,10 @@ function applyModelUI(model = defaultModelId()) {
     selectedModel = model || defaultModelId();
     const tier = getModelTier();
     const picker = $('modelBtn');
-    picker.value = tier;
+    picker.querySelector('span').textContent = MODEL_TIERS[tier];
+    picker.setAttribute('aria-label', 'Response model tier: ' + MODEL_TIERS[tier]);
+    for (const option of tierMenuOptions)
+        option.setAttribute('aria-checked', String(option.dataset.tier === tier));
     picker.title = modelLabel(selectedModel);
     if ($('profModelHint'))
         $('profModelHint').textContent = MODEL_TIERS[tier] + ' · ' + modelLabel(selectedModel);
@@ -4787,10 +4790,8 @@ function applyModelUI(model = defaultModelId()) {
 function selectModelTier(tier) {
     if (!Object.hasOwn(MODEL_TIERS, tier))
         return;
-    if (busy || window.__aiRunning) {
-        $('modelBtn').value = getModelTier();
+    if (busy || window.__aiRunning)
         return;
-    }
     setSetting('modelTier', tier);
     syncConnectivityModel();
 }
@@ -4883,16 +4884,81 @@ async function refreshPickerCatalog() {
         catalogLoading = false;
     }
 }
+const tierTrigger = $('modelBtn');
+const tierMenu = $('composerTierMenu');
+const tierMenuOptions = [...tierMenu.querySelectorAll('[data-tier]')];
+const tierPicker = tierTrigger.parentElement;
+function closeModelTierMenu(restoreFocus = false) {
+    if (tierMenu.hidden)
+        return;
+    if (restoreFocus && tierMenu.contains(document.activeElement))
+        tierTrigger.focus();
+    tierTrigger.setAttribute('aria-expanded', 'false');
+    tierMenu.hidden = true;
+}
+function openModelTierMenu(focusOption) {
+    if (tierTrigger.disabled)
+        return;
+    tierTrigger.setAttribute('aria-expanded', 'true');
+    tierMenu.hidden = false;
+    if (focusOption)
+        (tierMenuOptions.find(option => option.dataset.tier === getModelTier()) || tierMenuOptions[0]).focus();
+}
 function focusModelPicker() {
     if ($('main').dataset.page !== 'welcome')
         returnFromWorkspace();
-    const picker = $('modelBtn');
-    picker.focus();
-    try {
-        picker.showPicker?.();
-    }
-    catch { /* Keyboard selection still works. */ }
+    openModelTierMenu(true);
 }
+tierPicker.addEventListener('mousedown', event => {
+    // Keep the composer expanded through the click, and keep the phone keyboard open.
+    if (document.activeElement === $('inp'))
+        event.preventDefault();
+});
+tierTrigger.addEventListener('click', event => {
+    if (tierMenu.hidden)
+        openModelTierMenu(event.detail === 0 || !matchMedia('(pointer: coarse)').matches || document.activeElement !== $('inp'));
+    else
+        closeModelTierMenu();
+});
+tierTrigger.addEventListener('keydown', event => {
+    if (!['ArrowDown', 'ArrowUp'].includes(event.key))
+        return;
+    event.preventDefault();
+    openModelTierMenu(true);
+});
+for (const option of tierMenuOptions)
+    option.addEventListener('click', () => {
+        selectModelTier(option.dataset.tier);
+        closeModelTierMenu(true);
+    });
+tierMenu.addEventListener('keydown', event => {
+    if (event.key === 'Tab') {
+        closeModelTierMenu(true);
+        return;
+    }
+    const index = tierMenuOptions.indexOf(document.activeElement);
+    const count = tierMenuOptions.length;
+    const next = { ArrowDown: (index + 1) % count, ArrowUp: (index + count - 1) % count, Home: 0, End: count - 1 }[event.key];
+    if (next === undefined)
+        return;
+    event.preventDefault();
+    tierMenuOptions[next].focus();
+});
+document.addEventListener('pointerdown', event => {
+    if (!tierPicker.contains(event.target))
+        closeModelTierMenu();
+}, true);
+document.addEventListener('focusin', event => {
+    if (!tierPicker.contains(event.target))
+        closeModelTierMenu();
+});
+document.addEventListener('keydown', event => {
+    if (event.key !== 'Escape' || tierMenu.hidden)
+        return;
+    event.preventDefault();
+    event.stopPropagation();
+    closeModelTierMenu(true);
+}, true);
 function syncConnectivityModel() {
     if (busy || window.__aiRunning)
         return;
@@ -4907,7 +4973,6 @@ function syncConnectivityModel() {
         });
     void refreshPickerCatalog();
 }
-$('modelBtn').addEventListener('change', event => selectModelTier(event.target.value));
 window.addEventListener('online', syncConnectivityModel);
 window.addEventListener('offline', syncConnectivityModel);
 window.addEventListener('musa-local-cache-change', syncConnectivityModel);
@@ -12284,6 +12349,8 @@ function setBusy(state) {
     const modelPicker = $('modelBtn');
     if (modelPicker)
         modelPicker.disabled = state;
+    if (state)
+        closeModelTierMenu();
     inp.placeholder = state ? 'Generating…' : 'Message Musa AI…';
     /* Sidebar generating indicator */
     if (state) {
@@ -16729,6 +16796,8 @@ $('sbConnectionsBtn').onclick = () => {
             return;
         keyboardOpen = open;
         clearTimeout(dismissTimer);
+        if (!open)
+            closeModelTierMenu();
         if (!open && composer && document.activeElement === composer) {
             /* The hide-keyboard key can leave the caret in the composer. */
             dismissTimer = window.setTimeout(() => {

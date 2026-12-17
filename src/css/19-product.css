@@ -1718,23 +1718,23 @@ body:not(.on-welcome) #main[data-page="welcome"]:has(#branchBar.on, #pinnedBar.o
   /* The empty field and the compact tools share one row until editing starts. */
   &:not(:has(#inp:is(:focus, :not(:placeholder-shown)), #attachPreview.has, #sendBtn:enabled,
     #micBtn:is(.listening, .transcribing), #toneDrop.on, #slashMenu.on,
+    #modelBtn[aria-expanded="true"], .composer-model-picker:focus-within,
     :is(#toneBtn, #expandComposerBtn, #chaosToggleBtn, #imageModeBtn):focus)) {
     border-radius: 29px;
     & .input-row { grid-template-columns: minmax(0, 1fr) 0px; }
     & #inp {
       max-height: 44px;
-      padding-inline: 54px 184px;
+      padding-inline: 54px;
       margin-bottom: -44px;
       overflow: hidden;
     }
     & .input-left { pointer-events: none; }
-    & .composer-model-picker { pointer-events: auto; }
     & :is(#attachBtn, .musa-composer-tools-host, #micBtn) { pointer-events: auto; position: relative; }
     & #micBtn {
       background: var(--accent);
       color: var(--accent-on);
     }
-    & :is(#expandComposerBtn, #chaosToggleBtn, #imageModeBtn, #sendBtn:disabled, .input-left > :has(> #toneBtn)) {
+    & :is(.composer-model-picker, #expandComposerBtn, #chaosToggleBtn, #imageModeBtn, #sendBtn:disabled, .input-left > :has(> #toneBtn)) {
       display: none;
     }
     @media (prefers-reduced-motion: no-preference) {

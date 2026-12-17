@@ -261,6 +261,8 @@ function setBusy(state) {
     const modelPicker = $('modelBtn');
     if (modelPicker)
         modelPicker.disabled = state;
+    if (state)
+        closeModelTierMenu();
     inp.placeholder = state ? 'Generating…' : 'Message Musa AI…';
     /* Sidebar generating indicator */
     if (state) {

@@ -75,6 +75,8 @@
             return;
         keyboardOpen = open;
         clearTimeout(dismissTimer);
+        if (!open)
+            closeModelTierMenu();
         if (!open && composer && document.activeElement === composer) {
             /* The hide-keyboard key can leave the caret in the composer. */
             dismissTimer = window.setTimeout(() => {

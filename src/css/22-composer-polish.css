@@ -37,12 +37,8 @@
   flex: 0 0 auto;
   margin-inline-start: auto;
 }
-#main #inputBox #micBtn { margin-inline-start: 0; }
-#inputBox .composer-model-picker::after {
+#inputBox .composer-tier-trigger::after {
   content: "";
-  position: absolute;
-  inset-inline-end: 11px;
-  top: calc(50% - 4px);
   width: 6px;
   height: 6px;
   border-inline-end: 1.5px solid currentColor;
@@ -50,11 +46,14 @@
   transform: rotate(45deg);
   pointer-events: none;
 }
-#inputBox .composer-model-picker select {
-  appearance: none;
-  width: 128px;
+#inputBox #modelBtn.composer-tier-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 9px;
+  min-width: 106px;
   min-height: 40px;
-  padding-inline: 10px 23px;
+  padding-inline: 11px;
   border: 1px solid var(--surface-edge);
   border-radius: 999px;
   background: var(--surface-raised);
@@ -62,14 +61,54 @@
   font: 650 .82rem var(--font);
   cursor: pointer;
 }
-#inputBox .composer-model-picker select:disabled { cursor: default; opacity: .65; }
+#inputBox .composer-tier-trigger:disabled { cursor: default; opacity: .65; }
+#inputBox .composer-tier-menu {
+  position: absolute;
+  z-index: 12;
+  inset-block-end: calc(100% + 8px);
+  inset-inline-end: 0;
+  min-width: 166px;
+  padding: 5px;
+  border: 1px solid var(--surface-edge);
+  border-radius: 14px;
+  background: var(--surface-raised);
+  color: var(--text-0);
+  box-shadow: var(--surface-shadow);
+}
+#inputBox .composer-tier-menu [role="menuitemradio"] {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-height: 44px;
+  padding-inline: 10px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: inherit;
+  font: 650 .9rem var(--font);
+  text-align: start;
+  cursor: pointer;
+}
+#inputBox .composer-tier-menu [role="menuitemradio"]:is(:hover, :focus-visible, [aria-checked="true"]) {
+  background: var(--accent-soft);
+}
+#inputBox .composer-tier-menu [aria-checked="true"]::after {
+  content: "";
+  width: 6px;
+  height: 11px;
+  border: solid var(--accent);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
 #inputBox .composer-model-picker .rate-restore-chip {
   position: absolute;
   inset: auto 0 calc(100% + 4px) auto;
   pointer-events: none;
 }
 @media (pointer: coarse) {
-  #inputBox .composer-model-picker select { font-size: 16px; }
+  #inputBox:not(:has(#inp:focus, #modelBtn[aria-expanded="true"])) .composer-model-picker { display: none; }
 }
 
 /* 3 ── Touch screens of any width (iPad too): 16px stops Safari zooming on focus. */
