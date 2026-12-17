@@ -111,6 +111,59 @@
   #inputBox:not(:has(#inp:focus, #modelBtn[aria-expanded="true"])) .composer-model-picker { display: none; }
 }
 
+/* Conversation context and the static composer's mode menu. */
+#inputBox .active-project-badge:not([hidden]) {
+  display: block;
+  width: fit-content;
+  max-width: 100%;
+  margin: 3px 5px 4px;
+}
+.musa-composer-tools-enhanced .composer-mode-picker { display: none; }
+.composer-mode-picker { position: relative; }
+.composer-mode-picker > summary { list-style: none; }
+.composer-mode-picker > summary::-webkit-details-marker { display: none; }
+.composer-mode-panel {
+  position: absolute;
+  z-index: 12;
+  inset-block-end: calc(100% + 8px);
+  inset-inline-start: 0;
+  width: min(235px, calc(100vw - 40px));
+  padding: 6px;
+  border: 1px solid var(--surface-edge);
+  border-radius: 14px;
+  background: var(--surface-raised);
+  box-shadow: var(--surface-shadow);
+}
+.musa-composer-tools-menu { max-width: calc(100vw - 24px); }
+.composer-mode-heading, .composer-mode-note {
+  margin: 0;
+  padding: 6px 8px;
+  color: var(--text-2);
+  font: 600 .75rem/1.35 var(--font);
+}
+.composer-mode-note { font-weight: 400; }
+.composer-mode-panel > button, .musa-composer-tools-menu .musa-mode-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 44px;
+}
+.composer-mode-panel > button {
+  width: 100%;
+  padding: 5px 8px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-0);
+  cursor: pointer;
+  text-align: start;
+}
+.composer-mode-panel > button:is(:hover, :focus-visible, [aria-pressed="true"]),
+.musa-composer-tools-menu .musa-mode-menu-item[data-state="checked"] { background: var(--accent-soft); }
+.composer-mode-panel .mode-dot, .musa-mode-menu-item .mode-dot { flex: none; }
+.composer-mode-panel strong, .composer-mode-copy strong { display: block; font: 700 .86rem/1.25 var(--font); }
+.composer-mode-panel small, .composer-mode-copy small { display: block; color: var(--text-2); font: 400 .72rem/1.35 var(--font); }
+
 /* 3 ── Touch screens of any width (iPad too): 16px stops Safari zooming on focus. */
 @media (pointer: coarse) {
   #main .input-row #inp { font-size: 16px; }

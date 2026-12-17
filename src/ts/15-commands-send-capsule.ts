@@ -153,7 +153,7 @@ document.addEventListener('click', e => {
 $('inputBox').addEventListener('click', event => {
   if (!matchMedia('(max-width: 767px) and (pointer: coarse)').matches ||
       !(event.target instanceof Element) ||
-      event.target.closest('button, input, textarea, select, a, [role="button"]')) return;
+      event.target.closest('button, summary, input, textarea, select, a, [role="button"]')) return;
   $('inp').focus({ preventScroll: true });
 });
 

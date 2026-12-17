@@ -1152,15 +1152,6 @@ body:not(.on-welcome) #main > header #threadProfile { display: none !important; 
   & .model-btn { min-width: 0; max-width: 100%; background: transparent; border: 0; box-shadow: none; border-radius: 99px; }
   & .model-dot { display: none; }
   body.on-welcome & :is(.model-btn, #threadProfile):hover { background: var(--product-hover); }
-  & #modeChip { display: none; }
-  body.on-welcome & #modeChip {
-    display: inline-flex;
-    align-items: center;
-    grid-area: 1 / 2;
-    border: 0;
-    border-radius: 99px;
-    padding-inline: 10px;
-  }
   & #presenceIndicator { position: absolute; right: 10px; top: 5px; }
   & #modelDrop { position: absolute; top: calc(100% + 4px); left: 0; right: auto; transform: none; width: min(340px, calc(100vw - 24px)); max-width: none; }
 }
@@ -1170,8 +1161,7 @@ body:not(.on-welcome) #main[data-page="welcome"] > header {
   & .hdr-actions { grid-column: 3; }
 }
 
-/* Compact chat toolbar: fixed side zones keep the model selector genuinely
-   centered while Share and More read as one compact control group. */
+/* Keep the middle of the chat toolbar clear, with Share and More grouped. */
 .mobile-share-btn { display: none; }
 @media (max-width: 767px) {
   body:not(.on-welcome) #main[data-page="welcome"] > header {
@@ -1267,7 +1257,6 @@ body:not(.on-welcome) #main[data-page="welcome"] > header {
   body.on-welcome #main[data-page="welcome"] > header #menuBtn .mb-ico,
   body.on-welcome #main[data-page="welcome"] > header #menuBtn svg { width: 22px; height: 22px; }
   body.on-welcome #main[data-page="welcome"] > header .desktop-sidebar-toggle,
-  body.on-welcome #main[data-page="welcome"] > header .active-project-badge,
   body.on-welcome #main[data-page="welcome"] > header #presenceIndicator { display: none !important; }
   body.on-welcome #main[data-page="welcome"] > header .model-pick {
     order: 1;
@@ -1292,20 +1281,6 @@ body:not(.on-welcome) #main[data-page="welcome"] > header {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-  }
-  body.on-welcome #main[data-page="welcome"] > header #modeChip {
-    display: inline-flex;
-    order: 0;
-    flex: 0 1 auto;
-    min-width: 0;
-    max-width: 105px;
-    min-height: 36px;
-    padding: 0 8px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    font-size: 11px;
-    font-weight: 700;
   }
   body.on-welcome #main[data-page="welcome"] > header .hdr-actions {
     grid-column: 3;
@@ -1719,6 +1694,7 @@ body:not(.on-welcome) #main[data-page="welcome"]:has(#branchBar.on, #pinnedBar.o
   &:not(:has(#inp:is(:focus, :not(:placeholder-shown)), #attachPreview.has, #sendBtn:enabled,
     #micBtn:is(.listening, .transcribing), #toneDrop.on, #slashMenu.on,
     #modelBtn[aria-expanded="true"], .composer-model-picker:focus-within,
+    .composer-mode-picker:is([open], :focus-within),
     :is(#toneBtn, #expandComposerBtn, #chaosToggleBtn, #imageModeBtn):focus)) {
     border-radius: 29px;
     & .input-row { grid-template-columns: minmax(0, 1fr) 0px; }
@@ -1734,7 +1710,7 @@ body:not(.on-welcome) #main[data-page="welcome"]:has(#branchBar.on, #pinnedBar.o
       background: var(--accent);
       color: var(--accent-on);
     }
-    & :is(.composer-model-picker, #expandComposerBtn, #chaosToggleBtn, #imageModeBtn, #sendBtn:disabled, .input-left > :has(> #toneBtn)) {
+    & :is(.composer-model-picker, .composer-mode-picker, #expandComposerBtn, #chaosToggleBtn, #imageModeBtn, #sendBtn:disabled, .input-left > :has(> #toneBtn)) {
       display: none;
     }
     @media (prefers-reduced-motion: no-preference) {

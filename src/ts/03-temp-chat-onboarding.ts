@@ -918,16 +918,22 @@ document.addEventListener('keydown', e => {
    sticks across reloads (and a fresh "new chat" boots in that mode). */
 function restoreMode() {
   let m = 'norm';
-  try { m = localStorage.getItem('musa_mode_' + (user || 'anon')) || 'norm'; } catch {}
+  try {
+    const raw = localStorage.getItem(userKey('mode'));
+    m = getSetting('mode', raw || 'norm');
+  } catch { /* Keep the default if storage is unavailable. */ }
   if (!['norm','dev','root'].includes(m)) m = 'norm';
   currentMode = m;
 }
 
 function updateModeUI(m) {
-  const chip = $('modeChip');
-  chip.className = 'mode-chip ' + m;
-  chip.textContent = modeChip(m);
-  chip.title = modeLabel(m) + ' mode — ' + (MODE_META[m] || MODE_META.norm).desc;
+  const picker = $('composerModePicker');
+  if (picker) {
+    $('composerModeDot').className = 'mode-dot ' + m;
+    picker.querySelector('summary').setAttribute('aria-label', 'Chat mode: ' + modeLabel(m));
+    picker.querySelectorAll('button[data-mode]').forEach(button =>
+      button.setAttribute('aria-pressed', String(button.dataset.mode === m)));
+  }
   $('rootBanner').classList.toggle('on', m === 'root');
   $('backToNormBtn').style.display = m === 'norm' ? 'none' : 'flex';
   $('backToNormBtn').title = 'Back to Everyday mode';
@@ -942,4 +948,17 @@ function updateModeUI(m) {
   }
 }
 
+const composerModePicker = $('composerModePicker') as HTMLDetailsElement | null;
+composerModePicker?.addEventListener('mousedown', event => {
+  if (document.activeElement === $('inp')) event.preventDefault();
+});
+composerModePicker?.addEventListener('click', event => {
+  const button = (event.target as Element).closest<HTMLButtonElement>('button[data-mode]');
+  if (!button) return;
+  composerModePicker.open = false;
+  setMode(button.dataset.mode);
+});
+document.addEventListener('click', event => {
+  if (composerModePicker?.open && !composerModePicker.contains(event.target as Node)) composerModePicker.open = false;
+});
 $('backToNormBtn').onclick = () => setMode('norm');

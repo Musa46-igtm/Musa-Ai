@@ -305,7 +305,6 @@ const MODE_META = {
   root: { label:'Deep Research', chip:'Research',      short:'Deep Research', desc:'Thorough analysis and long-form reasoning' },
 };
 function modeLabel(m) { return (MODE_META[m] || MODE_META.norm).label; }
-function modeChip(m) { return (MODE_META[m] || MODE_META.norm).chip; }
 
 /* ════════════════════════════════════════
    MODEL CATALOG

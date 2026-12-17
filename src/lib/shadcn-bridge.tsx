@@ -26,7 +26,7 @@ import { Empty, EmptyHeader, EmptyTitle, EmptyDescription } from "@/components/u
 import { Separator } from "@/components/ui/separator";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ContextMenu, ContextMenuTrigger, ContextMenuContent, ContextMenuItem, ContextMenuSeparator } from "@/components/ui/context-menu";
-import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuGroup, DropdownMenuLabel } from "@/components/ui/dropdown-menu";
+import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuGroup, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem } from "@/components/ui/dropdown-menu";
 import { Tooltip, TooltipProvider, TooltipTrigger, TooltipContent } from "@/components/ui/tooltip";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
 import { Switch } from "@/components/ui/switch";
@@ -377,11 +377,25 @@ window.musaUiMountLibrarySort = (host,onChange) => mount(host,<NativeSelect aria
 
 function ComposerTools({source}:{source:HTMLElement}) {
   const [open,setOpen]=useState(false);
+  const modes = Array.from(source.querySelectorAll<HTMLButtonElement>("#composerModePicker button[data-mode]"));
+  const currentMode = modes.find(button => button.getAttribute("aria-pressed") === "true")?.dataset.mode;
   const actions=[{id:"attachBtn",label:"Attach files",icon:Paperclip},{id:"expandComposerBtn",label:"Expand editor",icon:Maximize2},{id:"imageModeBtn",label:"Image generation",icon:ImagePlus},{id:"chaosToggleBtn",label:"Chaos mode",icon:Zap}];
   return <DropdownMenu modal={false} open={open} onOpenChange={setOpen}>
     <DropdownMenuTrigger asChild><button type="button" className="in-btn musa-composer-tools-trigger" aria-label="Composer tools"><Plus size={18}/></button></DropdownMenuTrigger>
     <DropdownMenuContent side="top" align="start" sideOffset={10} className="musa-header-dropdown musa-composer-tools-menu">
     {actions.map(({id,label,icon:Icon})=>{const button=source.querySelector<HTMLButtonElement>("#"+id);return button&&<DropdownMenuItem key={id} disabled={button.disabled} onSelect={()=>button.click()}><Icon size={16}/><span>{label}</span>{button.classList.contains("active")&&<span className="musa-tool-active">On</span>}</DropdownMenuItem>;})}
+    {modes.length > 0 && <>
+      <DropdownMenuSeparator />
+      <DropdownMenuLabel className="composer-mode-heading">Chat mode</DropdownMenuLabel>
+      <DropdownMenuRadioGroup value={currentMode} aria-label="Chat mode">
+        {modes.map(button => <DropdownMenuRadioItem key={button.dataset.mode} value={button.dataset.mode || ""}
+          disabled={button.disabled} className="musa-mode-menu-item" onSelect={() => button.click()}>
+          <span className={"mode-dot " + button.dataset.mode} aria-hidden="true" />
+          <span className="composer-mode-copy"><strong>{button.querySelector("strong")?.textContent}</strong><small>{button.querySelector("small")?.textContent}</small></span>
+        </DropdownMenuRadioItem>)}
+      </DropdownMenuRadioGroup>
+      <p className="composer-mode-note">Changing mode starts a new chat.</p>
+    </>}
     </DropdownMenuContent>
   </DropdownMenu>;
 }

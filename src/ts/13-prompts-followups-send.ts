@@ -243,6 +243,11 @@ function setBusy(state) {
   inp.disabled = state;
   const modelPicker = $('modelBtn');
   if (modelPicker) modelPicker.disabled = state;
+  const modePicker = $('composerModePicker');
+  if (modePicker) {
+    if (state) modePicker.open = false;
+    modePicker.querySelectorAll('button[data-mode]').forEach(button => { button.disabled = state; });
+  }
   if (state) closeModelTierMenu();
   inp.placeholder = state ? 'Generating…' : 'Message Musa AI…';
   /* Sidebar generating indicator */

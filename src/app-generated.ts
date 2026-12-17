@@ -532,7 +532,6 @@ const MODE_META = {
     root: { label: 'Deep Research', chip: 'Research', short: 'Deep Research', desc: 'Thorough analysis and long-form reasoning' },
 };
 function modeLabel(m) { return (MODE_META[m] || MODE_META.norm).label; }
-function modeChip(m) { return (MODE_META[m] || MODE_META.norm).chip; }
 /* ════════════════════════════════════════
    MODEL CATALOG
    The live list comes from puter.ai.listModels(); this curated set is the
@@ -1513,14 +1512,8 @@ function applyMode(m, { resetChat = true, persist = true, remember = persist, lo
         m = 'norm';
     currentMode = m;
     _modeLocked = !!lock;
-    if (remember) {
-        try {
-            localStorage.setItem('musa_mode_' + (user || 'anon'), m);
-        }
-        catch { }
-    }
-    if (persist)
-        setSetting('mode', m); // push mode to cloud for cross-device sync
+    if (remember || persist)
+        setSetting('mode', m, persist);
     updateModeUI(m);
     if (resetChat) {
         chatId = null;
@@ -2716,18 +2709,21 @@ document.addEventListener('keydown', e => {
 function restoreMode() {
     let m = 'norm';
     try {
-        m = localStorage.getItem('musa_mode_' + (user || 'anon')) || 'norm';
+        const raw = localStorage.getItem(userKey('mode'));
+        m = getSetting('mode', raw || 'norm');
     }
-    catch { }
+    catch { /* Keep the default if storage is unavailable. */ }
     if (!['norm', 'dev', 'root'].includes(m))
         m = 'norm';
     currentMode = m;
 }
 function updateModeUI(m) {
-    const chip = $('modeChip');
-    chip.className = 'mode-chip ' + m;
-    chip.textContent = modeChip(m);
-    chip.title = modeLabel(m) + ' mode — ' + (MODE_META[m] || MODE_META.norm).desc;
+    const picker = $('composerModePicker');
+    if (picker) {
+        $('composerModeDot').className = 'mode-dot ' + m;
+        picker.querySelector('summary').setAttribute('aria-label', 'Chat mode: ' + modeLabel(m));
+        picker.querySelectorAll('button[data-mode]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.mode === m)));
+    }
     $('rootBanner').classList.toggle('on', m === 'root');
     $('backToNormBtn').style.display = m === 'norm' ? 'none' : 'flex';
     $('backToNormBtn').title = 'Back to Everyday mode';
@@ -2741,6 +2737,22 @@ function updateModeUI(m) {
         renderWelcomeSuggestions();
     }
 }
+const composerModePicker = $('composerModePicker');
+composerModePicker?.addEventListener('mousedown', event => {
+    if (document.activeElement === $('inp'))
+        event.preventDefault();
+});
+composerModePicker?.addEventListener('click', event => {
+    const button = event.target.closest('button[data-mode]');
+    if (!button)
+        return;
+    composerModePicker.open = false;
+    setMode(button.dataset.mode);
+});
+document.addEventListener('click', event => {
+    if (composerModePicker?.open && !composerModePicker.contains(event.target))
+        composerModePicker.open = false;
+});
 $('backToNormBtn').onclick = () => setMode('norm');
 
 /* ════════════════════════════════════════
@@ -12350,6 +12362,12 @@ function setBusy(state) {
     const modelPicker = $('modelBtn');
     if (modelPicker)
         modelPicker.disabled = state;
+    const modePicker = $('composerModePicker');
+    if (modePicker) {
+        if (state)
+            modePicker.open = false;
+        modePicker.querySelectorAll('button[data-mode]').forEach(button => { button.disabled = state; });
+    }
     if (state)
         closeModelTierMenu();
     inp.placeholder = state ? 'Generating…' : 'Message Musa AI…';
@@ -13150,7 +13168,7 @@ document.addEventListener('click', e => {
 $('inputBox').addEventListener('click', event => {
     if (!matchMedia('(max-width: 767px) and (pointer: coarse)').matches ||
         !(event.target instanceof Element) ||
-        event.target.closest('button, input, textarea, select, a, [role="button"]'))
+        event.target.closest('button, summary, input, textarea, select, a, [role="button"]'))
         return;
     $('inp').focus({ preventScroll: true });
 });

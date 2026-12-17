@@ -370,14 +370,8 @@ function applyMode(m, { resetChat = true, persist = true, remember = persist, lo
         m = 'norm';
     currentMode = m;
     _modeLocked = !!lock;
-    if (remember) {
-        try {
-            localStorage.setItem('musa_mode_' + (user || 'anon'), m);
-        }
-        catch { }
-    }
-    if (persist)
-        setSetting('mode', m); // push mode to cloud for cross-device sync
+    if (remember || persist)
+        setSetting('mode', m, persist);
     updateModeUI(m);
     if (resetChat) {
         chatId = null;
