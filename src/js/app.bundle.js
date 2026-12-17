@@ -1579,9 +1579,7 @@ function setTempChat(on) {
     if ($('chat'))
         $('chat').innerHTML = '';
     showWelcome();
-    /* Deliberately quiet: the home screen and header look identical in both
-       modes, and switching no longer announces itself with a toast. The sidebar
-       session label is the only visible tell; aria-pressed keeps it accessible. */
+    /* Keep the toggle state in sync with the temporary-session notice. */
     const btn = $('tempChatBtn');
     if (btn)
         btn.setAttribute('aria-pressed', on ? 'true' : 'false');
@@ -1849,7 +1847,7 @@ function applyProfileIdentity(profile = profileForDisplay()) {
         initialEl.textContent = initial;
         avatar.setAttribute('aria-label', photo ? 'Profile photo' : 'Profile initials ' + initial);
     }
-    for (const id of ['sbAvatar', 'threadProfile']) {
+    for (const id of ['sbAvatar', 'threadProfile', 'desktopSidebarAvatar']) {
         const el = $(id);
         if (!el)
             continue;
@@ -1858,11 +1856,13 @@ function applyProfileIdentity(profile = profileForDisplay()) {
         el.style.backgroundSize = photo ? 'cover' : '';
         el.style.backgroundPosition = photo ? 'center' : '';
     }
-    const sidebarName = $('sbUname');
-    if (sidebarName) {
-        const sidebarDisplayName = profileSidebarName(profile, user || '');
-        sidebarName.textContent = sidebarDisplayName;
-        sidebarName.title = sidebarDisplayName;
+    const sidebarDisplayName = profileSidebarName(profile, user || '');
+    for (const id of ['sbUname', 'desktopSidebarName']) {
+        const sidebarName = $(id);
+        if (sidebarName) {
+            sidebarName.textContent = sidebarDisplayName;
+            sidebarName.title = sidebarDisplayName;
+        }
     }
     if (typeof setGreeting === 'function')
         setGreeting();
@@ -4256,6 +4256,9 @@ for (const button of desktopSidebarButtons) {
         }
         catch { }
         syncDesktopSidebar();
+        if (!button.getClientRects().length || button.closest('[inert]')) {
+            Array.from(desktopSidebarButtons).find(candidate => !candidate.closest('[inert]') && candidate.getClientRects().length)?.focus();
+        }
     };
 }
 desktopSidebarQuery.addEventListener?.('change', () => {
@@ -4268,9 +4271,12 @@ $('workspaceRail').addEventListener('click', event => {
     if (button)
         $(button.dataset.target)?.click();
 });
-/* Fixed mobile sidebar actions delegate to the canonical controls below. */
+/* Sidebar shortcuts share the existing search, settings, and new chat actions. */
 $('sbBottomSearch')?.addEventListener('click', () => $('sbSearchAll')?.click());
 $('sbBottomSettings')?.addEventListener('click', () => openProfile());
+$('desktopHistorySearch')?.addEventListener('click', () => $('sbSearchAll')?.click());
+$('desktopNewChat')?.addEventListener('click', () => $('newChatBtn')?.click());
+$('desktopProfileSettings')?.addEventListener('click', () => openProfile());
 /* Mobile drawer: a live drag that tracks the finger instead of snapping at a
    fixed threshold. The panel follows the touch, the menu button morphs into a
    direction-aware arrow while you drag (flipping if you push back), and it
@@ -16718,6 +16724,17 @@ $('sbConnectionsBtn').onclick = () => {
       Each block is now measured before and after the change and glides
       between the two positions (FLIP). */
 (() => {
+    const desktop = matchMedia('(min-width: 768px)');
+    const starters = $('welcomeSuggestions');
+    const mobileStarterParent = starters?.parentElement;
+    const desktopStarterParent = $('desktopWelcomeStarters');
+    const placeStarters = () => {
+        const parent = desktop.matches ? desktopStarterParent : mobileStarterParent;
+        if (starters && parent && starters.parentElement !== parent)
+            parent.append(starters);
+    };
+    placeStarters();
+    desktop.addEventListener('change', placeStarters);
     const vv = window.visualViewport;
     const root = document.documentElement;
     const isTouch = () => matchMedia('(pointer: coarse)').matches;

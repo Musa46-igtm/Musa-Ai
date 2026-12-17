@@ -1,0 +1,264 @@
+#sidebar .desktop-sidebar-brand,
+#sidebar .desktop-sidebar-profile,
+#sidebar #desktopNewChat,
+.desktop-welcome-starters {
+  display: none;
+}
+
+@media (min-width: 768px) {
+  body #sidebar {
+    background: linear-gradient(165deg, color-mix(in srgb, var(--accent) 5%, var(--bg-1)), var(--bg-0) 75%);
+    border-inline-end: 1px solid var(--product-line);
+    overflow: clip;
+    box-shadow: none;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+
+  #sidebar .desktop-sidebar-brand {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 3px;
+    min-height: 60px;
+    padding-inline: 17px 10px;
+  }
+
+  .desktop-sidebar-brand > span {
+    margin-inline-end: auto;
+    color: var(--text-0);
+    font-size: 1.05rem;
+    font-weight: 750;
+    letter-spacing: -.035em;
+    white-space: nowrap;
+  }
+
+  #sidebar .desktop-sidebar-brand > button {
+    display: grid;
+    flex: 0 0 34px;
+    place-items: center;
+    width: 34px;
+    height: 34px;
+    padding: 0;
+    color: var(--text-1);
+  }
+
+  #sidebar .desktop-sidebar-brand > button:hover,
+  #sidebar .desktop-sidebar-profile:hover {
+    background: var(--product-hover);
+    color: var(--text-0);
+  }
+
+  #sidebar :is(.desktop-sidebar-brand > button, .desktop-sidebar-profile):focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
+  }
+
+  #sidebar > .sb-scroll { padding-block: 0 10px; }
+  #sidebar .sb-primary :is(.sb-nav-item, .sb-tools-btn) {
+    min-height: 36px;
+    gap: 9px;
+    padding: 6px 10px;
+    font-size: .86rem;
+    font-weight: 600;
+  }
+
+  #sidebar .sb-primary :is(.sb-nav-item > svg, .sb-tools-btn > svg:first-child) {
+    width: 17px;
+    height: 17px;
+  }
+  #sidebar .sb-nav #desktopNewChat {
+    display: flex;
+    margin-block-end: 5px;
+    border: 1px solid color-mix(in srgb, var(--accent) 23%, var(--product-line));
+    background: color-mix(in srgb, var(--accent) 11%, var(--bg-1));
+    color: var(--text-0);
+    font: inherit;
+    font-size: .84rem;
+    font-weight: 670;
+    text-align: start;
+    cursor: pointer;
+  }
+
+  #sidebar .sb-nav #desktopNewChat:hover { background: var(--accent-soft); }
+  #sidebar .sb-nav #desktopNewChat svg { color: var(--accent); }
+  #sidebar :is(.sb-actions, #sbSearchAll, .sb-section-row) { display: none; }
+
+  #sidebar .sb-item[data-id] {
+    min-height: 34px;
+    padding: 6px 10px;
+  }
+
+  #sidebar .sb-item[data-id] :is(.sb-item-av, .sb-meta) { display: none; }
+  #sidebar .sb-item[data-id] .sb-title { font-size: .85rem; font-weight: 540; }
+  #sidebar .sb-group { margin-block-start: 12px; }
+
+  #sidebar .desktop-sidebar-profile {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 10px;
+    min-height: 47px;
+    margin: 5px 12px 10px;
+    padding: 6px 9px;
+    border: 1px solid var(--product-line);
+    border-radius: 12px;
+    background: color-mix(in srgb, var(--bg-1) 80%, transparent);
+    color: var(--text-0);
+    text-align: start;
+    font: inherit;
+    font-size: .84rem;
+    font-weight: 640;
+    cursor: pointer;
+  }
+
+  #desktopSidebarName {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  #desktopSidebarAvatar {
+    display: grid;
+    place-items: center;
+    flex: 0 0 29px;
+    height: 29px;
+    overflow: hidden;
+    border-radius: 10px;
+    background: var(--accent-soft);
+    color: var(--accent);
+  }
+
+  body.on-welcome #main[data-page="welcome"] {
+    --desktop-welcome-width: min(100%, 720px);
+    overflow: auto;
+  }
+
+  body.on-welcome #main[data-page="welcome"] > header { flex-shrink: 0; }
+
+  body.on-welcome #main[data-page="welcome"] > header .hdr-actions {
+    gap: 4px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  body.on-welcome #main[data-page="welcome"] > header .desktop-header-tools,
+  body.on-welcome:not(.desktop-sidebar-collapsed, .focus-mode) #main[data-page="welcome"] > header :is(.desktop-sidebar-toggle, #threadProfile) {
+    display: none !important;
+  }
+
+  body.on-welcome #main[data-page="welcome"] > header .hdr-actions #tempChatBtn {
+    display: inline-grid !important;
+    place-items: center;
+    border: 1px solid var(--product-line);
+    border-radius: 12px;
+    background: var(--bg-1);
+    color: var(--text-1);
+  }
+
+  body.on-welcome #main[data-page="welcome"] > header .hdr-actions #tempChatBtn:is(:hover, [aria-pressed="true"]) {
+    background: var(--accent-soft);
+    color: var(--accent);
+  }
+
+  body.on-welcome #main[data-page="welcome"] > #welcome {
+    flex: 0 0 auto;
+    margin-block-start: auto;
+    padding: 28px clamp(16px, 3vw, 32px) 14px;
+    overflow: visible;
+    background: transparent;
+  }
+
+  body.on-welcome #main[data-page="welcome"] > #welcome .welcome-center {
+    width: var(--desktop-welcome-width);
+    text-align: center;
+  }
+
+  body.on-welcome #main[data-page="welcome"] > #welcome .welcome-hero {
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+  }
+
+  body.on-welcome #main[data-page="welcome"] > #welcome .welcome-headline {
+    max-inline-size: 30ch;
+    margin-inline: auto;
+    font-size: clamp(1.55rem, 2.4vw, 2.25rem);
+    font-weight: 650;
+    line-height: 1.16;
+    text-wrap: balance;
+  }
+
+  body.on-welcome #main[data-page="welcome"] > #welcome .welcome-temp-note:not([hidden]) {
+    margin: 14px auto 0;
+    text-align: start;
+  }
+
+  body.on-welcome #main[data-page="welcome"] > .input-zone {
+    flex: 0 0 auto;
+    align-self: center;
+    width: min(100%, 784px);
+    padding: 6px clamp(16px, 3vw, 32px) 0;
+  }
+
+  body.on-welcome #main[data-page="welcome"] > .desktop-welcome-starters {
+    display: block;
+    flex: 0 0 auto;
+    align-self: center;
+    width: min(100%, 784px);
+    margin-block-end: auto;
+    padding: 18px clamp(16px, 3vw, 32px) 36px;
+  }
+
+  #desktopWelcomeStarters .welcome-suggestions {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+    margin: 0;
+  }
+
+  #main #desktopWelcomeStarters .suggestion-chip {
+    display: inline-flex;
+    align-items: center;
+    flex-direction: row;
+    justify-content: start;
+    gap: 8px;
+    min-width: 0;
+    max-width: 100%;
+    min-height: 39px;
+    padding: 7px 12px;
+    border: 1px solid var(--product-line);
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--bg-1) 76%, var(--bg-0));
+    color: var(--text-0);
+    text-align: start;
+    transform: none;
+    box-shadow: none;
+  }
+
+  #main #desktopWelcomeStarters .suggestion-chip:is(:hover, :focus-visible) {
+    border-color: color-mix(in srgb, var(--accent) 48%, var(--product-line));
+    background: var(--accent-soft);
+    transform: none;
+  }
+
+  #main #desktopWelcomeStarters .starter-icon {
+    display: grid;
+    place-items: center;
+    flex: 0 0 18px;
+    width: 18px;
+    height: 18px;
+    border: 0;
+    background: none;
+    color: var(--accent);
+  }
+
+  #desktopWelcomeStarters .starter-icon svg { width: 16px; height: 16px; }
+  #desktopWelcomeStarters .starter-copy strong { font-size: .82rem; font-weight: 580; }
+  #desktopWelcomeStarters .starter-copy > span { display: none; }
+}

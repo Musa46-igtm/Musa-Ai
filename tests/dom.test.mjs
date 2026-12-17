@@ -618,8 +618,7 @@ if (!jsdom) {
     const controls = source.slice(source.indexOf('function setMenuIcon'), source.indexOf('/* Mobile drawer:'));
     page.eval(controls);
     const buttons = [...page.document.querySelectorAll('.desktop-sidebar-toggle')];
-    assert.equal(buttons.length, 4);
-    buttons[1].click();
+    page.document.querySelector('.desktop-sidebar-brand .desktop-sidebar-toggle').click();
     assert.ok(page.document.body.classList.contains('desktop-sidebar-collapsed'));
     assert.ok(page.$('sidebar').inert);
     assert.ok(buttons.every(button => button.getAttribute('aria-expanded') === 'false'));

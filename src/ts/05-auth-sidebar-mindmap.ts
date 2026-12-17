@@ -373,6 +373,11 @@ for (const button of desktopSidebarButtons) {
     desktopSidebarCollapsed = !desktopSidebarCollapsed;
     try { localStorage.setItem('musa_desktop_sidebar', desktopSidebarCollapsed ? 'collapsed' : 'expanded'); } catch {}
     syncDesktopSidebar();
+    if (!button.getClientRects().length || button.closest('[inert]')) {
+      Array.from(desktopSidebarButtons).find(candidate =>
+        !candidate.closest('[inert]') && candidate.getClientRects().length
+      )?.focus();
+    }
   };
 }
 desktopSidebarQuery.addEventListener?.('change', () => {
@@ -385,9 +390,12 @@ $('workspaceRail').addEventListener('click', event => {
   if (button) $(button.dataset.target)?.click();
 });
 
-/* Fixed mobile sidebar actions delegate to the canonical controls below. */
+/* Sidebar shortcuts share the existing search, settings, and new chat actions. */
 $('sbBottomSearch')?.addEventListener('click', () => $('sbSearchAll')?.click());
 $('sbBottomSettings')?.addEventListener('click', () => openProfile());
+$('desktopHistorySearch')?.addEventListener('click', () => $('sbSearchAll')?.click());
+$('desktopNewChat')?.addEventListener('click', () => $('newChatBtn')?.click());
+$('desktopProfileSettings')?.addEventListener('click', () => openProfile());
 
 /* Mobile drawer: a live drag that tracks the finger instead of snapping at a
    fixed threshold. The panel follows the touch, the menu button morphs into a

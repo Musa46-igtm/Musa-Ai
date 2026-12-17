@@ -15,9 +15,7 @@ function setTempChat(on) {
   chatId = null; chatMsgs = []; activeBranch = null; branches = [];
   if ($('chat')) $('chat').innerHTML = '';
   showWelcome();
-  /* Deliberately quiet: the home screen and header look identical in both
-     modes, and switching no longer announces itself with a toast. The sidebar
-     session label is the only visible tell; aria-pressed keeps it accessible. */
+  /* Keep the toggle state in sync with the temporary-session notice. */
   const btn = $('tempChatBtn');
   if (btn) btn.setAttribute('aria-pressed', on ? 'true' : 'false');
   renderHistory();
@@ -244,7 +242,7 @@ function applyProfileIdentity(profile = profileForDisplay()) {
     initialEl.textContent = initial;
     avatar.setAttribute('aria-label', photo ? 'Profile photo' : 'Profile initials ' + initial);
   }
-  for (const id of ['sbAvatar', 'threadProfile']) {
+  for (const id of ['sbAvatar', 'threadProfile', 'desktopSidebarAvatar']) {
     const el = $(id);
     if (!el) continue;
     el.textContent = photo ? '' : initial;
@@ -252,11 +250,13 @@ function applyProfileIdentity(profile = profileForDisplay()) {
     el.style.backgroundSize = photo ? 'cover' : '';
     el.style.backgroundPosition = photo ? 'center' : '';
   }
-  const sidebarName = $('sbUname');
-  if (sidebarName) {
-    const sidebarDisplayName = profileSidebarName(profile, user || '');
-    sidebarName.textContent = sidebarDisplayName;
-    sidebarName.title = sidebarDisplayName;
+  const sidebarDisplayName = profileSidebarName(profile, user || '');
+  for (const id of ['sbUname', 'desktopSidebarName']) {
+    const sidebarName = $(id);
+    if (sidebarName) {
+      sidebarName.textContent = sidebarDisplayName;
+      sidebarName.title = sidebarDisplayName;
+    }
   }
   if (typeof setGreeting === 'function') setGreeting();
 }

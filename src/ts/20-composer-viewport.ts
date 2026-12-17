@@ -16,6 +16,16 @@
       Each block is now measured before and after the change and glides
       between the two positions (FLIP). */
 (() => {
+  const desktop = matchMedia('(min-width: 768px)');
+  const starters = $('welcomeSuggestions');
+  const mobileStarterParent = starters?.parentElement;
+  const desktopStarterParent = $('desktopWelcomeStarters');
+  const placeStarters = () => {
+    const parent = desktop.matches ? desktopStarterParent : mobileStarterParent;
+    if (starters && parent && starters.parentElement !== parent) parent.append(starters);
+  };
+  placeStarters();
+  desktop.addEventListener('change', placeStarters);
   const vv = window.visualViewport;
   const root = document.documentElement;
   const isTouch = () => matchMedia('(pointer: coarse)').matches;
