@@ -8652,6 +8652,8 @@ function renderMsg(text, role, animate = true, imgDataUrl = null, msgTone = null
         /* A message that began the document wrapper but never finished it
            (aborted stream / malformed output) — show the cleaned body instead. */
         const docLike = !isDoc && (/\b\[DOCUMENT\]\b/i.test(text) || /\[END\s*DOCUMENT\]/i.test(text));
+        const feedbackMessage = msgIndex !== null ? chatMsgs[msgIndex] : null;
+        const feedbackState = feedbackMessage?.feedback || '';
         if (isDoc)
             row.classList.add('msg-doc');
         /* Continue — only on the very latest text response, so it can append. */
@@ -8673,14 +8675,22 @@ function renderMsg(text, role, animate = true, imgDataUrl = null, msgTone = null
                 <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="19" cy="12" r="1.7"/></svg>
               </summary>
               <div class="reply-more-panel">
-            ${(isImage || isDoc) ? '' : `<button class="msg-act act-speak"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>Speak</button>`}
-            ${!isShared && !isImage && !isDoc ? '<div class="hdr-menu-sep" role="separator"></div>' : ''}
+            <button class="msg-act act-speak"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>Speak</button>
+            ${!isShared ? '<div class="hdr-menu-sep" role="separator"></div>' : ''}
             ${!isShared && msgIndex !== null ? `<button class="msg-act act-pin${isPinned ? ' active' : ''}">${ICON_PIN}${isPinned ? 'Unpin' : 'Pin'}</button>` : ''}
                 ${!isShared ? '<button type="button" class="msg-act act-side"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4h10a3 3 0 0 1 3 3v5a3 3 0 0 1-3 3h-2.5L11 18v-3H8a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3Z"/><path d="M5 8H4a3 3 0 0 0-3 3v5a3 3 0 0 0 3 3h2"/></svg>Side conversation</button>' : ''}
                 ${branchBtn}
               </div>
             </details>` : ''}
           </div>
+          ${!isShared ? `<div class="ai-response-toolbar" role="toolbar" aria-label="AI response actions">
+            <button type="button" class="ai-response-action act-toolbar-copy" title="Copy" aria-label="Copy response"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button>
+            <button type="button" class="ai-response-action act-feedback" data-feedback="up" title="Thumbs up" aria-label="Thumbs up" aria-pressed="${feedbackState === 'up'}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 10v12"/><path d="M15 5.88 14 10h5.83a2 2 0 0 1 1.95 2.44l-1.5 7A2 2 0 0 1 18.32 21H7V10l5-8a3 3 0 0 1 3 3.88Z"/></svg></button>
+            <button type="button" class="ai-response-action act-feedback" data-feedback="down" title="Thumbs down" aria-label="Thumbs down" aria-pressed="${feedbackState === 'down'}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><g transform="rotate(180 12 12)"><path d="M7 10v12"/><path d="M15 5.88 14 10h5.83a2 2 0 0 1 1.95 2.44l-1.5 7A2 2 0 0 1 18.32 21H7V10l5-8a3 3 0 0 1 3 3.88Z"/></g></svg></button>
+            <button type="button" class="ai-response-action act-toolbar-speak" title="Speak" aria-label="Speak response"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg></button>
+            <button type="button" class="ai-response-action act-toolbar-share" title="Share" aria-label="Share response"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 10.7 6.8-4.4M8.6 13.3l6.8 4.4"/></svg></button>
+            <button type="button" class="ai-response-action act-toolbar-more" title="More actions" aria-label="More response actions"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="12" cy="19" r="1.8"/></svg></button>
+          </div>` : ''}
         </div>
       </div>`;
         const target = row.querySelector('.target');
@@ -8729,6 +8739,7 @@ function renderMsg(text, role, animate = true, imgDataUrl = null, msgTone = null
         if (side)
             side.onclick = () => openSideConversation(text, msgIndex, msgTs);
         const btnCopy = q('.act-copy'), btnSpeak = q('.act-speak'), btnPin = q('.act-pin');
+        const toolbar = row.querySelector('.ai-response-toolbar');
         const btnRegen = isShared ? null : q('.act-regen');
         const btnBranch = canBranch ? q('.act-branch') : null;
         const btnContinue = canContinue ? q('.act-continue') : null;
@@ -8777,12 +8788,63 @@ function renderMsg(text, role, animate = true, imgDataUrl = null, msgTone = null
                     toast('Could not copy this reply.', 'err');
                 }
             };
+        const toolbarCopy = toolbar?.querySelector('.act-toolbar-copy');
+        if (toolbarCopy && btnCopy)
+            toolbarCopy.onclick = () => btnCopy.click();
         if (btnPin)
             btnPin.onclick = () => togglePin(msgIndex);
         if (btnContinue)
             btnContinue.onclick = () => continueMessage(msgIndex);
+        const speakContent = (docData ? docData.content : docLike ? cleanPartialDoc(text) : text) || msgImage?.prompt || 'Musa AI response';
         if (btnSpeak)
-            btnSpeak.onclick = () => speakText(text);
+            btnSpeak.onclick = () => speakText(speakContent);
+        const toolbarSpeak = toolbar?.querySelector('.act-toolbar-speak');
+        if (toolbarSpeak)
+            toolbarSpeak.onclick = () => btnSpeak ? btnSpeak.click() : speakText(speakContent);
+        toolbar?.querySelectorAll('.act-feedback').forEach(button => {
+            button.onclick = () => {
+                const vote = button.dataset.feedback || '';
+                if (!vote)
+                    return;
+                const next = feedbackMessage?.feedback === vote ? '' : vote;
+                if (feedbackMessage) {
+                    if (next)
+                        feedbackMessage.feedback = next;
+                    else
+                        delete feedbackMessage.feedback;
+                    saveChat().catch(e => devLog('saveChat failed: ' + (e && e.message || e), 'err'));
+                }
+                toolbar.querySelectorAll('.act-feedback').forEach(item => {
+                    item.setAttribute('aria-pressed', String(item.dataset.feedback === next));
+                });
+            };
+        });
+        const toolbarShare = toolbar?.querySelector('.act-toolbar-share');
+        if (toolbarShare)
+            toolbarShare.onclick = async () => {
+                const shareText = (docData ? docData.content : docLike ? cleanPartialDoc(text) : text) || msgImage?.prompt || 'Musa AI response';
+                try {
+                    if (typeof navigator.share === 'function') {
+                        await navigator.share({ title: 'Musa AI response', text: shareText });
+                        return;
+                    }
+                    throw new Error('Native sharing unavailable');
+                }
+                catch (error) {
+                    if (error?.name === 'AbortError')
+                        return;
+                    try {
+                        await navigator.clipboard.writeText(shareText);
+                        toast('Response copied so you can share it.', 'ok');
+                    }
+                    catch {
+                        toast('Sharing is unavailable on this device.', 'err');
+                    }
+                }
+            };
+        const toolbarMore = toolbar?.querySelector('.act-toolbar-more');
+        if (toolbarMore)
+            toolbarMore.onclick = () => window.openMessageMenu?.(row, 'menu');
         if (btnRegen)
             btnRegen.onclick = () => {
                 if (busy)
@@ -17140,10 +17202,9 @@ if (authLottieHost && authLottieScreen) {
 /* ════════════════════════════════════════
    MESSAGE ACTION MENU
    ════════════════════════════════════════
-   Messages carry no visible toolbar. Every action that used to sit under a
-   message (Edit, Copy, Pin, Regenerate, Continue, Speak, Side conversation,
-   Branch, Sources, Retry, Add reaction …) is still there, still
-   wired by renderMsg(), but hidden with display:none so it takes no space.
+   Assistant replies have a compact, always-visible toolbar for Copy, feedback,
+   Speak, Share and More. Other actions remain wired by renderMsg() but hidden
+   with display:none; this module builds the contextual menu from those controls.
 
    This module builds ONE floating overlay on demand from those same buttons.
    Choosing an item forwards the click to the real button, so behaviour,
@@ -17196,6 +17257,9 @@ if (authLottieHost && authLottieScreen) {
         const items = [];
         row.querySelectorAll('.msg-actions button').forEach(button => {
             if (button.hidden || button.disabled)
+                return;
+            /* These are already permanently available below assistant replies. */
+            if (row.classList.contains('ai') && button.matches('.act-copy, .act-speak'))
                 return;
             const label = labelOf(button);
             if (!label)

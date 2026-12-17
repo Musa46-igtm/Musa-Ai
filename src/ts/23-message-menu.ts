@@ -1,10 +1,9 @@
 /* ════════════════════════════════════════
    MESSAGE ACTION MENU
    ════════════════════════════════════════
-   Messages carry no visible toolbar. Every action that used to sit under a
-   message (Edit, Copy, Pin, Regenerate, Continue, Speak, Side conversation,
-   Branch, Sources, Retry, Add reaction …) is still there, still
-   wired by renderMsg(), but hidden with display:none so it takes no space.
+   Assistant replies have a compact, always-visible toolbar for Copy, feedback,
+   Speak, Share and More. Other actions remain wired by renderMsg() but hidden
+   with display:none; this module builds the contextual menu from those controls.
 
    This module builds ONE floating overlay on demand from those same buttons.
    Choosing an item forwards the click to the real button, so behaviour,
@@ -76,6 +75,8 @@
     const items: Item[] = [];
     row.querySelectorAll<HTMLButtonElement>('.msg-actions button').forEach(button => {
       if (button.hidden || button.disabled) return;
+      /* These are already permanently available below assistant replies. */
+      if (row.classList.contains('ai') && button.matches('.act-copy, .act-speak')) return;
       const label = labelOf(button);
       if (!label) return;
       items.push({
