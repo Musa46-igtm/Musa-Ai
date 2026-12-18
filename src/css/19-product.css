@@ -1406,6 +1406,11 @@ body:not(.on-welcome) #main[data-page="welcome"] > header {
   color: inherit;
 }
 
+#ctxMenu .ctx-opt,
+.musa-chat-context [data-slot="context-menu-item"] {
+  font-weight: 700;
+}
+
 /* Let messages scroll underneath the header fade while preserving their initial inset. */
 body:not(.on-welcome) #main[data-page="welcome"]:not(:has(#branchBar.on, #pinnedBar.on)) {
   & > header { min-height: var(--thread-header-height, 56px); margin-bottom: calc(-1 * var(--thread-header-height, 56px)); }
