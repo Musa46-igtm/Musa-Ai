@@ -11942,7 +11942,7 @@ function makeDiagramCard(src, svg) {
     button('Save SVG', saveSvg);
     viewer.append(tools, canvas, source);
     let opened = false;
-    function closeViewer() {
+    function closeViewer(restoreFocus = true) {
         if (!opened)
             return;
         opened = false;
@@ -11953,7 +11953,8 @@ function makeDiagramCard(src, svg) {
             current.setAttribute('aria-hidden', 'true');
             previewCanvas.append(current);
         }
-        queueMicrotask(() => preview.focus());
+        if (restoreFocus)
+            queueMicrotask(() => preview.focus());
     }
     preview.onclick = () => {
         if (opened)
@@ -11992,7 +11993,19 @@ function makeDiagramCard(src, svg) {
             heading.append(label, close);
             dialog.append(heading, viewer);
             document.body.append(dialog);
-            dialog.addEventListener('close', () => { closeViewer(); dialog.remove(); }, { once: true });
+            dialog.addEventListener('close', () => {
+                preview.focus();
+                const dismissals = dialog.getAnimations?.() || [];
+                if (!dismissals.length) {
+                    closeViewer(false);
+                    dialog.remove();
+                    return;
+                }
+                void Promise.allSettled(dismissals.map(animation => animation.finished)).then(() => {
+                    closeViewer(false);
+                    dialog.remove();
+                });
+            }, { once: true });
             if (typeof dialog.showModal === 'function')
                 dialog.showModal();
             else {

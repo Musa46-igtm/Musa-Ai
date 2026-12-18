@@ -1,0 +1,156 @@
+/* Keep the existing motion on the composer, drawer, Radix surfaces and page
+   changes. Give the remaining disclosures and legacy surfaces a shared exit. */
+@keyframes surfaceDismiss {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  body:not(.reduce-motion) {
+    --surface-dismiss: 150ms;
+    --surface-reveal: 180ms;
+  }
+
+  /* Fallback entrances for browsers without discrete display transitions. */
+  @supports not (transition-behavior: allow-discrete) {
+    body:not(.reduce-motion) :is(
+      .project-dialog[open], .diagram-native-viewer[open],
+      #composerTierMenu:not([hidden]), #branchBar.on, #imageBanner.on, #chaosBanner.on,
+      .diagram-source:not([hidden]), #chat .code-hdr + code:not([hidden])
+    ) { animation: surfaceEnter var(--surface-reveal) var(--motion-out); }
+  }
+
+  @supports (transition-behavior: allow-discrete) {
+    /* Panels that previously snapped in and out. Keep the last frame visible
+       during dismissal while immediately disabling interaction. */
+    body:not(.reduce-motion) :where(
+      .project-dialog, .diagram-native-viewer, #composerTierMenu,
+      #branchBar, #imageBanner, #chaosBanner, .diagram-source, #chat .code-hdr + code
+    ) {
+      transition:
+        opacity var(--surface-reveal) var(--motion-out),
+        translate var(--surface-reveal) var(--motion-out),
+        display var(--surface-reveal) allow-discrete;
+    }
+
+    body:not(.reduce-motion) :is(
+      .project-dialog:not([open]), .diagram-native-viewer:not([open]), #composerTierMenu[hidden],
+      #branchBar:not(.on), #imageBanner:not(.on), #chaosBanner:not(.on),
+      .diagram-source[hidden], #chat .code-hdr + code[hidden]
+    ) {
+      opacity: 0;
+      translate: 0 4px;
+      pointer-events: none;
+      interactivity: inert;
+      transition-duration: var(--surface-dismiss);
+    }
+
+    @starting-style {
+      body:not(.reduce-motion) :is(
+        .project-dialog[open], .diagram-native-viewer[open], #composerTierMenu:not([hidden]),
+        #branchBar.on, #imageBanner.on, #chaosBanner.on,
+        .diagram-source:not([hidden]), #chat .code-hdr + code:not([hidden])
+      ) {
+        opacity: 0;
+        translate: 0 4px;
+      }
+    }
+
+    /* Add only the missing dismissal to surfaces that already animate in. */
+    body:not(.reduce-motion) :is(
+      #profileModal, #onboardOverlay, #ctxMenu, #toolsSection,
+      #localChat, #offlineStatusPanel
+    ) {
+      transition: display var(--surface-dismiss) allow-discrete;
+    }
+
+    body:not(.reduce-motion) :is(
+      #profileModal:not(.on), #onboardOverlay:not(.on), #ctxMenu:not(.on), #toolsSection:not(.on),
+      #localChat:not([open]), #offlineStatusPanel[hidden]
+    ) {
+      animation: surfaceDismiss var(--surface-dismiss) var(--motion-in) both;
+      pointer-events: none;
+      interactivity: inert;
+    }
+
+    @supports (overlay: auto) {
+      body:not(.reduce-motion) :is(.project-dialog, .diagram-native-viewer) {
+        transition-property: opacity, translate, display, overlay;
+        transition-behavior: normal, normal, allow-discrete, allow-discrete;
+      }
+
+      body:not(.reduce-motion) #localChat {
+        transition-property: display, overlay;
+        transition-behavior: allow-discrete;
+      }
+
+      body:not(.reduce-motion) :is(.project-dialog, .diagram-native-viewer, #localChat)::backdrop {
+        transition: opacity var(--surface-dismiss) var(--motion-out),
+                    display var(--surface-dismiss) allow-discrete,
+                    overlay var(--surface-dismiss) allow-discrete;
+      }
+
+      body:not(.reduce-motion) :is(.project-dialog, .diagram-native-viewer, #localChat):not([open])::backdrop {
+        opacity: 0;
+        pointer-events: none;
+      }
+
+      body:not(.reduce-motion) #localChat:not([open])::backdrop {
+        animation: surfaceDismiss var(--surface-dismiss) var(--motion-in) both;
+      }
+
+      @starting-style {
+        body:not(.reduce-motion) :is(.project-dialog, .diagram-native-viewer)[open]::backdrop {
+          opacity: 0;
+        }
+      }
+    }
+  }
+
+  /* Use the native details state so clicks and keyboard work during a reversal. */
+  @supports not selector(details::details-content) {
+    body:not(.reduce-motion) :is(
+      #temporaryPersonalization, #projectActions, .doc-formats, .code-options,
+      .composer-mode-picker, .response-outline, .agent-trail details, .musa-render details, .musa-flow-fallback
+    )[open] > :not(summary) { animation: surfaceEnter var(--surface-reveal) var(--motion-out); }
+  }
+
+  @supports selector(details::details-content) {
+    body:not(.reduce-motion) details::details-content {
+      opacity: 0;
+      content-visibility: hidden;
+      transition:
+        opacity var(--surface-dismiss) var(--motion-out),
+        content-visibility var(--surface-dismiss) allow-discrete;
+    }
+
+    body:not(.reduce-motion) details[open]::details-content {
+      opacity: 1;
+      content-visibility: visible;
+    }
+
+    body:not(.reduce-motion) details:not([open])::details-content { interactivity: inert; }
+
+    /* These disclosures already have an entrance on their content. */
+    body:not(.reduce-motion) :is(.doc-preview, .disclose, #localModels, .reply-more)[open]::details-content {
+      transition-duration: 0s;
+    }
+
+    /* Inline disclosures can interpolate their own height. Floating menus
+       keep their existing geometry and only fade. */
+    @supports (interpolate-size: allow-keywords) {
+      body:not(.reduce-motion) :is(
+        #temporaryPersonalization, .doc-formats, .response-outline, .agent-trail details, .musa-render details, .musa-flow-fallback
+      )::details-content {
+        block-size: 0;
+        interpolate-size: allow-keywords;
+        transition-property: opacity, content-visibility, block-size;
+      }
+      body:not(.reduce-motion) :is(
+        #temporaryPersonalization, .doc-formats, .response-outline, .agent-trail details, .musa-render details, .musa-flow-fallback
+      )[open]::details-content {
+        block-size: auto;
+      }
+    }
+  }
+}
