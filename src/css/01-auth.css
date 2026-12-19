@@ -157,9 +157,9 @@
   color: var(--auth-ink);
 }
 body[data-theme="dark"] #authScreen {
-  --auth-bg: #171411;
-  --auth-ink: #f1e8dc;
-  --auth-muted: #b6a99b;
+  --auth-bg: var(--bg-0);
+  --auth-ink: var(--text-0);
+  --auth-muted: var(--text-2);
   --auth-line: color-mix(in srgb, var(--auth-ink) 20%, transparent);
   color-scheme: dark;
 }

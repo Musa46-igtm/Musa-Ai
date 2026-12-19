@@ -44,7 +44,7 @@ function applyThemeAttribute(theme) {
 
   const body = document.body;
   const themeMeta = document.querySelector('meta[name="theme-color"]');
-  if (themeMeta) themeMeta.setAttribute('content', theme === 'dark' ? '#11121b' : '#f8f8fc');
+  if (themeMeta) themeMeta.setAttribute('content', theme === 'dark' ? '#000000' : '#f8f8fc');
 
   if (body.getAttribute('data-theme') === theme) return;
 
@@ -235,12 +235,18 @@ function setFocusMode(on, silent = false, persist = true) {
     menu.classList.toggle('chat-more-panel', inChat);
     for (const section of menu.querySelectorAll<HTMLElement>('[data-menu-view]')) section.hidden = section.dataset.menuView !== view;
     $('moreChatActions').hidden = !chat;
+    $('moreShareBtn').hidden = inChat && $('mobileShareBtn').getClientRects().length > 0;
+    const sidebarHasNewChat = chat && !$('sidebar').inert && $('desktopNewChat').getClientRects().length > 0;
+    if (sidebarHasNewChat) {
+      for (const section of menu.querySelectorAll<HTMLElement>('[data-new-chat-section]')) section.hidden = true;
+    }
 
     const title = tempChat ? 'Temporary chat' : titleText(chat?.title || 'Conversation');
     $('threadTitle').textContent = title;
     $('threadTitle').title = title;
     $('morePinBtn').querySelector('span').textContent = chat?.pinned ? 'Unpin' : 'Pin';
     $('moreProjectBtn').querySelector('span').textContent = chat?.projectId ? 'Move to project' : 'Add to project';
+    $('moreTempBtn').hidden = view === 'home' && $('tempChatBtn').getClientRects().length > 0;
     $('moreTempBtn').querySelector('span').textContent = tempChat ? 'Leave temporary chat' : 'Start temporary chat';
   };
   const items = () => [...menu.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')]

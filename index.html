@@ -34,14 +34,14 @@
      never keep a stale copy. Add files to src/, run the build, commit. -->
 <!-- build:css -->
   <link rel="stylesheet" href="./src/css/00-base.css?v=f16f053d">
-  <link rel="stylesheet" href="./src/css/01-auth.css?v=74bed8e9">
+  <link rel="stylesheet" href="./src/css/01-auth.css?v=d4601620">
   <link rel="stylesheet" href="./src/css/02-layout-sidebar.css?v=909d4570">
   <link rel="stylesheet" href="./src/css/03-header.css?v=2da8af04">
   <link rel="stylesheet" href="./src/css/04-chat-input.css?v=8da880ea">
   <link rel="stylesheet" href="./src/css/05-chat-extras.css?v=5e9e9ac0">
   <link rel="stylesheet" href="./src/css/06-interactions.css?v=ddf2651a">
   <link rel="stylesheet" href="./src/css/07-images.css?v=f44f66cd">
-  <link rel="stylesheet" href="./src/css/08-panels.css?v=ce97c320">
+  <link rel="stylesheet" href="./src/css/08-panels.css?v=c470aeff">
   <link rel="stylesheet" href="./src/css/09-mobile-toasts.css?v=98b59422">
   <link rel="stylesheet" href="./src/css/10-docs-settings.css?v=a6842b89">
   <link rel="stylesheet" href="./src/css/11-typography-motion.css?v=de128fe9">
@@ -49,17 +49,17 @@
   <link rel="stylesheet" href="./src/css/13-extras.css?v=0ba7d0db">
   <link rel="stylesheet" href="./src/css/14-mobile-overrides.css?v=27be009f">
   <link rel="stylesheet" href="./src/css/15-motion.css?v=33a1b2d3">
-  <link rel="stylesheet" href="./src/css/16-features.css?v=4794aec3">
+  <link rel="stylesheet" href="./src/css/16-features.css?v=ed98f33a">
   <link rel="stylesheet" href="./src/css/17-workspace.css?v=5d300eff">
   <link rel="stylesheet" href="./src/css/18-local.css?v=962eedd9">
-  <link rel="stylesheet" href="./src/css/19-product.css?v=7e55f41c">
-  <link rel="stylesheet" href="./src/css/20-projects.css?v=639b3b19">
+  <link rel="stylesheet" href="./src/css/19-product.css?v=4216a38d">
+  <link rel="stylesheet" href="./src/css/20-projects.css?v=8f866c7b">
   <link rel="stylesheet" href="./src/css/20-render-output.css?v=33ee5dc3">
   <link rel="stylesheet" href="./src/css/21-home-reference-layout.css?v=8f6d9913">
   <link rel="stylesheet" href="./src/css/22-composer-polish.css?v=1516a755">
   <link rel="stylesheet" href="./src/css/23-desktop-parity.css?v=19148527">
   <link rel="stylesheet" href="./src/css/24-message-menu.css?v=558ef79f">
-  <link rel="stylesheet" href="./src/css/25-desktop-workspace.css?v=74d632bd">
+  <link rel="stylesheet" href="./src/css/25-desktop-workspace.css?v=003393b5">
   <link rel="stylesheet" href="./src/css/26-temporary-welcome.css?v=ffbf9601">
   <link rel="stylesheet" href="./src/css/27-surface-transitions.css?v=dd250954">
 <!-- /build:css -->
@@ -98,7 +98,7 @@
   }
   document.body.setAttribute('data-theme',(t==='light'||t==='dark')?t:'light');
   var themeMeta=document.querySelector('meta[name="theme-color"]');
-  if (themeMeta) themeMeta.content=t==='dark'?'#11121b':'#f8f8fc';
+  if (themeMeta) themeMeta.content=t==='dark'?'#000000':'#f8f8fc';
 })();
 </script>
 
@@ -364,10 +364,10 @@
       </button>
       <button type="button" class="thread-only" id="threadProfile" aria-label="Profile and settings" title="Profile and settings">U</button>
       <div class="hdr-menu" id="moreMenu" role="menu" aria-label="More options">
-        <div data-menu-view="chat" role="group" aria-label="Start a chat" hidden>
+        <div data-menu-view="chat" data-new-chat-section role="group" aria-label="Start a chat" hidden>
           <button type="button" class="hdr-menu-item" id="moreNewBtn" role="menuitem" tabindex="-1"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 5H6a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-7m-9 3 1-4 7-7 3 3-7 7Z"/></svg><span>New chat</span></button>
         </div>
-        <div class="hdr-menu-sep" data-menu-view="chat" role="separator" hidden></div>
+        <div class="hdr-menu-sep" data-menu-view="chat" data-new-chat-section role="separator" hidden></div>
         <div class="chat-more-identity" id="moreChatIdentity" role="presentation" data-menu-view="chat" hidden>
           <span class="chat-more-title" id="threadTitle"></span>
         </div>
@@ -480,7 +480,7 @@
       </button>
       <h1 class="screen-title" tabindex="-1">Discover</h1>
       <button type="button" class="screen-back desktop-sidebar-toggle" aria-controls="sidebar" aria-expanded="true"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/><path class="sidebar-collapse-arrow" d="m15 9-3 3 3 3"/></svg><span class="sr-only">Hide sidebar</span></button>
-      <button class="screen-plus" id="discPlus" title="New" aria-label="New message">
+      <button class="screen-plus" id="discPlus" title="New chat" aria-label="New chat">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
       </button>
     </header>
@@ -509,7 +509,7 @@
       </button>
       <h1 class="screen-title" tabindex="-1">Library</h1>
       <button type="button" class="screen-back desktop-sidebar-toggle" aria-controls="sidebar" aria-expanded="true"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/><path class="sidebar-collapse-arrow" d="m15 9-3 3 3 3"/></svg><span class="sr-only">Hide sidebar</span></button>
-      <button class="screen-plus" id="libPlus" title="New" aria-label="New image">
+      <button class="screen-plus" id="libPlus" title="New chat" aria-label="New chat">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
       </button>
     </header>
@@ -535,27 +535,23 @@
 
   <div id="projectsScreen" class="screen gone" role="main" aria-label="Projects">
     <header class="screen-hdr">
-      <button class="screen-back" id="projectBack" title="Back to projects" aria-label="Back to projects">
+      <button class="screen-back" id="projectBack" title="Back" aria-label="Back">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
       </button>
       <h1 class="screen-title" tabindex="-1">Projects</h1>
       <button type="button" class="screen-back desktop-sidebar-toggle" aria-controls="sidebar" aria-expanded="true"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/><path class="sidebar-collapse-arrow" d="m15 9-3 3 3 3"/></svg><span class="sr-only">Hide sidebar</span></button>
-      <button class="screen-plus" id="projectCreateBtn" title="Create project" aria-label="Create project">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
-      </button>
     </header>
     <div class="screen-body project-screen-body">
       <section id="projectListView">
         <div class="project-list-heading">
-          <div><h2>Your work, organized</h2><p class="screen-intro">Keep project chats, reference files, and instructions together. Project context is only used in chats started inside that project.</p></div>
-          <button type="button" class="project-primary-btn" id="projectCreateCta">New project</button>
+          <div><h2>Project workspace</h2><p class="screen-intro">Keep related chats together. New chats in a project use its files and instructions.</p></div>
+          <button type="button" class="project-primary-btn" id="projectCreateBtn"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>New project</button>
         </div>
         <div class="project-grid" id="projectGrid"></div>
       </section>
       <section id="projectDetailView" hidden>
         <div class="project-detail-head">
           <div class="project-detail-copy">
-            <button type="button" class="project-back-link" id="projectDetailBack">All projects</button>
             <h2 id="projectDetailName"></h2>
             <p id="projectDetailDescription"></p>
           </div>
@@ -1068,7 +1064,7 @@
 </dialog>
 
 <!-- build:js -->
-  <script src="./src/js/app.bundle.js?v=20631bf9"></script>
+  <script src="./src/js/app.bundle.js?v=7756c8b1"></script>
 <!-- /build:js -->
 
 <script>

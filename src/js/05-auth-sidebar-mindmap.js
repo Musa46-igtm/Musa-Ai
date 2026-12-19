@@ -392,6 +392,11 @@ sidebar.addEventListener('keydown', event => {
     if (event.key !== 'Escape' || event.defaultPrevented || sidebarMotionTarget !== 1)
         return;
     event.preventDefault();
+    if ($('toolsSection')?.classList.contains('on')) {
+        closeToolsMenu();
+        $('sbToolsBtn')?.focus();
+        return;
+    }
     closeSb();
 });
 const desktopSidebarButtons = document.querySelectorAll('.desktop-sidebar-toggle');

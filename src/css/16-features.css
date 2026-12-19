@@ -961,6 +961,13 @@ img.app-image-loading { object-position: -99999px -99999px !important; backgroun
 .musa-embla-controls { display: flex; gap: 6px; align-items: center; margin-top: 10px; }
 .musa-embla-controls > span { margin-inline-end: auto; color: var(--text-2); font-size: 11px; }
 .musa-embla-controls button { position: static; transform: none; translate: none; width: 34px; height: 34px; border: 1px solid var(--glass-border); color: var(--text-0); }
+body [data-sonner-toaster] [data-sonner-toast] [data-close-button] {
+  width: 30px;
+  height: 30px;
+  color: var(--text-1);
+  background: var(--bg-2);
+  border-color: var(--product-line);
+}
 body [data-sonner-toaster] { z-index: 10001; font-family: var(--font); }
 .msg-prose .musa-render-items.quiz .render-quiz-feedback[data-slot="alert"] { display: block; margin-top: 4px; }
 .render-skeleton { display: grid; gap: 10px; min-height: 174px; }
@@ -1255,7 +1262,7 @@ body [data-sonner-toaster] { z-index: 10001; font-family: var(--font); }
 .musa-tool-active{margin-inline-start:auto;color:var(--accent);font-size:10px}
 .sb-folder-wrap{display:inline-flex;align-items:center;flex:none;gap:1px;max-width:160px}
 .sb-folder-wrap .sb-folder-chip{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;box-shadow:none}
-.sb-folder-remove{flex:none;width:24px;height:28px;padding:0;background:transparent;color:var(--text-2);border:0;border-radius:7px;font-size:15px}
+.sb-folder-remove{flex:none;width:32px;height:36px;padding:0;background:transparent;color:var(--text-2);border:0;border-radius:7px;font-size:15px}
 .sb-folder-remove:hover{color:var(--red);background:var(--glass-bg)}
 
 /* shadcn-styled code and isolated artifact workspace */

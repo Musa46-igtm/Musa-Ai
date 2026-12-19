@@ -951,7 +951,7 @@ function initMermaid() {
     const value = theme.getPropertyValue(name).trim();
     return /^#[\da-f]{6}$/i.test(value) ? value : fallback;
   };
-  const stage = color('--bg-0', dark ? '#181611' : '#faf7f0');
+  const stage = color('--bg-0', dark ? '#000000' : '#faf7f0');
   const surface = color('--bg-1', dark ? '#211e18' : '#fffdf7');
   const ink = color('--text-0', dark ? '#faf1e1' : '#2b241b');
   const accent = color('--accent', dark ? '#efdfbd' : '#754f28');

@@ -3,8 +3,8 @@
    every API call always go straight to the network. Every rendering library
    and font is same-origin (./vendor). Text, markdown, code and maths work
    offline from a fresh install; model weights remain opt-in downloads. */
-const CACHE = 'musa-ai-fab6b801de';
-const HTML_HASH = 'a9cbb186caa963b4';
+const CACHE = 'musa-ai-71dbf7b60d';
+const HTML_HASH = '546cb0155795a0fa';
 const SHELL = [
   './index.html',
   './manifest.webmanifest',
@@ -19,14 +19,14 @@ const SHELL = [
   /* Source fragments, regenerated in load order by tools/build.sh. */
   /* build:src */
   './src/css/00-base.css?v=f16f053d',
-  './src/css/01-auth.css?v=74bed8e9',
+  './src/css/01-auth.css?v=d4601620',
   './src/css/02-layout-sidebar.css?v=909d4570',
   './src/css/03-header.css?v=2da8af04',
   './src/css/04-chat-input.css?v=8da880ea',
   './src/css/05-chat-extras.css?v=5e9e9ac0',
   './src/css/06-interactions.css?v=ddf2651a',
   './src/css/07-images.css?v=f44f66cd',
-  './src/css/08-panels.css?v=ce97c320',
+  './src/css/08-panels.css?v=c470aeff',
   './src/css/09-mobile-toasts.css?v=98b59422',
   './src/css/10-docs-settings.css?v=a6842b89',
   './src/css/11-typography-motion.css?v=de128fe9',
@@ -34,20 +34,20 @@ const SHELL = [
   './src/css/13-extras.css?v=0ba7d0db',
   './src/css/14-mobile-overrides.css?v=27be009f',
   './src/css/15-motion.css?v=33a1b2d3',
-  './src/css/16-features.css?v=4794aec3',
+  './src/css/16-features.css?v=ed98f33a',
   './src/css/17-workspace.css?v=5d300eff',
   './src/css/18-local.css?v=962eedd9',
-  './src/css/19-product.css?v=7e55f41c',
-  './src/css/20-projects.css?v=639b3b19',
+  './src/css/19-product.css?v=4216a38d',
+  './src/css/20-projects.css?v=8f866c7b',
   './src/css/20-render-output.css?v=33ee5dc3',
   './src/css/21-home-reference-layout.css?v=8f6d9913',
   './src/css/22-composer-polish.css?v=1516a755',
   './src/css/23-desktop-parity.css?v=19148527',
   './src/css/24-message-menu.css?v=558ef79f',
-  './src/css/25-desktop-workspace.css?v=74d632bd',
+  './src/css/25-desktop-workspace.css?v=003393b5',
   './src/css/26-temporary-welcome.css?v=ffbf9601',
   './src/css/27-surface-transitions.css?v=dd250954',
-  './src/js/app.bundle.js?v=20631bf9',
+  './src/js/app.bundle.js?v=7756c8b1',
   './vendor/lottie/lottie.min.js',
   './src/media/login-character.json',
   /* /build:src */

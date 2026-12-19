@@ -518,7 +518,8 @@ if (!jsdom) {
     assert.ok(flowHost.querySelector('[aria-label="Download diagram JSON"]'));
     assert.ok(flowHost.querySelector('.musa-flow-thumbnail'));
     assert.equal(flowHost.querySelector('.react-flow'),null);
-    host.replaceChildren();
+    // Let the registry unmount portal and toast roots while document still exists.
+    page.document.body.replaceChildren();
     await new Promise(resolve => setTimeout(resolve, 0));
     browser.window.close();
   });
@@ -629,6 +630,12 @@ if (!jsdom) {
     page.$('menuBtn').click();
     assert.equal(page.$('sidebar').inert, false);
     assert.equal(page.$('menuBtn').getAttribute('aria-expanded'), 'true');
+    page.closeToolsMenu = () => page.$('toolsSection').classList.remove('on');
+    page.$('toolsSection').classList.add('on');
+    page.$('sbToolsBtn').dispatchEvent(new page.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    assert.equal(page.$('toolsSection').classList.contains('on'), false);
+    assert.equal(page.document.activeElement, page.$('sbToolsBtn'));
+    assert.equal(page.$('sidebar').inert, false);
     page.$('sbOverlay').click();
     assert.equal(page.$('sidebar').inert, true);
     assert.equal(page.$('menuBtn').getAttribute('aria-expanded'), 'false');

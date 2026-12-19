@@ -206,8 +206,7 @@ function renderProjectList() {
         return;
     const projects = projectRecords();
     if (!projects.length) {
-        grid.innerHTML = '<div class="project-empty"><div class="project-empty-mark" aria-hidden="true">✦</div><h3>Your next big thing starts here</h3><p>Create a project to keep its conversations, useful files, and project-specific guidance together.</p><button type="button" class="project-primary-btn" id="projectEmptyCreate">Create your first project</button></div>';
-        $('projectEmptyCreate')?.addEventListener('click', openProjectCreate);
+        grid.innerHTML = '<div class="project-empty"><div class="project-empty-mark" aria-hidden="true">✦</div><h3>No projects yet</h3><p>Select New project to get started.</p></div>';
         return;
     }
     grid.innerHTML = projects.map(project => {
@@ -240,6 +239,8 @@ function openProject(id) {
         toast('This project could not be opened. Try syncing and open it again.', 'err');
         return;
     }
+    $('projectBack').title = 'Back to projects';
+    $('projectBack').setAttribute('aria-label', $('projectBack').title);
     selectedProjectId = id;
     selectedProjectTab = 'overview';
     renderProjectDetail();
@@ -247,6 +248,8 @@ function openProject(id) {
     $('projectDetailView')?.removeAttribute('hidden');
 }
 function showProjectList() {
+    $('projectBack').title = 'Back';
+    $('projectBack').setAttribute('aria-label', $('projectBack').title);
     selectedProjectId = null;
     $('projectDetailView')?.setAttribute('hidden', '');
     $('projectListView')?.removeAttribute('hidden');
@@ -288,12 +291,12 @@ function renderProjectDetail() {
 }
 function renderProjectOverview(project) {
     const chats = store().chats.filter(chat => chat.projectId === project.id);
-    return `<div class="project-overview-grid"><article class="project-summary-card"><span class="project-summary-label">Project chats</span><strong>${chats.length}</strong><span>Conversations stay together without changing your chat folders.</span><button type="button" class="project-inline-action" data-project-switch="chats">View project chats <span aria-hidden="true">→</span></button></article><article class="project-summary-card"><span class="project-summary-label">Reference files</span><strong>${project.files.length}</strong><span>Text and PDF references can be included in this project's conversations.</span><button type="button" class="project-inline-action" data-project-switch="files">Manage files <span aria-hidden="true">→</span></button></article><article class="project-summary-card"><span class="project-summary-label">Project guidance</span><strong>${project.instructions ? 'Ready' : 'Optional'}</strong><span>Instructions are applied only to chats started in this project.</span><button type="button" class="project-inline-action" data-project-switch="instructions">Edit instructions <span aria-hidden="true">→</span></button></article></div><div class="project-overview-note"><strong>Keep the work moving</strong><span>Start a project chat and Musa will have these instructions and reference files available as context.</span><button type="button" class="project-primary-btn" id="projectOverviewNewChat">Start a project chat</button></div>`;
+    return `<div class="project-overview-grid"><article class="project-summary-card"><span class="project-summary-label">Project chats</span><strong>${chats.length}</strong><span>Conversations stay together without changing your chat folders.</span><button type="button" class="project-inline-action" data-project-switch="chats">View project chats <span aria-hidden="true">→</span></button></article><article class="project-summary-card"><span class="project-summary-label">Reference files</span><strong>${project.files.length}</strong><span>Text and PDF references can be included in this project's conversations.</span><button type="button" class="project-inline-action" data-project-switch="files">Manage files <span aria-hidden="true">→</span></button></article><article class="project-summary-card"><span class="project-summary-label">Project guidance</span><strong>${project.instructions ? 'Ready' : 'Optional'}</strong><span>Instructions are applied only to chats started in this project.</span><button type="button" class="project-inline-action" data-project-switch="instructions">Edit instructions <span aria-hidden="true">→</span></button></article></div>`;
 }
 function renderProjectChats(project) {
     const chats = store().chats.filter(chat => chat.projectId === project.id).sort((a, b) => (+b.updatedAt || 0) - (+a.updatedAt || 0));
     if (!chats.length)
-        return '<div class="project-empty project-panel-empty"><h3>No chats in this project yet</h3><p>Start a project chat and its conversations will appear here.</p><button type="button" class="project-primary-btn" id="projectEmptyNewChat">Start a project chat</button></div>';
+        return '<div class="project-empty project-panel-empty"><h3>No chats in this project yet</h3><p>Start a project chat and its conversations will appear here.</p></div>';
     return `<div class="project-chat-list">${chats.map(chat => `<button type="button" class="project-chat-row" data-project-chat="${esc(chat.id)}"><span class="project-chat-icon" aria-hidden="true">◌</span><span class="project-chat-copy"><strong>${esc(chat.title || 'Untitled chat')}</strong><span>${esc((chat.msgs || []).length + ' messages · Updated ' + projectFormatDate(chat.updatedAt))}</span></span><span class="project-chat-arrow" aria-hidden="true">→</span></button>`).join('')}</div>`;
 }
 function renderProjectFiles(project) {
@@ -305,8 +308,6 @@ function renderProjectInstructions(project) {
     return `<div class="project-instructions-card"><div class="project-panel-heading"><div><h3>Instructions for this project</h3><p>Give Musa relevant goals, preferences, or constraints. These instructions do not affect your other chats.</p></div></div><label class="sr-only" for="projectInstructionsInput">Project instructions</label><textarea class="project-instructions-input" id="projectInstructionsInput" data-project-id="${esc(project.id)}" maxlength="${PROJECT_INSTRUCTION_CHARS}" rows="8" placeholder="For example: Keep explanations beginner-friendly, use the attached course notes as the source of truth, and show each calculation step.">${esc(projectInstructionDrafts.get(project.id) ?? project.instructions)}</textarea><div class="project-instructions-footer"><span id="projectInstructionsStatus" role="status"></span><button type="button" class="project-primary-btn" id="projectInstructionsSave">Save instructions</button></div></div>`;
 }
 function wireProjectPanel(project) {
-    $('projectOverviewNewChat')?.addEventListener('click', () => startProjectChat(project.id));
-    $('projectEmptyNewChat')?.addEventListener('click', () => startProjectChat(project.id));
     panelQuery('[data-project-switch]').forEach(button => button.addEventListener('click', () => {
         selectedProjectTab = button.dataset.projectSwitch;
         renderProjectDetail();
@@ -513,9 +514,7 @@ function wireProjects() {
         closeSb();
     });
     $('projectBack')?.addEventListener('click', () => selectedProjectId ? showProjectList() : returnFromWorkspace());
-    $('projectDetailBack')?.addEventListener('click', showProjectList);
-    $('projectCreateBtn')?.addEventListener('click', openProjectCreate);
-    $('projectCreateCta')?.addEventListener('click', openProjectCreate);
+    $('projectCreateBtn')?.addEventListener('click', () => openProjectCreate());
     $('projectNewChatBtn')?.addEventListener('click', () => selectedProjectId && startProjectChat(selectedProjectId));
     $('projectDeleteBtn')?.addEventListener('click', deleteSelectedProject);
     $('projectEditBtn')?.addEventListener('click', () => { const project = selectedProject(); if (project)

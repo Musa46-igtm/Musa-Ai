@@ -1203,6 +1203,7 @@ function renderFolderBar(folders) {
     const chip = window.musaUiElement?.('button','sb-folder-chip') || document.createElement('button');
     chip.classList.add('sb-folder-chip'); chip.classList.toggle('active',activeFolder===id);
     chip.setAttribute('aria-pressed',String(activeFolder===id)); chip.textContent=label;
+    if (id === null) chip.setAttribute('aria-label', 'All chats');
     chip.onclick=()=>setActiveFolder(id);
     wrap.append(chip);
     if(del){
@@ -1217,7 +1218,7 @@ function renderFolderBar(folders) {
   const nb = document.createElement('button');
   nb.className = 'sb-folder-new';
   nb.title = 'New folder';
-  nb.innerHTML = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>';
+  nb.innerHTML = '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>';
   nb.onclick = () => createFolderPrompt();
   bar.appendChild(nb);
 }
