@@ -49,17 +49,17 @@
   <link rel="stylesheet" href="./src/css/13-extras.css?v=0ba7d0db">
   <link rel="stylesheet" href="./src/css/14-mobile-overrides.css?v=27be009f">
   <link rel="stylesheet" href="./src/css/15-motion.css?v=33a1b2d3">
-  <link rel="stylesheet" href="./src/css/16-features.css?v=ed98f33a">
+  <link rel="stylesheet" href="./src/css/16-features.css?v=3bb236b9">
   <link rel="stylesheet" href="./src/css/17-workspace.css?v=5d300eff">
   <link rel="stylesheet" href="./src/css/18-local.css?v=962eedd9">
-  <link rel="stylesheet" href="./src/css/19-product.css?v=4216a38d">
+  <link rel="stylesheet" href="./src/css/19-product.css?v=049f7ee2">
   <link rel="stylesheet" href="./src/css/20-projects.css?v=8f866c7b">
   <link rel="stylesheet" href="./src/css/20-render-output.css?v=33ee5dc3">
   <link rel="stylesheet" href="./src/css/21-home-reference-layout.css?v=8f6d9913">
   <link rel="stylesheet" href="./src/css/22-composer-polish.css?v=1516a755">
-  <link rel="stylesheet" href="./src/css/23-desktop-parity.css?v=19148527">
+  <link rel="stylesheet" href="./src/css/23-desktop-parity.css?v=02849855">
   <link rel="stylesheet" href="./src/css/24-message-menu.css?v=558ef79f">
-  <link rel="stylesheet" href="./src/css/25-desktop-workspace.css?v=003393b5">
+  <link rel="stylesheet" href="./src/css/25-desktop-workspace.css?v=16d5be9a">
   <link rel="stylesheet" href="./src/css/26-temporary-welcome.css?v=ffbf9601">
   <link rel="stylesheet" href="./src/css/27-surface-transitions.css?v=dd250954">
 <!-- /build:css -->
@@ -306,8 +306,8 @@
 </aside>
 
 <nav id="workspaceRail" aria-label="Workspace shortcuts">
+  <button type="button" class="desktop-sidebar-toggle" aria-controls="sidebar" aria-expanded="false"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/></svg><span class="sr-only">Show sidebar</span></button>
   <button type="button" data-target="newChatBtn" aria-label="New chat" title="New chat"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
-  <button type="button" data-target="sbSearchAll" aria-label="Search messages" title="Search messages"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="10" cy="10" r="6"/><path d="m15 15 5 5M7.5 10h5m-2.5-2.5v5"/></svg></button>
   <button type="button" data-target="navHome" aria-label="Home" title="Home"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg></button>
   <button type="button" data-target="navDiscover" aria-label="Discover" title="Discover"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m16.2 7.8-2.1 6.3-6.3 2.1 2.1-6.3 6.3-2.1Z"/></svg></button>
   <button type="button" data-target="navLibrary" aria-label="Library" title="Library"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg></button>
@@ -333,7 +333,6 @@
       </span>
     </button>
     <div class="hdr-center" style="display:flex;align-items:center;gap:10px;">
-      <button type="button" class="hdr-btn desktop-sidebar-toggle" aria-controls="sidebar" aria-expanded="true"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/><path class="sidebar-collapse-arrow" d="m15 9-3 3 3 3"/></svg><span class="sr-only">Hide sidebar</span></button>
       <span id="presenceIndicator" class="presence-dot" title="No remote activity" style="display:none"></span>
     </div>
     <div class="hdr-actions">
@@ -479,7 +478,6 @@
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
       </button>
       <h1 class="screen-title" tabindex="-1">Discover</h1>
-      <button type="button" class="screen-back desktop-sidebar-toggle" aria-controls="sidebar" aria-expanded="true"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/><path class="sidebar-collapse-arrow" d="m15 9-3 3 3 3"/></svg><span class="sr-only">Hide sidebar</span></button>
       <button class="screen-plus" id="discPlus" title="New chat" aria-label="New chat">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
       </button>
@@ -508,7 +506,6 @@
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
       </button>
       <h1 class="screen-title" tabindex="-1">Library</h1>
-      <button type="button" class="screen-back desktop-sidebar-toggle" aria-controls="sidebar" aria-expanded="true"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/><path class="sidebar-collapse-arrow" d="m15 9-3 3 3 3"/></svg><span class="sr-only">Hide sidebar</span></button>
       <button class="screen-plus" id="libPlus" title="New chat" aria-label="New chat">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
       </button>
@@ -539,7 +536,6 @@
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
       </button>
       <h1 class="screen-title" tabindex="-1">Projects</h1>
-      <button type="button" class="screen-back desktop-sidebar-toggle" aria-controls="sidebar" aria-expanded="true"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/><path class="sidebar-collapse-arrow" d="m15 9-3 3 3 3"/></svg><span class="sr-only">Hide sidebar</span></button>
     </header>
     <div class="screen-body project-screen-body">
       <section id="projectListView">
@@ -809,8 +805,8 @@
                 <div class="pref-row-h"><span class="pref-label">Warn about unsent text</span><span class="pref-hint">Ask before leaving with a draft</span></div>
                 <button class="sw" id="swDraftWarn" role="switch" aria-label="Warn about unsent text"></button>
               </div>
-              <label class="pref-row"><span class="pref-label">Press Enter to send</span><select id="enterSends"><option value="auto" selected>Automatic (desktop only)</option><option value="on">Always</option><option value="off">Never (Enter adds a line)</option></select></label>
-              <label class="pref-row"><span class="pref-label">Undo Send window</span><select id="sendDelay"><option value="0" selected>Off</option><option value="3">3 seconds</option><option value="5">5 seconds</option><option value="10">10 seconds</option></select></label>
+              <label class="pref-row"><span class="pref-label">Press Enter to send</span><select class="field-select" id="enterSends"><option value="auto" selected>Automatic (desktop only)</option><option value="on">Always</option><option value="off">Never (Enter adds a line)</option></select></label>
+              <label class="pref-row"><span class="pref-label">Undo Send window</span><select class="field-select" id="sendDelay"><option value="0" selected>Off</option><option value="3">3 seconds</option><option value="5">5 seconds</option><option value="10">10 seconds</option></select></label>
               <div class="pref-row">
                 <div class="pref-row-h"><span class="pref-label">Agent mode</span><span class="pref-hint">Let Musa use safe tools to finish multi-step tasks</span></div>
                 <button class="sw" id="swAgentMode" role="switch" aria-label="Agent mode"></button>

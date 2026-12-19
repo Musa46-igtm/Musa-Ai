@@ -149,7 +149,7 @@
   body[data-theme="dark"] #sidebar { background: var(--product-rail); }
 
   /* The expanded sidebar already provides these actions. */
-  body:not(.desktop-sidebar-collapsed, .focus-mode) #main :is(.desktop-sidebar-toggle, #discPlus, #libPlus),
+  body:not(.desktop-sidebar-collapsed, .focus-mode) #main :is(#discPlus, #libPlus),
   body.on-welcome #main[data-page="welcome"] > header .desktop-header-tools,
   body.on-welcome:not(.desktop-sidebar-collapsed, .focus-mode) #main[data-page="welcome"] > header #threadProfile {
     display: none !important;

@@ -641,7 +641,11 @@ if (!jsdom) {
     assert.equal(page.$('menuBtn').getAttribute('aria-expanded'), 'false');
     media.matches = true;
     media.update();
-    page.document.querySelector('#projectsScreen .desktop-sidebar-toggle').click();
+    const reopen = page.$('workspaceRail').firstElementChild;
+    assert.ok(reopen.matches('.desktop-sidebar-toggle'));
+    assert.equal(reopen.querySelector('svg').outerHTML, buttons[0].querySelector('svg').outerHTML);
+    assert.equal(page.document.querySelector('#main .desktop-sidebar-toggle, #workspaceRail [data-target="sbSearchAll"]'), null);
+    reopen.click();
     assert.equal(page.localStorage.getItem('musa_desktop_sidebar'), 'expanded');
     assert.ok(buttons.every(button => button.getAttribute('aria-expanded') === 'true'));
     page.close();

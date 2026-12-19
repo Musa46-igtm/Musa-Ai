@@ -1548,7 +1548,8 @@ body:not(.on-welcome) :is(#sidebar #navHome, #workspaceRail [data-target="navHom
     background: transparent;
     cursor: pointer;
   }
-  #workspaceRail button:first-child { color: var(--accent-on); background: var(--accent); }
+  #workspaceRail button[data-target="newChatBtn"] { color: var(--accent-on); background: var(--accent); }
+  #workspaceRail .desktop-sidebar-toggle svg { width: 18px; height: 18px; }
   #workspaceRail button:last-child { margin-top: auto; }
   #workspaceRail button:is(:hover, :focus-visible, [aria-current="page"]) { background: var(--accent-soft); color: var(--accent); }
   #workspaceRail button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }

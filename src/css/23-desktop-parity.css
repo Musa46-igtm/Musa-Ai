@@ -8,19 +8,6 @@
     padding-block: 7px;
   }
 
-  /* Sidebar toggle ⇄ the phone's round menu button */
-  #main > header :is(.hdr-btn, #menuBtn).desktop-sidebar-toggle {
-    width: 44px; height: 44px; padding: 0;
-    border: 1px solid color-mix(in srgb, var(--text-0) 14%, transparent);
-    border-radius: 999px;
-    background: color-mix(in srgb, var(--bg-2) 88%, transparent);
-    box-shadow: 0 5px 18px color-mix(in srgb, #000 22%, transparent),
-                inset 0 1px 0 color-mix(in srgb, #fff 8%, transparent);
-  }
-  #main > header :is(.hdr-btn, #menuBtn).desktop-sidebar-toggle:hover {
-    background: color-mix(in srgb, var(--text-0) 8%, var(--bg-2));
-  }
-
   /* Model selector ⇄ the phone's outlined pill */
   #main > header #modelBtn.model-btn {
     min-height: 44px;
