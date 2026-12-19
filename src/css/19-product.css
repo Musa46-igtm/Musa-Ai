@@ -1177,6 +1177,11 @@ body:not(.on-welcome) #main[data-page="welcome"] > header {
   & .hdr-actions { grid-column: 3; }
 }
 
+/* Temporary chat belongs to Home; chat keeps its More options menu instead. */
+body.on-welcome #main[data-page="welcome"] > header #moreBtn { display: none !important; }
+body.on-welcome #main[data-page="welcome"] > header #tempChatBtn { display: inline-flex !important; }
+body:not(.on-welcome) #main[data-page="welcome"] > header #tempChatBtn { display: none !important; }
+
 /* Keep the middle of the chat toolbar clear, with Share and More grouped. */
 .mobile-share-btn { display: none; }
 body:not(.on-welcome) #main[data-page="welcome"] > header .hdr-actions #tempChatBtn[aria-pressed="true"] ~ #mobileShareBtn {
@@ -1316,9 +1321,8 @@ body:not(.on-welcome) #main[data-page="welcome"] > header .hdr-actions #tempChat
     box-shadow: 0 5px 18px color-mix(in srgb, #000 18%, transparent), inset 0 1px 0 color-mix(in srgb, #fff 8%, transparent);
   }
   body.on-welcome #main[data-page="welcome"] > header .desktop-header-tools,
-  body.on-welcome #main[data-page="welcome"] > header #tempChatBtn,
   body.on-welcome #main[data-page="welcome"] > header .mobile-share-btn { display: none !important; }
-  body.on-welcome #main[data-page="welcome"] > header #moreBtn,
+  body.on-welcome #main[data-page="welcome"] > header #tempChatBtn,
   body.on-welcome #main[data-page="welcome"] > header #threadProfile {
     display: inline-flex;
     width: 40px;

@@ -159,10 +159,10 @@
   #moreScreen .more-search { min-height: 54px; margin-bottom: 0; }
 }
 
-/* In chat, the existing temporary-chat action takes the old overflow slot. */
-body:not(.on-welcome) #main[data-page="welcome"] > header .hdr-actions #moreBtn { display: none !important; }
+/* In chat, keep Share and More options together; Temporary chat lives on Home. */
+body:not(.on-welcome) #main[data-page="welcome"] > header .hdr-actions #tempChatBtn { display: none !important; }
 body:not(.on-welcome) #main[data-page="welcome"] > header .hdr-actions #mobileShareBtn { order: 1; }
-body:not(.on-welcome) #main[data-page="welcome"] > header .hdr-actions #tempChatBtn {
+body:not(.on-welcome) #main[data-page="welcome"] > header .hdr-actions #moreBtn {
   display: inline-flex !important;
   order: 2;
   align-items: center;
