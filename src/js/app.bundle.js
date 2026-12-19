@@ -6269,7 +6269,7 @@ function setWorkspacePage(id) {
                 control.removeAttribute('aria-current');
         }
     }
-    for (const [name, page] of [['phoneHome', 'welcome'], ['phoneDiscover', 'discoverScreen'], ['phoneLibrary', 'libraryScreen'], ['phoneMore', 'moreScreen']]) {
+    for (const [name, page] of [['phoneHome', 'welcome'], ['phoneProjects', 'projectsScreen'], ['phoneMore', 'moreScreen']]) {
         const control = $(name);
         if (!control)
             continue;
@@ -7962,8 +7962,7 @@ if (profileRowEl)
    ════════════════════════════════════════ */
 // Phone navigation stays available on every workspace page.
 $('phoneHome').onclick = () => $('navHome').click();
-$('phoneDiscover').onclick = () => $('navDiscover').click();
-$('phoneLibrary').onclick = () => $('navLibrary').click();
+$('phoneProjects').onclick = () => $('navProjects').click();
 $('phoneMore').onclick = event => {
     event.preventDefault();
     event.stopPropagation();

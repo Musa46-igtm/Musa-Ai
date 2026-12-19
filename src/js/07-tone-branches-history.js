@@ -609,7 +609,7 @@ function setWorkspacePage(id) {
                 control.removeAttribute('aria-current');
         }
     }
-    for (const [name, page] of [['phoneHome', 'welcome'], ['phoneDiscover', 'discoverScreen'], ['phoneLibrary', 'libraryScreen'], ['phoneMore', 'moreScreen']]) {
+    for (const [name, page] of [['phoneHome', 'welcome'], ['phoneProjects', 'projectsScreen'], ['phoneMore', 'moreScreen']]) {
         const control = $(name);
         if (!control)
             continue;

@@ -752,8 +752,7 @@ if (profileRowEl) profileRowEl.onclick = e => { e.stopPropagation(); closeSb(); 
    ════════════════════════════════════════ */
 // Phone navigation stays available on every workspace page.
 $('phoneHome').onclick = () => $('navHome').click();
-$('phoneDiscover').onclick = () => $('navDiscover').click();
-$('phoneLibrary').onclick = () => $('navLibrary').click();
+$('phoneProjects').onclick = () => $('navProjects').click();
 $('phoneMore').onclick = event => {
   event.preventDefault();
   event.stopPropagation();
