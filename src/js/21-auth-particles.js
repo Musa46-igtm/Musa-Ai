@@ -1,3 +1,4 @@
+"use strict";
 /* Ambient particle field for the welcome screen. It is intentionally local,
    lightweight, and canvas-based so auth remains usable offline on Android. */
 const authParticleCanvas = document.querySelector('#authParticles');

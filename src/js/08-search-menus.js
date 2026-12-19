@@ -1,3 +1,4 @@
+"use strict";
 /* ════════════════════════════════════════
    VISION — OCR (read text from an image)
    ════════════════════════════════════════ */
@@ -881,14 +882,9 @@ function closeToolsMenu() {
 }
 $('sbToolsBtn').onclick = e => {
     e.stopPropagation();
-    const menu = $('toolsSection'), btn = $('sbToolsBtn');
-    const on = menu.classList.toggle('on');
-    if (on) {
-        closeCtx();
-        window.musaUiCloseContext?.();
-    }
-    btn.classList.toggle('open', on);
-    btn.setAttribute('aria-expanded', on ? 'true' : 'false');
+    closeToolsMenu();
+    closeSb();
+    showScreen('moreScreen');
 };
 $('toolsSection').addEventListener('click', e => { if (e.target.closest('.pm-item'))
     closeToolsMenu(); });
