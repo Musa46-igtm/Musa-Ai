@@ -111,11 +111,10 @@
     justify-content: space-around;
     height: calc(64px + env(safe-area-inset-bottom, 0px));
     padding: 4px max(9px, env(safe-area-inset-right, 0px)) env(safe-area-inset-bottom, 0px) max(9px, env(safe-area-inset-left, 0px));
-    border-top: 1px solid color-mix(in srgb, var(--product-line) 32%, transparent);
-    background: var(--bg-0);
-    background: color-mix(in srgb, var(--bg-0) 88%, transparent);
-    -webkit-backdrop-filter: blur(12px);
-    backdrop-filter: blur(12px);
+    border-top: 0;
+    background: transparent;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
     transition: filter 180ms ease, opacity 180ms ease;
   }
   .screen { bottom: calc(64px + env(safe-area-inset-bottom, 0px)); }
@@ -144,7 +143,7 @@
     background: transparent;
   }
   #phoneNav button[aria-current="page"] { color: var(--text-0); }
-  #phoneNav button[aria-current="page"]::before { background: var(--bg-2); }
+  #phoneNav button[aria-current="page"]::before { background: color-mix(in srgb, var(--bg-2) 62%, transparent); }
   #phoneNav button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
   #phoneNav svg { position: relative; width: 24px; height: 24px; }
 
@@ -183,7 +182,7 @@ body:not(.on-welcome) #main[data-page="welcome"] > header .hdr-actions #tempChat
 @media (prefers-reduced-transparency: reduce), (forced-colors: active) {
   #phoneNav {
     filter: none !important;
-    background: var(--bg-0);
+    background: transparent;
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
   }

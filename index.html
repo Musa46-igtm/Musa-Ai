@@ -53,7 +53,7 @@
   <link rel="stylesheet" href="./src/css/17-workspace.css?v=5d300eff">
   <link rel="stylesheet" href="./src/css/18-local.css?v=962eedd9">
   <link rel="stylesheet" href="./src/css/19-product.css?v=21ce064d">
-  <link rel="stylesheet" href="./src/css/20-projects.css?v=8f866c7b">
+  <link rel="stylesheet" href="./src/css/20-projects.css?v=a096d094">
   <link rel="stylesheet" href="./src/css/20-render-output.css?v=33ee5dc3">
   <link rel="stylesheet" href="./src/css/21-home-reference-layout.css?v=8f6d9913">
   <link rel="stylesheet" href="./src/css/22-composer-polish.css?v=1516a755">
@@ -62,7 +62,7 @@
   <link rel="stylesheet" href="./src/css/25-desktop-workspace.css?v=8eed6c94">
   <link rel="stylesheet" href="./src/css/26-temporary-welcome.css?v=ffbf9601">
   <link rel="stylesheet" href="./src/css/27-surface-transitions.css?v=dd250954">
-  <link rel="stylesheet" href="./src/css/28-more-navigation.css?v=287a7ee2">
+  <link rel="stylesheet" href="./src/css/28-more-navigation.css?v=141998a3">
 <!-- /build:css -->
 </head>
 <!-- on-welcome controls which composer is available. -->
@@ -543,7 +543,10 @@
       <section id="projectListView">
         <div class="project-list-heading">
           <div><h2>Project workspace</h2><p class="screen-intro">Keep related chats together. New chats in a project use its files and instructions.</p></div>
-          <button type="button" class="project-primary-btn" id="projectCreateBtn"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>New project</button>
+          <div class="project-list-actions">
+            <button type="button" class="more-search project-search" id="projectSearchBtn" aria-label="Search projects"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.8" cy="10.8" r="7"/><path d="m16 16 5 5"/></svg><span>Search projects</span><span aria-hidden="true"></span></button>
+            <button type="button" class="project-primary-btn" id="projectCreateBtn"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>New project</button>
+          </div>
         </div>
         <div class="project-grid" id="projectGrid"></div>
       </section>
@@ -1120,7 +1123,7 @@
 </dialog>
 
 <!-- build:js -->
-  <script src="./src/js/app.bundle.js?v=5cd82b0d"></script>
+  <script src="./src/js/app.bundle.js?v=e9a7d4c2"></script>
 <!-- /build:js -->
 
 <script>

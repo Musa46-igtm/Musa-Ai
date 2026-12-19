@@ -15621,11 +15621,18 @@ function projectFormatDate(value) {
         return 'Recently updated';
     return new Date(value).toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' });
 }
+let projectSearchQuery = '';
 function renderProjectList() {
     const grid = $('projectGrid');
     if (!grid)
         return;
-    const projects = projectRecords();
+    const allProjects = projectRecords();
+    const query = projectSearchQuery.trim().toLocaleLowerCase();
+    const projects = query ? allProjects.filter(project => `${project.name} ${project.description || ''}`.toLocaleLowerCase().includes(query)) : allProjects;
+    if (allProjects.length && !projects.length) {
+        grid.innerHTML = '<div class="project-empty"><div class="project-empty-mark" aria-hidden="true">⌕</div><h3>No matching projects</h3><p>Try a different project name or description.</p></div>';
+        return;
+    }
     if (!projects.length) {
         grid.innerHTML = '<div class="project-empty"><div class="project-empty-mark" aria-hidden="true">✦</div><h3>No projects yet</h3><p>Select New project to get started.</p></div>';
         return;
@@ -15936,6 +15943,12 @@ function wireProjects() {
     });
     $('projectBack')?.addEventListener('click', () => selectedProjectId ? showProjectList() : returnFromWorkspace());
     $('projectCreateBtn')?.addEventListener('click', () => openProjectCreate());
+    $('projectSearchBtn')?.addEventListener('click', () => {
+        openModal('Search projects', `<input class="field-input" id="projectSearchInput" type="search" placeholder="Search projects…" aria-label="Search projects" value="${esc(projectSearchQuery)}">`);
+        const input = $('projectSearchInput');
+        input?.addEventListener('input', () => { projectSearchQuery = input.value; renderProjectList(); });
+        input?.focus();
+    });
     $('projectNewChatBtn')?.addEventListener('click', () => selectedProjectId && startProjectChat(selectedProjectId));
     $('projectDeleteBtn')?.addEventListener('click', deleteSelectedProject);
     $('projectEditBtn')?.addEventListener('click', () => { const project = selectedProject(); if (project)

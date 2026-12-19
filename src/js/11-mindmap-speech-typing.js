@@ -1,3 +1,4 @@
+"use strict";
 /* ════════════════════════════════════════
    SPEECH SYNTHESIS
    Natural voices come from Puter; the device's Web Speech voices remain as
