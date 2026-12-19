@@ -111,10 +111,14 @@
     justify-content: space-around;
     height: calc(64px + env(safe-area-inset-bottom, 0px));
     padding: 4px max(9px, env(safe-area-inset-right, 0px)) env(safe-area-inset-bottom, 0px) max(9px, env(safe-area-inset-left, 0px));
-    border-top: 0;
-    background: transparent;
+    border-top: 1px solid color-mix(in srgb, var(--product-line) 32%, transparent);
+    background: var(--bg-0);
+    background: color-mix(in srgb, var(--bg-0) 88%, transparent);
+    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(12px);
     transition: filter 180ms ease, opacity 180ms ease;
   }
+  .screen { bottom: calc(64px + env(safe-area-inset-bottom, 0px)); }
   #phoneNav button {
     position: relative;
     display: grid;
@@ -149,11 +153,11 @@
   }
   #moreScreen .more-screen-body {
     gap: 14px;
-    padding: 16px 16px calc(74px + env(safe-area-inset-bottom, 0px));
+    padding: 16px;
   }
   #moreScreen .more-card-grid { gap: 12px; }
   #moreScreen .more-card { min-height: 104px; }
-  #moreScreen .more-search { min-height: 54px; margin-bottom: 72px; }
+  #moreScreen .more-search { min-height: 54px; margin-bottom: 0; }
 }
 
 /* In chat, the existing temporary-chat action takes the old overflow slot. */
@@ -177,7 +181,12 @@ body:not(.on-welcome) #main[data-page="welcome"] > header .hdr-actions #tempChat
 }
 
 @media (prefers-reduced-transparency: reduce), (forced-colors: active) {
-  #phoneNav { filter: none !important; }
+  #phoneNav {
+    filter: none !important;
+    background: var(--bg-0);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
 }
 
 @media (max-width: 767px) and (prefers-reduced-motion: no-preference) {
