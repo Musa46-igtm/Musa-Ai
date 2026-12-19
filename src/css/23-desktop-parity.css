@@ -70,7 +70,7 @@
 @media (max-width: 767px) {
   body #main[data-page="welcome"] > header .hdr-actions {
     padding: 0;
-    overflow: hidden;
+    overflow: visible;
   }
   body #main[data-page="welcome"] > header .hdr-actions #moreBtn,
   body #main[data-page="welcome"] > header .hdr-actions #mobileShareBtn,
@@ -96,14 +96,8 @@
     background: transparent !important;
     box-shadow: none;
   }
-  body:not(.on-welcome) #main[data-page="welcome"] > header .hdr-actions #moreBtn,
   body:not(.on-welcome) #main[data-page="welcome"] > header .hdr-actions #moreBtn:hover,
-  body:not(.on-welcome) #main[data-page="welcome"] > header .hdr-actions #moreBtn:active,
-  body:not(.on-welcome) #main[data-page="welcome"] > header .hdr-actions #moreBtn:focus,
-  body:not(.on-welcome) #main[data-page="welcome"] > header .hdr-actions #moreBtn:focus-visible {
-    border-radius: 0 !important;
-    outline: none !important;
-    box-shadow: none !important;
+  body:not(.on-welcome) #main[data-page="welcome"] > header .hdr-actions #moreBtn:active {
     background: transparent !important;
     transform: none !important;
   }

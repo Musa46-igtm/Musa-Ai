@@ -157,12 +157,20 @@ function applyDevCollapsed(collapsed) {
 }
 function initDevToggle() {
     const btn = $('devToggleBtn');
-    applyDevCollapsed(getSetting('devcollapsed', false));
-    btn.onclick = () => {
-        const collapsed = btn.getAttribute('aria-expanded') === 'true';
-        setSetting('devcollapsed', collapsed, false);
-        applyDevCollapsed(collapsed);
-    };
+    if (btn) {
+        applyDevCollapsed(getSetting('devcollapsed', false));
+        btn.onclick = () => {
+            const collapsed = btn.getAttribute('aria-expanded') === 'true';
+            setSetting('devcollapsed', collapsed, false);
+            applyDevCollapsed(collapsed);
+        };
+    }
+    const exportBtn = $('devExportBtn');
+    if (exportBtn)
+        exportBtn.onclick = () => exportDevLog();
+    const clearBtn = $('devClearBtn');
+    if (clearBtn)
+        clearBtn.onclick = () => clearDevLog();
 }
 /* ═══════════════════════════════════════
 

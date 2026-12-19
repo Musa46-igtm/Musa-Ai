@@ -536,8 +536,10 @@ function ringSeg(containerId, btnClass, getVal, activeVal) {
 }
 function ringSw(id, on) {
     const s = $(id);
-    if (s)
-        s.classList.toggle('on', !!on);
+    if (!s)
+        return;
+    s.classList.toggle('on', !!on);
+    s.setAttribute('aria-checked', String(!!on));
 }
 function settingsButtonType(type) {
     return type === 'submit' || type === 'reset' ? type : 'button';

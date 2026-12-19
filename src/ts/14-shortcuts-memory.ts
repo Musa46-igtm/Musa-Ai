@@ -9,7 +9,7 @@ document.addEventListener('keydown', e => {
     openCommandSearch();
     return;
   }
-  if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
+  if ((e.metaKey || e.ctrlKey) && !e.shiftKey && e.key.toLowerCase() === 'k') {
     e.preventDefault();
     if (!busy) { startNewChat(); $('inp').focus(); }
   }
@@ -128,7 +128,11 @@ function renderReactionTray(tray, key) {
   // + button
   const addBtn = document.createElement('button');
   addBtn.className = 'reaction-add-btn';
+  addBtn.type = 'button';
   addBtn.title = 'Add reaction';
+  addBtn.setAttribute('aria-label', 'Add reaction');
+  addBtn.setAttribute('aria-haspopup', 'menu');
+  addBtn.setAttribute('aria-expanded', 'false');
   addBtn.textContent = '+';
   addBtn.onclick = e => { e.stopPropagation(); openReactionPicker(addBtn, key, tray); };
   tray.appendChild(addBtn);
@@ -138,16 +142,21 @@ let activePickerKey = null;
 function openReactionPicker(anchor, key, tray) {
   // Remove any existing picker
   document.querySelectorAll('.reaction-picker').forEach(p => p.remove());
+  document.querySelectorAll('.reaction-add-btn[aria-expanded="true"]').forEach(btn => btn.setAttribute('aria-expanded', 'false'));
   if (activePickerKey === key) { activePickerKey = null; return; }
   activePickerKey = key;
+  anchor.setAttribute('aria-expanded', 'true');
   const picker = document.createElement('div');
   picker.className = 'reaction-picker';
+  picker.setAttribute('role', 'menu');
   picker.style.position = 'relative';
   const existing = getReactions()[key] || {};
   REACTION_EMOJIS.forEach(emoji => {
     const btn = document.createElement('button');
+    btn.type = 'button';
     btn.textContent = emoji;
     btn.title = emoji;
+    btn.setAttribute('aria-label', emoji);
     if (existing[emoji]) { btn.classList.add('on'); btn.title = emoji + ' — click to remove'; }
     btn.onclick = e => {
       e.stopPropagation();
@@ -156,7 +165,8 @@ function openReactionPicker(anchor, key, tray) {
       if (d[key][emoji]) { delete d[key][emoji]; } else { d[key][emoji] = 1; }
       if (!Object.keys(d[key]).length) delete d[key];
       saveReactions(d); renderReactionTray(tray, key);
-      picker.remove(); activePickerKey = null;
+      closeReactionPicker();
+      anchor.focus();
     };
     picker.appendChild(btn);
   });
@@ -168,12 +178,27 @@ function openReactionPicker(anchor, key, tray) {
   picker.style.bottom = '28px';
   picker.style.left = '0';
   picker.style.zIndex = '300';
+
+  function closeReactionPicker() {
+    picker.remove();
+    activePickerKey = null;
+    anchor.setAttribute('aria-expanded', 'false');
+    document.removeEventListener('click', onOutside);
+    document.removeEventListener('keydown', onKeyDown);
+  }
+  function onOutside() { closeReactionPicker(); }
+  function onKeyDown(e) {
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      e.stopPropagation();
+      closeReactionPicker();
+      anchor.focus();
+    }
+  }
   // Click outside to close
   setTimeout(() => {
-    document.addEventListener('click', function h() {
-      picker.remove(); activePickerKey = null;
-      document.removeEventListener('click', h);
-    });
+    document.addEventListener('click', onOutside);
+    document.addEventListener('keydown', onKeyDown);
   }, 0);
 }
 
