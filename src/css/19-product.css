@@ -1683,9 +1683,9 @@ body:not(.on-welcome) #main[data-page="welcome"]:has(#branchBar.on, #pinnedBar.o
 }
 #main[data-page="welcome"] > .input-zone > #inputBox {
   --composer-tint: color-mix(in srgb, var(--surface-raised) 55%, transparent);
-  padding: 6px;
+  padding: var(--composer-padding, 6px);
   border-color: transparent;
-  border-radius: 24px;
+  border-radius: var(--composer-radius, 24px);
   background: var(--composer-tint) !important;
   box-shadow: 0 6px 26px -6px rgb(0 0 0 / 14%), 0 0 16px rgb(0 0 0 / 5%) !important;
   transition: none;
@@ -1705,9 +1705,9 @@ body:not(.on-welcome) #main[data-page="welcome"]:has(#branchBar.on, #pinnedBar.o
   & #inp {
     grid-area: 1 / 1 / 2 / -1;
     align-self: start;
-    min-height: 44px;
-    padding: 10px 12px;
-    margin-bottom: 10px;
+    min-height: var(--composer-field-height, 44px);
+    padding: var(--composer-field-padding, 10px) 12px;
+    margin-bottom: var(--composer-row-gap, 10px);
     caret-color: var(--accent);
     outline: none;
   }
@@ -1739,8 +1739,9 @@ body:not(.on-welcome) #main[data-page="welcome"]:has(#branchBar.on, #pinnedBar.o
     border-radius: 29px;
     & .input-row { grid-template-columns: minmax(0, 1fr) 0px; }
     & #inp {
+      min-height: 44px;
       max-height: 44px;
-      padding-inline: 54px;
+      padding: 10px 54px;
       margin-bottom: -44px;
       overflow: hidden;
     }

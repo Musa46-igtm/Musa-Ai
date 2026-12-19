@@ -271,10 +271,71 @@
   body.tablet-typing.on-welcome #main[data-page="welcome"] > .input-zone {
     margin-block-start: auto;
   }
-  body.tablet-typing #chat .msg-prose {
-    /* Never shrink a small font setting below the chosen size. */
-    font-size: clamp(min(14px, var(--prose-size, 15px)), calc(var(--prose-size, 15px) - 1px), var(--prose-size, 15px)) !important;
+  body.tablet-typing #main #inp { font-size: max(16px, 1rem); }
+}
+
+/* Keep the tablet's touch targets full size. Only trim the space around them. */
+@media (min-width: 768px) and (pointer: coarse) {
+  /* Resolve the saved size on the feed before individual message styles override it.
+     Both sides of the conversation keep the same size when the keyboard changes. */
+  #chat {
+    --tablet-text-size: max(12px, calc(var(--prose-size, 15px) - 1px));
+  }
+  #chat .msg-prose {
+    font-size: var(--tablet-text-size) !important;
     line-height: 1.55;
   }
-  body.tablet-typing #main #inp { font-size: max(16px, 1rem); }
+  #main[data-page="welcome"] > .input-zone > #inputBox {
+    --composer-padding: 3px;
+    --composer-radius: 21px;
+    --composer-field-height: 36px;
+    --composer-field-padding: 5px;
+    --composer-row-gap: 2px;
+    max-width: 640px;
+  }
+  #main[data-page="welcome"] > .input-zone > #inputBox #inp {
+    font-size: max(16px, 1rem);
+    line-height: 1.5;
+    max-height: min(32dvh, calc(var(--app-h, 100dvh) * .32), 192px);
+  }
+  body.on-welcome #main[data-page="welcome"] > .desktop-welcome-starters {
+    width: min(100%, calc(640px + 2 * clamp(16px, 3vw, 32px)));
+  }
+}
+
+@media (min-width: 768px) and (pointer: coarse) and (prefers-reduced-motion: no-preference) {
+  body:not(.reduce-motion) {
+    --tablet-ease: cubic-bezier(.22, .8, .25, 1);
+  }
+  /* Trade space between the sidebar and rail in the same frame. */
+  body:not(.reduce-motion) #sidebar {
+    transition: width 180ms var(--tablet-ease), visibility 180ms;
+  }
+  body:not(.reduce-motion) #workspaceRail {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    flex: 0 0 0px;
+    min-width: 0;
+    overflow: clip;
+    padding-inline: 0;
+    opacity: 0;
+    visibility: hidden;
+    transition: flex-basis 180ms var(--tablet-ease), opacity 130ms ease;
+  }
+  body.desktop-sidebar-collapsed:not(.reduce-motion) #workspaceRail {
+    flex-basis: 60px;
+    opacity: 1;
+    visibility: visible;
+  }
+  body:not(.reduce-motion) #main[data-page="welcome"] > .input-zone > #inputBox #inp {
+    transition: margin-bottom 160ms var(--tablet-ease), padding 160ms var(--tablet-ease), min-height 160ms var(--tablet-ease);
+  }
+  body.on-welcome:not(.reduce-motion) #main[data-page="welcome"] > :is(#welcome, .desktop-welcome-starters) {
+    transition: opacity 150ms ease-out, translate 180ms var(--tablet-ease);
+    @starting-style {
+      opacity: 0;
+      translate: 0 6px;
+    }
+  }
 }
