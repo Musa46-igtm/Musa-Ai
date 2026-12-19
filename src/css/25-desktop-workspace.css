@@ -262,8 +262,34 @@
   #desktopWelcomeStarters .starter-copy > span { display: none; }
 }
 
+#tabletNewChat { display: none; }
+
 /* Tablet keyboards leave a short viewport, especially in landscape. */
 @media (min-width: 768px) {
+  body.tablet-typing #workspaceRail { display: none; }
+  body:not(.on-welcome) #main[data-page="welcome"] > header #tabletNewChat {
+    grid-area: 1 / 1;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    padding: 0 16px;
+    border: 1px solid var(--product-line);
+    border-radius: 999px;
+    background: var(--bg-2);
+    color: var(--text-0);
+    font: 650 14px/1 var(--font);
+    cursor: pointer;
+    visibility: hidden;
+    opacity: 0;
+    transform: translateX(-8px);
+  }
+  body.tablet-typing:not(.on-welcome) #main[data-page="welcome"] > header #tabletNewChat {
+    visibility: visible;
+    opacity: 1;
+    transform: none;
+  }
+  #tabletNewChat:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
   body.tablet-typing.on-welcome #main[data-page="welcome"] > #welcome:not(.temporary-mode),
   body.tablet-typing.on-welcome #main[data-page="welcome"] > .desktop-welcome-starters {
     display: none;
@@ -307,6 +333,9 @@
   body:not(.reduce-motion) {
     --tablet-ease: cubic-bezier(.22, .8, .25, 1);
   }
+  body:not(.reduce-motion) #tabletNewChat {
+    transition: opacity 140ms ease, transform 180ms var(--tablet-ease), visibility 140ms;
+  }
   /* Trade space between the sidebar and rail in the same frame. */
   body:not(.reduce-motion) #sidebar {
     transition: width 180ms var(--tablet-ease), visibility 180ms;
@@ -323,7 +352,7 @@
     visibility: hidden;
     transition: flex-basis 180ms var(--tablet-ease), opacity 130ms ease;
   }
-  body.desktop-sidebar-collapsed:not(.reduce-motion) #workspaceRail {
+  body.desktop-sidebar-collapsed:not(.tablet-typing, .reduce-motion) #workspaceRail {
     flex-basis: 60px;
     opacity: 1;
     visibility: visible;

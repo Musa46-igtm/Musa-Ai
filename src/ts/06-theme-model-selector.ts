@@ -238,7 +238,7 @@ function setFocusMode(on, silent = false, persist = true) {
     $('moreChatActions').hidden = !chat;
     $('moreShareBtn').hidden = inChat && $('mobileShareBtn').getClientRects().length > 0;
     const sidebarHasNewChat = chat && !$('sidebar').inert && $('desktopNewChat').getClientRects().length > 0;
-    if (sidebarHasNewChat) {
+    if (sidebarHasNewChat || (chat && document.body.classList.contains('tablet-typing'))) {
       for (const section of menu.querySelectorAll<HTMLElement>('[data-new-chat-section]')) section.hidden = true;
     }
 

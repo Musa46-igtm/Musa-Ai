@@ -649,11 +649,16 @@ if (!jsdom) {
     assert.equal(page.localStorage.getItem('musa_desktop_sidebar'), 'expanded');
     page.setTabletTyping(true);
     assert.equal(page.$('sidebar').inert, true);
-    reopen.click();
-    assert.equal(page.$('sidebar').inert, false);
+    assert.equal(page.$('workspaceRail').inert, true);
     page.setTabletTyping(false);
+    page.document.querySelector('.desktop-sidebar-brand .desktop-sidebar-toggle').click();
+    assert.equal(page.$('workspaceRail').inert, false);
     page.setTabletTyping(true);
+    assert.equal(page.$('workspaceRail').inert, true);
     page.setTabletTyping(false);
+    assert.equal(page.$('workspaceRail').inert, false);
+    assert.equal(page.localStorage.getItem('musa_desktop_sidebar'), 'collapsed');
+    reopen.click();
     assert.equal(page.localStorage.getItem('musa_desktop_sidebar'), 'expanded');
     assert.equal(page.$('sidebar').inert, false);
     assert.ok(buttons.every(button => button.getAttribute('aria-expanded') === 'true'));

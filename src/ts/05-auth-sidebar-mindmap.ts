@@ -366,16 +366,16 @@ let desktopSidebarCollapsed = false;
 try { desktopSidebarCollapsed = localStorage.getItem('musa_desktop_sidebar') === 'collapsed'; } catch {}
 
 // A software keyboard temporarily frees space without changing the saved layout.
-let tabletSidebarOverride: boolean | null = null;
 function setTabletTyping(active: boolean) {
   if (active === document.body.classList.contains('tablet-typing')) return;
   document.body.classList.toggle('tablet-typing', active);
-  tabletSidebarOverride = active ? true : null;
   syncDesktopSidebar();
 }
 
 function syncDesktopSidebar() {
-  const collapsed = desktopSidebarQuery.matches && (tabletSidebarOverride ?? desktopSidebarCollapsed);
+  const typing = document.body.classList.contains('tablet-typing');
+  const collapsed = desktopSidebarQuery.matches && (typing || desktopSidebarCollapsed);
+  $('workspaceRail').inert = !collapsed || typing;
   document.body.classList.toggle('desktop-sidebar-collapsed', collapsed);
   sidebar.inert = desktopSidebarQuery.matches ? collapsed : !sidebar.classList.contains('open');
   for (const button of desktopSidebarButtons) {
@@ -387,12 +387,9 @@ function syncDesktopSidebar() {
 
 for (const button of desktopSidebarButtons) {
   button.onclick = () => {
-    if (tabletSidebarOverride !== null) {
-      tabletSidebarOverride = !tabletSidebarOverride;
-    } else {
-      desktopSidebarCollapsed = !desktopSidebarCollapsed;
-      try { localStorage.setItem('musa_desktop_sidebar', desktopSidebarCollapsed ? 'collapsed' : 'expanded'); } catch {}
-    }
+    if (document.body.classList.contains('tablet-typing')) return;
+    desktopSidebarCollapsed = !desktopSidebarCollapsed;
+    try { localStorage.setItem('musa_desktop_sidebar', desktopSidebarCollapsed ? 'collapsed' : 'expanded'); } catch {}
     syncDesktopSidebar();
     if (!button.getClientRects().length || button.closest('[inert]')) {
       Array.from(desktopSidebarButtons).find(candidate =>
@@ -415,6 +412,12 @@ $('workspaceRail').addEventListener('click', event => {
 $('sbBottomSearch')?.addEventListener('click', () => $('sbSearchAll')?.click());
 $('sbBottomSettings')?.addEventListener('click', () => openProfile());
 $('desktopHistorySearch')?.addEventListener('click', () => $('sbSearchAll')?.click());
+// Keep the keyboard up until the tap lands, even on browsers that blur on pointerdown.
+$('tabletNewChat')?.addEventListener('pointerdown', event => event.preventDefault());
+$('tabletNewChat')?.addEventListener('click', () => {
+  startNewChat();
+  $('inp')?.focus({ preventScroll: true });
+});
 $('desktopNewChat')?.addEventListener('click', () => $('newChatBtn')?.click());
 $('desktopProfileSettings')?.addEventListener('click', () => openProfile());
 
