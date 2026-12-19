@@ -4743,12 +4743,6 @@ function syncMorePageCards() {
     };
     btn.onclick = event => {
         event.stopPropagation();
-        if (window.matchMedia('(max-width: 767px)').matches) {
-            close();
-            closeSb();
-            showScreen('moreScreen');
-            return;
-        }
         if (menu.classList.contains('on'))
             close();
         else {
