@@ -24,10 +24,10 @@ if (authLottieHost && authLottieScreen) {
         return loadingLottie;
     };
     const showLottie = async () => {
-        if (authLottieScreen.classList.contains('gone'))
+        if (authLottieScreen.matches('.gone, .auth-checking'))
             return;
         const runtime = await loadRuntime();
-        if (!runtime || authLottieScreen.classList.contains('gone'))
+        if (!runtime || authLottieScreen.matches('.gone, .auth-checking'))
             return;
         try {
             const data = await fetch('./src/media/login-character.json', { cache: 'force-cache' }).then(response => {
@@ -35,7 +35,7 @@ if (authLottieHost && authLottieScreen) {
                     throw Error('Animation unavailable');
                 return response.json();
             });
-            if (authLottieScreen.classList.contains('gone'))
+            if (authLottieScreen.matches('.gone, .auth-checking'))
                 return;
             authLottie = runtime.loadAnimation({ container: authLottieHost, renderer: 'svg', loop: true, autoplay: !reducedLottie(), animationData: data });
             authLottieHost.classList.add('ready');
@@ -50,8 +50,10 @@ if (authLottieHost && authLottieScreen) {
         authLottieHost.classList.remove('ready');
     };
     new MutationObserver(() => {
-        if (authLottieScreen.classList.contains('gone'))
+        if (authLottieScreen.matches('.gone, .auth-checking'))
             stopLottie();
+        else if (!authLottie)
+            void showLottie();
     }).observe(authLottieScreen, { attributes: true, attributeFilter: ['class'] });
     window.matchMedia?.('(prefers-reduced-motion: reduce)').addEventListener?.('change', event => {
         if (authLottie)

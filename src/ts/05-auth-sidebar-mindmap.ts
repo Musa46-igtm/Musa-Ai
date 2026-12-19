@@ -10,7 +10,7 @@ function syncResumeLogin() {
   if (button) button.disabled = !hasUsedMusaBefore();
 }
 async function boot() {
-  document.body.setAttribute('data-theme', effectiveTheme(storedThemeChoice()));
+  // Keep the first-paint theme until we know which account to read.
   try {
     document.body.classList.toggle('compact', getSetting('density', 'comfortable') === 'compact');
     document.body.classList.toggle('reduce-motion', !!getSetting('reducemotion', false));
@@ -41,6 +41,7 @@ async function boot() {
   /* No active Puter session — clear the session cache, but preserve only the
      non-sensitive fact that this device has used Musa before. */
   localStorage.removeItem('musa_user_id');
+  applyThemeAttribute(effectiveTheme(storedThemeChoice()));
   syncResumeLogin();
   $('authScreen')?.classList.remove('auth-checking');
 }
@@ -88,7 +89,9 @@ async function authOK(id, email = '') {
   // Fill Home from this account's local mode before the sign-in screen lifts.
   restoreMode();
   renderWelcomeSuggestions();
-  $('authScreen').classList.add('gone');
+  const authScreen = $('authScreen');
+  authScreen.classList.add('gone');
+  authScreen.classList.remove('auth-checking');
 
   /* Pull latest chats from cloud first so this device reflects other devices */
   const history = $('histList');
@@ -268,7 +271,7 @@ function finishSidebarMotion() {
     const wasOpen = sidebar.classList.contains('open');
     sidebar.classList.remove('open');
     sidebarOverlay.classList.remove('on');
-    sidebar.inert = desktopSidebarQuery.matches ? desktopSidebarCollapsed : true;
+    sidebar.inert = !desktopSidebarQuery.matches || document.body.classList.contains('desktop-sidebar-collapsed');
     setMenuIcon('menu', undefined);
     if (wasOpen && sidebar.contains(document.activeElement) && !desktopSidebarQuery.matches) {
       sidebarTrigger.focus({ preventScroll: true });
@@ -362,8 +365,17 @@ const desktopSidebarButtons = document.querySelectorAll<HTMLButtonElement>('.des
 let desktopSidebarCollapsed = false;
 try { desktopSidebarCollapsed = localStorage.getItem('musa_desktop_sidebar') === 'collapsed'; } catch {}
 
+// A software keyboard temporarily frees space without changing the saved layout.
+let tabletSidebarOverride: boolean | null = null;
+function setTabletTyping(active: boolean) {
+  if (active === document.body.classList.contains('tablet-typing')) return;
+  document.body.classList.toggle('tablet-typing', active);
+  tabletSidebarOverride = active ? true : null;
+  syncDesktopSidebar();
+}
+
 function syncDesktopSidebar() {
-  const collapsed = desktopSidebarQuery.matches && desktopSidebarCollapsed;
+  const collapsed = desktopSidebarQuery.matches && (tabletSidebarOverride ?? desktopSidebarCollapsed);
   document.body.classList.toggle('desktop-sidebar-collapsed', collapsed);
   sidebar.inert = desktopSidebarQuery.matches ? collapsed : !sidebar.classList.contains('open');
   for (const button of desktopSidebarButtons) {
@@ -375,8 +387,12 @@ function syncDesktopSidebar() {
 
 for (const button of desktopSidebarButtons) {
   button.onclick = () => {
-    desktopSidebarCollapsed = !desktopSidebarCollapsed;
-    try { localStorage.setItem('musa_desktop_sidebar', desktopSidebarCollapsed ? 'collapsed' : 'expanded'); } catch {}
+    if (tabletSidebarOverride !== null) {
+      tabletSidebarOverride = !tabletSidebarOverride;
+    } else {
+      desktopSidebarCollapsed = !desktopSidebarCollapsed;
+      try { localStorage.setItem('musa_desktop_sidebar', desktopSidebarCollapsed ? 'collapsed' : 'expanded'); } catch {}
+    }
     syncDesktopSidebar();
     if (!button.getClientRects().length || button.closest('[inert]')) {
       Array.from(desktopSidebarButtons).find(candidate =>

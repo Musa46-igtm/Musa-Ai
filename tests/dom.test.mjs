@@ -647,6 +647,15 @@ if (!jsdom) {
     assert.equal(page.document.querySelector('#main .desktop-sidebar-toggle, #workspaceRail [data-target="sbSearchAll"]'), null);
     reopen.click();
     assert.equal(page.localStorage.getItem('musa_desktop_sidebar'), 'expanded');
+    page.setTabletTyping(true);
+    assert.equal(page.$('sidebar').inert, true);
+    reopen.click();
+    assert.equal(page.$('sidebar').inert, false);
+    page.setTabletTyping(false);
+    page.setTabletTyping(true);
+    page.setTabletTyping(false);
+    assert.equal(page.localStorage.getItem('musa_desktop_sidebar'), 'expanded');
+    assert.equal(page.$('sidebar').inert, false);
     assert.ok(buttons.every(button => button.getAttribute('aria-expanded') === 'true'));
     page.close();
   });

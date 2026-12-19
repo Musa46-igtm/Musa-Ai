@@ -57,6 +57,14 @@
   let keyboardOpen = false;
   let frame = 0;
   let dismissTimer = 0;
+  const feed = $('chat');
+  let followKeyboard = false;
+  const atBottom = () => feed && feed.scrollHeight - feed.scrollTop - feed.clientHeight <= 4;
+  composer?.addEventListener('focus', () => {
+    followKeyboard = desktop.matches && isTouch() && !!atBottom();
+    queueKeyboard();
+  });
+  feed?.addEventListener('touchstart', () => { followKeyboard = false; }, { passive: true });
 
   const keyboardHeight = () => {
     if (window.innerWidth !== baseW) {          // rotation / window resize: re-baseline
@@ -79,6 +87,14 @@
       root.style.removeProperty('--app-h');
     }
     root.classList.toggle('kb-open', open);
+    const typing = desktop.matches && open && (document.activeElement === composer ||
+      (document.body.classList.contains('tablet-typing') && !document.activeElement?.matches('input, textarea, [contenteditable=true]')));
+    setTabletTyping(typing);
+    if (!typing) {
+      if (keyboardOpen) followKeyboard = false;
+    } else if (followKeyboard && !document.body.classList.contains('on-welcome')) {
+      scrollBot(false);
+    }
     if (open === keyboardOpen) return;
     keyboardOpen = open;
     clearTimeout(dismissTimer);
@@ -94,6 +110,7 @@
   const queueKeyboard = () => { if (!frame) frame = requestAnimationFrame(syncKeyboard); };
 
   if (vv) { vv.addEventListener('resize', queueKeyboard); vv.addEventListener('scroll', queueKeyboard); }
+  document.addEventListener('focusin', () => { if (keyboardOpen) queueKeyboard(); });
   window.addEventListener('resize', queueKeyboard);
   window.addEventListener('orientationchange', () => setTimeout(queueKeyboard, 250));
   syncKeyboard();

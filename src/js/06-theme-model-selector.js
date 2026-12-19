@@ -74,19 +74,20 @@ async function toggleTheme() {
 const AUTH_THEME_ICON_LIGHT = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/></svg>';
 const AUTH_THEME_ICON_DARK = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.463.402.807a6.998 6.998 0 0 0 8.268 10.205c.385-.127.837.109.803.526z"/></svg>';
 function syncAuthThemeButton() {
-    const button = $('authThemeBtn');
-    if (!button)
-        return;
     const isLight = document.body.getAttribute('data-theme') === 'light';
     const activeTheme = isLight ? 'light' : 'dark';
     const label = 'Switch to ' + (isLight ? 'dark' : 'light') + ' theme';
-    if (button.dataset.theme !== activeTheme) {
-        button.innerHTML = isLight ? AUTH_THEME_ICON_LIGHT : AUTH_THEME_ICON_DARK;
-        button.dataset.theme = activeTheme;
+    for (const button of [$('authThemeBtn'), $('profThemeBtn')]) {
+        if (!button)
+            continue;
+        if (button.dataset.theme !== activeTheme) {
+            button.innerHTML = isLight ? AUTH_THEME_ICON_LIGHT : AUTH_THEME_ICON_DARK;
+            button.dataset.theme = activeTheme;
+        }
+        button.setAttribute('aria-pressed', String(isLight));
+        button.setAttribute('aria-label', label);
+        button.title = label;
     }
-    button.setAttribute('aria-pressed', String(isLight));
-    button.setAttribute('aria-label', label);
-    button.title = label;
 }
 async function toggleAuthTheme() {
     const choice = nextThemeChoice();

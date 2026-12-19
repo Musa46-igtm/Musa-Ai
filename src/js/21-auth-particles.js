@@ -84,7 +84,7 @@ if (authParticleCanvas && authParticleScreen) {
         };
         const setRunning = () => {
             reduced = isReduced();
-            const hidden = authParticleScreen.classList.contains('gone') || document.visibilityState === 'hidden';
+            const hidden = authParticleScreen.matches('.gone, .auth-checking') || document.visibilityState === 'hidden';
             if (hidden || reduced) {
                 running = false;
                 cancelAnimationFrame(frame);

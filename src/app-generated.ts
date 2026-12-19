@@ -3892,7 +3892,7 @@ function syncResumeLogin() {
         button.disabled = !hasUsedMusaBefore();
 }
 async function boot() {
-    document.body.setAttribute('data-theme', effectiveTheme(storedThemeChoice()));
+    // Keep the first-paint theme until we know which account to read.
     try {
         document.body.classList.toggle('compact', getSetting('density', 'comfortable') === 'compact');
         document.body.classList.toggle('reduce-motion', !!getSetting('reducemotion', false));
@@ -3925,6 +3925,7 @@ async function boot() {
     /* No active Puter session — clear the session cache, but preserve only the
        non-sensitive fact that this device has used Musa before. */
     localStorage.removeItem('musa_user_id');
+    applyThemeAttribute(effectiveTheme(storedThemeChoice()));
     syncResumeLogin();
     $('authScreen')?.classList.remove('auth-checking');
 }
@@ -3988,7 +3989,9 @@ async function authOK(id, email = '') {
     // Fill Home from this account's local mode before the sign-in screen lifts.
     restoreMode();
     renderWelcomeSuggestions();
-    $('authScreen').classList.add('gone');
+    const authScreen = $('authScreen');
+    authScreen.classList.add('gone');
+    authScreen.classList.remove('auth-checking');
     /* Pull latest chats from cloud first so this device reflects other devices */
     const history = $('histList');
     if (history && !store().chats.length) {
@@ -4186,7 +4189,7 @@ function finishSidebarMotion() {
         const wasOpen = sidebar.classList.contains('open');
         sidebar.classList.remove('open');
         sidebarOverlay.classList.remove('on');
-        sidebar.inert = desktopSidebarQuery.matches ? desktopSidebarCollapsed : true;
+        sidebar.inert = !desktopSidebarQuery.matches || document.body.classList.contains('desktop-sidebar-collapsed');
         setMenuIcon('menu', undefined);
         if (wasOpen && sidebar.contains(document.activeElement) && !desktopSidebarQuery.matches) {
             sidebarTrigger.focus({ preventScroll: true });
@@ -4281,8 +4284,17 @@ try {
     desktopSidebarCollapsed = localStorage.getItem('musa_desktop_sidebar') === 'collapsed';
 }
 catch { }
+// A software keyboard temporarily frees space without changing the saved layout.
+let tabletSidebarOverride = null;
+function setTabletTyping(active) {
+    if (active === document.body.classList.contains('tablet-typing'))
+        return;
+    document.body.classList.toggle('tablet-typing', active);
+    tabletSidebarOverride = active ? true : null;
+    syncDesktopSidebar();
+}
 function syncDesktopSidebar() {
-    const collapsed = desktopSidebarQuery.matches && desktopSidebarCollapsed;
+    const collapsed = desktopSidebarQuery.matches && (tabletSidebarOverride ?? desktopSidebarCollapsed);
     document.body.classList.toggle('desktop-sidebar-collapsed', collapsed);
     sidebar.inert = desktopSidebarQuery.matches ? collapsed : !sidebar.classList.contains('open');
     for (const button of desktopSidebarButtons) {
@@ -4293,11 +4305,16 @@ function syncDesktopSidebar() {
 }
 for (const button of desktopSidebarButtons) {
     button.onclick = () => {
-        desktopSidebarCollapsed = !desktopSidebarCollapsed;
-        try {
-            localStorage.setItem('musa_desktop_sidebar', desktopSidebarCollapsed ? 'collapsed' : 'expanded');
+        if (tabletSidebarOverride !== null) {
+            tabletSidebarOverride = !tabletSidebarOverride;
         }
-        catch { }
+        else {
+            desktopSidebarCollapsed = !desktopSidebarCollapsed;
+            try {
+                localStorage.setItem('musa_desktop_sidebar', desktopSidebarCollapsed ? 'collapsed' : 'expanded');
+            }
+            catch { }
+        }
         syncDesktopSidebar();
         if (!button.getClientRects().length || button.closest('[inert]')) {
             Array.from(desktopSidebarButtons).find(candidate => !candidate.closest('[inert]') && candidate.getClientRects().length)?.focus();
@@ -4544,19 +4561,20 @@ async function toggleTheme() {
 const AUTH_THEME_ICON_LIGHT = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/></svg>';
 const AUTH_THEME_ICON_DARK = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.463.402.807a6.998 6.998 0 0 0 8.268 10.205c.385-.127.837.109.803.526z"/></svg>';
 function syncAuthThemeButton() {
-    const button = $('authThemeBtn');
-    if (!button)
-        return;
     const isLight = document.body.getAttribute('data-theme') === 'light';
     const activeTheme = isLight ? 'light' : 'dark';
     const label = 'Switch to ' + (isLight ? 'dark' : 'light') + ' theme';
-    if (button.dataset.theme !== activeTheme) {
-        button.innerHTML = isLight ? AUTH_THEME_ICON_LIGHT : AUTH_THEME_ICON_DARK;
-        button.dataset.theme = activeTheme;
+    for (const button of [$('authThemeBtn'), $('profThemeBtn')]) {
+        if (!button)
+            continue;
+        if (button.dataset.theme !== activeTheme) {
+            button.innerHTML = isLight ? AUTH_THEME_ICON_LIGHT : AUTH_THEME_ICON_DARK;
+            button.dataset.theme = activeTheme;
+        }
+        button.setAttribute('aria-pressed', String(isLight));
+        button.setAttribute('aria-label', label);
+        button.title = label;
     }
-    button.setAttribute('aria-pressed', String(isLight));
-    button.setAttribute('aria-label', label);
-    button.title = label;
 }
 async function toggleAuthTheme() {
     const choice = nextThemeChoice();
@@ -16879,6 +16897,14 @@ $('sbConnectionsBtn').onclick = () => {
     let keyboardOpen = false;
     let frame = 0;
     let dismissTimer = 0;
+    const feed = $('chat');
+    let followKeyboard = false;
+    const atBottom = () => feed && feed.scrollHeight - feed.scrollTop - feed.clientHeight <= 4;
+    composer?.addEventListener('focus', () => {
+        followKeyboard = desktop.matches && isTouch() && !!atBottom();
+        queueKeyboard();
+    });
+    feed?.addEventListener('touchstart', () => { followKeyboard = false; }, { passive: true });
     const keyboardHeight = () => {
         if (window.innerWidth !== baseW) { // rotation / window resize: re-baseline
             baseW = window.innerWidth;
@@ -16901,6 +16927,16 @@ $('sbConnectionsBtn').onclick = () => {
             root.style.removeProperty('--app-h');
         }
         root.classList.toggle('kb-open', open);
+        const typing = desktop.matches && open && (document.activeElement === composer ||
+            (document.body.classList.contains('tablet-typing') && !document.activeElement?.matches('input, textarea, [contenteditable=true]')));
+        setTabletTyping(typing);
+        if (!typing) {
+            if (keyboardOpen)
+                followKeyboard = false;
+        }
+        else if (followKeyboard && !document.body.classList.contains('on-welcome')) {
+            scrollBot(false);
+        }
         if (open === keyboardOpen)
             return;
         keyboardOpen = open;
@@ -16923,6 +16959,8 @@ $('sbConnectionsBtn').onclick = () => {
         vv.addEventListener('resize', queueKeyboard);
         vv.addEventListener('scroll', queueKeyboard);
     }
+    document.addEventListener('focusin', () => { if (keyboardOpen)
+        queueKeyboard(); });
     window.addEventListener('resize', queueKeyboard);
     window.addEventListener('orientationchange', () => setTimeout(queueKeyboard, 250));
     syncKeyboard();
@@ -17103,7 +17141,7 @@ if (authParticleCanvas && authParticleScreen) {
         };
         const setRunning = () => {
             reduced = isReduced();
-            const hidden = authParticleScreen.classList.contains('gone') || document.visibilityState === 'hidden';
+            const hidden = authParticleScreen.matches('.gone, .auth-checking') || document.visibilityState === 'hidden';
             if (hidden || reduced) {
                 running = false;
                 cancelAnimationFrame(frame);
@@ -17157,10 +17195,10 @@ if (authLottieHost && authLottieScreen) {
         return loadingLottie;
     };
     const showLottie = async () => {
-        if (authLottieScreen.classList.contains('gone'))
+        if (authLottieScreen.matches('.gone, .auth-checking'))
             return;
         const runtime = await loadRuntime();
-        if (!runtime || authLottieScreen.classList.contains('gone'))
+        if (!runtime || authLottieScreen.matches('.gone, .auth-checking'))
             return;
         try {
             const data = await fetch('./src/media/login-character.json', { cache: 'force-cache' }).then(response => {
@@ -17168,7 +17206,7 @@ if (authLottieHost && authLottieScreen) {
                     throw Error('Animation unavailable');
                 return response.json();
             });
-            if (authLottieScreen.classList.contains('gone'))
+            if (authLottieScreen.matches('.gone, .auth-checking'))
                 return;
             authLottie = runtime.loadAnimation({ container: authLottieHost, renderer: 'svg', loop: true, autoplay: !reducedLottie(), animationData: data });
             authLottieHost.classList.add('ready');
@@ -17183,8 +17221,10 @@ if (authLottieHost && authLottieScreen) {
         authLottieHost.classList.remove('ready');
     };
     new MutationObserver(() => {
-        if (authLottieScreen.classList.contains('gone'))
+        if (authLottieScreen.matches('.gone, .auth-checking'))
             stopLottie();
+        else if (!authLottie)
+            void showLottie();
     }).observe(authLottieScreen, { attributes: true, attributeFilter: ['class'] });
     window.matchMedia?.('(prefers-reduced-motion: reduce)').addEventListener?.('change', event => {
         if (authLottie)
