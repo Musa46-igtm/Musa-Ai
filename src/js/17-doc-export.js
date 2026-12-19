@@ -1,3 +1,4 @@
+"use strict";
 /* ═══════════════════════════════════════════════════════════════
    REAL DOCUMENT EXPORT — DOCX (OOXML in a ZIP) and PDF.
 

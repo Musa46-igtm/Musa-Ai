@@ -1,3 +1,4 @@
+"use strict";
 /* ═══════════════════════════════════════
 
    THEME
@@ -341,18 +342,6 @@ function syncMorePageCards() {
     if (settingsButton)
         settingsButton.onclick = () => openProfile();
     syncMorePageCards();
-    if (window.musaUiMountHeader) {
-        const host = document.createElement('div');
-        host.className = 'musa-header-menu-host';
-        btn.before(host);
-        try {
-            window.musaUiMountHeader(host, menu, sync);
-            btn.style.display = 'none';
-        }
-        catch {
-            host.remove();
-        }
-    }
 })();
 /* ════════════════════════════════════════
 
