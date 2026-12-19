@@ -56,12 +56,13 @@
   <link rel="stylesheet" href="./src/css/20-projects.css?v=8f866c7b">
   <link rel="stylesheet" href="./src/css/20-render-output.css?v=33ee5dc3">
   <link rel="stylesheet" href="./src/css/21-home-reference-layout.css?v=8f6d9913">
-  <link rel="stylesheet" href="./src/css/22-composer-polish.css?v=c5465c1e">
+  <link rel="stylesheet" href="./src/css/22-composer-polish.css?v=1516a755">
   <link rel="stylesheet" href="./src/css/23-desktop-parity.css?v=02849855">
   <link rel="stylesheet" href="./src/css/24-message-menu.css?v=558ef79f">
   <link rel="stylesheet" href="./src/css/25-desktop-workspace.css?v=8eed6c94">
   <link rel="stylesheet" href="./src/css/26-temporary-welcome.css?v=ffbf9601">
   <link rel="stylesheet" href="./src/css/27-surface-transitions.css?v=dd250954">
+  <link rel="stylesheet" href="./src/css/28-more-navigation.css?v=34a8f8fd">
 <!-- /build:css -->
 </head>
 <!-- on-welcome controls which composer is available. -->
@@ -576,6 +577,64 @@
     </div>
   </div>
 
+  <div id="moreScreen" class="screen gone" role="main" aria-label="More">
+    <header class="screen-hdr more-screen-hdr">
+      <h1 class="screen-title" tabindex="-1">More</h1>
+      <button type="button" class="more-settings" id="moreSettingsBtn" aria-label="Settings" title="Settings">
+        <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.2 3h-.4a2 2 0 0 0-2 1.7l-.2 1.3a7.7 7.7 0 0 0-1.2.7l-1.1-.7a2 2 0 0 0-2.7.8l-.2.3a2 2 0 0 0 .7 2.8l1.1.6a8 8 0 0 0 0 1.5l-1.1.6a2 2 0 0 0-.7 2.8l.2.3a2 2 0 0 0 2.7.8l1.1-.7c.4.3.8.5 1.2.7l.2 1.3a2 2 0 0 0 2 1.7h.4a2 2 0 0 0 2-1.7l.2-1.3c.4-.2.8-.4 1.2-.7l1.1.7a2 2 0 0 0 2.7-.8l.2-.3a2 2 0 0 0-.7-2.8l-1.1-.6a8 8 0 0 0 0-1.5l1.1-.6a2 2 0 0 0 .7-2.8l-.2-.3a2 2 0 0 0-2.7-.8l-1.1.7c-.4-.3-.8-.5-1.2-.7l-.2-1.3a2 2 0 0 0-2-1.7Z"/><circle cx="12" cy="12" r="3"/></svg>
+      </button>
+    </header>
+    <div class="screen-body more-screen-body">
+      <div class="more-card-grid" aria-label="More tools">
+        <button type="button" class="more-card" id="morePageDiscover">
+          <span class="more-card-title">Discover</span>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m15.8 8.2-2.5 5.1-5.1 2.5 2.5-5.1 5.1-2.5Z"/></svg>
+        </button>
+        <button type="button" class="more-card" id="morePageLibrary">
+          <span class="more-card-title">Library</span>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="8.5" cy="9" r="1.5"/><path d="m4 18 5.2-5.2a1.5 1.5 0 0 1 2.1 0l2.2 2.2 1.7-1.7a1.5 1.5 0 0 1 2.1 0L21 17"/></svg>
+        </button>
+        <button type="button" class="more-card" id="morePageCapsule">
+          <span class="more-card-title">Time capsule</span>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l-3.5 3.5"/></svg>
+        </button>
+        <button type="button" class="more-card" id="morePageMemory">
+          <span class="more-card-title">Memory</span>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5c3.2 0 6.5 3.6 6.5 8.5s-3.3 8.5-6.5 8.5S5.5 16.9 5.5 12 8.8 3.5 12 3.5Z"/><path d="M4.5 7.2c1.6-2.8 6.3-3.6 10.5-1.1s5.8 6.8 4.2 9.6-6.3 3.6-10.5 1.1-5.8-6.8-4.2-9.6Z"/><path d="M4.5 16.8c-1.6-2.8 0-7.1 4.2-9.6s8.9-1.7 10.5 1.1 0 7.1-4.2 9.6-8.9 1.7-10.5-1.1Z"/></svg>
+        </button>
+        <button type="button" class="more-card" id="morePageConnections">
+          <span class="more-card-title">Connections</span>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h18M3 17h18"/><circle cx="8" cy="7" r="2"/><circle cx="16" cy="17" r="2"/></svg>
+        </button>
+        <button type="button" class="more-card" id="morePageCalculator">
+          <span class="more-card-title">Calculator</span>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="2.5" width="14" height="19" rx="2.5"/><path d="M8.5 6.5h7M8 11h.01M12 11h.01M16 11h.01M8 15h.01M12 15h.01M16 15h.01M8 19h.01M12 19h.01M16 19h.01"/></svg>
+        </button>
+        <button type="button" class="more-card" id="morePageAgent" aria-pressed="false">
+          <span class="more-card-title">Agent mode</span>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 2.8 1.8 6 6 1.8-6 1.8-1.8 6-1.8-6-6-1.8 6-1.8 1.8-6Z"/><path d="m19 15.5.8 2.7 2.7.8-2.7.8L19 22.5l-.8-2.7-2.7-.8 2.7-.8.8-2.7Z"/></svg>
+        </button>
+        <button type="button" class="more-card" id="morePageLocal">
+          <span class="more-card-title">On-device chat</span>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="2.5" width="14" height="19" rx="2.5"/><path d="M8 7h8v6H11l-3 2V7Z"/><path d="M10 18h4"/></svg>
+        </button>
+        <button type="button" class="more-card" id="morePageShortcuts">
+          <span class="more-card-title">Keyboard shortcuts</span>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="5" width="19" height="14" rx="2.5"/><path d="M6 9h.01M9.5 9h.01M13 9h.01M16.5 9h.01M7.5 12.5h.01M11 12.5h.01M14.5 12.5h.01M8 16h8"/></svg>
+        </button>
+        <button type="button" class="more-card more-card-install" id="morePageInstall" hidden>
+          <span class="more-card-title">Install app</span>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M4 16v4h16v-4"/></svg>
+        </button>
+      </div>
+      <button type="button" class="more-search" id="morePageSearch" aria-label="Search chats">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.8" cy="10.8" r="7"/><path d="m16 16 5 5"/></svg>
+        <span>Search chats</span>
+        <span aria-hidden="true"></span>
+      </button>
+    </div>
+  </div>
+
   <dialog class="project-dialog" id="projectCreateDialog" aria-labelledby="projectDialogTitle">
     <form id="projectCreateForm">
       <div class="project-dialog-head"><h2 id="projectDialogTitle">Create a project</h2><button type="button" class="project-dialog-close" id="projectDialogClose" aria-label="Close">×</button></div>
@@ -671,21 +730,25 @@
         </button>
       </div>
     </div>
-    <nav id="phoneNav" aria-label="Quick navigation">
-      <button type="button" id="phoneHome" aria-label="Home" aria-current="location">
-        <svg viewBox="0 0 24 24" fill="currentColor" fill-rule="evenodd" aria-hidden="true"><path d="M10.2 2.6a3 3 0 0 1 3.6 0l7 5.4A3 3 0 0 1 22 10.4V19a3 3 0 0 1-3 3h-3a2 2 0 0 1-2-2v-4a2 2 0 0 0-4 0v4a2 2 0 0 1-2 2H5a3 3 0 0 1-3-3v-8.6A3 3 0 0 1 3.2 8z"/></svg>
-      </button>
-      <button type="button" id="phoneProjects" aria-label="Projects">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" aria-hidden="true"><path d="M3 6a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM3 10h18"/></svg>
-      </button>
-      <button type="button" id="phoneMore" aria-label="More" aria-controls="toolsSection" aria-expanded="false">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="6.5" cy="6.5" r="3.5"/><circle cx="17.5" cy="6.5" r="3.5"/><circle cx="6.5" cy="17.5" r="3.5"/><circle cx="17.5" cy="17.5" r="3.5"/></svg>
-      </button>
-    </nav>
     <input type="file" id="fileInput" accept="image/*,.pdf,.txt,.md,.markdown,.csv,.json,.js,.jsx,.ts,.tsx,.html,.css,.py,.java,.c,.cpp,.cs,.go,.rs,.rb,.php,.sh,.sql,.xml,.yml,.yaml,.log,.ini,.toml,.env" multiple style="display:none">
   </div>
   <div class="desktop-welcome-starters" id="desktopWelcomeStarters"></div>
 </div>
+
+<nav id="phoneNav" aria-label="Primary navigation">
+  <button type="button" id="phoneHome" aria-label="Home" aria-current="page">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 10 9-7 9 7v9a2 2 0 0 1-2 2h-4v-6H9v6H5a2 2 0 0 1-2-2z"/></svg>
+  </button>
+  <button type="button" id="phoneDiscover" aria-label="Discover">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m16.2 7.8-2.1 6.3-6.3 2.1 2.1-6.3 6.3-2.1Z"/></svg>
+  </button>
+  <button type="button" id="phoneLibrary" aria-label="Library">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4.5A2.5 2.5 0 0 1 7.5 2H20v18H7.5A2.5 2.5 0 0 0 5 22z"/><path d="M5 4.5v15A2.5 2.5 0 0 1 7.5 17H20"/></svg>
+  </button>
+  <button type="button" id="phoneMore" aria-label="More" aria-controls="moreScreen">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="6" height="6" rx="1.5"/><rect x="14" y="4" width="6" height="6" rx="1.5"/><rect x="4" y="14" width="6" height="6" rx="1.5"/><rect x="14" y="14" width="6" height="6" rx="1.5"/></svg>
+  </button>
+</nav>
 
 <!-- ARTIFACT PREVIEW PANEL -->
 <div id="artifactPanel" role="dialog" aria-label="Code preview" aria-hidden="true" inert>
@@ -1072,7 +1135,7 @@
 </dialog>
 
 <!-- build:js -->
-  <script src="./src/js/app.bundle.js?v=65f1210c"></script>
+  <script src="./src/js/app.bundle.js?v=d9626cac"></script>
 <!-- /build:js -->
 
 <script>

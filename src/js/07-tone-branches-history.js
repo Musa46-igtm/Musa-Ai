@@ -584,9 +584,9 @@ function showWelcome() {
     restoreDraftText($('inp'));
 }
 /* ═══════════════════════════════════════════════════════════════════
-   SCREEN NAVIGATION — Home / Discover / Library (reference ui-2, ui-4, ui-5)
+   SCREEN NAVIGATION — Home / Discover / Library / Projects / More
    ═══════════════════════════════════════════════════════════════════ */
-const SCREENS = ['welcome', 'discoverScreen', 'libraryScreen', 'projectsScreen'];
+const SCREENS = ['welcome', 'discoverScreen', 'libraryScreen', 'projectsScreen', 'moreScreen'];
 let workspaceReturn = null;
 function setWorkspacePage(id) {
     if (id === 'welcome')
@@ -609,8 +609,19 @@ function setWorkspacePage(id) {
                 control.removeAttribute('aria-current');
         }
     }
+    for (const [name, page] of [['phoneHome', 'welcome'], ['phoneDiscover', 'discoverScreen'], ['phoneLibrary', 'libraryScreen'], ['phoneMore', 'moreScreen']]) {
+        const control = $(name);
+        if (!control)
+            continue;
+        if (id === page)
+            control.setAttribute('aria-current', 'page');
+        else
+            control.removeAttribute('aria-current');
+    }
     for (const page of SCREENS.slice(1))
         $(page)?.classList.toggle('gone', page !== id);
+    if (id === 'moreScreen')
+        syncMorePageCards();
 }
 function showScreen(id) {
     if (id === 'welcome') {

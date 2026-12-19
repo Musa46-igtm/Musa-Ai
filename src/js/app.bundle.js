@@ -4688,6 +4688,15 @@ function setFocusMode(on, silent = false, persist = true) {
    MORE MENU — header overflow menu
 
    ════════════════════════════════════════ */
+function syncMorePageCards() {
+    const agentCard = $('morePageAgent');
+    if (agentCard)
+        agentCard.setAttribute('aria-pressed', String(!!getSetting('agentmode', false)));
+    const installCard = $('morePageInstall');
+    const installButton = $('sbInstallBtn');
+    if (installCard)
+        installCard.hidden = !installButton || installButton.style.display === 'none';
+}
 (function initMoreMenu() {
     const btn = $('moreBtn');
     const menu = $('moreMenu');
@@ -4733,6 +4742,12 @@ function setFocusMode(on, silent = false, persist = true) {
     };
     btn.onclick = event => {
         event.stopPropagation();
+        if (window.matchMedia('(max-width: 767px)').matches) {
+            close();
+            closeSb();
+            showScreen('moreScreen');
+            return;
+        }
         if (menu.classList.contains('on'))
             close();
         else {
@@ -4741,6 +4756,8 @@ function setFocusMode(on, silent = false, persist = true) {
         }
     };
     btn.onkeydown = event => {
+        if (window.matchMedia('(max-width: 767px)').matches)
+            return;
         if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp')
             return;
         event.preventDefault();
@@ -4800,6 +4817,28 @@ function setFocusMode(on, silent = false, persist = true) {
     $('moreCapsuleBtn').onclick = () => $('sbTimeCapsuleBtn')?.click();
     $('moreInstallBtn').onclick = () => $('sbInstallBtn')?.click();
     $('moreFocusBtn').onclick = () => setFocusMode(!document.body.classList.contains('focus-mode'));
+    const pageActions = {
+        morePageDiscover: () => $('phoneDiscover')?.click(),
+        morePageLibrary: () => $('phoneLibrary')?.click(),
+        morePageCapsule: () => $('sbTimeCapsuleBtn')?.click(),
+        morePageMemory: () => $('sbMemoryBtn')?.click(),
+        morePageConnections: () => $('sbConnectionsBtn')?.click(),
+        morePageCalculator: () => $('sbCalcBtn')?.click(),
+        morePageAgent: () => { $('sbAgentBtn')?.click(); syncMorePageCards(); },
+        morePageLocal: () => $('sbLocalBtn')?.click(),
+        morePageShortcuts: () => $('sbShortcutsBtn')?.click(),
+        morePageInstall: () => $('sbInstallBtn')?.click(),
+        morePageSearch: () => $('sbSearchAll')?.click(),
+    };
+    for (const [id, action] of Object.entries(pageActions)) {
+        const card = $(id);
+        if (card)
+            card.onclick = action;
+    }
+    const settingsButton = $('moreSettingsBtn');
+    if (settingsButton)
+        settingsButton.onclick = () => openProfile();
+    syncMorePageCards();
     if (window.musaUiMountHeader) {
         const host = document.createElement('div');
         host.className = 'musa-header-menu-host';
@@ -6208,9 +6247,9 @@ function showWelcome() {
     restoreDraftText($('inp'));
 }
 /* ═══════════════════════════════════════════════════════════════════
-   SCREEN NAVIGATION — Home / Discover / Library (reference ui-2, ui-4, ui-5)
+   SCREEN NAVIGATION — Home / Discover / Library / Projects / More
    ═══════════════════════════════════════════════════════════════════ */
-const SCREENS = ['welcome', 'discoverScreen', 'libraryScreen', 'projectsScreen'];
+const SCREENS = ['welcome', 'discoverScreen', 'libraryScreen', 'projectsScreen', 'moreScreen'];
 let workspaceReturn = null;
 function setWorkspacePage(id) {
     if (id === 'welcome')
@@ -6233,8 +6272,19 @@ function setWorkspacePage(id) {
                 control.removeAttribute('aria-current');
         }
     }
+    for (const [name, page] of [['phoneHome', 'welcome'], ['phoneDiscover', 'discoverScreen'], ['phoneLibrary', 'libraryScreen'], ['phoneMore', 'moreScreen']]) {
+        const control = $(name);
+        if (!control)
+            continue;
+        if (id === page)
+            control.setAttribute('aria-current', 'page');
+        else
+            control.removeAttribute('aria-current');
+    }
     for (const page of SCREENS.slice(1))
         $(page)?.classList.toggle('gone', page !== id);
+    if (id === 'moreScreen')
+        syncMorePageCards();
 }
 function showScreen(id) {
     if (id === 'welcome') {
@@ -7913,18 +7963,16 @@ if (profileRowEl)
 /* ════════════════════════════════════════
    TOOLS DROPDOWN
    ════════════════════════════════════════ */
-// The phone shortcuts share navigation and tools with the sidebar.
+// Phone navigation stays available on every workspace page.
 $('phoneHome').onclick = () => $('navHome').click();
-$('phoneProjects').onclick = () => $('navProjects').click();
+$('phoneDiscover').onclick = () => $('navDiscover').click();
+$('phoneLibrary').onclick = () => $('navLibrary').click();
 $('phoneMore').onclick = event => {
+    event.preventDefault();
     event.stopPropagation();
-    openSb();
-    const trigger = $('sbToolsBtn');
-    if (trigger.getAttribute('aria-expanded') !== 'true')
-        trigger.click();
-    trigger.focus({ preventScroll: true });
-    $('sidebarScroll').scrollTop = trigger.offsetTop > $('sidebarScroll').clientHeight / 2
-        ? $('sbTools').offsetTop : 0;
+    closeToolsMenu();
+    closeSb();
+    showScreen('moreScreen');
 };
 function closeToolsMenu() {
     const menu = $('toolsSection'), btn = $('sbToolsBtn');
@@ -7933,7 +7981,6 @@ function closeToolsMenu() {
     menu.classList.remove('on');
     btn.classList.remove('open');
     btn.setAttribute('aria-expanded', 'false');
-    $('phoneMore').setAttribute('aria-expanded', 'false');
 }
 $('sbToolsBtn').onclick = e => {
     e.stopPropagation();
@@ -7944,7 +7991,6 @@ $('sbToolsBtn').onclick = e => {
         window.musaUiCloseContext?.();
     }
     btn.classList.toggle('open', on);
-    $('phoneMore').setAttribute('aria-expanded', String(on));
     btn.setAttribute('aria-expanded', on ? 'true' : 'false');
 };
 $('toolsSection').addEventListener('click', e => { if (e.target.closest('.pm-item'))

@@ -861,18 +861,16 @@ if (profileRowEl)
 /* ════════════════════════════════════════
    TOOLS DROPDOWN
    ════════════════════════════════════════ */
-// The phone shortcuts share navigation and tools with the sidebar.
+// Phone navigation stays available on every workspace page.
 $('phoneHome').onclick = () => $('navHome').click();
-$('phoneProjects').onclick = () => $('navProjects').click();
+$('phoneDiscover').onclick = () => $('navDiscover').click();
+$('phoneLibrary').onclick = () => $('navLibrary').click();
 $('phoneMore').onclick = event => {
+    event.preventDefault();
     event.stopPropagation();
-    openSb();
-    const trigger = $('sbToolsBtn');
-    if (trigger.getAttribute('aria-expanded') !== 'true')
-        trigger.click();
-    trigger.focus({ preventScroll: true });
-    $('sidebarScroll').scrollTop = trigger.offsetTop > $('sidebarScroll').clientHeight / 2
-        ? $('sbTools').offsetTop : 0;
+    closeToolsMenu();
+    closeSb();
+    showScreen('moreScreen');
 };
 function closeToolsMenu() {
     const menu = $('toolsSection'), btn = $('sbToolsBtn');
@@ -881,7 +879,6 @@ function closeToolsMenu() {
     menu.classList.remove('on');
     btn.classList.remove('open');
     btn.setAttribute('aria-expanded', 'false');
-    $('phoneMore').setAttribute('aria-expanded', 'false');
 }
 $('sbToolsBtn').onclick = e => {
     e.stopPropagation();
@@ -892,7 +889,6 @@ $('sbToolsBtn').onclick = e => {
         window.musaUiCloseContext?.();
     }
     btn.classList.toggle('open', on);
-    $('phoneMore').setAttribute('aria-expanded', String(on));
     btn.setAttribute('aria-expanded', on ? 'true' : 'false');
 };
 $('toolsSection').addEventListener('click', e => { if (e.target.closest('.pm-item'))

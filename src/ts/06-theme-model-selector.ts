@@ -222,6 +222,14 @@ function setFocusMode(on, silent = false, persist = true) {
 
    ════════════════════════════════════════ */
 
+function syncMorePageCards() {
+  const agentCard = $('morePageAgent') as HTMLButtonElement | null;
+  if (agentCard) agentCard.setAttribute('aria-pressed', String(!!getSetting('agentmode', false)));
+  const installCard = $('morePageInstall') as HTMLButtonElement | null;
+  const installButton = $('sbInstallBtn') as HTMLButtonElement | null;
+  if (installCard) installCard.hidden = !installButton || installButton.style.display === 'none';
+}
+
 (function initMoreMenu() {
   const btn = $('moreBtn') as HTMLButtonElement | null;
   const menu = $('moreMenu') as HTMLElement | null;
@@ -266,6 +274,12 @@ function setFocusMode(on, silent = false, persist = true) {
 
   btn.onclick = event => {
     event.stopPropagation();
+    if (window.matchMedia('(max-width: 767px)').matches) {
+      close();
+      closeSb();
+      showScreen('moreScreen');
+      return;
+    }
     if (menu.classList.contains('on')) close();
     else {
       open();
@@ -273,6 +287,7 @@ function setFocusMode(on, silent = false, persist = true) {
     }
   };
   btn.onkeydown = event => {
+    if (window.matchMedia('(max-width: 767px)').matches) return;
     if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
     event.preventDefault();
     if (!menu.classList.contains('on')) open();
@@ -320,6 +335,27 @@ function setFocusMode(on, silent = false, persist = true) {
   $('moreCapsuleBtn').onclick = () => $('sbTimeCapsuleBtn')?.click();
   $('moreInstallBtn').onclick = () => $('sbInstallBtn')?.click();
   $('moreFocusBtn').onclick = () => setFocusMode(!document.body.classList.contains('focus-mode'));
+
+  const pageActions = {
+    morePageDiscover: () => $('phoneDiscover')?.click(),
+    morePageLibrary: () => $('phoneLibrary')?.click(),
+    morePageCapsule: () => $('sbTimeCapsuleBtn')?.click(),
+    morePageMemory: () => $('sbMemoryBtn')?.click(),
+    morePageConnections: () => $('sbConnectionsBtn')?.click(),
+    morePageCalculator: () => $('sbCalcBtn')?.click(),
+    morePageAgent: () => { $('sbAgentBtn')?.click(); syncMorePageCards(); },
+    morePageLocal: () => $('sbLocalBtn')?.click(),
+    morePageShortcuts: () => $('sbShortcutsBtn')?.click(),
+    morePageInstall: () => $('sbInstallBtn')?.click(),
+    morePageSearch: () => $('sbSearchAll')?.click(),
+  };
+  for (const [id, action] of Object.entries(pageActions)) {
+    const card = $(id) as HTMLButtonElement | null;
+    if (card) card.onclick = action;
+  }
+  const settingsButton = $('moreSettingsBtn') as HTMLButtonElement | null;
+  if (settingsButton) settingsButton.onclick = () => openProfile();
+  syncMorePageCards();
 
   if (window.musaUiMountHeader) {
     const host = document.createElement('div');
