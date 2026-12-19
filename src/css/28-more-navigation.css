@@ -169,6 +169,14 @@ body:not(.on-welcome) #main[data-page="welcome"] > header .hdr-actions #moreBtn 
   justify-content: center;
 }
 
+/* Final header contract: Home has Temporary chat + profile; chat has Share + More options. */
+body.on-welcome #main[data-page="welcome"] > header .hdr-actions #moreBtn { display: none !important; }
+body.on-welcome #main[data-page="welcome"] > header .hdr-actions #tempChatBtn { display: inline-flex !important; }
+body.on-welcome #main[data-page="welcome"] > header .hdr-actions #threadProfile { display: inline-flex !important; }
+body:not(.on-welcome) #main[data-page="welcome"] > header .hdr-actions #tempChatBtn { display: none !important; }
+body:not(.on-welcome) #main[data-page="welcome"] > header .hdr-actions #mobileShareBtn,
+body:not(.on-welcome) #main[data-page="welcome"] > header .hdr-actions #moreBtn { display: inline-flex !important; }
+
 @media (max-width: 767px) {
   /* Follow the same overlay state as the drawer; the nav stays underneath it. */
   #sbOverlay.on ~ #phoneNav,
