@@ -2,11 +2,11 @@
 .project-screen-body { min-height: 100%; }
 .project-list-heading { display: flex; align-items: center; justify-content: space-between; gap: 20px; margin-bottom: 24px; }
 .project-list-actions { display: flex; align-items: center; justify-content: flex-end; gap: 10px; flex: none; }
-.project-search { display: grid; grid-template-columns: 24px auto 0; align-items: center; width: auto; min-height: 42px; margin: 0; padding: 4px 12px; gap: 7px; border: 1px solid var(--product-line); border-radius: 999px; color: var(--text-1); background: var(--bg-2); font: inherit; cursor: pointer; }
-.project-search:hover { border-color: var(--musa-edge); }
+.project-search { display: grid; grid-template-columns: 36px minmax(0, 1fr) 36px; align-items: center; width: min(100%, 1100px); min-height: 56px; margin: 0 auto 24px; padding: 5px 14px; border: 1px solid var(--product-line); border-radius: 999px; background: var(--bg-2); color: var(--text-1); font: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.project-search:hover { color: var(--text-0); border-color: var(--musa-edge); }
 .project-search:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
-.project-search svg { width: 19px !important; height: 19px !important; }
-.project-search span { font-size: .88rem !important; white-space: nowrap; }
+.project-search svg { width: 24px !important; height: 24px !important; }
+.project-search span { text-align: center; font-size: 1rem !important; font-weight: 560; white-space: nowrap; }
 .project-list-heading h2, .project-detail-copy h2 { margin: 0 0 7px; color: var(--text-1); font-size: clamp(1.45rem, 3vw, 2rem); letter-spacing: -.045em; }
 .project-list-heading .screen-intro { max-width: 700px; margin: 0; color: var(--text-2); line-height: 1.55; }
 .project-primary-btn, .project-secondary-btn {
