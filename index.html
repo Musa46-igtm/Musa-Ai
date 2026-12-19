@@ -56,7 +56,7 @@
   <link rel="stylesheet" href="./src/css/20-projects.css?v=8f866c7b">
   <link rel="stylesheet" href="./src/css/20-render-output.css?v=33ee5dc3">
   <link rel="stylesheet" href="./src/css/21-home-reference-layout.css?v=8f6d9913">
-  <link rel="stylesheet" href="./src/css/22-composer-polish.css?v=1516a755">
+  <link rel="stylesheet" href="./src/css/22-composer-polish.css?v=c5465c1e">
   <link rel="stylesheet" href="./src/css/23-desktop-parity.css?v=02849855">
   <link rel="stylesheet" href="./src/css/24-message-menu.css?v=558ef79f">
   <link rel="stylesheet" href="./src/css/25-desktop-workspace.css?v=8eed6c94">
@@ -224,7 +224,7 @@
 
   <div class="sb-tools" id="sbTools">
     <button class="sb-tools-btn" id="sbToolsBtn" aria-expanded="false" aria-controls="toolsSection">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="6.5" cy="6.5" r="3.5"/><circle cx="17.5" cy="6.5" r="3.5"/><circle cx="6.5" cy="17.5" r="3.5"/><circle cx="17.5" cy="17.5" r="3.5"/></svg>
       <span class="sb-tools-label">More</span>
       <svg class="sb-tools-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
     </button>
@@ -671,6 +671,17 @@
         </button>
       </div>
     </div>
+    <nav id="phoneNav" aria-label="Quick navigation">
+      <button type="button" id="phoneHome" aria-label="Home" aria-current="location">
+        <svg viewBox="0 0 24 24" fill="currentColor" fill-rule="evenodd" aria-hidden="true"><path d="M10.2 2.6a3 3 0 0 1 3.6 0l7 5.4A3 3 0 0 1 22 10.4V19a3 3 0 0 1-3 3h-3a2 2 0 0 1-2-2v-4a2 2 0 0 0-4 0v4a2 2 0 0 1-2 2H5a3 3 0 0 1-3-3v-8.6A3 3 0 0 1 3.2 8z"/></svg>
+      </button>
+      <button type="button" id="phoneProjects" aria-label="Projects">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" aria-hidden="true"><path d="M3 6a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM3 10h18"/></svg>
+      </button>
+      <button type="button" id="phoneMore" aria-label="More" aria-controls="toolsSection" aria-expanded="false">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="6.5" cy="6.5" r="3.5"/><circle cx="17.5" cy="6.5" r="3.5"/><circle cx="6.5" cy="17.5" r="3.5"/><circle cx="17.5" cy="17.5" r="3.5"/></svg>
+      </button>
+    </nav>
     <input type="file" id="fileInput" accept="image/*,.pdf,.txt,.md,.markdown,.csv,.json,.js,.jsx,.ts,.tsx,.html,.css,.py,.java,.c,.cpp,.cs,.go,.rs,.rb,.php,.sh,.sql,.xml,.yml,.yaml,.log,.ini,.toml,.env" multiple style="display:none">
   </div>
   <div class="desktop-welcome-starters" id="desktopWelcomeStarters"></div>
@@ -1061,7 +1072,7 @@
 </dialog>
 
 <!-- build:js -->
-  <script src="./src/js/app.bundle.js?v=ef702166"></script>
+  <script src="./src/js/app.bundle.js?v=65f1210c"></script>
 <!-- /build:js -->
 
 <script>

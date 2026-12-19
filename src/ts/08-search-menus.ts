@@ -750,12 +750,26 @@ if (profileRowEl) profileRowEl.onclick = e => { e.stopPropagation(); closeSb(); 
 /* ════════════════════════════════════════
    TOOLS DROPDOWN
    ════════════════════════════════════════ */
+// The phone shortcuts share navigation and tools with the sidebar.
+$('phoneHome').onclick = () => $('navHome').click();
+$('phoneProjects').onclick = () => $('navProjects').click();
+$('phoneMore').onclick = event => {
+  event.stopPropagation();
+  openSb();
+  const trigger = $('sbToolsBtn');
+  if (trigger.getAttribute('aria-expanded') !== 'true') trigger.click();
+  trigger.focus({ preventScroll: true });
+  $('sidebarScroll').scrollTop = trigger.offsetTop > $('sidebarScroll').clientHeight / 2
+    ? $('sbTools').offsetTop : 0;
+};
+
 function closeToolsMenu() {
   const menu = $('toolsSection'), btn = $('sbToolsBtn');
   if (!menu || !btn) return;
   menu.classList.remove('on');
   btn.classList.remove('open');
   btn.setAttribute('aria-expanded', 'false');
+  $('phoneMore').setAttribute('aria-expanded', 'false');
 }
 $('sbToolsBtn').onclick = e => {
   e.stopPropagation();
@@ -766,6 +780,7 @@ $('sbToolsBtn').onclick = e => {
     window.musaUiCloseContext?.();
   }
   btn.classList.toggle('open', on);
+  $('phoneMore').setAttribute('aria-expanded', String(on));
   btn.setAttribute('aria-expanded', on ? 'true' : 'false');
 };
 $('toolsSection').addEventListener('click', e => { if (e.target.closest('.pm-item')) closeToolsMenu(); });

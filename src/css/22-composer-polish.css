@@ -285,3 +285,53 @@ body:not(.on-welcome) #main[data-page="welcome"] #scrollToBottomBtn {
   body.on-welcome #main #welcome,
   body.on-welcome #main #welcome .welcome-hero { transition: none; }
 }
+
+/* Keep phone navigation inside the measured composer so the feed clears it. */
+#phoneNav { display: none; }
+@media (max-width: 767px) {
+  html:not(.kb-open) #main[data-page="welcome"] > .input-zone:not(:has(#inp:focus)) {
+    padding-bottom: max(6px, env(safe-area-inset-bottom, 0px));
+    & #phoneNav {
+      display: flex;
+      justify-content: space-evenly;
+      align-items: center;
+      max-width: 390px;
+      margin: 8px auto 0;
+    }
+  }
+  #phoneNav button {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 68px;
+    height: 44px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--text-2);
+    border-radius: 999px;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+  }
+  #phoneNav button::before {
+    content: "";
+    position: absolute;
+    inset: 3px 2px;
+    border-radius: inherit;
+  }
+  #phoneNav button:is([aria-current], :active) { color: var(--text-0); }
+  #phoneNav button:is([aria-current], :active)::before { background: var(--bg-2); }
+  #phoneNav button:focus-visible { outline: 2px solid var(--accent); }
+  #phoneNav svg { position: relative; width: 23px; height: 23px; }
+}
+@media (max-width: 767px) and (prefers-reduced-motion: no-preference) {
+  body:not(.reduce-motion) #phoneNav {
+    transition: opacity 140ms ease-out, translate 160ms var(--motion-out);
+    @starting-style { opacity: 0; translate: 0 5px; }
+  }
+  body:not(.reduce-motion) #phoneNav button {
+    transition: transform 120ms var(--motion-out), color 120ms ease;
+  }
+  body:not(.reduce-motion) #phoneNav button:active { transform: scale(.94); }
+}
