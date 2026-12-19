@@ -1,4 +1,3 @@
-"use strict";
 /* ═══════════════════════════════════════════════════════════════
    SIDEBAR TOOLS — small local utilities opened from the Tools menu.
 
