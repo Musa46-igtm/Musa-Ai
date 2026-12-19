@@ -329,10 +329,7 @@ function syncMorePageCards() {
     $('moreInstallBtn').onclick = () => $('sbInstallBtn')?.click();
     $('moreFocusBtn').onclick = () => setFocusMode(!document.body.classList.contains('focus-mode'));
     const pageActions = {
-        morePageDiscover: () => $('phoneDiscover')?.click(),
-        morePageLibrary: () => $('phoneLibrary')?.click(),
         morePageCapsule: () => $('sbTimeCapsuleBtn')?.click(),
-        morePageMemory: () => $('sbMemoryBtn')?.click(),
         morePageConnections: () => $('sbConnectionsBtn')?.click(),
         morePageCalculator: () => $('sbCalcBtn')?.click(),
         morePageAgent: () => { $('sbAgentBtn')?.click(); syncMorePageCards(); },
