@@ -610,13 +610,14 @@ function setWorkspacePage(id) {
         }
     }
     for (const [name, page] of [['phoneHome', 'welcome'], ['phoneProjects', 'projectsScreen'], ['phoneMore', 'moreScreen']]) {
-        const control = $(name);
-        if (!control)
-            continue;
-        if (id === page)
-            control.setAttribute('aria-current', 'page');
-        else
-            control.removeAttribute('aria-current');
+        for (const control of [$(name), document.querySelector(`#phoneNav [data-destination="${name}"]`)]) {
+            if (!control)
+                continue;
+            if (id === page)
+                control.setAttribute('aria-current', 'page');
+            else
+                control.removeAttribute('aria-current');
+        }
     }
     for (const page of SCREENS.slice(1))
         $(page)?.classList.toggle('gone', page !== id);

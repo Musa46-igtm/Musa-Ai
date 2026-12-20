@@ -71,7 +71,7 @@
 }
 #moreScreen .more-card:active { transform: scale(.985); }
 #moreScreen .more-card:focus-visible { outline: 2px solid var(--accent); outline-offset: -4px; }
-#morePageAgent::after {
+:is(#morePageAgent, [data-swap="morePageAgent"])::after {
   content: "";
   position: absolute;
   inset-inline-end: clamp(15px, 3vw, 22px);
@@ -81,7 +81,7 @@
   border-radius: 99px;
   background: radial-gradient(circle at 10px 50%, var(--text-0) 6px, transparent 7px) color-mix(in srgb, currentColor 18%, transparent);
 }
-#morePageAgent[aria-pressed="true"]::after {
+:is(#morePageAgent, [data-swap="morePageAgent"])[aria-pressed="true"]::after {
   background: radial-gradient(circle at 22px 50%, var(--bg-0) 6px, transparent 7px) var(--text-0);
 }
 #moreScreen .more-card[hidden] { display: none !important; }
@@ -137,7 +137,7 @@
   #moreScreen .more-card { min-height: clamp(104px, 13vh, 124px); padding: 16px; border-radius: 18px; }
   #moreScreen .more-card-title { font-size: .97rem; }
   #moreScreen .more-card > svg { width: 24px; height: 24px; }
-  #morePageAgent::after { inset-inline-end: 16px; bottom: 19px; }
+  :is(#morePageAgent, [data-swap="morePageAgent"])::after { inset-inline-end: 16px; bottom: 19px; }
   #projectsScreen .project-list-heading h2 { font-size: 1.35rem; }
   #projectsScreen .project-list-heading .screen-intro { font-size: .88rem; }
   #main :is(#projectSearchBtn, #morePageSearch) { min-height: 48px; }
@@ -355,7 +355,7 @@ body:not(.on-welcome) #main[data-page="welcome"] > header .hdr-actions #moreBtn 
   #main #moreScreen .more-screen-body { gap: 8px; padding-block: 8px; }
   #main #moreScreen .more-card { min-height: 84px; padding-block: 12px; }
   #main #moreScreen .more-search { min-height: 44px; }
-  #main #moreScreen #morePageAgent::after { bottom: 16px; }
+  #main #moreScreen :is(#morePageAgent, [data-swap="morePageAgent"])::after { bottom: 16px; }
   #main #libraryScreen .lib-empty { padding-block: 16px; }
   #main #projectsScreen .project-list-heading { flex-direction: row; align-items: center; }
   #main #projectsScreen .project-list-actions { width: auto; }
@@ -402,3 +402,10 @@ body:not(.on-welcome) #main[data-page="welcome"] > header .hdr-actions #moreBtn 
 .shortcut-picker button:is(:hover, :focus-visible, :active) { background: var(--accent-soft); }
 .shortcut-picker svg { width: 20px; height: 20px; }
 #resetPhoneSlots { width: 100%; margin-top: 4px; color: var(--text-1); background: transparent; border: 0; min-height: 44px; }
+
+@media (max-width: 767px) {
+  #moreScreen .more-card.swapped-out { display: none; }
+}
+@media (min-width: 768px) {
+  #moreScreen .more-card[data-swap] { display: none; }
+}

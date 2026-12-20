@@ -538,6 +538,23 @@ if (!jsdom) {
     page.eval(source.slice(source.indexOf('const phoneSlots'), source.indexOf('function syncMorePageCards')));
     page.refreshPhoneShortcuts();
     assert.equal(page.document.querySelectorAll('#phoneNav button[hidden]').length, 0);
+    // Restore a layout saved before More supported two-way swaps.
+    saved = ['', 'morePageShortcuts', ''];
+    page.refreshPhoneShortcuts();
+    const displaced = page.document.querySelector('[data-swap="phoneProjects"]');
+    assert.equal(displaced.textContent.trim(), 'Projects');
+    assert.equal(displaced.previousElementSibling, page.$('morePageShortcuts'));
+    assert.ok(page.$('morePageShortcuts').classList.contains('swapped-out'));
+    assert.equal(page.$('phoneProjectsShortcut').getAttribute('aria-label'), 'Keyboard shortcuts');
+    let opened = false;
+    page.$('phoneProjects').onclick = () => { opened = true; };
+    displaced.click();
+    assert.ok(opened);
+    page.choosePhoneSlot(displaced);
+    page.document.querySelector('[data-position="1"]').click();
+    assert.equal(page.$('phoneProjects').hidden, false);
+    assert.equal(page.document.querySelector('[data-swap="phoneProjects"]'), null);
+    assert.ok(!page.$('morePageShortcuts').classList.contains('swapped-out'));
     const card = page.$('morePageCalculator');
     let taps = 0;
     card.onclick = () => taps++;

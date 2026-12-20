@@ -224,57 +224,85 @@ function setFocusMode(on, silent = false, persist = true) {
 
 const phoneSlots = ['phoneHome', 'phoneProjects', 'phoneMore'];
 
-function phoneCard(id: unknown): HTMLButtonElement | null {
-  const card = typeof id === 'string' && id ? document.getElementById(id) : null;
-  return card instanceof HTMLButtonElement && card.matches('#moreScreen .more-card') && !card.hidden ? card : null;
+function phoneDefaults() {
+  return [...phoneSlots, ...Array.from(document.querySelectorAll<HTMLButtonElement>('#moreScreen .more-card:not([data-swap])'))
+    .filter(card => !card.hidden).map(card => card.id)];
 }
 
 function phoneLayout(): string[] {
   const saved = getSetting('phoneShortcuts', []);
+  const layout = phoneDefaults();
+  if (!Array.isArray(saved)) return layout;
+  // Older preferences contain only the three bar entries. Replaying them
+  // as swaps also recovers the displaced destinations in the More grid.
   const used = new Set<string>();
-  return phoneSlots.map((_, index) => {
-    const card = phoneCard(Array.isArray(saved) ? saved[index] : null);
-    if (!card || used.has(card.id)) return '';
-    used.add(card.id);
-    return card.id;
+  saved.forEach((id, index) => {
+    if (index >= layout.length || !id || used.has(id)) return;
+    const source = layout.indexOf(id);
+    if (source < 0 || source < index) return;
+    used.add(id);
+    [layout[index], layout[source]] = [id, layout[index]];
   });
+  return layout;
+}
+
+function shortcutLabel(button: HTMLButtonElement) {
+  return button.getAttribute('aria-label') || button.textContent.trim();
 }
 
 function refreshPhoneShortcuts() {
   const layout = phoneLayout();
-  phoneSlots.forEach((id, index) => {
+  document.querySelectorAll('#moreScreen [data-swap]').forEach(el => el.remove());
+  document.querySelectorAll('#moreScreen .swapped-out').forEach(el => el.classList.remove('swapped-out'));
+  phoneDefaults().forEach((id, index) => {
     const original = $(id);
-    const card = phoneCard(layout[index]);
-    let button = document.getElementById(id + 'Shortcut') as HTMLButtonElement | null;
-    original.hidden = !!card;
-    if (!card) { button?.remove(); return; }
-    if (!button) {
-      button = document.createElement('button');
-      button.type = 'button';
-      button.id = id + 'Shortcut';
-      original.after(button);
+    const target = $(layout[index]);
+    const inBar = index < phoneSlots.length;
+    if (inBar) {
+      original.hidden = target !== original;
+      document.getElementById(id + 'Shortcut')?.remove();
     }
-    const label = card.textContent.trim();
+    if (target === original) return;
+    const button = document.createElement('button');
+    button.type = 'button';
+    const label = shortcutLabel(target);
     button.setAttribute('aria-label', label);
     button.title = label;
-    button.replaceChildren(card.querySelector('svg').cloneNode(true));
-    button.onclick = () => card.click();
-    if (card.hasAttribute('aria-pressed')) button.setAttribute('aria-pressed', card.getAttribute('aria-pressed'));
-    else button.removeAttribute('aria-pressed');
+    if (inBar) {
+      button.id = id + 'Shortcut';
+      if (phoneSlots.includes(target.id)) {
+        button.dataset.destination = target.id;
+        if (target.hasAttribute('aria-current')) button.setAttribute('aria-current', 'page');
+      }
+    } else {
+      original.classList.add('swapped-out');
+      button.className = 'more-card';
+      button.dataset.swap = target.id;
+      const title = document.createElement('span');
+      title.className = 'more-card-title';
+      title.textContent = label;
+      button.append(title);
+      wirePhoneShortcut(button);
+    }
+    button.append(target.querySelector('svg').cloneNode(true));
+    button.onclick = () => target.id === 'phoneMore' && !inBar ? choosePhoneSlot(button) : target.click();
+    if (target.hasAttribute('aria-pressed')) button.setAttribute('aria-pressed', target.getAttribute('aria-pressed'));
+    original.after(button);
   });
 }
 
 function choosePhoneSlot(card: HTMLButtonElement) {
   const layout = phoneLayout();
-  const from = layout.indexOf(card.id);
+  const from = layout.indexOf(card.dataset.swap || card.id);
+  if (from < 0) return;
   const label = card.textContent.trim();
   openModal(label, `<div class="shortcut-picker">
-    <p>${from < 0 ? 'Choose a shortcut to replace' : 'Move or remove this shortcut'}</p>
-    <div class="shortcut-positions">${phoneSlots.map((id, i) => {
-      const target = phoneCard(layout[i]) || $(id);
+    <p>Choose a shortcut to swap</p>
+    <div class="shortcut-positions">${phoneSlots.map((_, i) => {
+      const target = $(layout[i]);
       const name = target.getAttribute('aria-label') || target.textContent.trim();
-      return `<button type="button" data-position="${i}" aria-label="${i === from ? 'Remove' : from >= 0 ? 'Swap with' : 'Replace'} ${esc(name)}">${target.querySelector('svg').outerHTML}
-        <span>${i === from ? 'Remove' : esc(name)}</span></button>`;
+      return `<button type="button" data-position="${i}" aria-label="Swap with ${esc(name)}">${target.querySelector('svg').outerHTML}
+        <span>${esc(name)}</span></button>`;
     }).join('')}</div>
     <button type="button" id="resetPhoneSlots">Restore defaults</button>
   </div>`);
@@ -290,8 +318,7 @@ function choosePhoneSlot(card: HTMLButtonElement) {
   };
   document.querySelectorAll<HTMLButtonElement>('.shortcut-positions button').forEach((button, index) => {
     button.onclick = () => {
-      if (from >= 0) layout[from] = layout[index];
-      layout[index] = index === from ? '' : card.id;
+      [layout[index], layout[from]] = [layout[from], layout[index]];
       save(layout);
     };
   });
