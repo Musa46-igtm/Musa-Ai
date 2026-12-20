@@ -1645,11 +1645,12 @@ function appendQuote(excerpt) {
     const input = $('inp');
     if (!input || !excerpt.trim())
         return;
-    input.value += (input.value ? '\n\n' : '') + excerpt.trim().split(/\r?\n/).map(line => '> ' + line).join('\n') + '\n\n';
+    window.__pendingReplyQuote = excerpt.trim();
+    const indicator = $('replyingPill');
+    if (indicator)
+        indicator.hidden = false;
     window.getSelection()?.removeAllRanges();
-    input.dispatchEvent(new Event('input', { bubbles: true }));
     input.focus();
-    input.setSelectionRange(input.value.length, input.value.length);
 }
 function wireMessageSwipe(row, reveal) {
     const tray = document.createElement('div');

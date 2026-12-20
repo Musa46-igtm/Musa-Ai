@@ -10636,11 +10636,12 @@ function appendQuote(excerpt) {
     const input = $('inp');
     if (!input || !excerpt.trim())
         return;
-    input.value += (input.value ? '\n\n' : '') + excerpt.trim().split(/\r?\n/).map(line => '> ' + line).join('\n') + '\n\n';
+    window.__pendingReplyQuote = excerpt.trim();
+    const indicator = $('replyingPill');
+    if (indicator)
+        indicator.hidden = false;
     window.getSelection()?.removeAllRanges();
-    input.dispatchEvent(new Event('input', { bubbles: true }));
     input.focus();
-    input.setSelectionRange(input.value.length, input.value.length);
 }
 function wireMessageSwipe(row, reveal) {
     const tray = document.createElement('div');
@@ -14105,6 +14106,11 @@ async function sendConfirmedDraft(sourceCard) {
     const val = inputEl ? inputEl.value.trim() : '';
     if (!val && !attachments.length)
         return;
+    const replyQuote = String(window.__pendingReplyQuote || '').trim();
+    window.__pendingReplyQuote = '';
+    const replyIndicator = $('replyingPill');
+    if (replyIndicator)
+        replyIndicator.hidden = true;
     applyModelUI();
     saveDraftText('');
     _userScrolled = false;
@@ -14203,6 +14209,11 @@ async function sendConfirmedDraft(sourceCard) {
         catch {
             devLog('Chaos reframing failed', 'err');
         }
+    }
+    /* Keep reply context in the model prompt, but never expose it in the composer
+       or the visible user message rendered in the conversation. */
+    if (replyQuote) {
+        finalMsg = `Reply to this message:\n> ${replyQuote.split(/\r?\n/).join('\n> ')}\n\n${finalMsg}`;
     }
     showChat();
     /* Clear the shared composer after moving into the conversation. */

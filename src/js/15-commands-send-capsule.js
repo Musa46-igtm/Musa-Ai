@@ -278,6 +278,11 @@ async function sendConfirmedDraft(sourceCard) {
     const val = inputEl ? inputEl.value.trim() : '';
     if (!val && !attachments.length)
         return;
+    const replyQuote = String(window.__pendingReplyQuote || '').trim();
+    window.__pendingReplyQuote = '';
+    const replyIndicator = $('replyingPill');
+    if (replyIndicator)
+        replyIndicator.hidden = true;
     applyModelUI();
     saveDraftText('');
     _userScrolled = false;
@@ -376,6 +381,11 @@ async function sendConfirmedDraft(sourceCard) {
         catch {
             devLog('Chaos reframing failed', 'err');
         }
+    }
+    /* Keep reply context in the model prompt, but never expose it in the composer
+       or the visible user message rendered in the conversation. */
+    if (replyQuote) {
+        finalMsg = `Reply to this message:\n> ${replyQuote.split(/\r?\n/).join('\n> ')}\n\n${finalMsg}`;
     }
     showChat();
     /* Clear the shared composer after moving into the conversation. */

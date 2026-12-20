@@ -117,6 +117,20 @@
   max-width: 100%;
   margin: 3px 5px 4px;
 }
+#inputBox .replying-pill:not([hidden]) {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  margin: 3px 5px 4px;
+  padding: 5px 9px;
+  border: 1px solid color-mix(in srgb, var(--accent) 25%, var(--product-line));
+  border-radius: 999px;
+  color: var(--accent);
+  background: var(--accent-soft);
+  font-size: .69rem;
+  font-weight: 650;
+  line-height: 1;
+}
 .musa-composer-tools-enhanced .composer-mode-picker { display: none; }
 .composer-mode-picker { position: relative; }
 .composer-mode-picker > summary { list-style: none; }
