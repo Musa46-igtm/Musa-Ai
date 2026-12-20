@@ -86,6 +86,7 @@ async function authOK(id, email = '') {
   _chatPushSigs = new Map();
   _cloudSeedTried = false;
 
+  syncMorePageCards();
   // Fill Home from this account's local mode before the sign-in screen lifts.
   restoreMode();
   renderWelcomeSuggestions();

@@ -3,8 +3,8 @@
    every API call always go straight to the network. Every rendering library
    and font is same-origin (./vendor). Text, markdown, code and maths work
    offline from a fresh install; model weights remain opt-in downloads. */
-const CACHE = 'musa-ai-f76a571303';
-const HTML_HASH = '5cc1aca21c20047a';
+const CACHE = 'musa-ai-146b8cd5d2';
+const HTML_HASH = '7da6024dcf152139';
 const SHELL = [
   './index.html',
   './manifest.webmanifest',
@@ -27,8 +27,8 @@ const SHELL = [
   './src/css/06-interactions.css?v=ddf2651a',
   './src/css/07-images.css?v=f44f66cd',
   './src/css/08-panels.css?v=c470aeff',
-  './src/css/09-mobile-toasts.css?v=98b59422',
-  './src/css/10-docs-settings.css?v=a6842b89',
+  './src/css/09-mobile-toasts.css?v=07e92f80',
+  './src/css/10-docs-settings.css?v=66ca0807',
   './src/css/11-typography-motion.css?v=de128fe9',
   './src/css/12-onboarding.css?v=deb9419d',
   './src/css/13-extras.css?v=0ba7d0db',
@@ -37,7 +37,7 @@ const SHELL = [
   './src/css/16-features.css?v=3bb236b9',
   './src/css/17-workspace.css?v=4bbded67',
   './src/css/18-local.css?v=962eedd9',
-  './src/css/19-product.css?v=01bc73d8',
+  './src/css/19-product.css?v=56a98e85',
   './src/css/20-projects.css?v=71cd1d4d',
   './src/css/20-render-output.css?v=33ee5dc3',
   './src/css/21-home-reference-layout.css?v=8f6d9913',
@@ -47,8 +47,8 @@ const SHELL = [
   './src/css/25-desktop-workspace.css?v=ad2c0f4d',
   './src/css/26-temporary-welcome.css?v=ffbf9601',
   './src/css/27-surface-transitions.css?v=dd250954',
-  './src/css/28-more-navigation.css?v=17f62632',
-  './src/js/app.bundle.js?v=517ad448',
+  './src/css/28-more-navigation.css?v=eb9adbf1',
+  './src/js/app.bundle.js?v=bbac1967',
   './vendor/lottie/lottie.min.js',
   './src/media/login-character.json',
   /* /build:src */

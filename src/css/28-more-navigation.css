@@ -368,3 +368,37 @@ body:not(.on-welcome) #main[data-page="welcome"] > header .hdr-actions #moreBtn 
   #projectGrid .project-empty-mark { display: none; }
   #projectGrid .project-empty h3 { margin-bottom: 2px; }
 }
+
+.phone-shortcut-hint { display: none; }
+@media (max-width: 767px) {
+  #phoneNav button[hidden] { display: none; }
+  #phoneNav button[aria-pressed="true"]::before { background: var(--accent-soft); }
+  #phoneNav button[aria-pressed="true"] { color: var(--accent); }
+  #moreScreen .more-card { -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; touch-action: pan-y; }
+  .phone-shortcut-hint { display: block; margin: 0; text-align: center; font-size: .78rem; color: var(--text-2); }
+}
+@media (max-height: 500px) { .phone-shortcut-hint { display: none; } }
+#modalOverlay #modalBox:has(.shortcut-picker) { max-width: 344px; }
+#modalBody:has(.shortcut-picker) { padding: 0 16px 8px; }
+.shortcut-picker p { margin: 0 2px 13px; color: var(--text-2); font-size: .86rem; line-height: 1.4; }
+.shortcut-positions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.shortcut-picker button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 60px;
+  padding: 9px 4px;
+  border-radius: 14px;
+  background: var(--bg-2);
+  border: 1px solid var(--product-line);
+  color: var(--text-0);
+  font: 600 .77rem/1.25 var(--font);
+  cursor: pointer;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.shortcut-picker button:is(:hover, :focus-visible, :active) { background: var(--accent-soft); }
+.shortcut-picker svg { width: 20px; height: 20px; }
+#resetPhoneSlots { width: 100%; margin-top: 4px; color: var(--text-1); background: transparent; border: 0; min-height: 44px; }

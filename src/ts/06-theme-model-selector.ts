@@ -222,12 +222,127 @@ function setFocusMode(on, silent = false, persist = true) {
 
    ════════════════════════════════════════ */
 
+const phoneSlots = ['phoneHome', 'phoneProjects', 'phoneMore'];
+
+function phoneCard(id: unknown): HTMLButtonElement | null {
+  const card = typeof id === 'string' && id ? document.getElementById(id) : null;
+  return card instanceof HTMLButtonElement && card.matches('#moreScreen .more-card') && !card.hidden ? card : null;
+}
+
+function phoneLayout(): string[] {
+  const saved = getSetting('phoneShortcuts', []);
+  const used = new Set<string>();
+  return phoneSlots.map((_, index) => {
+    const card = phoneCard(Array.isArray(saved) ? saved[index] : null);
+    if (!card || used.has(card.id)) return '';
+    used.add(card.id);
+    return card.id;
+  });
+}
+
+function refreshPhoneShortcuts() {
+  const layout = phoneLayout();
+  phoneSlots.forEach((id, index) => {
+    const original = $(id);
+    const card = phoneCard(layout[index]);
+    let button = document.getElementById(id + 'Shortcut') as HTMLButtonElement | null;
+    original.hidden = !!card;
+    if (!card) { button?.remove(); return; }
+    if (!button) {
+      button = document.createElement('button');
+      button.type = 'button';
+      button.id = id + 'Shortcut';
+      original.after(button);
+    }
+    const label = card.textContent.trim();
+    button.setAttribute('aria-label', label);
+    button.title = label;
+    button.replaceChildren(card.querySelector('svg').cloneNode(true));
+    button.onclick = () => card.click();
+    if (card.hasAttribute('aria-pressed')) button.setAttribute('aria-pressed', card.getAttribute('aria-pressed'));
+    else button.removeAttribute('aria-pressed');
+  });
+}
+
+function choosePhoneSlot(card: HTMLButtonElement) {
+  const layout = phoneLayout();
+  const from = layout.indexOf(card.id);
+  const label = card.textContent.trim();
+  openModal(label, `<div class="shortcut-picker">
+    <p>${from < 0 ? 'Choose a shortcut to replace' : 'Move or remove this shortcut'}</p>
+    <div class="shortcut-positions">${phoneSlots.map((id, i) => {
+      const target = phoneCard(layout[i]) || $(id);
+      const name = target.getAttribute('aria-label') || target.textContent.trim();
+      return `<button type="button" data-position="${i}" aria-label="${i === from ? 'Remove' : from >= 0 ? 'Swap with' : 'Replace'} ${esc(name)}">${target.querySelector('svg').outerHTML}
+        <span>${i === from ? 'Remove' : esc(name)}</span></button>`;
+    }).join('')}</div>
+    <button type="button" id="resetPhoneSlots">Restore defaults</button>
+  </div>`);
+  const save = (next: string[]) => {
+    setSetting('phoneShortcuts', next, false);
+    refreshPhoneShortcuts();
+    closeModal();
+    const hint = document.querySelector('.phone-shortcut-hint');
+    if (hint) {
+      hint.textContent = 'Bottom navigation updated';
+      window.setTimeout(() => { hint.textContent = 'Hold a card to customize the bottom bar'; }, 1800);
+    }
+  };
+  document.querySelectorAll<HTMLButtonElement>('.shortcut-positions button').forEach((button, index) => {
+    button.onclick = () => {
+      if (from >= 0) layout[from] = layout[index];
+      layout[index] = index === from ? '' : card.id;
+      save(layout);
+    };
+  });
+  $('resetPhoneSlots').onclick = () => save([]);
+}
+
+function wirePhoneShortcut(card: HTMLButtonElement) {
+  const phone = () => matchMedia('(max-width: 767px)').matches;
+  let timer = 0, x = 0, y = 0, held = false;
+  const cancel = () => window.clearTimeout(timer);
+  const pick = () => {
+    cancel();
+    if (!phone() || held || !card.getClientRects().length) return;
+    held = true;
+    // Touch release can retarget the synthetic click to the newly opened backdrop.
+    const release = new AbortController();
+    document.addEventListener('click', event => {
+      release.abort();
+      if (event.detail) { event.preventDefault(); event.stopImmediatePropagation(); }
+    }, { capture: true, signal: release.signal });
+    document.addEventListener('pointerdown', () => release.abort(), { capture: true, signal: release.signal });
+    choosePhoneSlot(card);
+  };
+  card.addEventListener('pointerdown', event => {
+    cancel();
+    held = false;
+    if (!phone() || !event.isPrimary || event.button !== 0) return;
+    x = event.clientX;
+    y = event.clientY;
+    timer = window.setTimeout(pick, 500);
+  });
+  card.addEventListener('pointermove', event => {
+    if (Math.hypot(event.clientX - x, event.clientY - y) > 10) cancel();
+  });
+  for (const event of ['pointerup', 'pointercancel', 'pointerleave']) card.addEventListener(event, cancel);
+  card.addEventListener('contextmenu', event => {
+    if (!phone()) return;
+    event.preventDefault();
+    if (event instanceof PointerEvent && event.pointerType === 'touch') return;
+    held = false;
+    pick();
+  });
+}
+
 function syncMorePageCards() {
   const agentCard = $('morePageAgent') as HTMLButtonElement | null;
   if (agentCard) agentCard.setAttribute('aria-pressed', String(!!getSetting('agentmode', false)));
   const installCard = $('morePageInstall') as HTMLButtonElement | null;
   const installButton = $('sbInstallBtn') as HTMLButtonElement | null;
   if (installCard) installCard.hidden = !installButton || installButton.style.display === 'none';
+  refreshPhoneShortcuts();
 }
 
 (function initMoreMenu() {
@@ -342,6 +457,7 @@ function syncMorePageCards() {
   for (const [id, action] of Object.entries(pageActions)) {
     const card = $(id) as HTMLButtonElement | null;
     if (card) card.onclick = action;
+    if (card?.matches('.more-card')) wirePhoneShortcut(card);
   }
   const settingsButton = $('moreSettingsBtn') as HTMLButtonElement | null;
   if (settingsButton) settingsButton.onclick = () => openProfile();

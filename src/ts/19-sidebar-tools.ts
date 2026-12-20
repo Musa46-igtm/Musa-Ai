@@ -26,7 +26,7 @@ function openQuickCalc() {
       <input id="calcExpr" class="calc-input" type="text" autocomplete="off" spellcheck="false" placeholder="(12 + 8) * 3" aria-label="Expression">
       <button id="calcGo" class="tool-btn primary" type="button">Calculate</button>
     </div>
-    <div id="calcResult" class="calc-result" aria-live="polite">Enter an expression and press Calculate.</div>
+    <div id="calcResult" class="calc-result calc-hint" aria-live="polite">Enter an expression and press Calculate.</div>
     <div class="calc-keys" id="calcKeys">
       ${keys.map(k => `<button type="button" class="calc-key" data-k="${k}">${k}</button>`).join('')}
     </div>
@@ -37,8 +37,9 @@ function openQuickCalc() {
   `);
 
   const expr = $('calcExpr'), out = $('calcResult');
-  const reset = () => { out.textContent = 'Enter an expression and press Calculate.'; out.classList.remove('err'); };
+  const reset = () => { out.textContent = 'Enter an expression and press Calculate.'; out.classList.add('calc-hint'); out.classList.remove('err'); };
   const run = () => {
+    out.classList.remove("calc-hint");
     try {
       out.textContent = String(agentCalc(expr.value));
       out.classList.remove('err');

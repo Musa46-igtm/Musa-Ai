@@ -524,6 +524,39 @@ if (!jsdom) {
     browser.window.close();
   });
 
+  test('phone shortcuts replace any slot, move without duplicates and reset', () => {
+    const browser = new jsdom.JSDOM(read('index.html'), { runScripts: 'outside-only', url: 'https://musa.test/' });
+    const page = browser.window;
+    page.$ = id => page.document.getElementById(id);
+    let saved = ['invalid', null, 'morePageInstall'];
+    page.getSetting = () => saved;
+    page.setSetting = (_, value) => { saved = value; };
+    page.esc = value => value;
+    page.openModal = (_, html) => { page.$('modalBody').innerHTML = html; };
+    page.closeModal = page.toast = () => {};
+    const source = read('src/js/06-theme-model-selector.js');
+    page.eval(source.slice(source.indexOf('const phoneSlots'), source.indexOf('function syncMorePageCards')));
+    page.refreshPhoneShortcuts();
+    assert.equal(page.document.querySelectorAll('#phoneNav button[hidden]').length, 0);
+    const card = page.$('morePageCalculator');
+    let taps = 0;
+    card.onclick = () => taps++;
+    for (const position of [2, 1, 0]) {
+      page.choosePhoneSlot(card);
+      page.document.querySelectorAll('.shortcut-positions button')[position].click();
+      assert.equal(saved[position], card.id);
+      assert.equal(page.document.querySelectorAll('#phoneNav button:not([hidden])').length, 3);
+      assert.equal(page.document.querySelectorAll('#phoneNav [aria-label="Calculator"]').length, 1);
+    }
+    page.$('phoneHomeShortcut').click();
+    assert.equal(taps, 1);
+    page.choosePhoneSlot(card);
+    page.$('resetPhoneSlots').click();
+    assert.equal(page.$('phoneHome').hidden, false);
+    assert.equal(page.$('phoneHomeShortcut'), null);
+    browser.window.close();
+  });
+
   test('workspace Back restores the same conversation, draft and scroll position', () => {
     const browser = new jsdom.JSDOM(read('index.html'), { runScripts: 'outside-only', url: 'https://musa.test/' });
     const page = browser.window;

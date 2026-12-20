@@ -96,15 +96,7 @@
   }
   .input-hint { font-size: 11.5px; }
 
-  /* Bottom-sheet modal */
-  #modalOverlay { align-items: flex-end !important; padding: 0 !important; }
-  #modalBox {
-    max-width: 100% !important; max-height: 88dvh !important;
-    border-radius: 22px 22px 0 0 !important;
-    padding-bottom: env(safe-area-inset-bottom, 0px);
-    animation: sheetUp var(--dur-fast) var(--ease-spring) both !important;
-  }
-  @keyframes sheetUp { from { transform: translateY(24px); opacity: 0; } to { transform: none; opacity: 1; } }
+
 }
 
 /* Toast readable on narrow screens */

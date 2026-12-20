@@ -1076,17 +1076,46 @@ body[data-theme="dark"] {
   #modalClose, .sources-close, #artifactPanel .artifact-acts button, #artifactPanel .artifact-toolbar button { min-width: 44px; min-height: 44px; }
 }
 @media (max-width: 767px) {
-  #modalOverlay { padding: 10px !important; align-items: flex-end !important; }
-  #modalBox { width: 100%; max-height: min(88dvh, 760px); border-radius: 18px 18px 12px 12px; }
+  #modalOverlay:not(:has(.expanded-draft)) {
+    align-items: center !important;
+    padding: max(12px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)) !important;
+    height: var(--app-h, 100dvh);
+    box-sizing: border-box;
+  }
+  #modalBox:not(:has(.expanded-draft)), #sourcesPanel, #projectCreateDialog {
+    width: min(440px, calc(100vw - 32px));
+    max-height: min(760px, calc(var(--app-h, 100dvh) - 32px - env(safe-area-inset-top) - env(safe-area-inset-bottom)));
+    border-radius: 22px;
+    border: 1px solid var(--surface-edge);
+    box-shadow: 0 16px 52px -16px rgb(0 0 0 / 42%);
+  }
+  #sourcesPanel, #projectCreateDialog {
+    inset: 0;
+    margin: auto;
+  }
+  html.kb-open :is(#sourcesPanel, #projectCreateDialog) { bottom: calc(100dvh - var(--app-h, 100dvh)); }
+  #modalBox .modal-heading, #sourcesPanel .sources-header {
+    min-height: 52px;
+    background: var(--surface-raised);
+    border: none;
+    padding: 4px 6px 0 18px;
+  }
+  #modalTitle, #sourcesPanelTitle { font-size: 1.04rem; font-weight: 680; overflow-wrap: anywhere; }
+  #modalBody { padding: 8px 18px 18px; }
+  #modalClose, #sourcesPanel .sources-close { background: transparent; border: 0; border-radius: 50%; }
   .musa-side-sheet, #artifactPanel { border-radius: 18px 18px 0 0; }
-  #sourcesPanel { width: calc(100vw - 20px); border-radius: 18px; }
-  #projectCreateDialog {
-    position: fixed;
-    inset: auto 0 0;
-    width: 100%;
-    max-height: min(88dvh, 760px);
-    margin: 0;
-    border-radius: 18px 18px 12px 12px;
+}
+@keyframes mobileDialogFade {
+  from { opacity: 0; transform: scale(.975); }
+  to { opacity: 1; transform: none; }
+}
+@media (max-width: 767px) and (prefers-reduced-motion: no-preference) {
+  body:not(.reduce-motion) #modalOverlay #modalBox,
+  body:not(.reduce-motion) :is(#projectCreateDialog, #sourcesPanel)[open] {
+    animation: mobileDialogFade 150ms var(--motion-out) both;
+  }
+  body:not(.reduce-motion) #modalOverlay.closing #modalBox {
+    animation: mobileDialogFade 110ms var(--motion-in) reverse both !important;
   }
 }
 

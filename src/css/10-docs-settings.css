@@ -476,6 +476,7 @@ body.reduce-motion *, body.reduce-motion *::before, body.reduce-motion *::after 
   font-family:var(--mono); font-size:24px; font-weight:700; color:var(--accent);
   display:flex; align-items:center; justify-content:flex-end;
 }
+.calc-result.calc-hint { font: 500 .85rem/1.4 var(--font); color: var(--text-2); word-break: normal; padding: 12px; justify-content: flex-start; }
 .calc-result.err { color:var(--red); font-size:13px; font-family:var(--font); justify-content:flex-start; }
 .calc-keys { display:grid; grid-template-columns:repeat(5, 1fr); gap:6px; margin-top:12px; }
 .calc-key {
