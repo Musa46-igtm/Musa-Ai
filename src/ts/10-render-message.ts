@@ -1412,6 +1412,16 @@ function appendQuote(excerpt: string) {
   (window as any).__pendingReplyQuote = excerpt.trim();
   const indicator = $('replyingPill');
   if (indicator) indicator.hidden = false;
+  const cancel = $('cancelReplyBtn');
+  if (cancel && !(cancel as HTMLElement).dataset.bound) {
+    cancel.addEventListener('click', () => {
+      (window as any).__pendingReplyQuote = '';
+      const pill = $('replyingPill');
+      if (pill) pill.hidden = true;
+      input.focus();
+    });
+    (cancel as HTMLElement).dataset.bound = 'true';
+  }
   window.getSelection()?.removeAllRanges();
   input.focus();
 }

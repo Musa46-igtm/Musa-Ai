@@ -10640,6 +10640,17 @@ function appendQuote(excerpt) {
     const indicator = $('replyingPill');
     if (indicator)
         indicator.hidden = false;
+    const cancel = $('cancelReplyBtn');
+    if (cancel && !cancel.dataset.bound) {
+        cancel.addEventListener('click', () => {
+            window.__pendingReplyQuote = '';
+            const pill = $('replyingPill');
+            if (pill)
+                pill.hidden = true;
+            input.focus();
+        });
+        cancel.dataset.bound = 'true';
+    }
     window.getSelection()?.removeAllRanges();
     input.focus();
 }
