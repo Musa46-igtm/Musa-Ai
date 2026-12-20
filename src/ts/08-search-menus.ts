@@ -447,6 +447,7 @@ function openSavedChat(id, branchId?: string) {
   if (tempChat) setTempChat(false);
 
   undoPendingSend();
+  if (chatId !== id || activeBranch !== (branchId || null)) clearPendingReplyState();
   if (chatId !== id || activeBranch !== (branchId || null)) parkComposerAttachments();
   chatId = chat.id;
   activeProjectId = chat.projectId || null;

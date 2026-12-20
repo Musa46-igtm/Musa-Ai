@@ -1,3 +1,4 @@
+"use strict";
 /* ════════════════════════════════════════
    TEMPORARY CHAT
    Conversations in temporary mode are never persisted — no recent entry,
@@ -9,6 +10,7 @@ function setTempChat(on) {
         toast('Wait for the current response to finish.', 'err');
         return;
     }
+    clearPendingReplyState();
     undoPendingSend();
     clearComposerAttachments();
     tempChat = !!on;

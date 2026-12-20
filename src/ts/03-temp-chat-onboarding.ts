@@ -6,6 +6,7 @@
    ════════════════════════════════════════ */
 function setTempChat(on) {
   if (busy) { toast('Wait for the current response to finish.', 'err'); return; }
+  clearPendingReplyState();
   undoPendingSend();
   clearComposerAttachments();
   tempChat = !!on;

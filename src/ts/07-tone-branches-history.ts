@@ -601,6 +601,7 @@ function showScreen(id) {
       atEnd: !home && !_userScrolled && thread.scrollHeight - thread.clientHeight - thread.scrollTop <= 2,
     };
   }
+  clearPendingReplyState();
   undoPendingSend();
   setWorkspacePage(id);
   $('welcome')?.classList.add('gone');
@@ -1235,6 +1236,7 @@ function showChat() {
    ════════════════════════════════════════ */
 function startNewChat(projectId = null) {
   if (busy) { toast('Wait for generation to finish.'); return; }
+  clearPendingReplyState();
   undoPendingSend();
   parkComposerAttachments();
   _modeLocked = false;

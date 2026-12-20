@@ -1564,6 +1564,7 @@ function setTempChat(on) {
         toast('Wait for the current response to finish.', 'err');
         return;
     }
+    clearPendingReplyState();
     undoPendingSend();
     clearComposerAttachments();
     tempChat = !!on;
@@ -6646,6 +6647,7 @@ function showScreen(id) {
             atEnd: !home && !_userScrolled && thread.scrollHeight - thread.clientHeight - thread.scrollTop <= 2,
         };
     }
+    clearPendingReplyState();
     undoPendingSend();
     setWorkspacePage(id);
     $('welcome')?.classList.add('gone');
@@ -7336,6 +7338,7 @@ function startNewChat(projectId = null) {
         toast('Wait for generation to finish.');
         return;
     }
+    clearPendingReplyState();
     undoPendingSend();
     parkComposerAttachments();
     _modeLocked = false;
@@ -8008,6 +8011,8 @@ function openSavedChat(id, branchId) {
     if (tempChat)
         setTempChat(false);
     undoPendingSend();
+    if (chatId !== id || activeBranch !== (branchId || null))
+        clearPendingReplyState();
     if (chatId !== id || activeBranch !== (branchId || null))
         parkComposerAttachments();
     chatId = chat.id;
@@ -10631,21 +10636,26 @@ function addResponseOutline(prose) {
     outlineUpdates.set(nav, update);
     update(-Infinity);
 }
+function clearPendingReplyState() {
+    window.__pendingReplyQuote = '';
+    window.__pendingReplyScope = '';
+    const indicator = $('replyingPill');
+    if (indicator)
+        indicator.hidden = true;
+}
 function appendQuote(excerpt) {
     const input = $('inp');
     if (!input || !excerpt.trim())
         return;
     window.__pendingReplyQuote = excerpt.trim();
+    window.__pendingReplyScope = JSON.stringify([chatId || '__home__', activeBranch || null]);
     const indicator = $('replyingPill');
     if (indicator)
         indicator.hidden = false;
     const cancel = $('cancelReplyBtn');
     if (cancel && !cancel.dataset.bound) {
         cancel.addEventListener('click', () => {
-            window.__pendingReplyQuote = '';
-            const pill = $('replyingPill');
-            if (pill)
-                pill.hidden = true;
+            clearPendingReplyState();
             input.focus();
         });
         cancel.dataset.bound = 'true';
@@ -14116,11 +14126,10 @@ async function sendConfirmedDraft(sourceCard) {
     const val = inputEl ? inputEl.value.trim() : '';
     if (!val && !attachments.length)
         return;
-    const replyQuote = String(window.__pendingReplyQuote || '').trim();
-    window.__pendingReplyQuote = '';
-    const replyIndicator = $('replyingPill');
-    if (replyIndicator)
-        replyIndicator.hidden = true;
+    const replyScope = JSON.stringify([chatId || '__home__', activeBranch || null]);
+    const replyQuote = String(window.__pendingReplyScope || '') === replyScope
+        ? String(window.__pendingReplyQuote || '').trim() : '';
+    clearPendingReplyState();
     applyModelUI();
     saveDraftText('');
     _userScrolled = false;

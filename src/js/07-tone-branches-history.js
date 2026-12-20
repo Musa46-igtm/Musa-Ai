@@ -1,3 +1,4 @@
+"use strict";
 /* ════════════════════════════════════════
    TONE & CHAOS
    ════════════════════════════════════════ */
@@ -647,6 +648,7 @@ function showScreen(id) {
             atEnd: !home && !_userScrolled && thread.scrollHeight - thread.clientHeight - thread.scrollTop <= 2,
         };
     }
+    clearPendingReplyState();
     undoPendingSend();
     setWorkspacePage(id);
     $('welcome')?.classList.add('gone');
@@ -1337,6 +1339,7 @@ function startNewChat(projectId = null) {
         toast('Wait for generation to finish.');
         return;
     }
+    clearPendingReplyState();
     undoPendingSend();
     parkComposerAttachments();
     _modeLocked = false;

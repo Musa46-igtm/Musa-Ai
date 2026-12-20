@@ -1406,18 +1406,24 @@ function addResponseOutline(prose: Element) {
   update(-Infinity);
 }
 
+function clearPendingReplyState() {
+  (window as any).__pendingReplyQuote = '';
+  (window as any).__pendingReplyScope = '';
+  const indicator = $('replyingPill');
+  if (indicator) indicator.hidden = true;
+}
+
 function appendQuote(excerpt: string) {
   const input = $('inp') as HTMLTextAreaElement;
   if (!input || !excerpt.trim()) return;
   (window as any).__pendingReplyQuote = excerpt.trim();
+  (window as any).__pendingReplyScope = JSON.stringify([chatId || '__home__', activeBranch || null]);
   const indicator = $('replyingPill');
   if (indicator) indicator.hidden = false;
   const cancel = $('cancelReplyBtn');
   if (cancel && !(cancel as HTMLElement).dataset.bound) {
     cancel.addEventListener('click', () => {
-      (window as any).__pendingReplyQuote = '';
-      const pill = $('replyingPill');
-      if (pill) pill.hidden = true;
+      clearPendingReplyState();
       input.focus();
     });
     (cancel as HTMLElement).dataset.bound = 'true';

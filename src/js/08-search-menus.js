@@ -1,3 +1,4 @@
+"use strict";
 /* ════════════════════════════════════════
    VISION — OCR (read text from an image)
    ════════════════════════════════════════ */
@@ -506,6 +507,8 @@ function openSavedChat(id, branchId) {
     if (tempChat)
         setTempChat(false);
     undoPendingSend();
+    if (chatId !== id || activeBranch !== (branchId || null))
+        clearPendingReplyState();
     if (chatId !== id || activeBranch !== (branchId || null))
         parkComposerAttachments();
     chatId = chat.id;

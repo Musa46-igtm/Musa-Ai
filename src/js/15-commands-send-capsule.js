@@ -1,3 +1,4 @@
+"use strict";
 /* ════════════════════════════════════════
    SLASH COMMANDS
    ════════════════════════════════════════ */
@@ -278,11 +279,10 @@ async function sendConfirmedDraft(sourceCard) {
     const val = inputEl ? inputEl.value.trim() : '';
     if (!val && !attachments.length)
         return;
-    const replyQuote = String(window.__pendingReplyQuote || '').trim();
-    window.__pendingReplyQuote = '';
-    const replyIndicator = $('replyingPill');
-    if (replyIndicator)
-        replyIndicator.hidden = true;
+    const replyScope = JSON.stringify([chatId || '__home__', activeBranch || null]);
+    const replyQuote = String(window.__pendingReplyScope || '') === replyScope
+        ? String(window.__pendingReplyQuote || '').trim() : '';
+    clearPendingReplyState();
     applyModelUI();
     saveDraftText('');
     _userScrolled = false;
