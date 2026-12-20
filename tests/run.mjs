@@ -101,9 +101,11 @@ test('service worker requires a complete release, prefers live HTML and preserve
   let activated = false;
   let broken = true;
   let online = true;
-  const cache = { put: async (url, value) => cached.set(String(url), value), match: async url => cached.get(String(url)) };
+  let stalled = false;
+  const cache = { put: async (url, value) => cached.set(String(url), value), match: async url => cached.get(String(url))?.clone() };
   vm.runInNewContext(worker, {
     URL, Response, Uint8Array, crypto: globalThis.crypto,
+    setTimeout: (callback, delay) => setTimeout(callback, delay / 1000), clearTimeout,
     self: {
       registration: { scope: 'https://musa.test/' },
       addEventListener: (name, handler) => { handlers[name] = handler; },
@@ -113,6 +115,7 @@ test('service worker requires a complete release, prefers live HTML and preserve
     fetch: async (url, options) => {
       if (url.mode === 'navigate') {
         assert.equal(options.cache, 'no-store');
+        if (stalled) return new Promise(() => {});
         if (!online) throw new Error('offline');
         return new Response('<main>New release</main>', { headers: { 'Content-Type': 'text/html' } });
       }
@@ -131,6 +134,8 @@ test('service worker requires a complete release, prefers live HTML and preserve
   const navigate = () => dispatch('fetch', { request: { url: 'https://musa.test/', method: 'GET', mode: 'navigate' } });
   assert.equal(await (await navigate()).text(), '<main>New release</main>');
   online = false;
+  assert.equal(await (await navigate()).text(), html);
+  stalled = true;
   assert.equal(await (await navigate()).text(), html);
   assert.ok(cached.has('https://musa.test/assets/style-release.css'));
 });

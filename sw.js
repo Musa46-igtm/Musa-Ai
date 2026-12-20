@@ -3,7 +3,7 @@
    every API call always go straight to the network. Every rendering library
    and font is same-origin (./vendor). Text, markdown, code and maths work
    offline from a fresh install; model weights remain opt-in downloads. */
-const CACHE = 'musa-ai-80cf660dec';
+const CACHE = 'musa-ai-c5c0c0abf4';
 const HTML_HASH = '6b19b594e7971daf';
 const SHELL = [
   './index.html',
@@ -128,13 +128,21 @@ self.addEventListener('fetch', event => {
     // Online navigations should see the deployed HTML immediately. Never
     // overwrite the verified offline shell with a different release.
     event.respondWith((async () => {
-      let response;
+      const live = fetch(request, { cache: 'no-store' }).catch(() => null);
+      const saved = caches.open(CACHE).then(cache => cache.match(shellURL)).catch(() => null);
+      // A stalled network can take minutes to reject. Only bound the wait
+      // when a verified shell exists, so a cold visit can still finish.
+      let timer;
       try {
-        response = await fetch(request, { cache: 'no-store' });
-        if (response.ok && response.headers.get('content-type')?.includes('text/html')) return response;
-      } catch { /* Offline or interrupted navigation. */ }
-      const saved = await (await caches.open(CACHE)).match(shellURL);
-      return saved || response || Response.error();
+        const fallback = new Promise(resolve => {
+          timer = setTimeout(() => resolve(saved.then(page => page || live)), 3000);
+        });
+        const response = await Promise.race([live, fallback]);
+        if (response?.ok && response.headers.get('content-type')?.includes('text/html')) return response;
+        return (await saved) || response || Response.error();
+      } finally {
+        clearTimeout(timer);
+      }
     })());
     return;
   }
