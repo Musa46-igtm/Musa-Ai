@@ -1422,19 +1422,9 @@ function wireMessageSwipe(row: HTMLElement, reveal: () => void) {
   tray.hidden = true;
   row.append(tray);
   const dismiss = () => { tray.classList.remove('reply-ready'); tray.hidden = true; row.style.removeProperty('--swipe-offset'); };
-  for (const [label, selector] of [['Copy', '.act-copy,.act-copy-u'], ['Pin', '.act-pin,.act-pin-u'], ['More', '']]) {
-    const action = selector && row.querySelector<HTMLButtonElement>(selector);
-    if (selector && !action) continue;
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.className = 'msg-act';
-    button.textContent = label;
-    button.onclick = () => { dismiss(); if (action) action.click(); else reveal(); };
-    tray.append(button);
-  }
   const reply = document.createElement('span');
   reply.className = 'swipe-reply-label';
-  reply.textContent = 'Release to reply';
+  reply.textContent = 'Replying';
   tray.append(reply);
   const threshold = 112;
   let start: { id: number; x: number; y: number } | undefined;
@@ -1451,8 +1441,6 @@ function wireMessageSwipe(row: HTMLElement, reveal: () => void) {
     if (dx <= 8 || dx < Math.abs(start.y - event.clientY) * 1.7) { dismiss(); return; }
     tray.classList.toggle('reply-ready', dx >= threshold && !!row.querySelector('.act-quote'));
     tray.hidden = false;
-    const pin = tray.querySelectorAll('button')[1];
-    if (pin && pin.textContent !== 'More') pin.textContent = row.classList.contains('pinned') ? 'Unpin' : 'Pin';
     tray.style.top = Math.max(0, Math.min(row.clientHeight - 44, start.y - row.getBoundingClientRect().top - 22)) + 'px';
     row.style.setProperty('--swipe-offset', -Math.min(dx, tray.offsetWidth) + 'px');
   });
