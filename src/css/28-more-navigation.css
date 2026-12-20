@@ -158,11 +158,24 @@
     height: var(--phone-nav-space);
     padding: 4px max(9px, env(safe-area-inset-right, 0px)) env(safe-area-inset-bottom, 0px) max(9px, env(safe-area-inset-left, 0px));
     border: 0;
-    border-radius: 22px 22px 0 0;
-    background: color-mix(in srgb, var(--bg-0) 96%, var(--text-0) 4%);
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
+    background: transparent;
     transition: filter 180ms ease, opacity 180ms ease;
+  }
+  /* Fade only the glass into the page, keeping icons sharp and taps unobstructed. */
+  #phoneNav::before {
+    content: "";
+    position: absolute;
+    inset: -18px 0 0;
+    pointer-events: none;
+    background: linear-gradient(to bottom,
+      transparent,
+      rgb(0 0 0 / 8%) 14px,
+      color-mix(in srgb, var(--surface-raised) 70%, transparent) 28px,
+      color-mix(in srgb, var(--bg-0) 94%, transparent));
+    -webkit-backdrop-filter: blur(18px) saturate(1.2);
+    backdrop-filter: blur(18px) saturate(1.2);
+    -webkit-mask-image: linear-gradient(transparent, black 26px);
+    mask-image: linear-gradient(transparent, black 26px);
   }
   .screen { bottom: var(--phone-nav-space); }
   #phoneNav button {
@@ -251,12 +264,8 @@ body:not(.on-welcome) #main[data-page="welcome"] > header .hdr-actions #moreBtn 
 }
 
 @media (prefers-reduced-transparency: reduce), (forced-colors: active) {
-  #phoneNav {
-    filter: none !important;
-    background: transparent;
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-  }
+  #phoneNav { filter: none !important; background: var(--bg-0); }
+  #phoneNav::before { display: none; }
 }
 
 @media (max-width: 767px) and (prefers-reduced-motion: no-preference) {
