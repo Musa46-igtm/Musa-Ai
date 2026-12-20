@@ -2486,11 +2486,10 @@ body #sidebar {
 }
 
 /* Keep the accent tint uniform across the full phone drawer. */
-.phone-drawer-head { display: none; }
 @media (max-width: 767px) {
   body {
     --mobile-drawer-tint: color-mix(in srgb, var(--bg-0) 92%, var(--accent));
-    --mobile-drawer-blur: 12px;
+    --mobile-drawer-blur: 16px;
   }
   body #sidebar {
     width: 100%;
@@ -2499,22 +2498,11 @@ body #sidebar {
     border: 0;
     border-radius: 0;
     box-shadow: none;
-    background: color-mix(in srgb, var(--mobile-drawer-tint) 86%, transparent);
+    background: transparent;
     -webkit-backdrop-filter: none !important;
     backdrop-filter: none !important;
   }
-  #sidebar .phone-drawer-head {
-    display: flex;
-    align-items: center;
-    flex: none;
-    gap: 12px;
-    padding: calc(8px + env(safe-area-inset-top, 0px)) 16px 4px;
-    font-size: 1.08rem;
-    font-weight: 680;
-    letter-spacing: -.025em;
-    color: var(--text-0);
-  }
-  #sidebar > .sb-scroll { padding-block: 0 8px; }
+  #sidebar > .sb-scroll { padding-block: max(12px, env(safe-area-inset-top, 0px)) 8px; }
   #sidebar .sb-actions {
     position: relative;
     inset: auto;
@@ -2527,7 +2515,7 @@ body #sidebar {
   #sidebar :is(.sb-scroll, .sb-list)::-webkit-scrollbar { display: none; }
   #sbOverlay {
     transition: none;
-    background: color-mix(in srgb, var(--mobile-drawer-tint) 46%, transparent);
+    background: color-mix(in srgb, var(--mobile-drawer-tint) 64%, transparent);
   }
   #sbOverlay.on ~ #main { filter: blur(var(--mobile-drawer-blur)); }
   @media (prefers-reduced-transparency: reduce), (forced-colors: active) {

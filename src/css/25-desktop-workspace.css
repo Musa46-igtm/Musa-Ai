@@ -300,17 +300,19 @@
   body.tablet-typing #main #inp { font-size: max(16px, 1rem); }
 }
 
-/* Keep the tablet's touch targets full size. Only trim the space around them. */
-@media (min-width: 768px) and (pointer: coarse) {
-  /* Resolve the saved size on the feed before individual message styles override it.
-     Both sides of the conversation keep the same size when the keyboard changes. */
+/* Share the compact reading size across desktop and tablet, respecting the saved preference. */
+@media (min-width: 768px) {
   #chat {
-    --tablet-text-size: max(12px, calc(var(--prose-size, 15px) - 1px));
+    --chat-text-size: max(12px, calc(var(--prose-size, 15px) - 1px));
   }
   #chat .msg-prose {
-    font-size: var(--tablet-text-size) !important;
+    font-size: var(--chat-text-size) !important;
     line-height: 1.55;
   }
+}
+
+/* Keep the tablet's touch targets full size. Only trim the space around them. */
+@media (min-width: 768px) and (pointer: coarse) {
   #main[data-page="welcome"] > .input-zone > #inputBox {
     --composer-padding: 3px;
     --composer-radius: 21px;

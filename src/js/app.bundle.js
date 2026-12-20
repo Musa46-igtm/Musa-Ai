@@ -4277,7 +4277,12 @@ function closeSb() {
 }
 sidebarTrigger.onclick = () => sidebarMotionTarget === 1 ? closeSb() : openSb();
 sidebarOverlay.onclick = closeSb;
-$('closePhoneDrawer').onclick = closeSb;
+// The full-width drawer covers the backdrop. Its empty space can dismiss it.
+sidebar.addEventListener('click', event => {
+    if (!desktopSidebarQuery.matches && event.target instanceof Element &&
+        event.target.matches('#sidebar, #sidebarScroll, #histList, .sb-primary'))
+        closeSb();
+});
 sidebar.addEventListener('keydown', event => {
     if (event.key !== 'Escape' || event.defaultPrevented || sidebarMotionTarget !== 1)
         return;

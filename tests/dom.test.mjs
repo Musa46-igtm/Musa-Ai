@@ -638,7 +638,7 @@ if (!jsdom) {
     page.$('projectSidebarBtn').click();
     assert.equal(page.$('moreSidebarBtn').getAttribute('aria-expanded'), 'true');
     assert.equal(page.$('main').inert, true);
-    page.$('closePhoneDrawer').click();
+    page.$('sidebarScroll').click();
     assert.equal(page.$('main').inert, false);
     assert.equal(page.$('phoneNav').inert, false);
     page.$('moreSidebarBtn').click();
