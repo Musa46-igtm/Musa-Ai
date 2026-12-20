@@ -114,24 +114,67 @@ function chunkSpeech(text, max = 2400) {
         parts.push(cur.trim());
     return parts.filter(Boolean);
 }
+let speechPaused = false;
+function showSpeechPause(visible, paused = false) {
+    speechPaused = paused;
+    const button = $('pauseSpeechBtn');
+    button.style.display = visible ? 'flex' : 'none';
+    button.title = paused ? 'Resume reading' : 'Pause reading';
+    button.setAttribute('aria-label', button.title);
+    button.querySelector('path').setAttribute('d', paused ? 'M7 4v16l13-8Z' : 'M6 5h4v14H6zm8 0h4v14h-4z');
+}
+$('pauseSpeechBtn').onclick = async () => {
+    if (!isSpeaking)
+        return;
+    const run = _speechRun;
+    const paused = !speechPaused;
+    try {
+        if (_puterAudio) {
+            if (paused)
+                _puterAudio.pause();
+            else
+                await _puterAudio.play();
+        }
+        else if (currentUtterance) {
+            if (paused)
+                window.speechSynthesis.pause();
+            else
+                window.speechSynthesis.resume();
+        }
+        else
+            return;
+        if (run === _speechRun && isSpeaking)
+            showSpeechPause(true, paused);
+    }
+    catch {
+        if (run === _speechRun)
+            toast('Could not change playback on this device.', 'err');
+    }
+};
 function stopSpeech() {
     _speechRun++;
-    try {
-        if (_puterAudio)
+    currentUtterance = null;
+    if (_puterAudio) {
+        try {
             _puterAudio.pause();
+        }
+        catch { }
+        // A previously paused element will not emit another pause event.
+        _puterAudio.onpause?.();
     }
-    catch { }
     _puterAudio = null;
     try {
         window.speechSynthesis && window.speechSynthesis.cancel();
     }
     catch { }
     isSpeaking = false;
+    showSpeechPause(false);
     const btn = $('stopVoiceBtn');
     if (btn)
         btn.style.display = 'none';
 }
 function hideStopBtn() {
+    showSpeechPause(false);
     const btn = $('stopVoiceBtn');
     if (btn)
         btn.style.display = 'none';
@@ -159,10 +202,23 @@ function deviceSpeak(clean, rate) {
         || voices.find(v => v.lang.startsWith('en')) || voices[0];
     if (voice)
         utterance.voice = voice;
-    utterance.onstart = () => { isSpeaking = true; };
-    utterance.onend = utterance.onerror = () => hideStopBtn();
+    const run = _speechRun;
+    utterance.onstart = () => {
+        if (run !== _speechRun)
+            return;
+        isSpeaking = true;
+        showSpeechPause(true);
+    };
+    utterance.onend = utterance.onerror = () => {
+        if (run !== _speechRun)
+            return;
+        currentUtterance = null;
+        hideStopBtn();
+    };
     currentUtterance = utterance;
     try {
+        if (window.speechSynthesis.paused)
+            window.speechSynthesis.resume();
         window.speechSynthesis.speak(utterance);
     }
     catch {
@@ -203,12 +259,19 @@ async function speakText(text) {
                 }
                 catch { }
                 await new Promise((resolve, reject) => {
-                    audio.onended = resolve;
+                    audio.onended = () => {
+                        if (run === _speechRun) {
+                            showSpeechPause(false);
+                            _puterAudio = null;
+                        }
+                        resolve();
+                    };
                     /* The stop button pauses the element; resolve so the audio loop
                        doesn't leave a dangling promise behind. */
                     audio.onpause = () => { if (run !== _speechRun)
                         resolve(); };
                     audio.onerror = () => reject(new Error('audio playback failed'));
+                    showSpeechPause(true);
                     const p = audio.play();
                     if (p && typeof p.catch === 'function')
                         p.catch(reject);
@@ -221,6 +284,8 @@ async function speakText(text) {
         catch (e) {
             if (run !== _speechRun)
                 return;
+            _puterAudio = null;
+            showSpeechPause(false);
             devLog('Natural voice unavailable — using device voice', 'warn');
         }
     }

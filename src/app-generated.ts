@@ -5121,12 +5121,22 @@ function syncMorePageCards() {
     $('questionList').onclick = () => {
         close();
         const rows = Array.from(document.querySelectorAll('#chat .msg[data-role="user"]'));
-        openModal('Jump to question', rows.map((row, i) => `<button type="button" class="gs-item" data-question="${i}"><span class="gs-time">${i + 1}</span> ${esc(row.querySelector('.msg-prose')?.textContent?.trim().slice(0, 160) || 'Attachment')}</button>`).join('') || '<p>No questions yet.</p>');
-        document.querySelectorAll('#modalBody [data-question]').forEach(button => {
+        const bounds = $('chat').getBoundingClientRect();
+        const anchor = bounds.top + bounds.height * .4;
+        const positions = rows.map(row => row.getBoundingClientRect().top);
+        const next = positions.findIndex(top => top > anchor + 3);
+        const previous = positions.filter(top => top < anchor - 3).length - 1;
+        const shortcuts = `<div class="question-steps">
+      <button type="button" class="utility-pill" data-step="${previous}" ${previous < 0 ? 'disabled' : ''}>↑ Previous</button>
+      <button type="button" class="utility-pill" data-step="${next}" ${next < 0 ? 'disabled' : ''}>↓ Next</button>
+    </div>`;
+        openModal('Jump to question', rows.length ? shortcuts + rows.map((row, i) => `<button type="button" class="gs-item" data-question="${i}"><span class="gs-time">${i + 1}</span> ${esc(row.querySelector('.msg-prose')?.textContent?.trim().slice(0, 160) || 'Attachment')}</button>`).join('') : '<p>No questions yet.</p>');
+        document.querySelectorAll('#modalBody [data-question], #modalBody [data-step]').forEach(button => {
             button.onclick = () => {
                 closeModal();
-                const row = rows[Number(button.dataset.question)];
-                row.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
+                const row = rows[Number(button.dataset.question ?? button.dataset.step)];
+                const feed = $('chat');
+                feed.scrollBy({ top: row.getBoundingClientRect().top - bounds.top - bounds.height * .4, behavior: prefersReducedMotion() ? 'instant' : 'smooth' });
                 row.classList.add('pin-flash');
                 setTimeout(() => row.classList.remove('pin-flash'), 1600);
             };
@@ -9372,18 +9382,33 @@ function renderMsg(text, role, animate = true, imgDataUrl = null, msgTone = null
         quote.type = 'button';
         quote.className = 'msg-act';
         quote.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 5 3 12l7 7M3 12h11q7 0 7 7"/></svg>Quote';
+        quote.classList.add('act-quote');
         quote.onclick = () => {
-            const input = $('inp');
-            const selection = window.getSelection();
             const prose = row.querySelector('.msg-prose');
+            const selection = window.getSelection();
             const selected = selection && prose?.contains(selection.anchorNode) && prose.contains(selection.focusNode) && selection.toString().trim();
-            const excerpt = selected || prose?.innerText.trim() || text;
-            input.value += (input.value ? '\n\n' : '') + excerpt.split(/\r?\n/).map(line => '> ' + line).join('\n') + '\n\n';
-            input.dispatchEvent(new Event('input', { bubbles: true }));
-            input.focus();
-            input.setSelectionRange(input.value.length, input.value.length);
+            const copy = prose?.cloneNode(true);
+            copy?.querySelectorAll('button, nav, .code-hdr, .action-disclosure').forEach(el => el.remove());
+            copy?.querySelectorAll('br,p,li,pre,h1,h2,h3,h4,tr').forEach(node => node.after('\n'));
+            appendQuote(selected || copy?.textContent?.trim() || text);
         };
         (actions.querySelector('.reply-more-panel') || actions).append(quote);
+    }
+    if (role === 'ai' && !isShared && !msgImage && text?.length >= 1800) {
+        const body = row.querySelector('.msg-prose');
+        if (body) {
+            const fold = document.createElement('button');
+            fold.type = 'button';
+            fold.className = 'fold-answer';
+            fold.textContent = 'Collapse answer';
+            fold.setAttribute('aria-expanded', 'true');
+            fold.onclick = () => {
+                const hidden = body.classList.toggle('answer-folded');
+                fold.setAttribute('aria-expanded', String(!hidden));
+                fold.textContent = hidden ? 'Show answer' : 'Collapse answer';
+            };
+            body.before(fold);
+        }
     }
     if (!fromHistory)
         updatePinnedBar();
@@ -10607,12 +10632,22 @@ function addResponseOutline(prose) {
     outlineUpdates.set(nav, update);
     update(-Infinity);
 }
+function appendQuote(excerpt) {
+    const input = $('inp');
+    if (!input || !excerpt.trim())
+        return;
+    input.value += (input.value ? '\n\n' : '') + excerpt.trim().split(/\r?\n/).map(line => '> ' + line).join('\n') + '\n\n';
+    window.getSelection()?.removeAllRanges();
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    input.focus();
+    input.setSelectionRange(input.value.length, input.value.length);
+}
 function wireMessageSwipe(row, reveal) {
     const tray = document.createElement('div');
     tray.className = 'swipe-tray';
     tray.hidden = true;
     row.append(tray);
-    const dismiss = () => { tray.hidden = true; row.style.removeProperty('--swipe-offset'); };
+    const dismiss = () => { tray.classList.remove('reply-ready'); tray.hidden = true; row.style.removeProperty('--swipe-offset'); };
     for (const [label, selector] of [['Copy', '.act-copy,.act-copy-u'], ['Pin', '.act-pin,.act-pin-u'], ['More', '']]) {
         const action = selector && row.querySelector(selector);
         if (selector && !action)
@@ -10627,11 +10662,17 @@ function wireMessageSwipe(row, reveal) {
             reveal(); };
         tray.append(button);
     }
+    const reply = document.createElement('span');
+    reply.className = 'swipe-reply-label';
+    reply.textContent = 'Release to reply';
+    tray.append(reply);
+    const threshold = 112;
     let start;
     row.addEventListener('pointerdown', event => {
         start = undefined;
         if (event.pointerType !== 'touch' || !event.isPrimary || !(event.target instanceof Element) ||
-            event.target.closest('a, button, input, summary, pre, table, .musa-render'))
+            event.target.closest('a, button, input, summary, pre, table, .musa-render, .select-mode, textarea, [contenteditable]') ||
+            !window.getSelection()?.isCollapsed || event.clientX > innerWidth - 20)
             return;
         start = { id: event.pointerId, x: event.clientX, y: event.clientY };
     });
@@ -10639,8 +10680,11 @@ function wireMessageSwipe(row, reveal) {
         if (!start || event.pointerId !== start.id)
             return;
         const dx = start.x - event.clientX;
-        if (dx <= 8 || dx < Math.abs(start.y - event.clientY) * 1.7)
+        if (dx <= 8 || dx < Math.abs(start.y - event.clientY) * 1.7) {
+            dismiss();
             return;
+        }
+        tray.classList.toggle('reply-ready', dx >= threshold && !!row.querySelector('.act-quote'));
         tray.hidden = false;
         const pin = tray.querySelectorAll('button')[1];
         if (pin && pin.textContent !== 'More')
@@ -10655,7 +10699,13 @@ function wireMessageSwipe(row, reveal) {
         const dx = event.clientX - start.x;
         const dy = event.clientY - start.y;
         start = undefined;
-        if (dx < -52 && Math.abs(dx) > Math.abs(dy) * 1.7) {
+        const quote = row.querySelector('.act-quote');
+        if (dx <= -threshold && quote && -dx > Math.abs(dy) * 1.7 && tray.classList.contains('reply-ready')) {
+            dismiss();
+            quote.click();
+        }
+        else if (dx < -52 && Math.abs(dx) > Math.abs(dy) * 1.7) {
+            tray.classList.remove('reply-ready');
             tray.hidden = false;
             row.style.setProperty('--swipe-offset', -tray.offsetWidth + 'px');
         }
@@ -10965,24 +11015,67 @@ function chunkSpeech(text, max = 2400) {
         parts.push(cur.trim());
     return parts.filter(Boolean);
 }
+let speechPaused = false;
+function showSpeechPause(visible, paused = false) {
+    speechPaused = paused;
+    const button = $('pauseSpeechBtn');
+    button.style.display = visible ? 'flex' : 'none';
+    button.title = paused ? 'Resume reading' : 'Pause reading';
+    button.setAttribute('aria-label', button.title);
+    button.querySelector('path').setAttribute('d', paused ? 'M7 4v16l13-8Z' : 'M6 5h4v14H6zm8 0h4v14h-4z');
+}
+$('pauseSpeechBtn').onclick = async () => {
+    if (!isSpeaking)
+        return;
+    const run = _speechRun;
+    const paused = !speechPaused;
+    try {
+        if (_puterAudio) {
+            if (paused)
+                _puterAudio.pause();
+            else
+                await _puterAudio.play();
+        }
+        else if (currentUtterance) {
+            if (paused)
+                window.speechSynthesis.pause();
+            else
+                window.speechSynthesis.resume();
+        }
+        else
+            return;
+        if (run === _speechRun && isSpeaking)
+            showSpeechPause(true, paused);
+    }
+    catch {
+        if (run === _speechRun)
+            toast('Could not change playback on this device.', 'err');
+    }
+};
 function stopSpeech() {
     _speechRun++;
-    try {
-        if (_puterAudio)
+    currentUtterance = null;
+    if (_puterAudio) {
+        try {
             _puterAudio.pause();
+        }
+        catch { }
+        // A previously paused element will not emit another pause event.
+        _puterAudio.onpause?.();
     }
-    catch { }
     _puterAudio = null;
     try {
         window.speechSynthesis && window.speechSynthesis.cancel();
     }
     catch { }
     isSpeaking = false;
+    showSpeechPause(false);
     const btn = $('stopVoiceBtn');
     if (btn)
         btn.style.display = 'none';
 }
 function hideStopBtn() {
+    showSpeechPause(false);
     const btn = $('stopVoiceBtn');
     if (btn)
         btn.style.display = 'none';
@@ -11010,10 +11103,23 @@ function deviceSpeak(clean, rate) {
         || voices.find(v => v.lang.startsWith('en')) || voices[0];
     if (voice)
         utterance.voice = voice;
-    utterance.onstart = () => { isSpeaking = true; };
-    utterance.onend = utterance.onerror = () => hideStopBtn();
+    const run = _speechRun;
+    utterance.onstart = () => {
+        if (run !== _speechRun)
+            return;
+        isSpeaking = true;
+        showSpeechPause(true);
+    };
+    utterance.onend = utterance.onerror = () => {
+        if (run !== _speechRun)
+            return;
+        currentUtterance = null;
+        hideStopBtn();
+    };
     currentUtterance = utterance;
     try {
+        if (window.speechSynthesis.paused)
+            window.speechSynthesis.resume();
         window.speechSynthesis.speak(utterance);
     }
     catch {
@@ -11054,12 +11160,19 @@ async function speakText(text) {
                 }
                 catch { }
                 await new Promise((resolve, reject) => {
-                    audio.onended = resolve;
+                    audio.onended = () => {
+                        if (run === _speechRun) {
+                            showSpeechPause(false);
+                            _puterAudio = null;
+                        }
+                        resolve();
+                    };
                     /* The stop button pauses the element; resolve so the audio loop
                        doesn't leave a dangling promise behind. */
                     audio.onpause = () => { if (run !== _speechRun)
                         resolve(); };
                     audio.onerror = () => reject(new Error('audio playback failed'));
+                    showSpeechPause(true);
                     const p = audio.play();
                     if (p && typeof p.catch === 'function')
                         p.catch(reject);
@@ -11072,6 +11185,8 @@ async function speakText(text) {
         catch (e) {
             if (run !== _speechRun)
                 return;
+            _puterAudio = null;
+            showSpeechPause(false);
             devLog('Natural voice unavailable — using device voice', 'warn');
         }
     }
@@ -17954,6 +18069,39 @@ if (authLottieHost && authLottieScreen) {
     const chat = document.getElementById('chat');
     if (!chat)
         return;
+    // Keep the action inside the conversation so it disappears with the page.
+    const quote = document.createElement('button');
+    quote.type = 'button';
+    quote.className = 'utility-pill quote-selection';
+    quote.textContent = 'Quote selection';
+    quote.hidden = true;
+    chat.after(quote);
+    let selected = null;
+    function clearQuote() {
+        selected = null;
+        quote.hidden = true;
+    }
+    document.addEventListener('selectionchange', () => {
+        const selection = window.getSelection();
+        const node = selection?.anchorNode;
+        const element = node instanceof Element ? node : node?.parentElement;
+        const prose = element?.closest('.msg-prose');
+        const row = prose?.closest('.msg');
+        if (!selection || selection.isCollapsed || !row || !chat.contains(row) ||
+            !prose.contains(selection.focusNode) || !row.querySelector('.act-quote'))
+            return clearQuote();
+        const text = selection.toString().trim();
+        if (!text)
+            return clearQuote();
+        selected = { row, text };
+        quote.hidden = false;
+    });
+    quote.onpointerdown = event => event.preventDefault();
+    quote.onclick = () => {
+        if (selected && chat.contains(selected.row))
+            appendQuote(selected.text);
+        clearQuote();
+    };
     const LONG_PRESS_MS = 450;
     const MOVE_TOLERANCE = 10; // px of finger travel that cancels a long-press
     const EDGE = 8; // keep this far from screen edges and chrome

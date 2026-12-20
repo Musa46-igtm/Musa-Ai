@@ -524,6 +524,49 @@ if (!jsdom) {
     browser.window.close();
   });
 
+  test('Read aloud resumes and stops without waiting for an already paused player', async () => {
+    const browser = new jsdom.JSDOM(read('index.html'), {runScripts:'outside-only'});
+    const page = browser.window;
+    let plays = 0;
+    const audio = {play:async () => { plays++; }, pause() {}};
+    Object.assign(page, {
+      $:id => page.document.getElementById(id), getSetting:(_, fallback) => fallback,
+      puter:{ai:{txt2speech:async () => audio}}, _speechRun:0, _puterAudio:null,
+      currentUtterance:null, isSpeaking:false
+    });
+    const source = read('src/js/11-mindmap-speech-typing.js');
+    page.eval(source.slice(source.indexOf('function speechText'),source.indexOf('let _userScrolled')));
+    const done = page.speakText('Test audio');
+    await new Promise(resolve => setTimeout(resolve, 0));
+    const toggle = page.$('pauseSpeechBtn');
+    await toggle.onclick();
+    assert.equal(toggle.title,'Resume reading');
+    await toggle.onclick();
+    assert.equal(plays,2);
+    await toggle.onclick();
+    page.stopSpeech();
+    await done;
+    assert.equal(toggle.style.display,'none');
+    assert.equal(page.isSpeaking,false);
+    browser.window.close();
+  });
+
+  test('Multiline quotes append to a draft and notify the composer once', () => {
+    const browser = new jsdom.JSDOM('<textarea id="inp">draft</textarea>', {runScripts:'outside-only'});
+    const page = browser.window;
+    page.$ = id => page.document.getElementById(id);
+    const source = read('src/js/10-render-message.js');
+    page.eval(source.slice(source.indexOf('function appendQuote'),source.indexOf('function wireMessageSwipe')));
+    const input = page.$('inp');
+    let updates = 0;
+    input.addEventListener('input', () => updates++);
+    page.appendQuote('first\r\nsecond');
+    assert.equal(input.value,'draft\n\n> first\n> second\n\n');
+    assert.equal(updates,1);
+    assert.equal(input.selectionStart,input.value.length);
+    browser.window.close();
+  });
+
   test('Temporary images never start cloud persistence and a changed account cannot finish it', async () => {
     const browser = new jsdom.JSDOM('', {runScripts:'outside-only'});
     const page = browser.window;

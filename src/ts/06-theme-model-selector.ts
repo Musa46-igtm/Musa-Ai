@@ -506,14 +506,24 @@ function syncMorePageCards() {
   $('questionList').onclick = () => {
     close();
     const rows = Array.from(document.querySelectorAll<HTMLElement>('#chat .msg[data-role="user"]'));
-    openModal('Jump to question', rows.map((row, i) =>
+    const bounds = $('chat').getBoundingClientRect();
+    const anchor = bounds.top + bounds.height * .4;
+    const positions = rows.map(row => row.getBoundingClientRect().top);
+    const next = positions.findIndex(top => top > anchor + 3);
+    const previous = positions.filter(top => top < anchor - 3).length - 1;
+    const shortcuts = `<div class="question-steps">
+      <button type="button" class="utility-pill" data-step="${previous}" ${previous < 0 ? 'disabled' : ''}>↑ Previous</button>
+      <button type="button" class="utility-pill" data-step="${next}" ${next < 0 ? 'disabled' : ''}>↓ Next</button>
+    </div>`;
+    openModal('Jump to question', rows.length ? shortcuts + rows.map((row, i) =>
       `<button type="button" class="gs-item" data-question="${i}"><span class="gs-time">${i + 1}</span> ${esc(row.querySelector('.msg-prose')?.textContent?.trim().slice(0, 160) || 'Attachment')}</button>`
-    ).join('') || '<p>No questions yet.</p>');
-    document.querySelectorAll<HTMLButtonElement>('#modalBody [data-question]').forEach(button => {
+    ).join('') : '<p>No questions yet.</p>');
+    document.querySelectorAll<HTMLButtonElement>('#modalBody [data-question], #modalBody [data-step]').forEach(button => {
       button.onclick = () => {
         closeModal();
-        const row = rows[Number(button.dataset.question)];
-        row.scrollIntoView({block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth'});
+        const row = rows[Number(button.dataset.question ?? button.dataset.step)];
+        const feed = $('chat');
+        feed.scrollBy({top: row.getBoundingClientRect().top - bounds.top - bounds.height * .4, behavior: prefersReducedMotion() ? 'instant' : 'smooth'});
         row.classList.add('pin-flash');
         setTimeout(() => row.classList.remove('pin-flash'), 1600);
       };

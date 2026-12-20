@@ -391,18 +391,33 @@ function renderMsg(text, role, animate = true, imgDataUrl = null, msgTone = null
         quote.type = 'button';
         quote.className = 'msg-act';
         quote.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 5 3 12l7 7M3 12h11q7 0 7 7"/></svg>Quote';
+        quote.classList.add('act-quote');
         quote.onclick = () => {
-            const input = $('inp');
-            const selection = window.getSelection();
             const prose = row.querySelector('.msg-prose');
+            const selection = window.getSelection();
             const selected = selection && prose?.contains(selection.anchorNode) && prose.contains(selection.focusNode) && selection.toString().trim();
-            const excerpt = selected || prose?.innerText.trim() || text;
-            input.value += (input.value ? '\n\n' : '') + excerpt.split(/\r?\n/).map(line => '> ' + line).join('\n') + '\n\n';
-            input.dispatchEvent(new Event('input', { bubbles: true }));
-            input.focus();
-            input.setSelectionRange(input.value.length, input.value.length);
+            const copy = prose?.cloneNode(true);
+            copy?.querySelectorAll('button, nav, .code-hdr, .action-disclosure').forEach(el => el.remove());
+            copy?.querySelectorAll('br,p,li,pre,h1,h2,h3,h4,tr').forEach(node => node.after('\n'));
+            appendQuote(selected || copy?.textContent?.trim() || text);
         };
         (actions.querySelector('.reply-more-panel') || actions).append(quote);
+    }
+    if (role === 'ai' && !isShared && !msgImage && text?.length >= 1800) {
+        const body = row.querySelector('.msg-prose');
+        if (body) {
+            const fold = document.createElement('button');
+            fold.type = 'button';
+            fold.className = 'fold-answer';
+            fold.textContent = 'Collapse answer';
+            fold.setAttribute('aria-expanded', 'true');
+            fold.onclick = () => {
+                const hidden = body.classList.toggle('answer-folded');
+                fold.setAttribute('aria-expanded', String(!hidden));
+                fold.textContent = hidden ? 'Show answer' : 'Collapse answer';
+            };
+            body.before(fold);
+        }
     }
     if (!fromHistory)
         updatePinnedBar();
@@ -1626,12 +1641,22 @@ function addResponseOutline(prose) {
     outlineUpdates.set(nav, update);
     update(-Infinity);
 }
+function appendQuote(excerpt) {
+    const input = $('inp');
+    if (!input || !excerpt.trim())
+        return;
+    input.value += (input.value ? '\n\n' : '') + excerpt.trim().split(/\r?\n/).map(line => '> ' + line).join('\n') + '\n\n';
+    window.getSelection()?.removeAllRanges();
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    input.focus();
+    input.setSelectionRange(input.value.length, input.value.length);
+}
 function wireMessageSwipe(row, reveal) {
     const tray = document.createElement('div');
     tray.className = 'swipe-tray';
     tray.hidden = true;
     row.append(tray);
-    const dismiss = () => { tray.hidden = true; row.style.removeProperty('--swipe-offset'); };
+    const dismiss = () => { tray.classList.remove('reply-ready'); tray.hidden = true; row.style.removeProperty('--swipe-offset'); };
     for (const [label, selector] of [['Copy', '.act-copy,.act-copy-u'], ['Pin', '.act-pin,.act-pin-u'], ['More', '']]) {
         const action = selector && row.querySelector(selector);
         if (selector && !action)
@@ -1646,11 +1671,17 @@ function wireMessageSwipe(row, reveal) {
             reveal(); };
         tray.append(button);
     }
+    const reply = document.createElement('span');
+    reply.className = 'swipe-reply-label';
+    reply.textContent = 'Release to reply';
+    tray.append(reply);
+    const threshold = 112;
     let start;
     row.addEventListener('pointerdown', event => {
         start = undefined;
         if (event.pointerType !== 'touch' || !event.isPrimary || !(event.target instanceof Element) ||
-            event.target.closest('a, button, input, summary, pre, table, .musa-render'))
+            event.target.closest('a, button, input, summary, pre, table, .musa-render, .select-mode, textarea, [contenteditable]') ||
+            !window.getSelection()?.isCollapsed || event.clientX > innerWidth - 20)
             return;
         start = { id: event.pointerId, x: event.clientX, y: event.clientY };
     });
@@ -1658,8 +1689,11 @@ function wireMessageSwipe(row, reveal) {
         if (!start || event.pointerId !== start.id)
             return;
         const dx = start.x - event.clientX;
-        if (dx <= 8 || dx < Math.abs(start.y - event.clientY) * 1.7)
+        if (dx <= 8 || dx < Math.abs(start.y - event.clientY) * 1.7) {
+            dismiss();
             return;
+        }
+        tray.classList.toggle('reply-ready', dx >= threshold && !!row.querySelector('.act-quote'));
         tray.hidden = false;
         const pin = tray.querySelectorAll('button')[1];
         if (pin && pin.textContent !== 'More')
@@ -1674,7 +1708,13 @@ function wireMessageSwipe(row, reveal) {
         const dx = event.clientX - start.x;
         const dy = event.clientY - start.y;
         start = undefined;
-        if (dx < -52 && Math.abs(dx) > Math.abs(dy) * 1.7) {
+        const quote = row.querySelector('.act-quote');
+        if (dx <= -threshold && quote && -dx > Math.abs(dy) * 1.7 && tray.classList.contains('reply-ready')) {
+            dismiss();
+            quote.click();
+        }
+        else if (dx < -52 && Math.abs(dx) > Math.abs(dy) * 1.7) {
+            tray.classList.remove('reply-ready');
             tray.hidden = false;
             row.style.setProperty('--swipe-offset', -tray.offsetWidth + 'px');
         }

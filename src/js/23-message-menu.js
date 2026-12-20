@@ -21,6 +21,39 @@
     const chat = document.getElementById('chat');
     if (!chat)
         return;
+    // Keep the action inside the conversation so it disappears with the page.
+    const quote = document.createElement('button');
+    quote.type = 'button';
+    quote.className = 'utility-pill quote-selection';
+    quote.textContent = 'Quote selection';
+    quote.hidden = true;
+    chat.after(quote);
+    let selected = null;
+    function clearQuote() {
+        selected = null;
+        quote.hidden = true;
+    }
+    document.addEventListener('selectionchange', () => {
+        const selection = window.getSelection();
+        const node = selection?.anchorNode;
+        const element = node instanceof Element ? node : node?.parentElement;
+        const prose = element?.closest('.msg-prose');
+        const row = prose?.closest('.msg');
+        if (!selection || selection.isCollapsed || !row || !chat.contains(row) ||
+            !prose.contains(selection.focusNode) || !row.querySelector('.act-quote'))
+            return clearQuote();
+        const text = selection.toString().trim();
+        if (!text)
+            return clearQuote();
+        selected = { row, text };
+        quote.hidden = false;
+    });
+    quote.onpointerdown = event => event.preventDefault();
+    quote.onclick = () => {
+        if (selected && chat.contains(selected.row))
+            appendQuote(selected.text);
+        clearQuote();
+    };
     const LONG_PRESS_MS = 450;
     const MOVE_TOLERANCE = 10; // px of finger travel that cancels a long-press
     const EDGE = 8; // keep this far from screen edges and chrome
