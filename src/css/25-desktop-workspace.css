@@ -334,11 +334,11 @@
     --tablet-ease: cubic-bezier(.22, .8, .25, 1);
   }
   body:not(.reduce-motion) #tabletNewChat {
-    transition: opacity 140ms ease, transform 180ms var(--tablet-ease), visibility 140ms;
+    transition: opacity 100ms ease, transform 128ms var(--tablet-ease), visibility 100ms;
   }
   /* Trade space between the sidebar and rail in the same frame. */
   body:not(.reduce-motion) #sidebar {
-    transition: width 180ms var(--tablet-ease), visibility 180ms;
+    transition: width 128ms var(--tablet-ease), visibility 128ms;
   }
   body:not(.reduce-motion) #workspaceRail {
     display: flex;
@@ -350,7 +350,7 @@
     padding-inline: 0;
     opacity: 0;
     visibility: hidden;
-    transition: flex-basis 180ms var(--tablet-ease), opacity 130ms ease;
+    transition: flex-basis 128ms var(--tablet-ease), opacity 95ms ease;
   }
   body.desktop-sidebar-collapsed:not(.tablet-typing, .reduce-motion) #workspaceRail {
     flex-basis: 60px;
@@ -358,13 +358,13 @@
     visibility: visible;
   }
   body:not(.reduce-motion) #main[data-page="welcome"] > .input-zone > #inputBox #inp {
-    transition: margin-bottom 160ms var(--tablet-ease), padding 160ms var(--tablet-ease), min-height 160ms var(--tablet-ease);
+    transition: margin-bottom 112ms var(--tablet-ease), padding 112ms var(--tablet-ease), min-height 112ms var(--tablet-ease);
   }
   body.on-welcome:not(.reduce-motion) #main[data-page="welcome"] > :is(#welcome, .desktop-welcome-starters) {
-    transition: opacity 150ms ease-out, translate 180ms var(--tablet-ease);
+    transition: opacity 105ms ease-out, translate 128ms var(--tablet-ease);
     @starting-style {
       opacity: 0;
-      translate: 0 6px;
+      translate: 0 3px;
     }
   }
 }

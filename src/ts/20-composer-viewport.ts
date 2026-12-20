@@ -141,13 +141,14 @@
     document.getAnimations().some(a => /margin|padding|height|width/.test((a as any).transitionProperty || ''));
 
   const glide = () => {
+    const tablet = desktop.matches && isTouch();
     const now = blocks();
     if (before.size && !reduceMotion() && !layoutTransitionRunning()) {
       for (const el of now) {
         const was = before.get(el);
         if (was === undefined) {
           /* A block that just (re)appeared fades in rather than popping. */
-          el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 220, easing: 'ease-out' });
+          el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: tablet ? 115 : 220, easing: 'ease-out' });
           continue;
         }
         const delta = was - layoutTop(el);
@@ -160,7 +161,7 @@
         }
         el.animate(
           [{ transform: `translateY(${delta + inFlight}px)` }, { transform: 'translateY(0)' }],
-          { duration: 320, easing: 'cubic-bezier(.2,.8,.2,1)', id: 'welcome-glide' } as KeyframeAnimationOptions,
+          { duration: tablet ? 145 : 320, easing: 'cubic-bezier(.2,.8,.2,1)', id: 'welcome-glide' } as KeyframeAnimationOptions,
         );
       }
     }

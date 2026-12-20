@@ -9,7 +9,7 @@
   text-align: center;
 }
 #moreScreen .screen-title:focus { outline: none; }
-#main .screen-hdr :is(.workspace-menu, .more-settings) {
+#closePhoneDrawer, #main .screen-hdr :is(.workspace-menu, .more-settings) {
   display: grid;
   place-items: center;
   flex: none;
@@ -126,15 +126,27 @@
 #main #projectsScreen .screen-title { text-align: center; padding-inline-end: 56px; }
 #main .screen-hdr .workspace-menu { touch-action: manipulation; }
 @media (min-width: 768px) {
+  #main .screen-hdr .workspace-menu { display: none; }
+  #main :is(#projectsScreen, #moreScreen) .screen-title { padding: 0; text-align: start; }
   #main > :is(#projectsScreen, #moreScreen) > .screen-body {
+    max-width: 890px;
     padding: 22px clamp(20px, 3vw, 32px);
   }
   #main :is(#projectSearchBtn, #morePageSearch) { width: min(100%, 640px); }
-  #moreScreen .more-card-grid { gap: 16px; }
-  #moreScreen .more-card { min-height: clamp(128px, 15vh, 156px); }
+  #moreScreen .more-card-grid { gap: 12px; }
+  #moreScreen .more-card { min-height: clamp(104px, 13vh, 124px); padding: 16px; border-radius: 18px; }
+  #moreScreen .more-card-title { font-size: .97rem; }
+  #moreScreen .more-card > svg { width: 24px; height: 24px; }
+  #morePageAgent::after { inset-inline-end: 16px; bottom: 19px; }
+  #projectsScreen .project-list-heading h2 { font-size: 1.35rem; }
+  #projectsScreen .project-list-heading .screen-intro { font-size: .88rem; }
+  #main :is(#projectSearchBtn, #morePageSearch) { min-height: 48px; }
+
 }
 
 @media (max-width: 767px) {
+  :root { --phone-nav-space: calc(62px + env(safe-area-inset-bottom, 0px)); }
+  html.kb-open { --phone-nav-space: 50px; }
   #phoneNav {
     position: fixed;
     inset-inline: 0;
@@ -143,15 +155,16 @@
     display: flex;
     align-items: center;
     justify-content: space-around;
-    height: calc(64px + env(safe-area-inset-bottom, 0px));
+    height: var(--phone-nav-space);
     padding: 4px max(9px, env(safe-area-inset-right, 0px)) env(safe-area-inset-bottom, 0px) max(9px, env(safe-area-inset-left, 0px));
-    border-top: 0;
-    background: transparent;
+    border: 0;
+    border-radius: 22px 22px 0 0;
+    background: color-mix(in srgb, var(--bg-0) 96%, var(--text-0) 4%);
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
     transition: filter 180ms ease, opacity 180ms ease;
   }
-  .screen { bottom: calc(64px + env(safe-area-inset-bottom, 0px)); }
+  .screen { bottom: var(--phone-nav-space); }
   #phoneNav button {
     position: relative;
     display: grid;
@@ -179,17 +192,20 @@
   #phoneNav button[aria-current="page"] { color: var(--text-0); }
   #phoneNav button[aria-current="page"]::before { background: color-mix(in srgb, var(--text-0) 12%, transparent); }
   #phoneMore[aria-current="page"] svg { fill: currentColor; }
-  html.kb-open #phoneNav,
-  body:has(#inp:focus, #profileModal.on) #phoneNav { display: none; }
-  html.kb-open #main > .screen { bottom: 0; }
-  #main[data-page="welcome"]:has(#inp:focus) > .input-zone {
-    padding-bottom: max(8px, env(safe-area-inset-bottom, 0px));
+  body:has(#profileModal.on) #phoneNav { display: none; }
+  html.kb-open #phoneNav {
+    top: calc(var(--app-h, 100dvh) - var(--phone-nav-space));
+    bottom: auto;
+    padding-block: 0;
+  }
+  html.kb-open #main[data-page="welcome"] > .input-zone {
+    padding-bottom: calc(var(--phone-nav-space) + 4px) !important;
   }
   #phoneNav button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
   #phoneNav svg { position: relative; width: 24px; height: 24px; }
 
   #main[data-page="welcome"] > .input-zone {
-    padding-bottom: calc(64px + env(safe-area-inset-bottom, 0px));
+    padding-bottom: calc(var(--phone-nav-space) + 6px);
   }
   #main > #moreScreen .more-screen-body {
     gap: 14px;
@@ -247,4 +263,91 @@ body:not(.on-welcome) #main[data-page="welcome"] > header .hdr-actions #moreBtn 
     transition: transform 120ms var(--motion-out), color 120ms ease;
   }
   body:not(.reduce-motion) #phoneNav button:active { transform: scale(.94); }
+}
+
+/* Size the filters and grids from the space left beside the sidebar. */
+#main > :is(#discoverScreen, #libraryScreen) > .screen-body {
+  container-type: inline-size;
+  padding-inline: clamp(16px, 3vw, 30px);
+  padding-block: clamp(12px, 2.5vh, 24px);
+  overscroll-behavior: contain;
+  overflow-y: auto;
+}
+#main :is(#discoverScreen, #libraryScreen) .screen-intro {
+  font-size: .9rem;
+  line-height: 1.45;
+  margin-bottom: 14px;
+}
+#main :is(#discoverScreen, #libraryScreen) .workspace-search {
+  max-width: none;
+  border-radius: 18px;
+}
+#main :is(#discoverScreen, #libraryScreen) .workspace-search input { border-radius: 18px; }
+#main .screen-hdr :is(.screen-plus, .screen-back) {
+  border-radius: 50%;
+  width: 44px;
+  height: 44px;
+}
+#main #discFilters { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+#main #discFilters button { border-radius: 999px; flex: 1 0 auto; padding-inline: 12px; }
+#main #discCards { gap: 14px; }
+#main #discCards .disc-card { border-radius: 18px; box-shadow: none; border-color: var(--product-line); }
+#main #libraryScreen :is(.lib-cta, .lib-empty, .lib-thumb) { border-radius: 18px; }
+#main #libraryScreen .library-filter-row { margin-block: 14px 18px; }
+@container (max-width: 605px) {
+  #libraryScreen .lib-tabs:not(.lib-tabs-enhanced),
+  #libraryScreen .musa-library-tabs [data-slot="tabs-list"] {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+    height: auto;
+  }
+  #libraryScreen :is(.lib-tab, [data-slot="tabs-trigger"]) { min-height: 44px; }
+  #main .discover-controls .workspace-search { flex-basis: 100%; }
+  #main #discFilters { width: 100%; }
+  #main #discCards { gap: 10px; }
+  #main .disc-results span + span { display: none; }
+  #main #libraryScreen .lib-empty { padding-block: 24px; }
+  #main #discFilters button { padding-inline: 7px; }
+}
+@container (max-width: 325px) {
+  #main #discFilters button { padding-inline: 4px; font-size: .76rem; }
+  #main #libraryScreen .library-filter-row { gap: 6px; }
+  #main #libraryScreen .workspace-search input { font-size: .82rem; }
+}
+@media (max-width: 767px) {
+  #main #projectsScreen > .project-screen-body { padding-block: 14px 6px; }
+  #main #projectsScreen .project-list-heading { gap: 12px; margin-bottom: 14px; }
+  #main #projectsScreen .project-list-heading h2 { font-size: 1.25rem; }
+  #main #projectsScreen .screen-intro { font-size: .87rem; }
+  #main #projectSearchBtn { min-height: 52px; }
+  #projectGrid .project-empty { min-height: 166px; padding: 16px; }
+  html.kb-open body.on-welcome #main #welcome .welcome-suggestions { gap: 5px; }
+  html.kb-open body.on-welcome #main #welcome .suggestion-chip { min-height: 42px; }
+  html.kb-open body.on-welcome #main #welcome .starter-icon { width: 38px; }
+}
+@container (min-width: 410px) and (max-width: 605px) {
+  #main #discCards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (min-width: 768px) and (pointer: coarse) and (prefers-reduced-motion: no-preference) {
+  body:not(.reduce-motion) { --surface-reveal: 120ms; --surface-dismiss: 95ms; }
+}
+@media (max-height: 520px) {
+  #main > .screen > .screen-hdr { min-height: 50px; height: 50px; padding-block: 3px; }
+  #main > :is(#discoverScreen, #libraryScreen) .screen-intro { display: none; }
+  #main #moreScreen .more-screen-body { gap: 8px; padding-block: 8px; }
+  #main #moreScreen .more-card { min-height: 84px; padding-block: 12px; }
+  #main #moreScreen .more-search { min-height: 44px; }
+  #main #moreScreen #morePageAgent::after { bottom: 16px; }
+  #main #libraryScreen .lib-empty { padding-block: 16px; }
+  #main #projectsScreen .project-list-heading { flex-direction: row; align-items: center; }
+  #main #projectsScreen .project-list-actions { width: auto; }
+  #main #projectsScreen .project-list-heading h2 { font-size: 1.05rem; margin: 0; }
+  #main #projectsScreen .project-list-heading .screen-intro { display: none; }
+  #main #projectsScreen .project-grid { flex: 1; overflow-y: auto; }
+  #main #projectsScreen #projectSearchBtn { min-height: 44px; }
+  #main #projectsScreen .project-screen-body { padding-block: 8px; }
+  #projectGrid .project-empty { min-height: 72px; padding: 8px; }
+  #projectGrid .project-empty-mark { display: none; }
+  #projectGrid .project-empty h3 { margin-bottom: 2px; }
 }

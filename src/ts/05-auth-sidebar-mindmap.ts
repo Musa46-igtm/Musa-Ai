@@ -267,6 +267,8 @@ function stopSidebarMotion() {
 function finishSidebarMotion() {
   const opening = sidebarMotionTarget > 0.5;
   if (!desktopSidebarQuery.matches) syncWorkspaceMenus(opening);
+  sidebarWorkspace.inert = opening;
+  $('phoneNav').inert = opening;
   if (opening) {
     sidebar.classList.add('open');
     sidebarOverlay.classList.add('on');
@@ -350,12 +352,14 @@ function closeSb() {
     return;
   }
   if (sidebarMotionTarget === 0 && sidebarMotionProgress === 0) return;
+  sidebarWorkspace.inert = false;
   setMenuIcon('arrow', 'left');
   animateSidebarTo(0);
 }
 
 sidebarTrigger.onclick = () => sidebarMotionTarget === 1 ? closeSb() : openSb();
 sidebarOverlay.onclick = closeSb;
+$('closePhoneDrawer').onclick = closeSb;
 sidebar.addEventListener('keydown', event => {
   if (event.key !== 'Escape' || event.defaultPrevented || sidebarMotionTarget !== 1) return;
   event.preventDefault();
@@ -381,7 +385,7 @@ function setTabletTyping(active: boolean) {
 function syncDesktopSidebar() {
   const typing = document.body.classList.contains('tablet-typing');
   const collapsed = desktopSidebarQuery.matches && (typing || desktopSidebarCollapsed);
-  syncWorkspaceMenus(desktopSidebarQuery.matches ? !collapsed : sidebar.classList.contains('open'));
+  syncWorkspaceMenus(!desktopSidebarQuery.matches && sidebar.classList.contains('open'));
   $('workspaceRail').inert = !collapsed || typing;
   document.body.classList.toggle('desktop-sidebar-collapsed', collapsed);
   sidebar.inert = desktopSidebarQuery.matches ? collapsed : !sidebar.classList.contains('open');
@@ -407,10 +411,7 @@ for (const button of desktopSidebarButtons) {
   button.onclick = () => toggleDesktopSidebar(button);
 }
 for (const button of workspaceMenus) {
-  button.onclick = () => {
-    if (desktopSidebarQuery.matches) toggleDesktopSidebar(button);
-    else sidebarTrigger.click();
-  };
+  button.onclick = () => sidebarTrigger.click();
 }
 desktopSidebarQuery.addEventListener?.('change', () => {
   closeSb();

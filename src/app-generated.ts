@@ -4186,6 +4186,8 @@ function finishSidebarMotion() {
     const opening = sidebarMotionTarget > 0.5;
     if (!desktopSidebarQuery.matches)
         syncWorkspaceMenus(opening);
+    sidebarWorkspace.inert = opening;
+    $('phoneNav').inert = opening;
     if (opening) {
         sidebar.classList.add('open');
         sidebarOverlay.classList.add('on');
@@ -4270,11 +4272,13 @@ function closeSb() {
     }
     if (sidebarMotionTarget === 0 && sidebarMotionProgress === 0)
         return;
+    sidebarWorkspace.inert = false;
     setMenuIcon('arrow', 'left');
     animateSidebarTo(0);
 }
 sidebarTrigger.onclick = () => sidebarMotionTarget === 1 ? closeSb() : openSb();
 sidebarOverlay.onclick = closeSb;
+$('closePhoneDrawer').onclick = closeSb;
 sidebar.addEventListener('keydown', event => {
     if (event.key !== 'Escape' || event.defaultPrevented || sidebarMotionTarget !== 1)
         return;
@@ -4302,7 +4306,7 @@ function setTabletTyping(active) {
 function syncDesktopSidebar() {
     const typing = document.body.classList.contains('tablet-typing');
     const collapsed = desktopSidebarQuery.matches && (typing || desktopSidebarCollapsed);
-    syncWorkspaceMenus(desktopSidebarQuery.matches ? !collapsed : sidebar.classList.contains('open'));
+    syncWorkspaceMenus(!desktopSidebarQuery.matches && sidebar.classList.contains('open'));
     $('workspaceRail').inert = !collapsed || typing;
     document.body.classList.toggle('desktop-sidebar-collapsed', collapsed);
     sidebar.inert = desktopSidebarQuery.matches ? collapsed : !sidebar.classList.contains('open');
@@ -4329,12 +4333,7 @@ for (const button of desktopSidebarButtons) {
     button.onclick = () => toggleDesktopSidebar(button);
 }
 for (const button of workspaceMenus) {
-    button.onclick = () => {
-        if (desktopSidebarQuery.matches)
-            toggleDesktopSidebar(button);
-        else
-            sidebarTrigger.click();
-    };
+    button.onclick = () => sidebarTrigger.click();
 }
 desktopSidebarQuery.addEventListener?.('change', () => {
     closeSb();
@@ -17057,13 +17056,14 @@ $('sbConnectionsBtn').onclick = () => {
        frame by frame; layering a glide on top would only add lag. */
     const layoutTransitionRunning = () => document.getAnimations().some(a => /margin|padding|height|width/.test(a.transitionProperty || ''));
     const glide = () => {
+        const tablet = desktop.matches && isTouch();
         const now = blocks();
         if (before.size && !reduceMotion() && !layoutTransitionRunning()) {
             for (const el of now) {
                 const was = before.get(el);
                 if (was === undefined) {
                     /* A block that just (re)appeared fades in rather than popping. */
-                    el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 220, easing: 'ease-out' });
+                    el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: tablet ? 115 : 220, easing: 'ease-out' });
                     continue;
                 }
                 const delta = was - layoutTop(el);
@@ -17079,7 +17079,7 @@ $('sbConnectionsBtn').onclick = () => {
                     catch { }
                     anim.cancel();
                 }
-                el.animate([{ transform: `translateY(${delta + inFlight}px)` }, { transform: 'translateY(0)' }], { duration: 320, easing: 'cubic-bezier(.2,.8,.2,1)', id: 'welcome-glide' });
+                el.animate([{ transform: `translateY(${delta + inFlight}px)` }, { transform: 'translateY(0)' }], { duration: tablet ? 145 : 320, easing: 'cubic-bezier(.2,.8,.2,1)', id: 'welcome-glide' });
             }
         }
         snapshot();
