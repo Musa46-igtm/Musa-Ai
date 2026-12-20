@@ -4260,7 +4260,8 @@ function openSb() {
         const row = $('histList').querySelector('.sb-item.temp');
         row?.replaceWith(tempHistoryRow(tempSessionTitle()));
     }
-    $('navHome').focus({ preventScroll: true });
+    const firstAction = $('sbBottomNew')?.getClientRects().length ? $('sbBottomNew') : $('navHome');
+    firstAction.focus({ preventScroll: true });
     animateSidebarTo(1);
 }
 function closeSb() {
@@ -4351,6 +4352,7 @@ $('workspaceRail').addEventListener('click', event => {
         $(button.dataset.target)?.click();
 });
 /* Sidebar shortcuts share the existing search, settings, and new chat actions. */
+$('sbBottomNew')?.addEventListener('click', () => { closeSb(); startNewChat(); });
 $('sbBottomSearch')?.addEventListener('click', () => $('sbSearchAll')?.click());
 $('sbBottomSettings')?.addEventListener('click', () => openProfile());
 $('desktopHistorySearch')?.addEventListener('click', () => $('sbSearchAll')?.click());

@@ -2682,3 +2682,35 @@ body #sidebar {
 /* A failed reply keeps its Retry in plain sight: it is the way out of the error. */
 #chat .msg.has-retry .msg-actions { display: flex; margin-top: 10px; }
 #chat .msg.has-retry .msg-actions > :not(.reply-retry) { display: none; }
+
+#sbBottomNew { display: none; }
+@media (max-width: 767px) {
+  body:has(#main[data-page="welcome"] #chatWrap:not(.gone)) #sidebar #navHome { display: none; }
+  body:has(#main[data-page="welcome"] #chatWrap:not(.gone)) #sidebar #sbBottomNew {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 0 17px;
+    color: var(--text-0);
+    font: inherit;
+    font-size: 15px;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+  #sidebar :is(#sbBottomNew, .sb-action-group) {
+    min-height: 50px;
+    border: 1px solid color-mix(in srgb, var(--text-0) 22%, transparent);
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--bg-1) 86%, transparent);
+    box-shadow: 0 3px 12px rgb(0 0 0 / .08);
+  }
+  #sidebar .sb-action-group .sb-action-icon {
+    width: 48px;
+    min-width: 48px;
+    min-height: 48px;
+    flex-basis: 48px;
+  }
+  #sidebar #sbBottomNew:active { opacity: .75; }
+}
