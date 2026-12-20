@@ -90,7 +90,7 @@ test('service worker precaches the exact versioned URLs from index.html', () => 
   assert.deepEqual(shellUrls, htmlUrls, 'SW shell and index.html disagree; run tools/build.sh');
 });
 
-test('service worker only activates a complete release and serves its own HTML', async () => {
+test('service worker requires a complete release, prefers live HTML and preserves offline fallback', async () => {
   const html = '<link rel="stylesheet" href="/assets/style-release.css">';
   const htmlHash = createHash('sha256').update(html).digest('hex').slice(0, 16);
   const worker = read('../sw.js')
@@ -100,6 +100,7 @@ test('service worker only activates a complete release and serves its own HTML',
   const cached = new Map();
   let activated = false;
   let broken = true;
+  let online = true;
   const cache = { put: async (url, value) => cached.set(String(url), value), match: async url => cached.get(String(url)) };
   vm.runInNewContext(worker, {
     URL, Response, Uint8Array, crypto: globalThis.crypto,
@@ -109,9 +110,16 @@ test('service worker only activates a complete release and serves its own HTML',
       skipWaiting: async () => { activated = true; },
     },
     caches: { open: async () => cache, delete: async () => cached.clear() },
-    fetch: async url => url.pathname.endsWith('.css') && !broken
+    fetch: async (url, options) => {
+      if (url.mode === 'navigate') {
+        assert.equal(options.cache, 'no-store');
+        if (!online) throw new Error('offline');
+        return new Response('<main>New release</main>', { headers: { 'Content-Type': 'text/html' } });
+      }
+      return url.pathname.endsWith('.css') && !broken
       ? new Response('body { color: navy; }', { headers: { 'Content-Type': 'text/css' } })
-      : new Response(html, { headers: { 'Content-Type': 'text/html' } }),
+      : new Response(html, { headers: { 'Content-Type': 'text/html' } });
+    },
   });
   const dispatch = (name, event) => new Promise(resolve => handlers[name]({ ...event, waitUntil: resolve, respondWith: resolve }));
   await assert.rejects(dispatch('install'), /Unexpected content type/);
@@ -120,8 +128,10 @@ test('service worker only activates a complete release and serves its own HTML',
   broken = false;
   await dispatch('install');
   assert.equal(activated, true);
-  const response = await dispatch('fetch', { request: { url: 'https://musa.test/', method: 'GET', mode: 'navigate' } });
-  assert.equal(await response.text(), html);
+  const navigate = () => dispatch('fetch', { request: { url: 'https://musa.test/', method: 'GET', mode: 'navigate' } });
+  assert.equal(await (await navigate()).text(), '<main>New release</main>');
+  online = false;
+  assert.equal(await (await navigate()).text(), html);
   assert.ok(cached.has('https://musa.test/assets/style-release.css'));
 });
 

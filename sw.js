@@ -3,7 +3,7 @@
    every API call always go straight to the network. Every rendering library
    and font is same-origin (./vendor). Text, markdown, code and maths work
    offline from a fresh install; model weights remain opt-in downloads. */
-const CACHE = 'musa-ai-f0ea930d24';
+const CACHE = 'musa-ai-80cf660dec';
 const HTML_HASH = '6b19b594e7971daf';
 const SHELL = [
   './index.html',
@@ -125,9 +125,17 @@ self.addEventListener('fetch', event => {
   if (request.method !== 'GET' || !url.href.startsWith(scope.href)) return;
   if (request.mode === 'navigate') {
     if (url.pathname !== scope.pathname && url.pathname !== shellURL.pathname) return;
-    // Keep HTML pinned to the same generation as its stylesheet and script.
-    // Registration checks for updates and reloads when a complete worker takes over.
-    event.respondWith((async () => (await (await caches.open(CACHE)).match(shellURL)) || fetch(request))());
+    // Online navigations should see the deployed HTML immediately. Never
+    // overwrite the verified offline shell with a different release.
+    event.respondWith((async () => {
+      let response;
+      try {
+        response = await fetch(request, { cache: 'no-store' });
+        if (response.ok && response.headers.get('content-type')?.includes('text/html')) return response;
+      } catch { /* Offline or interrupted navigation. */ }
+      const saved = await (await caches.open(CACHE)).match(shellURL);
+      return saved || response || Response.error();
+    })());
     return;
   }
   const path = url.pathname.slice(scope.pathname.length);
