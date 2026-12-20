@@ -1186,12 +1186,6 @@ function startNewChat(projectId = null) {
 }
 
 $('threadProfile').onclick = openProfile;
-$('newChatBtn').onclick = e => {
-  e.stopPropagation();
-  startNewChat();
-  closeSb();
-};
-
 /* ════════════════════════════════════════
    HISTORY RENDER
    ════════════════════════════════════════ */

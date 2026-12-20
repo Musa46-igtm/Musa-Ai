@@ -4360,7 +4360,6 @@ $('tabletNewChat')?.addEventListener('click', () => {
     startNewChat();
     $('inp')?.focus({ preventScroll: true });
 });
-$('desktopNewChat')?.addEventListener('click', () => $('newChatBtn')?.click());
 $('desktopProfileSettings')?.addEventListener('click', () => openProfile());
 /* Mobile drawer: a live drag that tracks the finger instead of snapping at a
    fixed threshold. The panel follows the touch, the menu button morphs into a
@@ -4736,8 +4735,7 @@ function syncMorePageCards() {
             section.hidden = section.dataset.menuView !== view;
         $('moreChatActions').hidden = !chat;
         $('moreShareBtn').hidden = inChat && $('mobileShareBtn').getClientRects().length > 0;
-        const sidebarHasNewChat = chat && !$('sidebar').inert && $('desktopNewChat').getClientRects().length > 0;
-        if (sidebarHasNewChat || (chat && document.body.classList.contains('tablet-typing'))) {
+        if (chat && document.body.classList.contains('tablet-typing')) {
             for (const section of menu.querySelectorAll('[data-new-chat-section]'))
                 section.hidden = true;
         }
@@ -6946,11 +6944,6 @@ function startNewChat(projectId = null) {
     showWelcome();
 }
 $('threadProfile').onclick = openProfile;
-$('newChatBtn').onclick = e => {
-    e.stopPropagation();
-    startNewChat();
-    closeSb();
-};
 /* ════════════════════════════════════════
    HISTORY RENDER
    ════════════════════════════════════════ */

@@ -1,11 +1,11 @@
 #sidebar .desktop-sidebar-brand,
 #sidebar .desktop-sidebar-profile,
-#sidebar #desktopNewChat,
 .desktop-welcome-starters {
   display: none;
 }
 
 @media (min-width: 768px) {
+  #main :is(#discBack, #libBack) { display: none; }
   body #sidebar {
     background: linear-gradient(165deg, color-mix(in srgb, var(--accent) 5%, var(--bg-1)), var(--bg-0) 75%);
     border-inline-end: 1px solid var(--product-line);
@@ -67,21 +67,6 @@
     width: 17px;
     height: 17px;
   }
-  #sidebar .sb-nav #desktopNewChat {
-    display: flex;
-    margin-block-end: 5px;
-    border: 1px solid color-mix(in srgb, var(--accent) 23%, var(--product-line));
-    background: color-mix(in srgb, var(--accent) 11%, var(--bg-1));
-    color: var(--text-0);
-    font: inherit;
-    font-size: .84rem;
-    font-weight: 670;
-    text-align: start;
-    cursor: pointer;
-  }
-
-  #sidebar .sb-nav #desktopNewChat:hover { background: var(--accent-soft); }
-  #sidebar .sb-nav #desktopNewChat svg { color: var(--accent); }
   #sidebar :is(.sb-actions, #sbSearchAll, .sb-section-row) { display: none; }
 
   #sidebar .sb-item[data-id] {

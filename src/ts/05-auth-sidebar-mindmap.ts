@@ -437,7 +437,6 @@ $('tabletNewChat')?.addEventListener('click', () => {
   startNewChat();
   $('inp')?.focus({ preventScroll: true });
 });
-$('desktopNewChat')?.addEventListener('click', () => $('newChatBtn')?.click());
 $('desktopProfileSettings')?.addEventListener('click', () => openProfile());
 
 /* Mobile drawer: a live drag that tracks the finger instead of snapping at a

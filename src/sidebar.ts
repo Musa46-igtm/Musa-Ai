@@ -20,7 +20,6 @@ import type { Chat, Folder } from './types';
 
 let sidebar: HTMLElement | null = null;
 let sidebarOverlay: HTMLElement | null = null;
-let newChatBtn: HTMLButtonElement | null = null;
 let searchInput: HTMLInputElement | null = null;
 let folderBar: HTMLElement | null = null;
 let histList: HTMLElement | null = null;
@@ -47,7 +46,6 @@ let dragState: { folderId: string; element: HTMLElement } | null = null;
 export function initSidebar(): void {
   sidebar = document.getElementById('sidebar');
   sidebarOverlay = document.getElementById('sbOverlay');
-  newChatBtn = document.getElementById('newChatBtn') as HTMLButtonElement;
   searchInput = document.getElementById('sbSearchInput') as HTMLInputElement;
   folderBar = document.getElementById('folderBar');
   histList = document.getElementById('histList');
@@ -87,9 +85,6 @@ export function initSidebar(): void {
 }
 
 function bindEvents(): void {
-  // New chat
-  newChatBtn?.addEventListener('click', startNewChat);
-  
   // Search
   searchInput?.addEventListener('input', (e) => {
     searchQuery = (e.target as HTMLInputElement).value.toLowerCase();

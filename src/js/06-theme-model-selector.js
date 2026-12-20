@@ -224,8 +224,7 @@ function syncMorePageCards() {
             section.hidden = section.dataset.menuView !== view;
         $('moreChatActions').hidden = !chat;
         $('moreShareBtn').hidden = inChat && $('mobileShareBtn').getClientRects().length > 0;
-        const sidebarHasNewChat = chat && !$('sidebar').inert && $('desktopNewChat').getClientRects().length > 0;
-        if (sidebarHasNewChat || (chat && document.body.classList.contains('tablet-typing'))) {
+        if (chat && document.body.classList.contains('tablet-typing')) {
             for (const section of menu.querySelectorAll('[data-new-chat-section]'))
                 section.hidden = true;
         }

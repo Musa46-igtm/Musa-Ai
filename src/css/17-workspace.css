@@ -12,20 +12,6 @@ body :where(button, a, input, select, textarea, summary, [role=button]):focus-vi
   outline-offset: 2px;
 }
 
-#sidebar #newChatBtn {
-  flex: none;
-  justify-content: center;
-  gap: 8px;
-  min-height: 42px;
-  margin: 8px 12px 4px;
-  border: 1px solid transparent;
-  border-radius: var(--r-sm);
-  background: var(--accent);
-  color: var(--accent-on);
-  font-size: .875rem;
-  font-weight: 650;
-}
-#sidebar #newChatBtn:hover { background: color-mix(in oklab, var(--accent) 90%, white); }
 #sbSearchAll {
   flex: 0 0 40px;
   display: grid;
@@ -294,7 +280,7 @@ body :where(button, a, input, select, textarea, summary, [role=button]):focus-vi
   #modalClose:hover, .workspace-search .search-clear:hover { background: var(--accent-soft); color: var(--text-0); }
 }
 @media (max-width: 767px) {
-  #sidebar #newChatBtn, #sbSearchAll { min-height: 44px; }
+  #sbSearchAll { min-height: 44px; }
   #main .disc-cards { grid-template-columns: 1fr; gap: 8px; }
   #main button.disc-card { display: grid; grid-template-columns: clamp(66px, 17vw, 94px) minmax(0, 1fr); align-items: center; padding: 8px; }
   #main .disc-img { height: auto; aspect-ratio: 1; border-radius: var(--r-sm); }

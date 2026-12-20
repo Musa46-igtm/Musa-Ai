@@ -17,12 +17,14 @@ test('flowchart wording consistently maps to the interactive diagram card', () =
   assert.match(prompt, /create a Musa Render type "diagram" card/);
 });
 
-test('profile stays on Home and Home/New chat navigation does not duplicate', () => {
+test('profile stays on Home and sidebar navigation has a single Home action', () => {
+  const html = read('index.html');
+  assert.match(html, /id="navHome"/);
+  assert.match(html, /data-target="navHome"/);
+  assert.doesNotMatch(html, /(?:id|data-target)="(?:desktopNewChat|newChatBtn)"/);
   const styles = read('src/css/19-product.css');
   assert.match(styles, /body:not\(\.on-welcome\) #main > header #threadProfile \{ display: none !important; \}/);
   assert.match(styles, /body\.on-welcome #main\[data-page="welcome"\] > header #threadProfile/);
-  assert.match(styles, /body:not\(\.on-welcome\) :is\(#sidebar #navHome, #workspaceRail \[data-target="navHome"\]\) \{ display: none; \}/);
-  assert.match(styles, /body\.on-welcome :is\(#sidebar #newChatBtn, #workspaceRail \[data-target="newChatBtn"\]\) \{ display: none; \}/);
 });
 
 function loadFragment(rel, extra = {}) {
