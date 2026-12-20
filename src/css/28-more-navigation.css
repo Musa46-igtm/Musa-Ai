@@ -192,14 +192,15 @@
   #phoneNav button[aria-current="page"] { color: var(--text-0); }
   #phoneNav button[aria-current="page"]::before { background: color-mix(in srgb, var(--text-0) 12%, transparent); }
   #phoneMore[aria-current="page"] svg { fill: currentColor; }
-  body:has(#profileModal.on) #phoneNav { display: none; }
+  body:has(#profileModal.on, #main[data-page="welcome"] #inp:focus) #phoneNav,
+  html.kb-open #main[data-page="welcome"] ~ #phoneNav { display: none; }
   html.kb-open #phoneNav {
     top: calc(var(--app-h, 100dvh) - var(--phone-nav-space));
     bottom: auto;
     padding-block: 0;
   }
-  html.kb-open #main[data-page="welcome"] > .input-zone {
-    padding-bottom: calc(var(--phone-nav-space) + 4px) !important;
+  #main[data-page="welcome"]:has(#inp:focus) > .input-zone {
+    padding-bottom: max(8px, env(safe-area-inset-bottom, 0px));
   }
   #phoneNav button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
   #phoneNav svg { position: relative; width: 24px; height: 24px; }
