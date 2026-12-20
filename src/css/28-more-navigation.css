@@ -165,19 +165,26 @@
   #phoneNav::before {
     content: "";
     position: absolute;
-    inset: -18px 0 0;
+    inset: -32px 0 0;
     pointer-events: none;
     background: linear-gradient(to bottom,
       transparent,
-      rgb(0 0 0 / 8%) 14px,
-      color-mix(in srgb, var(--surface-raised) 70%, transparent) 28px,
-      color-mix(in srgb, var(--bg-0) 94%, transparent));
-    -webkit-backdrop-filter: blur(18px) saturate(1.2);
-    backdrop-filter: blur(18px) saturate(1.2);
-    -webkit-mask-image: linear-gradient(transparent, black 26px);
-    mask-image: linear-gradient(transparent, black 26px);
+      color-mix(in srgb, var(--bg-0) 28%, transparent) 32px,
+      color-mix(in srgb, var(--bg-0) 68%, transparent) 65px,
+      color-mix(in srgb, var(--bg-0) 86%, transparent));
+    -webkit-backdrop-filter: blur(22px) saturate(1.15) !important;
+    backdrop-filter: blur(22px) saturate(1.15) !important;
+    --nav-fade: linear-gradient(transparent, rgb(0 0 0 / 8%) 12px, rgb(0 0 0 / 55%) 30px, black 48px);
+    -webkit-mask-image: var(--nav-fade);
+    mask-image: var(--nav-fade);
   }
   .screen { bottom: var(--phone-nav-space); }
+  /* Let scrolling content pass behind the glass while keeping the last row reachable. */
+  #main > :is(#discoverScreen, #libraryScreen) { bottom: 0; }
+  body #main > :is(#discoverScreen, #libraryScreen) > .screen-body {
+    padding-bottom: calc(var(--phone-nav-space) + 24px);
+    scroll-padding-bottom: calc(var(--phone-nav-space) + 24px);
+  }
   #phoneNav button {
     position: relative;
     display: grid;
