@@ -246,8 +246,6 @@ function openProject(id) {
         toast('This project could not be opened. Try syncing and open it again.', 'err');
         return;
     }
-    $('projectBack').title = 'Back to projects';
-    $('projectBack').setAttribute('aria-label', $('projectBack').title);
     selectedProjectId = id;
     selectedProjectTab = 'overview';
     renderProjectDetail();
@@ -255,8 +253,6 @@ function openProject(id) {
     $('projectDetailView')?.removeAttribute('hidden');
 }
 function showProjectList() {
-    $('projectBack').title = 'Back';
-    $('projectBack').setAttribute('aria-label', $('projectBack').title);
     selectedProjectId = null;
     $('projectDetailView')?.setAttribute('hidden', '');
     $('projectListView')?.removeAttribute('hidden');
@@ -520,7 +516,10 @@ function wireProjects() {
         renderProjectsScreen();
         closeSb();
     });
-    $('projectBack')?.addEventListener('click', () => selectedProjectId ? showProjectList() : returnFromWorkspace());
+    $('projectListLink')?.addEventListener('click', () => {
+        showProjectList();
+        $('projectsScreen').querySelector('.screen-title')?.focus();
+    });
     $('projectCreateBtn')?.addEventListener('click', () => openProjectCreate());
     $('projectSearchBtn')?.addEventListener('click', () => {
         openModal('Search projects', `<input class="field-input" id="projectSearchInput" type="search" placeholder="Search projects…" aria-label="Search projects" value="${esc(projectSearchQuery)}">`);

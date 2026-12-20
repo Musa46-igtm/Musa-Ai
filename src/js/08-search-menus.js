@@ -859,12 +859,17 @@ const profileRowEl = $('profileRow');
 if (profileRowEl)
     profileRowEl.onclick = e => { e.stopPropagation(); closeSb(); openProfile(); };
 /* ════════════════════════════════════════
-   TOOLS DROPDOWN
+   WORKSPACE NAVIGATION
    ════════════════════════════════════════ */
 // Phone navigation stays available on every workspace page.
-$('phoneHome').onclick = () => $('navHome').click();
+$('phoneHome').onclick = () => {
+    if ($('main').dataset.page === 'welcome')
+        $('navHome').click();
+    else
+        returnFromWorkspace();
+};
 $('phoneProjects').onclick = () => $('navProjects').click();
-$('phoneMore').onclick = event => {
+$('phoneMore').onclick = $('sbToolsBtn').onclick = event => {
     event.preventDefault();
     event.stopPropagation();
     closeToolsMenu();
@@ -877,14 +882,7 @@ function closeToolsMenu() {
         return;
     menu.classList.remove('on');
     btn.classList.remove('open');
-    btn.setAttribute('aria-expanded', 'false');
 }
-$('sbToolsBtn').onclick = e => {
-    e.stopPropagation();
-    closeToolsMenu();
-    closeSb();
-    showScreen('moreScreen');
-};
 $('toolsSection').addEventListener('click', e => { if (e.target.closest('.pm-item'))
     closeToolsMenu(); });
 document.addEventListener('click', e => {

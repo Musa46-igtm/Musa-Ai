@@ -270,6 +270,11 @@ function setMenuIcon(state, dir) {
 const desktopSidebarQuery = window.matchMedia('(min-width: 768px)');
 const sidebar = $('sidebar');
 const sidebarTrigger = $('menuBtn');
+const workspaceMenus = document.querySelectorAll('.workspace-menu');
+function syncWorkspaceMenus(expanded) {
+    for (const menu of workspaceMenus)
+        menu.setAttribute('aria-expanded', String(expanded));
+}
 const sidebarOverlay = $('sbOverlay');
 const sidebarWorkspace = $('main');
 /* Drag paints once per frame. After release the browser owns the transform
@@ -303,6 +308,8 @@ function stopSidebarMotion() {
 }
 function finishSidebarMotion() {
     const opening = sidebarMotionTarget > 0.5;
+    if (!desktopSidebarQuery.matches)
+        syncWorkspaceMenus(opening);
     if (opening) {
         sidebar.classList.add('open');
         sidebarOverlay.classList.add('on');
@@ -316,7 +323,8 @@ function finishSidebarMotion() {
         sidebar.inert = !desktopSidebarQuery.matches || document.body.classList.contains('desktop-sidebar-collapsed');
         setMenuIcon('menu', undefined);
         if (wasOpen && sidebar.contains(document.activeElement) && !desktopSidebarQuery.matches) {
-            sidebarTrigger.focus({ preventScroll: true });
+            const trigger = sidebarWorkspace.querySelector('.screen:not(.gone) .workspace-menu');
+            (trigger || sidebarTrigger).focus({ preventScroll: true });
         }
     }
     sidebar.style.removeProperty('transform');
@@ -374,7 +382,7 @@ function openSb() {
         const row = $('histList').querySelector('.sb-item.temp');
         row?.replaceWith(tempHistoryRow(tempSessionTitle()));
     }
-    sidebar.querySelector('.sb-nav-item')?.focus({ preventScroll: true });
+    $('navHome').focus({ preventScroll: true });
     animateSidebarTo(1);
 }
 function closeSb() {
@@ -418,6 +426,7 @@ function setTabletTyping(active) {
 function syncDesktopSidebar() {
     const typing = document.body.classList.contains('tablet-typing');
     const collapsed = desktopSidebarQuery.matches && (typing || desktopSidebarCollapsed);
+    syncWorkspaceMenus(desktopSidebarQuery.matches ? !collapsed : sidebar.classList.contains('open'));
     $('workspaceRail').inert = !collapsed || typing;
     document.body.classList.toggle('desktop-sidebar-collapsed', collapsed);
     sidebar.inert = desktopSidebarQuery.matches ? collapsed : !sidebar.classList.contains('open');
@@ -427,19 +436,28 @@ function syncDesktopSidebar() {
         button.querySelector('.sr-only').textContent = button.title;
     }
 }
+function toggleDesktopSidebar(button) {
+    if (document.body.classList.contains('tablet-typing'))
+        return;
+    desktopSidebarCollapsed = !desktopSidebarCollapsed;
+    try {
+        localStorage.setItem('musa_desktop_sidebar', desktopSidebarCollapsed ? 'collapsed' : 'expanded');
+    }
+    catch { }
+    syncDesktopSidebar();
+    if (!button.getClientRects().length || button.closest('[inert]')) {
+        Array.from(desktopSidebarButtons).find(candidate => !candidate.closest('[inert]') && candidate.getClientRects().length)?.focus();
+    }
+}
 for (const button of desktopSidebarButtons) {
+    button.onclick = () => toggleDesktopSidebar(button);
+}
+for (const button of workspaceMenus) {
     button.onclick = () => {
-        if (document.body.classList.contains('tablet-typing'))
-            return;
-        desktopSidebarCollapsed = !desktopSidebarCollapsed;
-        try {
-            localStorage.setItem('musa_desktop_sidebar', desktopSidebarCollapsed ? 'collapsed' : 'expanded');
-        }
-        catch { }
-        syncDesktopSidebar();
-        if (!button.getClientRects().length || button.closest('[inert]')) {
-            Array.from(desktopSidebarButtons).find(candidate => !candidate.closest('[inert]') && candidate.getClientRects().length)?.focus();
-        }
+        if (desktopSidebarQuery.matches)
+            toggleDesktopSidebar(button);
+        else
+            sidebarTrigger.click();
     };
 }
 desktopSidebarQuery.addEventListener?.('change', () => {

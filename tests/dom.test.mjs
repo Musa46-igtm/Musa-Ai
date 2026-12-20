@@ -545,7 +545,15 @@ if (!jsdom) {
     assert.equal(page.document.querySelector('#workspaceRail [data-target="navLibrary"]').getAttribute('aria-current'), 'page');
     chat.scrollTop = 0; // A hidden scroll container can temporarily lose its offset.
     page.showScreen('discoverScreen');
-    page.returnFromWorkspace();
+    page.syncMorePageCards = () => {};
+    page.showScreen('moreScreen');
+    assert.equal(page.$('phoneMore').getAttribute('aria-current'), 'page');
+    assert.equal(page.$('sbToolsBtn').getAttribute('aria-current'), 'page');
+    const menus = read('src/js/08-search-menus.js');
+    page.eval(menus.slice(menus.indexOf("$('phoneHome').onclick"), menus.indexOf('function closeToolsMenu()')));
+    page.$('phoneHome').click();
+    assert.equal(page.$('phoneHome').getAttribute('aria-current'), 'page');
+    assert.equal(page.$('phoneMore').hasAttribute('aria-current'), false);
     assert.equal(page.$('main').dataset.page, 'welcome');
     assert.equal(page.document.body.classList.contains('on-welcome'), false);
     assert.equal(page.chatId, 'original-chat');
@@ -624,10 +632,16 @@ if (!jsdom) {
     assert.ok(page.$('sidebar').inert);
     assert.ok(buttons.every(button => button.getAttribute('aria-expanded') === 'false'));
     assert.equal(page.localStorage.getItem('musa_desktop_sidebar'), 'collapsed');
+    page.$('projectSidebarBtn').click();
+    assert.equal(page.$('sidebar').inert, false);
+    assert.equal(page.$('moreSidebarBtn').getAttribute('aria-expanded'), 'true');
+    page.$('moreSidebarBtn').click();
+    assert.equal(page.$('sidebar').inert, true);
     media.matches = false;
     media.update();
     assert.equal(page.$('sidebar').inert, true);
     page.$('menuBtn').click();
+    assert.equal(page.document.activeElement, page.$('navHome'));
     assert.equal(page.$('sidebar').inert, false);
     assert.equal(page.$('menuBtn').getAttribute('aria-expanded'), 'true');
     page.closeToolsMenu = () => page.$('toolsSection').classList.remove('on');

@@ -724,11 +724,13 @@ window.addEventListener('beforeinstallprompt', e => {
   e.preventDefault(); _installEvt = e;
   const b = $('sbInstallBtn'); if (b) b.style.display = 'flex';
   const m = $('moreInstallBtn'); if (m) m.style.display = 'flex';
+  syncMorePageCards();
 });
 window.addEventListener('appinstalled', () => {
   _installEvt = null;
   const b = $('sbInstallBtn'); if (b) b.style.display = 'none';
   const m = $('moreInstallBtn'); if (m) m.style.display = 'none';
+  syncMorePageCards();
   toast('Musa AI installed!', 'ok');
 });
 $('sbInstallBtn').onclick = async () => {
@@ -739,6 +741,7 @@ $('sbInstallBtn').onclick = async () => {
     _installEvt = null;
     const sb = $('sbInstallBtn'); if (sb) sb.style.display = 'none';
     const mi = $('moreInstallBtn'); if (mi) mi.style.display = 'none';
+    syncMorePageCards();
   } else {
     toast('Open your browser menu, then "Add to Home screen"', 'ok');
   }

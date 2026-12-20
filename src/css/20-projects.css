@@ -1,7 +1,7 @@
 #projectListView[hidden], #projectDetailView[hidden] { display: none !important; }
 .project-screen-body { display: flex; min-height: 0; flex-direction: column; overflow: hidden; }
 #projectListView, #projectDetailView { min-height: 0; flex: 1; }
-#projectListView { display: flex; flex-direction: column; overflow: hidden; }
+#projectListView { container-type: inline-size; display: flex; flex-direction: column; overflow: hidden; }
 .project-list-heading { display: flex; align-items: center; justify-content: space-between; gap: 20px; margin-bottom: 24px; }
 .project-list-actions { display: flex; align-items: center; justify-content: flex-end; gap: 10px; flex: none; }
 .project-search { display: grid; grid-template-columns: 36px minmax(0, 1fr) 36px; align-items: center; width: min(100%, 1100px); min-height: 56px; margin: auto auto 0; padding: 5px 14px; border: 1px solid var(--product-line); border-radius: 999px; background: var(--bg-2); color: var(--text-1); font: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
@@ -116,7 +116,7 @@
   .project-tab { min-height: 44px; }
 }
 
-@media (max-width: 700px) {
+@container (max-width: 600px) {
   .project-list-heading { align-items: flex-start; flex-direction: column; }
   .project-list-actions { width: 100%; align-items: stretch; }
   .project-list-actions > * { flex: 1; }
@@ -127,6 +127,8 @@
   .project-panel-heading > button { align-self: flex-start; }
   .project-instructions-card { padding: 14px; }
   .project-tabs { position: sticky; top: 0; z-index: 1; }
+}
+@media (max-width: 700px) {
   .active-project-badge { max-width: 112px; font-size: .61rem; }
 }
 
@@ -136,3 +138,24 @@
 
 #projectCreateBtn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 44px; }
 .project-empty p:last-child { margin-bottom: 0; }
+
+#projectListLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  margin-bottom: 8px;
+  padding: 0 4px;
+  border: 0;
+  background: transparent;
+  color: var(--text-1);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+#projectListLink:hover { color: var(--text-0); }
+@media (max-height: 540px) {
+  #projectListView { overflow-y: auto; }
+  #projectGrid { flex: none; overflow: visible; }
+  #projectSearchBtn { flex: none; }
+}

@@ -597,7 +597,7 @@ function setWorkspacePage(id) {
     workspace?.querySelectorAll(':scope > header, #chatWrap, .input-zone, #branchBar, #pinnedBar, #devPanel').forEach(el => {
         el.inert = id !== 'welcome';
     });
-    for (const [name, page] of [['navHome', 'welcome'], ['navDiscover', 'discoverScreen'], ['navLibrary', 'libraryScreen'], ['navProjects', 'projectsScreen']]) {
+    for (const [name, page] of [['navHome', 'welcome'], ['navDiscover', 'discoverScreen'], ['navLibrary', 'libraryScreen'], ['navProjects', 'projectsScreen'], ['sbToolsBtn', 'moreScreen']]) {
         const isCurrent = id === page;
         for (const control of [$(name), document.querySelector(`#workspaceRail [data-target="${name}"]`)]) {
             if (!control)
