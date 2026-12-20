@@ -1,4 +1,3 @@
-"use strict";
 const PROJECT_FILE_LIMIT = 5;
 const PROJECT_FILE_CHARS = 24000;
 const PROJECT_CONTEXT_CHARS = 36000;

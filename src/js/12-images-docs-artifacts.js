@@ -1,4 +1,3 @@
-"use strict";
 /* ════════════════════════════════════════
    IMAGE GENERATION + GALLERY
    Generated images are saved to Puter cloud storage and referenced by a

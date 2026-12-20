@@ -1,4 +1,3 @@
-"use strict";
 /* The supplied Login Character Animation is stored locally under the Lottie
    Simple License. If it cannot load, the sculpture area stays clean rather
    than substituting another illustration. */

@@ -1,4 +1,3 @@
-"use strict";
 /* ═══════════════════════════════════════════════════════════════
    WEB TOOLS — real search and page reading, with no API keys
 
