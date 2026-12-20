@@ -805,7 +805,7 @@ body[data-theme="light"] #main :is(.suggestion-chip:nth-child(4), .disc-card[dat
   #main > .screen > .screen-body { padding-block-start: 18px; }
   #main .discover-controls .workspace-search { max-width: none; }
   .disc-results { margin-top: 0; }
-  .disc-results > :last-child { display: none; }
+  .disc-results > span:last-child { display: none; }
   #main .disc-cards { grid-template-columns: minmax(0, 1fr); gap: 9px; }
   #main button.disc-card {
     display: flex;
@@ -2714,3 +2714,56 @@ body #sidebar {
   }
   #sidebar #sbBottomNew:active { opacity: .75; }
 }
+
+/* Compact, theme-aware secondary actions. */
+.utility-pill, .prompt-save, .search-refine :is(select, label) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 38px;
+  border: 1px solid color-mix(in srgb, var(--text-0) 15%, transparent);
+  border-radius: 999px;
+  padding: 6px 14px;
+  background: color-mix(in srgb, var(--text-0) 5%, var(--bg-1));
+  color: var(--text-0);
+  line-height: 1.3;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.utility-pill[aria-pressed=true], .prompt-save[aria-pressed=true] { color: var(--bg-1); background: var(--text-0); }
+.prompt-wrap { min-width: 0; position: relative; }
+#main .prompt-wrap .disc-card { width: 100%; height: 100%; }
+#main .prompt-wrap .disc-arrow { display: none; }
+.prompt-save { position: absolute; inset: 9px 9px auto auto; z-index: 4; width: 40px; height: 40px; padding: 0; }
+.prompt-save[aria-pressed=true] svg { fill: currentColor; }
+@media (max-width: 767px) {
+  .prompt-save { top: 50%; transform: translateY(-50%); }
+  #main .prompt-wrap .disc-card { padding-inline-end: 56px; }
+}
+.search-refine, .preference-finder form { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.search-refine input { min-width: 0; background: transparent; border: none; font: inherit; color: inherit; }
+.preference-finder {
+  margin: auto; padding: 16px; border-radius: 24px; width: min(440px, 92vw);
+  border: 1px solid color-mix(in srgb, var(--text-0) 14%, transparent);
+  background: var(--bg-1); color: var(--text-0);
+  box-shadow: 0 20px 64px #0003;
+}
+.preference-finder::backdrop { background: #0006; }
+.preference-finder form input { flex: 1; min-width: 0; font-size: 16px; }
+.preference-results { margin-top: 10px; max-height: 48dvh; overflow: auto; overscroll-behavior: contain; }
+.preference-results button { width: 100%; min-height: 48px; display: flex; justify-content: space-between; align-items: center; gap: 10px; text-align: start; background: transparent; color: inherit; font: inherit; border: 0; padding: 10px; border-radius: 12px; cursor: pointer; }
+.preference-results small { color: var(--text-2); }
+.preference-results button:hover, #profileModal .pref-row[tabindex="-1"]:focus { background: color-mix(in srgb, var(--text-0) 8%, transparent); }
+:is(.utility-pill, .prompt-save, .preference-results button):focus-visible { outline: 2px solid var(--text-0); outline-offset: 2px; }
+#modalBox:has(.writing-mode) { width: 100%; max-width: none; height: 100%; max-height: none; border-radius: 0; display: flex; flex-direction: column; }
+#modalBox #modalBody.writing-mode { display: flex; flex-direction: column; flex: 1; min-height: 0; gap: 10px; }
+#modalBox .writing-mode .expanded-draft { flex: 1; max-height: none; min-height: 100px; resize: none; }
+#modalBox .draft-toolbar { flex-wrap: wrap; }
+#searchProjectChats, .table-download { margin-block: 8px 14px; }
+#memLearnedList .mem-item { flex-wrap: wrap; }
+#memLearnedList .mem-item > :is(span,textarea) { flex: 1 1 130px; min-width: 0; overflow-wrap: anywhere; }
+.memory-origin { display: block; margin-top: 5px; color: var(--text-2); font-size: .82em; }
+.file-read-status { flex-basis: 100%; padding: 5px 12px; font-size: .82rem; color: var(--text-2); }

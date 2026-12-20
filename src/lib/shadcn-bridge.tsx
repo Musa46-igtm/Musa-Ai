@@ -6,7 +6,7 @@ import { Label } from "@/components/ui/label";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Kbd } from "@/components/ui/kbd";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
-import { createElement, useMemo, useState, useEffect, type ElementType, type ReactNode } from "react";
+import { createElement, useMemo, useRef, useState, useEffect, type ElementType, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { flushSync } from "react-dom";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -166,6 +166,7 @@ window.musaUiMountLibraryTabs = (host, value, onChange) => mount(host,
       <TabsTrigger value="pages">Documents</TabsTrigger>
       <TabsTrigger value="research">Research</TabsTrigger>
       <TabsTrigger value="creations">Creations</TabsTrigger>
+      <TabsTrigger value="pinned">Pinned</TabsTrigger>
     </TabsList>
   </Tabs>
 );
@@ -377,11 +378,21 @@ window.musaUiMountLibrarySort = (host,onChange) => mount(host,<NativeSelect aria
 
 function ComposerTools({source}:{source:HTMLElement}) {
   const [open,setOpen]=useState(false);
+  const touchTrigger = useRef(false);
   const modes = Array.from(source.querySelectorAll<HTMLButtonElement>("#composerModePicker button[data-mode]"));
   const currentMode = modes.find(button => button.getAttribute("aria-pressed") === "true")?.dataset.mode;
   const actions=[{id:"attachBtn",label:"Attach files",icon:Paperclip},{id:"expandComposerBtn",label:"Expand editor",icon:Maximize2},{id:"imageModeBtn",label:"Image generation",icon:ImagePlus},{id:"chaosToggleBtn",label:"Chaos mode",icon:Zap}];
   return <DropdownMenu modal={false} open={open} onOpenChange={setOpen}>
-    <DropdownMenuTrigger asChild><button type="button" className="in-btn musa-composer-tools-trigger" aria-label="Composer tools"><Plus size={18}/></button></DropdownMenuTrigger>
+    <DropdownMenuTrigger asChild><button type="button" className="in-btn musa-composer-tools-trigger" aria-label="Composer tools"
+      onPointerDown={event => {
+        // Wait for a completed tap before focus changes move the mobile composer.
+        touchTrigger.current = event.pointerType === "touch";
+        if (touchTrigger.current) event.preventDefault();
+      }}
+      onClick={event => {
+        if (touchTrigger.current && event.detail) setOpen(value => !value);
+        touchTrigger.current = false;
+      }}><Plus size={18}/></button></DropdownMenuTrigger>
     <DropdownMenuContent side="top" align="start" sideOffset={10} className="musa-header-dropdown musa-composer-tools-menu">
     {actions.map(({id,label,icon:Icon})=>{const button=source.querySelector<HTMLButtonElement>("#"+id);return button&&<DropdownMenuItem key={id} disabled={button.disabled} onSelect={()=>button.click()}><Icon size={16}/><span>{label}</span>{button.classList.contains("active")&&<span className="musa-tool-active">On</span>}</DropdownMenuItem>;})}
     {modes.length > 0 && <>

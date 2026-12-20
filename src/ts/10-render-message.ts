@@ -338,6 +338,25 @@ function renderMsg(text, role, animate=true, imgDataUrl=null, msgTone=null, msgI
     if (ocrEl) ocrEl.onclick = () => runOcr(imgDataUrl);
     if (!fromHistory) scrollBot();
   }
+  const actions = row.querySelector('.msg-actions');
+  if (!isShared && actions && text) {
+    const quote = document.createElement('button');
+    quote.type = 'button';
+    quote.className = 'msg-act';
+    quote.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 5 3 12l7 7M3 12h11q7 0 7 7"/></svg>Quote';
+    quote.onclick = () => {
+      const input = $('inp');
+      const selection = window.getSelection();
+      const prose = row.querySelector<HTMLElement>('.msg-prose');
+      const selected = selection && prose?.contains(selection.anchorNode) && prose.contains(selection.focusNode) && selection.toString().trim();
+      const excerpt = selected || prose?.innerText.trim() || text;
+      input.value += (input.value ? '\n\n' : '') + excerpt.split(/\r?\n/).map(line => '> ' + line).join('\n') + '\n\n';
+      input.dispatchEvent(new Event('input', {bubbles: true}));
+      input.focus();
+      input.setSelectionRange(input.value.length, input.value.length);
+    };
+    (actions.querySelector('.reply-more-panel') || actions).append(quote);
+  }
   if (!fromHistory) updatePinnedBar();
   return row;
 }

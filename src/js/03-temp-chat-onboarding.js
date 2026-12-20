@@ -652,6 +652,57 @@ function initProfileModal() {
             return;
         closeProfile();
     });
+    $('findPreference').onclick = () => {
+        const search = document.createElement('dialog');
+        search.className = 'preference-finder';
+        search.setAttribute('aria-label', 'Search settings');
+        search.innerHTML = '<form method="dialog"><input class="field-input" type="search" placeholder="Search settings…" aria-label="Find a setting" autofocus><button class="utility-pill">Done</button></form><div class="preference-results"></div>';
+        m.append(search);
+        const field = search.querySelector('input');
+        const results = search.querySelector('.preference-results');
+        const render = () => {
+            results.replaceChildren();
+            m.querySelectorAll('.prof-page .pref-label').forEach(label => {
+                if (label.closest('[hidden]'))
+                    return;
+                const page = label.closest('.prof-page');
+                const section = page.querySelector('.prof-page-title')?.textContent || '';
+                const title = label.textContent.trim();
+                if (!(section + ' ' + title).toLowerCase().includes(field.value.toLowerCase().trim()))
+                    return;
+                const option = document.createElement('button');
+                option.type = 'button';
+                option.textContent = title;
+                const context = document.createElement('small');
+                context.textContent = section;
+                option.append(context);
+                option.onclick = () => {
+                    search.close();
+                    openSettingsPage(page.id.slice(3));
+                    requestAnimationFrame(() => {
+                        const row = label.closest('.pref-row') || label;
+                        row.tabIndex = -1;
+                        row.focus();
+                        row.scrollIntoView({ block: 'center', behavior: 'instant' });
+                    });
+                };
+                results.append(option);
+            });
+            if (!results.children.length)
+                results.textContent = 'No matching settings.';
+        };
+        field.oninput = render;
+        field.onkeydown = event => {
+            if (event.key === 'Enter') {
+                event.preventDefault();
+                results.querySelector('button')?.click();
+            }
+        };
+        search.onkeydown = event => event.stopPropagation();
+        search.onclose = () => search.remove();
+        render();
+        search.showModal();
+    };
     $('profThemeBtn').onclick = () => { toggleTheme(); syncProfileUI(); };
     $('profFontRow').onclick = () => { if (closeProfile())
         openFontModal(); };
@@ -818,6 +869,39 @@ function initProfileModal() {
         b.textContent = orig;
         renderLearnedMemList();
     };
+    $('memForgetChatBtn').onclick = () => {
+        const account = user;
+        const chats = store().chats;
+        const ids = new Set(getAutoMem().items.map(memory => memory.chatId));
+        const options = chats.filter(chat => ids.has(chat.id));
+        if (!options.length) {
+            toast('No memories linked to saved chats.');
+            return;
+        }
+        const picker = document.createElement('dialog');
+        picker.className = 'preference-finder';
+        picker.setAttribute('aria-label', 'Forget by chat');
+        picker.innerHTML = '<form method="dialog"><strong>Forget by chat</strong><button class="utility-pill">Cancel</button></form><p>Remove learned facts. Your chats and saved notes stay intact.</p><div class="preference-results"></div>';
+        for (const chat of options) {
+            const option = document.createElement('button');
+            option.type = 'button';
+            option.textContent = chat.title || 'Untitled chat';
+            option.onclick = () => {
+                if (!confirm('Forget all facts learned from this chat?') || account !== user)
+                    return;
+                memoryRevision++;
+                purgeAutoMemoryForChats([chat.id]);
+                picker.close();
+                renderLearnedMemList();
+                toast('Learned facts removed', 'ok');
+            };
+            picker.querySelector('.preference-results').append(option);
+        }
+        picker.onkeydown = event => event.stopPropagation();
+        picker.onclose = () => picker.remove();
+        m.append(picker);
+        picker.showModal();
+    };
     $('memForgetAllBtn').onclick = () => {
         if (!getAutoMem().items.length) {
             toast('Nothing learned yet');
@@ -974,6 +1058,8 @@ function initProfileModal() {
         };
     $('swMemory').onclick = () => {
         const v = !getSetting('memlearning', true);
+        if (!v)
+            memoryRevision++;
         setSetting('memlearning', v);
         ringSw('swMemory', v);
         toast(v ? 'Background memory on' : 'Background memory off');

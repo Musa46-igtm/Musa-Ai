@@ -734,20 +734,45 @@ function renderDiscoverCards() {
     if (!host)
         return;
     const query = ($('discSearch')?.value || '').trim().toLowerCase();
+    const favorites = unwrapTs(getSetting('savedPrompts', []), 'v', []);
+    const saved = new Set(Array.isArray(favorites) ? favorites : []);
+    const toggle = $('savedPrompts');
+    const savedOnly = toggle?.getAttribute('aria-pressed') === 'true';
+    if (toggle)
+        toggle.onclick = () => {
+            toggle.setAttribute('aria-pressed', String(!savedOnly));
+            renderDiscoverCards();
+        };
     const matchingCards = DISCOVER_CARDS.map((card, i) => ({ card, i }))
-        .filter(({ card }) => (discoverCategory === 'all' || card.category === discoverCategory) &&
+        .filter(({ card }) => (!savedOnly || saved.has(card.prompt)) && (discoverCategory === 'all' || card.category === discoverCategory) &&
         (!query || [card.title, card.desc, card.prompt].some(value => value.toLowerCase().includes(query))));
     host.innerHTML = matchingCards
-        .map(({ card, i }) => `<button type="button" class="disc-card" data-i="${i}" data-category="${card.category}">
+        .map(({ card, i }) => `<div class="prompt-wrap"><button type="button" class="disc-card" data-i="${i}" data-category="${card.category}">
       <span class="disc-reference">${discoverIllustration(card.art, i)}<span class="disc-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">${DISCOVER_ICONS[card.category]}</svg></span></span>
       <span class="disc-body"><span class="disc-title">${esc(card.title)}</span><span class="disc-desc">${esc(card.desc)}</span></span>
       <svg class="disc-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 12h12m-5-5 5 5-5 5"/></svg>
-    </button>`).join('');
+    </button><button type="button" class="prompt-save" data-save="${i}" aria-label="Save ${esc(card.title)}" aria-pressed="${saved.has(card.prompt)}"><svg width="17" height="17" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" fill="none" aria-hidden="true"><path d="M6 3h12v18l-6-4-6 4Z"/></svg></button></div>`).join('');
+    host.querySelectorAll('[data-save]').forEach(button => {
+        button.onclick = () => {
+            const prompt = DISCOVER_CARDS[Number(button.dataset.save)].prompt;
+            if (saved.has(prompt))
+                saved.delete(prompt);
+            else
+                saved.add(prompt);
+            setSetting('savedPrompts', { ts: Date.now(), v: [...saved] });
+            if (savedOnly) {
+                renderDiscoverCards();
+                toggle.focus();
+            }
+            else
+                button.setAttribute('aria-pressed', String(saved.has(prompt)));
+        };
+    });
     host.querySelectorAll('.disc-card').forEach(el => {
         el.onclick = () => startPrompt(DISCOVER_CARDS[Number(el.dataset.i)].prompt);
     });
     if (!host.children.length)
-        host.innerHTML = libEmpty(LIB_ICON.doc, 'No matching prompts', 'Try another search.');
+        host.innerHTML = libEmpty(LIB_ICON.doc, savedOnly && !saved.size ? 'No saved prompts yet' : 'No matching prompts', savedOnly && !saved.size ? 'Use the bookmark on a prompt to save it here.' : 'Try another search.');
     const count = $('discResultCount');
     if (count)
         count.textContent = `${matchingCards.length} ${matchingCards.length === 1 ? 'prompt' : 'prompts'}`;
@@ -812,9 +837,8 @@ function startPrompt(prompt, mode = null) {
 }
 function startResearch(prompt) { startPrompt(prompt, 'root'); }
 /* Every document the model has produced, found in saved chat history. */
-function collectDocs() {
+function collectDocs(d = store()) {
     const out = [];
-    const d = store();
     (d.chats || []).forEach(c => {
         savedThreads(c).forEach(({ messages, branch }) => {
             messages.forEach((m, i) => {
@@ -835,9 +859,9 @@ function collectDocs() {
     return out;
 }
 /* Link each saved research thread back to its latest research reply. */
-function collectResearch() {
+function collectResearch(data = store()) {
     const results = [];
-    for (const chat of store().chats || []) {
+    for (const chat of data.chats || []) {
         for (const { messages, branch } of savedThreads(chat)) {
             let idx = messages.length - 1;
             while (idx >= 0 && !(messages[idx]?.role === 'ai' && messages[idx]?.text?.trim()
@@ -847,6 +871,7 @@ function collectResearch() {
                 results.push({
                     id: chat.id, branchId: branch?.id, idx,
                     title: branch?.name || chat.title, ts: messages[idx].ts || chat.ts,
+                    content: messages[idx].text,
                     kind: chat.mode === 'root' ? 'Deep research' : 'Web research'
                 });
         }
@@ -879,14 +904,13 @@ function sortLibrary(items, name) {
         sorted.sort((a, b) => name(a).localeCompare(name(b)));
     return sorted;
 }
-function renderLibImages(grid) {
-    const query = ($('libSearch')?.value || '').trim().toLowerCase();
+function collectLibraryImages(data) {
     const images = new Map();
     for (const image of getGallery()) {
         if (safeImgSrc(image?.url))
             images.set(image.url, image);
     }
-    for (const chat of store().chats || []) {
+    for (const chat of data.chats || []) {
         for (const { messages } of savedThreads(chat)) {
             for (const message of messages) {
                 const url = safeImgSrc(message?.image?.url || message?.img);
@@ -898,7 +922,11 @@ function renderLibImages(grid) {
             }
         }
     }
-    const list = [...images.values()].sort((a, b) => new Date(b.ts).getTime() - new Date(a.ts).getTime()).filter(g => !query || String(g.prompt || '').toLowerCase().includes(query));
+    return [...images.values()].sort((a, b) => new Date(b.ts).getTime() - new Date(a.ts).getTime());
+}
+function renderLibImages(grid, images) {
+    const query = ($('libSearch')?.value || '').trim().toLowerCase();
+    const list = images.filter(g => !query || String(g.prompt || '').toLowerCase().includes(query));
     grid.className = 'lib-grid lib-media';
     grid.innerHTML = '';
     if (!list.length) {
@@ -919,9 +947,9 @@ function renderLibImages(grid) {
         grid.appendChild(b);
     });
 }
-function collectCreations() {
+function collectCreations(data = store()) {
     const items = [];
-    for (const chat of store().chats || []) {
+    for (const chat of data.chats || []) {
         for (const { branch, messages } of savedThreads(chat)) {
             messages.forEach((msg, idx) => {
                 if (msg?.role !== 'ai' || typeof msg.text !== 'string')
@@ -939,9 +967,9 @@ function collectCreations() {
     }
     return items.sort((a, b) => new Date(b.ts).getTime() - new Date(a.ts).getTime());
 }
-function renderLibPages(grid, creations = false) {
+function renderLibPages(grid, entries, creations = false) {
     const query = ($('libSearch')?.value || '').trim().toLowerCase();
-    const docs = (creations ? collectCreations() : collectDocs()).filter(d => !query || (d.title + ' ' + d.type).toLowerCase().includes(query));
+    const docs = entries.filter(d => !query || (d.title + ' ' + d.type + ' ' + (d.content || '')).toLowerCase().includes(query));
     grid.className = 'lib-grid lib-list';
     grid.innerHTML = '';
     if (!docs.length) {
@@ -995,9 +1023,9 @@ function renderLibPages(grid, creations = false) {
         grid.appendChild(entry);
     });
 }
-function renderLibResearch(grid) {
+function renderLibResearch(grid, entries) {
     const query = ($('libSearch')?.value || '').trim().toLowerCase();
-    const chats = collectResearch().filter(c => !query || String(c.title || 'Research').toLowerCase().includes(query));
+    const chats = entries.filter(c => !query || [c.title, c.content, c.kind].some(value => value?.toLowerCase().includes(query)));
     grid.className = 'lib-grid lib-list';
     grid.innerHTML = '';
     if (chats.length) {
@@ -1025,7 +1053,7 @@ function updateLibCta(tab) {
     const cta = $('libCta'), text = $('libCtaText'), label = $('libCtaLabel'), btn = $('libCtaBtn');
     if (!cta || !text || !label || !btn)
         return;
-    if (tab === 'creations') {
+    if (tab === 'creations' || tab === 'pinned') {
         cta.style.display = 'none';
         return;
     }
@@ -1046,13 +1074,40 @@ function updateLibCta(tab) {
         btn.onclick = () => startPrompt('Create a serene landscape with mountains and a lake at sunset, photorealistic style.');
     }
 }
-function updateLibraryTabCounts() {
-    const counts = {
-        images: getGallery().length,
-        pages: collectDocs().length,
-        research: collectResearch().length,
-        creations: collectCreations().length,
-    };
+function collectLibraryPins(data) {
+    const pins = [];
+    for (const chat of data.chats) {
+        for (const { branch, messages } of savedThreads(chat)) {
+            messages.forEach((message, idx) => {
+                if (!message?.pinned)
+                    return;
+                pins.push({ id: chat.id, branchId: branch?.id, idx, title: chat.title || 'Untitled',
+                    text: String(message.text || 'Attachment'), ts: message.ts || chat.ts });
+            });
+        }
+    }
+    return pins.sort((a, b) => new Date(b.ts).getTime() - new Date(a.ts).getTime());
+}
+function renderLibraryPins(grid, pins) {
+    const query = ($('libSearch')?.value || '').trim().toLowerCase();
+    const matches = pins.filter(pin => [pin.title, pin.text].some(value => value.toLowerCase().includes(query)));
+    grid.className = 'lib-grid lib-list';
+    grid.replaceChildren();
+    if (!matches.length) {
+        grid.innerHTML = libEmpty(LIB_ICON.doc, query ? 'No matching pins' : 'No pinned messages', query ? 'Try another search.' : 'Choose Pin from a message menu to save it here.');
+        return;
+    }
+    for (const pin of sortLibrary(matches, (entry) => entry.title)) {
+        const row = document.createElement('button');
+        row.type = 'button';
+        row.className = 'lib-row';
+        row.innerHTML = `<span class="lib-row-ico">${ICON_PIN}</span><span class="lib-row-main"><span class="lib-row-title">${esc(pin.text.slice(0, 160))}</span><span class="lib-row-sub">${esc(pin.title)} · ${esc(relativeTime(pin.ts))}</span></span>`;
+        row.onclick = () => openChatAtMessage(pin.id, pin.idx, pin.branchId);
+        grid.append(row);
+    }
+}
+function updateLibraryTabCounts(entries) {
+    const counts = Object.fromEntries(Object.entries(entries).map(([key, items]) => [key, items.length]));
     document.querySelectorAll('.lib-tab-count[data-count]').forEach(el => {
         el.textContent = String(counts[el.dataset.count] || 0);
     });
@@ -1082,14 +1137,22 @@ function renderLibraryTab(tab) {
     const grid = $('libGrid');
     if (!grid)
         return;
+    // Derive counts and visible rows from the same account snapshot.
+    const data = store();
+    const entries = {
+        images: collectLibraryImages(data), pages: collectDocs(data), creations: collectCreations(data),
+        research: collectResearch(data), pinned: collectLibraryPins(data)
+    };
     if (libTab === 'pages' || libTab === 'creations')
-        renderLibPages(grid, libTab === 'creations');
+        renderLibPages(grid, entries[libTab], libTab === 'creations');
     else if (libTab === 'research')
-        renderLibResearch(grid);
+        renderLibResearch(grid, entries.research);
+    else if (libTab === 'pinned')
+        renderLibraryPins(grid, entries.pinned);
     else
-        renderLibImages(grid);
+        renderLibImages(grid, entries.images);
     updateLibCta(libTab);
-    updateLibraryTabCounts();
+    updateLibraryTabCounts(entries);
     if (previousTab !== libTab && !prefersReducedMotion()) {
         grid.animate?.([{ opacity: 0.4 }, { opacity: 1 }], { duration: 160, easing: 'ease-out' });
     }
@@ -1139,9 +1202,14 @@ function wireScreenNav() {
         }
         const input = group.querySelector('input');
         const clear = group.querySelector('.search-clear');
+        let pendingSearch = 0;
         input.addEventListener('input', () => {
             clear.hidden = !input.value;
-            action();
+            clearTimeout(pendingSearch);
+            if (id === 'libSearch' && input.value)
+                pendingSearch = window.setTimeout(action, 140);
+            else
+                action();
         });
         clear.onclick = () => {
             input.value = '';

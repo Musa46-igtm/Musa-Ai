@@ -22,6 +22,7 @@ function restoreComposerAttachments() {
 }
 function clearComposerAttachments() {
     attachmentRevision++;
+    document.querySelectorAll('.file-read-status').forEach(node => node.remove());
     attachments = [];
     renderAttachPreview();
     updateSendBtn();
@@ -70,9 +71,25 @@ function readAsText(f) {
 }
 async function addFiles(files) {
     const revision = attachmentRevision;
+    const owner = user;
+    const status = document.createElement('div');
+    status.className = 'file-read-status';
+    status.setAttribute('role', 'status');
+    const host = document.querySelector('#expandedAttachPreview') || $('attachPreview');
+    host?.before(status);
+    try {
+        await readComposerBatch(files, revision, owner, status);
+    }
+    finally {
+        status.remove();
+    }
+}
+async function readComposerBatch(files, revision, owner, status) {
+    let index = 0;
     for (const f of files) {
-        if (revision !== attachmentRevision)
+        if (owner !== user || revision !== attachmentRevision)
             return;
+        status.textContent = 'Reading file ' + (++index) + ' of ' + files.length;
         if (f.size > 25 * 1024 * 1024) {
             toast('File too large (max 25MB)', 'err');
             continue;
@@ -80,13 +97,13 @@ async function addFiles(files) {
         try {
             if (f.type.startsWith('image/')) {
                 const dataUrl = await compressImage(f);
-                if (revision !== attachmentRevision)
+                if (owner !== user || revision !== attachmentRevision)
                     return;
                 attachments.push({ file: f, kind: 'image', dataUrl, name: f.name });
             }
             else if (f.type === 'application/pdf' || fileExt(f.name) === 'pdf') {
                 const text = (await extractPdfText(f)).trim();
-                if (revision !== attachmentRevision)
+                if (owner !== user || revision !== attachmentRevision)
                     return;
                 if (!text) {
                     toast(`No text found in ${f.name}`, 'err');
@@ -97,7 +114,7 @@ async function addFiles(files) {
             else if (f.type.startsWith('text/') || DOC_TEXT_EXTS.includes(fileExt(f.name))) {
                 // @ts-ignore legacy classic-script port
                 const text = (await readAsText(f)).trim();
-                if (revision !== attachmentRevision)
+                if (owner !== user || revision !== attachmentRevision)
                     return;
                 if (!text) {
                     toast(`${f.name} is empty`, 'err');
@@ -110,9 +127,17 @@ async function addFiles(files) {
             }
         }
         catch (err) {
-            if (revision !== attachmentRevision)
+            if (owner !== user || revision !== attachmentRevision)
                 return;
-            toast('File upload error: ' + err.message, 'err');
+            toast('Could not read file ' + index, 'err', 7000, 'toast', {
+                label: 'Retry',
+                handler: () => {
+                    if (owner === user && revision === attachmentRevision)
+                        void addFiles([f]);
+                    else
+                        toast('Return to the draft and select the file again.');
+                }
+            });
         }
     }
     if (attachments.filter(a => a.kind === 'doc').length > MAX_DOCS) {

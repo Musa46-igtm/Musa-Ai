@@ -569,12 +569,14 @@ async function _pollCloudBody() {
    cloud and re-render where they changed. Cheap: a few small KV gets per tick. */
 let _lastUsageSig = '';
 async function pullSettingsUsage() {
+  const account = user;
   if (cloudSuspended() || !user || !window.puter || typeof puter.kv?.get !== 'function') return;
   try {
     // Usage (per-day key)
     const k = usageKey();
     if (k) {
       const remote = await cloudPull(k);
+      if (account !== user) return;
       if (remote && typeof remote === 'object') {
         const local = getUsage();
         const merged = { calls: Math.max(local.calls, remote.calls || 0), tokens: Math.max(local.tokens, remote.tokens || 0), resetAt: Math.max(local.resetAt || 0, remote.resetAt || 0) || nextMidnight() };
@@ -598,6 +600,7 @@ async function pullSettingsUsage() {
     // relying on the local sig would miss a CHANGE made on another device.
     for (const base of ['theme', 'rate limit', 'mode', 'modelTier', 'autoMemory']) {
       const remote = await cloudPull(userKey(base));
+      if (account !== user) return;
       if (remote === null || remote === undefined) continue;
       let local;
       if (base === 'theme') {
@@ -647,6 +650,7 @@ async function pullSettingsUsage() {
     ]) {
       try {
         const remote = await cloudPull(userKey(base));
+        if (account !== user) return;
         if (remote !== null && remote !== undefined) {
           localStorage.setItem(userKey(base), JSON.stringify(remote));
           /* Re-apply UI-affecting settings immediately. */
@@ -801,10 +805,12 @@ function migrateLegacySettings() {
 /* Pull these settings down from the cloud on login so another device's
    edits surface here. */
 async function syncSettingsFromCloud() {
+  const account = user;
   if (!user || cloudSuspended()) return;
-  for (const base of ['notes', 'sysprompt', 'capsules', 'gallery', 'reactions']) {
+  for (const base of ['notes', 'sysprompt', 'capsules', 'gallery', 'reactions', 'savedPrompts']) {
     try {
       const remote = await cloudPull(userKey(base));
+      if (account !== user) return;
       if (remote === null || remote === undefined) continue;
       const local = (() => { try { return JSON.parse(localStorage.getItem(userKey(base))); } catch { return null; } })();
       /* Timestamp last-write-wins. The old rules (union / longest-wins) made

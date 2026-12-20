@@ -52,7 +52,7 @@
   <link rel="stylesheet" href="./src/css/16-features.css?v=3bb236b9">
   <link rel="stylesheet" href="./src/css/17-workspace.css?v=4bbded67">
   <link rel="stylesheet" href="./src/css/18-local.css?v=962eedd9">
-  <link rel="stylesheet" href="./src/css/19-product.css?v=fa0707a9">
+  <link rel="stylesheet" href="./src/css/19-product.css?v=9267e889">
   <link rel="stylesheet" href="./src/css/20-projects.css?v=71cd1d4d">
   <link rel="stylesheet" href="./src/css/20-render-output.css?v=33ee5dc3">
   <link rel="stylesheet" href="./src/css/21-home-reference-layout.css?v=8f6d9913">
@@ -62,7 +62,7 @@
   <link rel="stylesheet" href="./src/css/25-desktop-workspace.css?v=ad2c0f4d">
   <link rel="stylesheet" href="./src/css/26-temporary-welcome.css?v=ffbf9601">
   <link rel="stylesheet" href="./src/css/27-surface-transitions.css?v=dd250954">
-  <link rel="stylesheet" href="./src/css/28-more-navigation.css?v=805f4531">
+  <link rel="stylesheet" href="./src/css/28-more-navigation.css?v=86f13b42">
 <!-- /build:css -->
 </head>
 <!-- on-welcome controls which composer is available. -->
@@ -370,6 +370,7 @@
           <button type="button" class="hdr-menu-item" id="moreShareBtn" role="menuitem" tabindex="-1"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="5" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="m8 11 7-4m-7 6 7 4"/></svg><span>Share</span></button>
           <button type="button" class="hdr-menu-item" id="morePinBtn" role="menuitem" tabindex="-1"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 9 9-4 1-4 4-1 4-9-9 4-1 4-4 1-4ZM3 21l5-5"/></svg><span>Pin</span></button>
           <button type="button" class="hdr-menu-item" id="moreProjectBtn" role="menuitem" tabindex="-1"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v3m-5 5h6m-3-3v6"/></svg><span>Add to project</span></button>
+          <button type="button" class="hdr-menu-item" id="questionList" role="menuitem" tabindex="-1"><svg viewBox="0 0 24 24" width="17" height="17" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" fill="none" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h.2M3 12h.2M3 18h.2"/></svg><span>Jump to question</span></button>
           <button type="button" class="hdr-menu-item" id="moreExportBtn" role="menuitem" tabindex="-1"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M4 16v4h16v-4"/></svg><span>Export chat</span></button>
           <button type="button" class="hdr-menu-item chat-more-danger" id="moreDeleteBtn" role="menuitem" tabindex="-1"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3m-9 0 1 13h10l1-13m-8 4v5m4-5v5"/></svg><span>Delete</span></button>
         </div>
@@ -490,7 +491,7 @@
           <button type="button" data-category="create" aria-pressed="false">Create</button>
         </div>
       </div>
-      <div class="disc-results" aria-live="polite"><span id="discResultCount">0 prompts</span><span>Curated for your workspace</span></div>
+      <div class="disc-results" aria-live="polite"><span id="discResultCount">0 prompts</span><button type="button" class="utility-pill" id="savedPrompts" aria-pressed="false">Saved</button></div>
       <div class="disc-cards" id="discCards"></div>
     </div>
   </div>
@@ -513,6 +514,7 @@
         <button class="lib-tab" id="libTabPages" data-tab="pages" role="tab" aria-selected="false">Documents <span class="lib-tab-count" data-count="pages">0</span></button>
         <button class="lib-tab" id="libTabResearch" data-tab="research" role="tab" aria-selected="false">Research <span class="lib-tab-count" data-count="research">0</span></button>
         <button class="lib-tab" data-tab="creations" role="tab" aria-selected="false">Creations <span class="lib-tab-count" data-count="creations">0</span></button>
+        <button class="lib-tab" data-tab="pinned" role="tab" aria-selected="false">Pinned <span class="lib-tab-count" data-count="pinned"></span></button>
       </div>
       <div id="libShadcnTabs"></div><div class="library-filter-row"><div class="workspace-search" role="search" aria-label="Search Library"><input id="libSearch" type="search" placeholder="Search your library…" aria-label="Search Library"><button type="button" class="search-clear" aria-label="Clear search" hidden>×</button></div><div id="libSortHost"><select id="libSort" aria-label="Sort library"><option value="newest">Newest first</option><option value="oldest">Oldest first</option><option value="name">Name A–Z</option></select></div></div>
       <div class="lib-grid" id="libGrid" role="tabpanel"></div>
@@ -616,7 +618,7 @@
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M4 16v4h16v-4"/></svg>
         </button>
       </div>
-      <p class="phone-shortcut-hint" role="status">Hold a card to customize the bottom bar</p>
+      <p class="phone-shortcut-hint"><span role="status">Hold a card to swap</span> · <button type="button" id="reorderPhoneBar">Reorder tabs</button></p>
       <button type="button" class="more-search" id="morePageSearch" aria-label="Search chats">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.8" cy="10.8" r="7"/><path d="m16 16 5 5"/></svg>
         <span>Search chats</span>
@@ -781,6 +783,7 @@
         <span>Settings</span>
       </button>
       <div class="prof-actions"><span class="settings-header-caption">Preferences &amp; account</span>
+        <button class="hdr-btn" id="findPreference" type="button" aria-label="Search settings"><svg viewBox="0 0 24 24" width="19" height="19" stroke="currentColor" fill="none" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg></button>
         <button class="hdr-btn" id="profThemeBtn" title="Toggle theme" aria-label="Toggle theme">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/></svg>
         </button>
@@ -940,6 +943,7 @@
                 <div class="mem-list" id="memLearnedList"></div>
               <div class="field-btn-row">
                 <button class="field-save flex1" id="memLearnBtn">Learn from past chats</button>
+                <button class="field-sub" id="memForgetChatBtn">Forget by chat</button>
                 <button class="field-sub" id="memForgetAllBtn">Forget all</button>
               </div>
               </details>
@@ -1112,7 +1116,7 @@
     </form>
   </div>
   <div class="sources-content">
-    <div class="sources-recheck">
+    <button type="button" class="utility-pill" id="copyReferences">Copy references</button><div class="sources-recheck">
       <button type="button" class="sources-recheck-button" hidden>Recheck answer</button>
       <p class="sources-recheck-status" role="status"></p>
       <ol class="sources-recheck-results"></ol>
@@ -1122,7 +1126,7 @@
 </dialog>
 
 <!-- build:js -->
-  <script src="./src/js/app.bundle.js?v=a97966f6"></script>
+  <script src="./src/js/app.bundle.js?v=cd0119e1"></script>
 <!-- /build:js -->
 
 <script>

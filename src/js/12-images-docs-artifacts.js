@@ -3,7 +3,10 @@
    Generated images are saved to Puter cloud storage and referenced by a
    long-lived signed URL, so chats and the gallery stay lightweight.
    ════════════════════════════════════════ */
-function getGallery() { return getSetting('gallery', []) || []; }
+function getGallery() {
+    const value = unwrapTs(getSetting('gallery', []), 'v', []);
+    return Array.isArray(value) ? value : [];
+}
 /* Keep the image's own layout and controls intact while its pixels decode. */
 function watchAppImage(img) {
     const source = img.getAttribute('src') || '';
@@ -46,15 +49,21 @@ new MutationObserver(records => {
     }
 }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['src'] });
 document.querySelectorAll('img').forEach(watchAppImage);
-function setGallery(list) { setSetting('gallery', list); }
-async function persistGeneratedImage(dataUrl) {
+function setGallery(list) { setSetting('gallery', { ts: Date.now(), v: list }); }
+async function persistGeneratedImage(dataUrl, account = user) {
+    if (tempChat || account !== user)
+        return null;
     const id = 'gen_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
     let url = dataUrl;
     try {
         const blob = await (await fetch(dataUrl)).blob();
         const ext = (blob.type.split('/')[1] || 'png').replace('jpeg', 'jpg');
         const path = `musa-ai/gallery/${id}.${ext}`;
+        if (tempChat || account !== user)
+            return null;
         await puter.fs.write(path, blob, { createMissingParents: true });
+        if (account !== user)
+            return null;
         const signed = await puter.fs.getReadURL(path, '365d');
         if (signed)
             url = signed;
@@ -463,6 +472,7 @@ async function generateImage(prompt, opts = {}) {
     }
     if (window.__aiRunning)
         return;
+    const owner = { account: user, chatId, temporary: tempChat, branch: activeBranch };
     window.__aiRunning = true;
     setBusy(true);
     _userScrolled = false;
@@ -523,6 +533,10 @@ async function generateImage(prompt, opts = {}) {
         }
         if (controller.signal.aborted)
             return;
+        if (user !== owner.account || chatId !== owner.chatId || tempChat !== owner.temporary || activeBranch !== owner.branch) {
+            pending.remove();
+            return;
+        }
         if (!dataUrl)
             throw new Error('no image was returned');
         /* Paint instantly from the in-memory data URL, then persist to cloud in
@@ -554,13 +568,23 @@ async function generateImage(prompt, opts = {}) {
         toast('Image ready!', 'ok');
         /* Suggest what to do with the image next — variations, edits, styles. */
         addImageFollowups(label || prompt, ts, genChatId).catch(() => { });
-        persistGeneratedImage(dataUrl).then(({ id, url }) => {
+        if (owner.temporary) {
+            image.pending = false;
+            return;
+        }
+        persistGeneratedImage(dataUrl, owner.account).then(result => {
+            if (!result || user !== owner.account)
+                return;
+            const { id, url } = result;
             image.url = url;
             image.pending = false;
             msg.text = `![${alt}](${url})\n\n*"${label}"*`;
             addToGallery({ id, prompt: label, url, ts: Date.now() });
             patchStoredImageMessage(genChatId, ts, msg);
-        }).catch(() => { patchStoredImageMessage(genChatId, ts, msg); });
+        }).catch(() => {
+            if (user === owner.account)
+                patchStoredImageMessage(genChatId, ts, msg);
+        });
     }
     catch (e) {
         pending.remove();
@@ -878,7 +902,31 @@ function typesetMath(container) {
     }
     ensureKaTeX().then(run).catch(() => { });
 }
+function tableCsv(table) {
+    return Array.from(table.rows, row => Array.from(row.cells, cell => {
+        let value = cell.textContent.trim();
+        // Treat spreadsheet formulas from model output as text.
+        if (/^[=+@-]/.test(value) && !/^-\d+(?:\.\d+)?$/.test(value))
+            value = "'" + value;
+        return '"' + value.replace(/"/g, '""') + '"';
+    }).join(',')).join('\r\n');
+}
 function applyCode(container) {
+    container.querySelectorAll('table:not([data-exportable])').forEach((table) => {
+        table.dataset.exportable = 'true';
+        const save = document.createElement('button');
+        save.type = 'button';
+        save.className = 'utility-pill table-download';
+        save.textContent = 'Download CSV';
+        save.onclick = () => {
+            const link = document.createElement('a');
+            link.href = URL.createObjectURL(new Blob(['\uFEFF', tableCsv(table)], { type: 'text/csv;charset=utf-8' }));
+            link.download = 'musa-table.csv';
+            link.click();
+            setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+        };
+        table.after(save);
+    });
     container.querySelectorAll('pre').forEach(pre => {
         if (pre.querySelector('.code-hdr'))
             return;

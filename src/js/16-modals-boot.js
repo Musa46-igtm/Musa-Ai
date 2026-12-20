@@ -13,6 +13,7 @@ function openModal(title, bodyHtml, onClose = null) {
     }
     catch { }
     $('modalTitle').textContent = title;
+    $('modalBody').classList.remove('writing-mode');
     $('modalBody').innerHTML = bodyHtml;
     const ov = $('modalOverlay');
     if (ov._closeTimer) {
@@ -214,7 +215,7 @@ function expandComposer() {
     if (busy)
         return;
     const input = $('inp');
-    const owner = chatId;
+    const owner = { chatId, user, tempChat, activeBranch };
     openModal('Edit message', '<textarea class="expanded-draft" aria-label="Message draft"></textarea><button type="button" class="msg-act" id="saveExpandedDraft">Done</button>');
     const editor = document.querySelector('.expanded-draft');
     const toolbar = document.createElement('div');
@@ -246,7 +247,18 @@ function expandComposer() {
         toolbar.append(button);
     }
     const count = document.createElement('small');
-    toolbar.append(count);
+    const full = document.createElement('button');
+    full.type = 'button';
+    full.className = 'msg-act';
+    full.textContent = 'Expand';
+    full.setAttribute('aria-pressed', 'false');
+    full.onclick = () => {
+        const active = $('modalBody').classList.toggle('writing-mode');
+        full.textContent = active ? 'Shrink' : 'Expand';
+        full.setAttribute('aria-pressed', String(active));
+        editor.focus();
+    };
+    toolbar.append(full, count);
     const updateCount = () => {
         const words = editor.value.match(/\S+/g)?.length || 0;
         count.textContent = words + (words === 1 ? ' word' : ' words');
@@ -261,7 +273,7 @@ function expandComposer() {
     };
     editor.oninput = () => {
         updateCount();
-        if (owner !== chatId)
+        if (owner.chatId !== chatId || owner.user !== user || owner.tempChat !== tempChat || owner.activeBranch !== activeBranch)
             return;
         input.value = editor.value;
         input.dispatchEvent(new Event('input', { bubbles: true }));

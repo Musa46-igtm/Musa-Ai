@@ -268,6 +268,7 @@ function saveToMemory(item) {
    forgets them (or deletes the chat they came from).
    ════════════════════════════════════════ */
 const AUTO_MEMORY_MAX = 300;
+let memoryRevision = 0;
 let _learningExchange = false;
 let _backfillingMemory = false;
 let _lastLearnToastAt = 0;
@@ -294,25 +295,63 @@ function renderLearnedMemList() {
     return;
   }
   list.innerHTML = '';
-  items.slice(-50).reverse().forEach(entry => {
+  const titles = new Map(store().chats.map(chat => [chat.id, chat.title]));
+  items.slice().reverse().forEach(entry => {
     const row = document.createElement('div');
     row.className = 'mem-item';
     const tx = document.createElement('span');
     tx.textContent = entry.text || '';
+    if (entry.chatId && titles.has(entry.chatId)) {
+      const source = document.createElement('small');
+      source.className = 'memory-origin';
+      source.textContent = 'From ' + (titles.get(entry.chatId) || 'Untitled chat');
+      tx.append(source);
+    }
     const del = document.createElement('button');
     del.className = 'mem-del'; del.title = 'Forget this'; del.textContent = '×';
     del.onclick = () => forgetAutoMemory(entry.text);
-    row.appendChild(tx); row.appendChild(del);
+    del.setAttribute('aria-label', 'Forget ' + entry.text);
+    const edit = document.createElement('button');
+    edit.className = 'utility-pill';
+    edit.type = 'button';
+    edit.textContent = 'Edit';
+    const account = user;
+    edit.onclick = () => {
+      const field = document.createElement('textarea');
+      field.className = 'field-input';
+      field.maxLength = 300;
+      field.value = entry.text;
+      field.setAttribute('aria-label', 'Edit memory');
+      const cancel = document.createElement('button');
+      cancel.type = 'button';
+      cancel.className = 'utility-pill';
+      cancel.textContent = 'Cancel';
+      cancel.onclick = renderLearnedMemList;
+      row.replaceChildren(field, cancel, edit);
+      field.focus();
+      edit.textContent = 'Save';
+      edit.onclick = () => {
+        if (account !== user) return;
+        const value = field.value.trim().replace(/\s+/g, ' ');
+        const current = getAutoMem();
+        const item = current.items.find(m => m.id === entry.id && m.text === entry.text);
+        if (!item) return renderLearnedMemList();
+        if (!_memNorm(value) || current.items.some(m => m !== item && _memNorm(m.text) === _memNorm(value))) {
+          toast('Enter a unique memory.'); return;
+        }
+        memoryRevision++;
+        item.text = value;
+        setAutoMem(current);
+        renderLearnedMemList();
+      };
+    };
+    row.append(tx, edit, del);
     list.appendChild(row);
   });
-  if (items.length > 50) {
-    const more = document.createElement('div');
-    more.className = 'mem-empty';
-    more.textContent = 'Showing latest 50 of ' + items.length + '.';
-    list.appendChild(more);
-  }
+
 }
 function forgetAutoMemory(text) {
+  memoryRevision++;
   const obj = getAutoMem();
   const n = _memNorm(text);
   obj.items = obj.items.filter(m => _memNorm(m.text) !== n);
@@ -320,7 +359,7 @@ function forgetAutoMemory(text) {
   renderLearnedMemList();
   toast('Forgotten', 'ok');
 }
-const _memNorm = s => String(s || '').toLowerCase().replace(/[^a-z0-9 ]/g, '').replace(/\s+/g, ' ').trim();
+const _memNorm = s => String(s || '').normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{M}\p{N} ]/gu, '').replace(/\s+/g, ' ').trim();
 
 /* Merge extracted facts into memory; returns how many were actually added. */
 function addAutoMemories(facts, sourceChatId) {
@@ -399,9 +438,13 @@ async function learnFromExchange(userText, aiText, sourceChatId) {
   if (!u || !a) return;
   /* Skip trivial exchanges that can't hold durable facts. */
   if (u.length < 12 && a.length < 80) return;
+  const account = user;
+  const revision = memoryRevision;
   _learningExchange = true;
   try {
     const facts = await extractFacts(`User: ${u.slice(0, 2000)}\n\nAssistant: ${a.slice(0, 6000)}`);
+    if (revision !== memoryRevision || account !== user || tempChat || !getSetting('memlearning', true) ||
+        !store().chats.some(c => c.id === sourceChatId)) return;
     const added = addAutoMemories(facts, sourceChatId);
     if (added > 0) {
       devLog(`Auto-memory: learned ${added} new fact(s)`, 'ok');
@@ -425,11 +468,15 @@ async function learnFromPastChats(onProgress) {
 // @ts-ignore legacy classic-script port
   const chats = [...store().chats].sort((a, b) => new Date(b.ts || 0) - new Date(a.ts || 0)).slice(0, 30);
   if (!chats.length) { toast('No chats to learn from'); return 0; }
+  const account = user;
+  const revision = memoryRevision;
   _backfillingMemory = true;
   let total = 0;
   try {
     for (let i = 0; i < chats.length; i++) {
+      if (revision !== memoryRevision || account !== user) break;
       const c = chats[i];
+      if (!store().chats.some(item => item.id === c.id)) continue;
       const transcript = (c.msgs || [])
         .filter(m => m.text && m.role)
         .slice(-14)
@@ -438,6 +485,8 @@ async function learnFromPastChats(onProgress) {
       if (transcript.length < 60) continue;
       try {
         const facts = await extractFacts(transcript);
+        if (revision !== memoryRevision || account !== user) break;
+        if (!store().chats.some(item => item.id === c.id)) continue;
         total += addAutoMemories(facts, c.id);
       } catch { /* keep going */ }
       if (onProgress) onProgress(i + 1, chats.length, total);
@@ -451,6 +500,7 @@ async function learnFromPastChats(onProgress) {
 }
 
 function forgetAllAutoMemories() {
+  memoryRevision++;
   setAutoMem({ items: [] });
   toast('Learned memory cleared');
 }

@@ -310,7 +310,7 @@ function choosePhoneSlot(card: HTMLButtonElement) {
     setSetting('phoneShortcuts', next, false);
     refreshPhoneShortcuts();
     closeModal();
-    const hint = document.querySelector('.phone-shortcut-hint');
+    const hint = document.querySelector('.phone-shortcut-hint span');
     if (hint) {
       hint.textContent = 'Bottom navigation updated';
       window.setTimeout(() => { hint.textContent = 'Hold a card to customize the bottom bar'; }, 1800);
@@ -362,6 +362,63 @@ function wirePhoneShortcut(card: HTMLButtonElement) {
     pick();
   });
 }
+
+function reorderPhoneBar() {
+  const layout = phoneLayout();
+  const buttons = layout.slice(0, phoneSlots.length).map((id, index) => {
+    const target = $(id);
+    return `<button type="button" data-reorder="${index}" aria-pressed="false">${target.querySelector('svg').outerHTML}<span>${esc(shortcutLabel(target))}</span></button>`;
+  });
+  openModal('Bottom navigation', `<div class="shortcut-picker">
+    <p>Drag a shortcut or tap two to swap their positions.</p>
+    <div class="shortcut-positions">${buttons.join('')}</div>
+    <button type="button" id="resetPhoneSlots">Restore defaults</button>
+  </div>`);
+  const save = (next: string[]) => {
+    setSetting('phoneShortcuts', next, false);
+    refreshPhoneShortcuts();
+    closeModal();
+    toast('Bottom navigation updated', 'ok');
+  };
+  let selected = -1;
+  const swap = (a: number, b: number) => {
+    [layout[a], layout[b]] = [layout[b], layout[a]];
+    save(layout);
+  };
+  const slots = Array.from(document.querySelectorAll<HTMLButtonElement>('#modalBody [data-reorder]'));
+  slots.forEach((button, index) => {
+    button.onclick = () => {
+      if (selected !== -1 && selected !== index) return swap(selected, index);
+      selected = selected === index ? -1 : index;
+      button.setAttribute('aria-pressed', String(selected === index));
+    };
+    button.onpointerdown = event => {
+      if (event.button !== 0 || !event.isPrimary) return;
+      button.setPointerCapture(event.pointerId);
+    };
+    const destination = (event: PointerEvent) => slots.indexOf(
+      document.elementFromPoint(event.clientX, event.clientY)?.closest<HTMLButtonElement>('[data-reorder]')
+    );
+    button.onpointermove = event => {
+      if (!button.hasPointerCapture(event.pointerId)) return;
+      const to = destination(event);
+      slots.forEach((slot, i) => slot.classList.toggle('swap-target', i === to && i !== index));
+    };
+    button.onlostpointercapture = () => slots.forEach(slot => slot.classList.remove('swap-target'));
+    button.onpointerup = event => {
+      if (!button.hasPointerCapture(event.pointerId)) return;
+      const to = destination(event);
+      if (to === index) return;
+      button.onclick = null;
+      setTimeout(() => { if (button.isConnected) button.onclick = click; }, 0);
+      if (to >= 0) swap(index, to);
+    };
+    const click = button.onclick;
+  });
+  $('resetPhoneSlots').onclick = () => save([]);
+}
+
+$('reorderPhoneBar')?.addEventListener('click', reorderPhoneBar);
 
 function syncMorePageCards() {
   const agentCard = $('morePageAgent') as HTMLButtonElement | null;
@@ -446,6 +503,22 @@ function syncMorePageCards() {
     if (menu.classList.contains('on') && (event.target as Element).closest('[role="menuitem"]')) close(true);
   }, true);
 
+  $('questionList').onclick = () => {
+    close();
+    const rows = Array.from(document.querySelectorAll<HTMLElement>('#chat .msg[data-role="user"]'));
+    openModal('Jump to question', rows.map((row, i) =>
+      `<button type="button" class="gs-item" data-question="${i}"><span class="gs-time">${i + 1}</span> ${esc(row.querySelector('.msg-prose')?.textContent?.trim().slice(0, 160) || 'Attachment')}</button>`
+    ).join('') || '<p>No questions yet.</p>');
+    document.querySelectorAll<HTMLButtonElement>('#modalBody [data-question]').forEach(button => {
+      button.onclick = () => {
+        closeModal();
+        const row = rows[Number(button.dataset.question)];
+        row.scrollIntoView({block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth'});
+        row.classList.add('pin-flash');
+        setTimeout(() => row.classList.remove('pin-flash'), 1600);
+      };
+    });
+  };
   $('moreNewBtn').onclick = () => startNewChat();
   $('mobileShareBtn')?.addEventListener('click', () => {
     const chat = savedChat();

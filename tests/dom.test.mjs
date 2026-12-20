@@ -524,6 +524,77 @@ if (!jsdom) {
     browser.window.close();
   });
 
+  test('Temporary images never start cloud persistence and a changed account cannot finish it', async () => {
+    const browser = new jsdom.JSDOM('', {runScripts:'outside-only'});
+    const page = browser.window;
+    const src = read('src/js/12-images-docs-artifacts.js');
+    page.eval(src.slice(src.indexOf('async function persistGeneratedImage'),src.indexOf('function addToGallery')));
+    let writes = 0, reads = 0;
+    page.user = 'first';
+    page.tempChat = true;
+    page.puter = {fs:{write:async () => {writes++;}}};
+    page.fetch = async () => {
+      reads++;
+      page.user = 'second';
+      return {blob:async () => ({type:'image/png'})};
+    };
+    assert.equal(await page.persistGeneratedImage('data:image/png;base64,'),null);
+    assert.equal(reads,0);
+    page.tempChat = false;
+    assert.equal(await page.persistGeneratedImage('data:image/png;base64,'),null);
+    assert.equal(reads,1);
+    assert.equal(writes,0);
+    browser.window.close();
+  });
+
+  test('Late memory extraction respects account, learning and chat changes', async () => {
+    const browser = new jsdom.JSDOM('', {runScripts:'outside-only'});
+    const page = browser.window;
+    const src = read('src/js/14-shortcuts-memory.js');
+    page.eval(src.slice(src.indexOf('async function learnFromExchange'),src.indexOf('async function learnFromPastChats')));
+    let saved = 0;
+    Object.assign(page,{puter:{},tempChat:false,memoryRevision:0,_learningExchange:false,devLog:()=>{},
+      addAutoMemories:()=>{saved++;return 0;}});
+    for (const change of ['account','preference','deleted','cleared','none']) {
+      page.user = 'first';
+      let enabled = true, chats = [{id:'c'}];
+      page.store = () => ({chats});
+      page.getSetting = () => enabled;
+      page.extractFacts = async () => {
+        if (change === 'account') page.user = 'second';
+        if (change === 'preference') enabled = false;
+        if (change === 'deleted') chats = [];
+        if (change === 'cleared') page.memoryRevision++;
+        return ['Example memory'];
+      };
+      await page.learnFromExchange('A long enough test prompt','reply','c');
+      assert.equal(saved,change === 'none' ? 1 : 0);
+    }
+    browser.window.close();
+  });
+
+  test('CSV download quotes commas and escapes formula-like text', () => {
+    const browser = new jsdom.JSDOM('<table><tr><td>=1+1</td><td>a,"b"</td><td>-3</td></tr></table>',{runScripts:'outside-only'});
+    const src = read('src/js/12-images-docs-artifacts.js');
+    browser.window.eval(src.slice(src.indexOf('function tableCsv'),src.indexOf('function applyCode')));
+    assert.equal(browser.window.tableCsv(browser.window.document.querySelector('table')), '"\'=1+1","a,""b""","-3"');
+    browser.window.close();
+  });
+
+  test('Library pins retain message index and branch destination', () => {
+    const browser = new jsdom.JSDOM('',{runScripts:'outside-only'});
+    const page = browser.window;
+    const menus = read('src/js/08-search-menus.js');
+    const lib = read('src/js/07-tone-branches-history.js');
+    page.eval(menus.slice(menus.indexOf('function savedThreads'),menus.indexOf('function renderGlobalSearch')));
+    page.eval(lib.slice(lib.indexOf('function collectLibraryPins'),lib.indexOf('function renderLibraryPins')));
+    const pins = page.collectLibraryPins({chats:[{id:'a',msgs:[],branches:[{id:'fork',msgs:[{}, {pinned:true,text:'p'}]}]}]});
+    assert.equal(pins.length,1);
+    assert.equal(pins[0].idx,1);
+    assert.equal(pins[0].branchId,'fork');
+    browser.window.close();
+  });
+
   test('phone shortcuts replace any slot, move without duplicates and reset', () => {
     const browser = new jsdom.JSDOM(read('index.html'), { runScripts: 'outside-only', url: 'https://musa.test/' });
     const page = browser.window;

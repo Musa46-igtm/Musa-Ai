@@ -339,11 +339,27 @@ $('inp').onkeydown = null;
    ════════════════════════════════════════ */
 const dropZone = document.body;
 let dragCounter = 0;
-dropZone.addEventListener('dragenter', e => { e.preventDefault(); dragCounter++; $('inputBox').style.borderColor = 'var(--accent)'; });
+function composerAcceptsFiles(target: EventTarget | null) {
+  if (!(target instanceof Element) || $('main').dataset.page !== 'welcome') return false;
+  if (target.closest('#modalBody .expanded-draft')) return true;
+  if (isOverlayOpen() || !$('inputBox').getClientRects().length || target.closest('#sidebar, #authScreen')) return false;
+  if (target.closest('input, textarea, [contenteditable]')) return target === $('inp');
+  return document.body === target || !!target.closest('#main');
+}
+dropZone.addEventListener('dragenter', e => {
+  if (!e.dataTransfer?.types.includes('Files')) return;
+  e.preventDefault();
+  dragCounter++;
+  if (composerAcceptsFiles(e.target)) $('inputBox').style.borderColor = 'var(--accent)';
+});
 dropZone.addEventListener('dragleave', () => { dragCounter--; if (dragCounter <= 0) { dragCounter = 0; $('inputBox').style.borderColor = ''; } });
-dropZone.addEventListener('dragover', e => e.preventDefault());
+dropZone.addEventListener('dragover', e => {
+  if (e.dataTransfer?.types.includes('Files')) e.preventDefault();
+});
 dropZone.addEventListener('drop', async e => {
+  if (!e.dataTransfer?.files.length) return;
   e.preventDefault(); dragCounter = 0; $('inputBox').style.borderColor = '';
+  if (!composerAcceptsFiles(e.target)) return;
   const files = [...e.dataTransfer.files];
   if (files.length) await addFiles(files);
 });
@@ -353,5 +369,5 @@ dropZone.addEventListener('drop', async e => {
    ════════════════════════════════════════ */
 document.addEventListener('paste', async e => {
   const files = [...(e.clipboardData?.files || [])];
-  if (files.length) { e.preventDefault(); await addFiles(files); }
+  if (files.length && composerAcceptsFiles(e.target)) { e.preventDefault(); await addFiles(files); }
 });

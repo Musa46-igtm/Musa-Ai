@@ -2207,6 +2207,57 @@ function initProfileModal() {
             return;
         closeProfile();
     });
+    $('findPreference').onclick = () => {
+        const search = document.createElement('dialog');
+        search.className = 'preference-finder';
+        search.setAttribute('aria-label', 'Search settings');
+        search.innerHTML = '<form method="dialog"><input class="field-input" type="search" placeholder="Search settings…" aria-label="Find a setting" autofocus><button class="utility-pill">Done</button></form><div class="preference-results"></div>';
+        m.append(search);
+        const field = search.querySelector('input');
+        const results = search.querySelector('.preference-results');
+        const render = () => {
+            results.replaceChildren();
+            m.querySelectorAll('.prof-page .pref-label').forEach(label => {
+                if (label.closest('[hidden]'))
+                    return;
+                const page = label.closest('.prof-page');
+                const section = page.querySelector('.prof-page-title')?.textContent || '';
+                const title = label.textContent.trim();
+                if (!(section + ' ' + title).toLowerCase().includes(field.value.toLowerCase().trim()))
+                    return;
+                const option = document.createElement('button');
+                option.type = 'button';
+                option.textContent = title;
+                const context = document.createElement('small');
+                context.textContent = section;
+                option.append(context);
+                option.onclick = () => {
+                    search.close();
+                    openSettingsPage(page.id.slice(3));
+                    requestAnimationFrame(() => {
+                        const row = label.closest('.pref-row') || label;
+                        row.tabIndex = -1;
+                        row.focus();
+                        row.scrollIntoView({ block: 'center', behavior: 'instant' });
+                    });
+                };
+                results.append(option);
+            });
+            if (!results.children.length)
+                results.textContent = 'No matching settings.';
+        };
+        field.oninput = render;
+        field.onkeydown = event => {
+            if (event.key === 'Enter') {
+                event.preventDefault();
+                results.querySelector('button')?.click();
+            }
+        };
+        search.onkeydown = event => event.stopPropagation();
+        search.onclose = () => search.remove();
+        render();
+        search.showModal();
+    };
     $('profThemeBtn').onclick = () => { toggleTheme(); syncProfileUI(); };
     $('profFontRow').onclick = () => { if (closeProfile())
         openFontModal(); };
@@ -2373,6 +2424,39 @@ function initProfileModal() {
         b.textContent = orig;
         renderLearnedMemList();
     };
+    $('memForgetChatBtn').onclick = () => {
+        const account = user;
+        const chats = store().chats;
+        const ids = new Set(getAutoMem().items.map(memory => memory.chatId));
+        const options = chats.filter(chat => ids.has(chat.id));
+        if (!options.length) {
+            toast('No memories linked to saved chats.');
+            return;
+        }
+        const picker = document.createElement('dialog');
+        picker.className = 'preference-finder';
+        picker.setAttribute('aria-label', 'Forget by chat');
+        picker.innerHTML = '<form method="dialog"><strong>Forget by chat</strong><button class="utility-pill">Cancel</button></form><p>Remove learned facts. Your chats and saved notes stay intact.</p><div class="preference-results"></div>';
+        for (const chat of options) {
+            const option = document.createElement('button');
+            option.type = 'button';
+            option.textContent = chat.title || 'Untitled chat';
+            option.onclick = () => {
+                if (!confirm('Forget all facts learned from this chat?') || account !== user)
+                    return;
+                memoryRevision++;
+                purgeAutoMemoryForChats([chat.id]);
+                picker.close();
+                renderLearnedMemList();
+                toast('Learned facts removed', 'ok');
+            };
+            picker.querySelector('.preference-results').append(option);
+        }
+        picker.onkeydown = event => event.stopPropagation();
+        picker.onclose = () => picker.remove();
+        m.append(picker);
+        picker.showModal();
+    };
     $('memForgetAllBtn').onclick = () => {
         if (!getAutoMem().items.length) {
             toast('Nothing learned yet');
@@ -2529,6 +2613,8 @@ function initProfileModal() {
         };
     $('swMemory').onclick = () => {
         const v = !getSetting('memlearning', true);
+        if (!v)
+            memoryRevision++;
         setSetting('memlearning', v);
         ringSw('swMemory', v);
         toast(v ? 'Background memory on' : 'Background memory off');
@@ -3475,6 +3561,7 @@ async function _pollCloudBody() {
    cloud and re-render where they changed. Cheap: a few small KV gets per tick. */
 let _lastUsageSig = '';
 async function pullSettingsUsage() {
+    const account = user;
     if (cloudSuspended() || !user || !window.puter || typeof puter.kv?.get !== 'function')
         return;
     try {
@@ -3482,6 +3569,8 @@ async function pullSettingsUsage() {
         const k = usageKey();
         if (k) {
             const remote = await cloudPull(k);
+            if (account !== user)
+                return;
             if (remote && typeof remote === 'object') {
                 const local = getUsage();
                 const merged = { calls: Math.max(local.calls, remote.calls || 0), tokens: Math.max(local.tokens, remote.tokens || 0), resetAt: Math.max(local.resetAt || 0, remote.resetAt || 0) || nextMidnight() };
@@ -3506,6 +3595,8 @@ async function pullSettingsUsage() {
         // relying on the local sig would miss a CHANGE made on another device.
         for (const base of ['theme', 'rate limit', 'mode', 'modelTier', 'autoMemory']) {
             const remote = await cloudPull(userKey(base));
+            if (account !== user)
+                return;
             if (remote === null || remote === undefined)
                 continue;
             let local;
@@ -3565,6 +3656,8 @@ async function pullSettingsUsage() {
         ]) {
             try {
                 const remote = await cloudPull(userKey(base));
+                if (account !== user)
+                    return;
                 if (remote !== null && remote !== undefined) {
                     localStorage.setItem(userKey(base), JSON.stringify(remote));
                     /* Re-apply UI-affecting settings immediately. */
@@ -3816,11 +3909,14 @@ function migrateLegacySettings() {
 /* Pull these settings down from the cloud on login so another device's
    edits surface here. */
 async function syncSettingsFromCloud() {
+    const account = user;
     if (!user || cloudSuspended())
         return;
-    for (const base of ['notes', 'sysprompt', 'capsules', 'gallery', 'reactions']) {
+    for (const base of ['notes', 'sysprompt', 'capsules', 'gallery', 'reactions', 'savedPrompts']) {
         try {
             const remote = await cloudPull(userKey(base));
+            if (account !== user)
+                return;
             if (remote === null || remote === undefined)
                 continue;
             const local = (() => { try {
@@ -4803,7 +4899,7 @@ function choosePhoneSlot(card) {
         setSetting('phoneShortcuts', next, false);
         refreshPhoneShortcuts();
         closeModal();
-        const hint = document.querySelector('.phone-shortcut-hint');
+        const hint = document.querySelector('.phone-shortcut-hint span');
         if (hint) {
             hint.textContent = 'Bottom navigation updated';
             window.setTimeout(() => { hint.textContent = 'Hold a card to customize the bottom bar'; }, 1800);
@@ -4863,6 +4959,66 @@ function wirePhoneShortcut(card) {
         pick();
     });
 }
+function reorderPhoneBar() {
+    const layout = phoneLayout();
+    const buttons = layout.slice(0, phoneSlots.length).map((id, index) => {
+        const target = $(id);
+        return `<button type="button" data-reorder="${index}" aria-pressed="false">${target.querySelector('svg').outerHTML}<span>${esc(shortcutLabel(target))}</span></button>`;
+    });
+    openModal('Bottom navigation', `<div class="shortcut-picker">
+    <p>Drag a shortcut or tap two to swap their positions.</p>
+    <div class="shortcut-positions">${buttons.join('')}</div>
+    <button type="button" id="resetPhoneSlots">Restore defaults</button>
+  </div>`);
+    const save = (next) => {
+        setSetting('phoneShortcuts', next, false);
+        refreshPhoneShortcuts();
+        closeModal();
+        toast('Bottom navigation updated', 'ok');
+    };
+    let selected = -1;
+    const swap = (a, b) => {
+        [layout[a], layout[b]] = [layout[b], layout[a]];
+        save(layout);
+    };
+    const slots = Array.from(document.querySelectorAll('#modalBody [data-reorder]'));
+    slots.forEach((button, index) => {
+        button.onclick = () => {
+            if (selected !== -1 && selected !== index)
+                return swap(selected, index);
+            selected = selected === index ? -1 : index;
+            button.setAttribute('aria-pressed', String(selected === index));
+        };
+        button.onpointerdown = event => {
+            if (event.button !== 0 || !event.isPrimary)
+                return;
+            button.setPointerCapture(event.pointerId);
+        };
+        const destination = (event) => slots.indexOf(document.elementFromPoint(event.clientX, event.clientY)?.closest('[data-reorder]'));
+        button.onpointermove = event => {
+            if (!button.hasPointerCapture(event.pointerId))
+                return;
+            const to = destination(event);
+            slots.forEach((slot, i) => slot.classList.toggle('swap-target', i === to && i !== index));
+        };
+        button.onlostpointercapture = () => slots.forEach(slot => slot.classList.remove('swap-target'));
+        button.onpointerup = event => {
+            if (!button.hasPointerCapture(event.pointerId))
+                return;
+            const to = destination(event);
+            if (to === index)
+                return;
+            button.onclick = null;
+            setTimeout(() => { if (button.isConnected)
+                button.onclick = click; }, 0);
+            if (to >= 0)
+                swap(index, to);
+        };
+        const click = button.onclick;
+    });
+    $('resetPhoneSlots').onclick = () => save([]);
+}
+$('reorderPhoneBar')?.addEventListener('click', reorderPhoneBar);
 function syncMorePageCards() {
     const agentCard = $('morePageAgent');
     if (agentCard)
@@ -4961,6 +5117,20 @@ function syncMorePageCards() {
         if (menu.classList.contains('on') && event.target.closest('[role="menuitem"]'))
             close(true);
     }, true);
+    $('questionList').onclick = () => {
+        close();
+        const rows = Array.from(document.querySelectorAll('#chat .msg[data-role="user"]'));
+        openModal('Jump to question', rows.map((row, i) => `<button type="button" class="gs-item" data-question="${i}"><span class="gs-time">${i + 1}</span> ${esc(row.querySelector('.msg-prose')?.textContent?.trim().slice(0, 160) || 'Attachment')}</button>`).join('') || '<p>No questions yet.</p>');
+        document.querySelectorAll('#modalBody [data-question]').forEach(button => {
+            button.onclick = () => {
+                closeModal();
+                const row = rows[Number(button.dataset.question)];
+                row.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
+                row.classList.add('pin-flash');
+                setTimeout(() => row.classList.remove('pin-flash'), 1600);
+            };
+        });
+    };
     $('moreNewBtn').onclick = () => startNewChat();
     $('mobileShareBtn')?.addEventListener('click', () => {
         const chat = savedChat();
@@ -6553,20 +6723,45 @@ function renderDiscoverCards() {
     if (!host)
         return;
     const query = ($('discSearch')?.value || '').trim().toLowerCase();
+    const favorites = unwrapTs(getSetting('savedPrompts', []), 'v', []);
+    const saved = new Set(Array.isArray(favorites) ? favorites : []);
+    const toggle = $('savedPrompts');
+    const savedOnly = toggle?.getAttribute('aria-pressed') === 'true';
+    if (toggle)
+        toggle.onclick = () => {
+            toggle.setAttribute('aria-pressed', String(!savedOnly));
+            renderDiscoverCards();
+        };
     const matchingCards = DISCOVER_CARDS.map((card, i) => ({ card, i }))
-        .filter(({ card }) => (discoverCategory === 'all' || card.category === discoverCategory) &&
+        .filter(({ card }) => (!savedOnly || saved.has(card.prompt)) && (discoverCategory === 'all' || card.category === discoverCategory) &&
         (!query || [card.title, card.desc, card.prompt].some(value => value.toLowerCase().includes(query))));
     host.innerHTML = matchingCards
-        .map(({ card, i }) => `<button type="button" class="disc-card" data-i="${i}" data-category="${card.category}">
+        .map(({ card, i }) => `<div class="prompt-wrap"><button type="button" class="disc-card" data-i="${i}" data-category="${card.category}">
       <span class="disc-reference">${discoverIllustration(card.art, i)}<span class="disc-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">${DISCOVER_ICONS[card.category]}</svg></span></span>
       <span class="disc-body"><span class="disc-title">${esc(card.title)}</span><span class="disc-desc">${esc(card.desc)}</span></span>
       <svg class="disc-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 12h12m-5-5 5 5-5 5"/></svg>
-    </button>`).join('');
+    </button><button type="button" class="prompt-save" data-save="${i}" aria-label="Save ${esc(card.title)}" aria-pressed="${saved.has(card.prompt)}"><svg width="17" height="17" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" fill="none" aria-hidden="true"><path d="M6 3h12v18l-6-4-6 4Z"/></svg></button></div>`).join('');
+    host.querySelectorAll('[data-save]').forEach(button => {
+        button.onclick = () => {
+            const prompt = DISCOVER_CARDS[Number(button.dataset.save)].prompt;
+            if (saved.has(prompt))
+                saved.delete(prompt);
+            else
+                saved.add(prompt);
+            setSetting('savedPrompts', { ts: Date.now(), v: [...saved] });
+            if (savedOnly) {
+                renderDiscoverCards();
+                toggle.focus();
+            }
+            else
+                button.setAttribute('aria-pressed', String(saved.has(prompt)));
+        };
+    });
     host.querySelectorAll('.disc-card').forEach(el => {
         el.onclick = () => startPrompt(DISCOVER_CARDS[Number(el.dataset.i)].prompt);
     });
     if (!host.children.length)
-        host.innerHTML = libEmpty(LIB_ICON.doc, 'No matching prompts', 'Try another search.');
+        host.innerHTML = libEmpty(LIB_ICON.doc, savedOnly && !saved.size ? 'No saved prompts yet' : 'No matching prompts', savedOnly && !saved.size ? 'Use the bookmark on a prompt to save it here.' : 'Try another search.');
     const count = $('discResultCount');
     if (count)
         count.textContent = `${matchingCards.length} ${matchingCards.length === 1 ? 'prompt' : 'prompts'}`;
@@ -6631,9 +6826,8 @@ function startPrompt(prompt, mode = null) {
 }
 function startResearch(prompt) { startPrompt(prompt, 'root'); }
 /* Every document the model has produced, found in saved chat history. */
-function collectDocs() {
+function collectDocs(d = store()) {
     const out = [];
-    const d = store();
     (d.chats || []).forEach(c => {
         savedThreads(c).forEach(({ messages, branch }) => {
             messages.forEach((m, i) => {
@@ -6654,9 +6848,9 @@ function collectDocs() {
     return out;
 }
 /* Link each saved research thread back to its latest research reply. */
-function collectResearch() {
+function collectResearch(data = store()) {
     const results = [];
-    for (const chat of store().chats || []) {
+    for (const chat of data.chats || []) {
         for (const { messages, branch } of savedThreads(chat)) {
             let idx = messages.length - 1;
             while (idx >= 0 && !(messages[idx]?.role === 'ai' && messages[idx]?.text?.trim()
@@ -6666,6 +6860,7 @@ function collectResearch() {
                 results.push({
                     id: chat.id, branchId: branch?.id, idx,
                     title: branch?.name || chat.title, ts: messages[idx].ts || chat.ts,
+                    content: messages[idx].text,
                     kind: chat.mode === 'root' ? 'Deep research' : 'Web research'
                 });
         }
@@ -6698,14 +6893,13 @@ function sortLibrary(items, name) {
         sorted.sort((a, b) => name(a).localeCompare(name(b)));
     return sorted;
 }
-function renderLibImages(grid) {
-    const query = ($('libSearch')?.value || '').trim().toLowerCase();
+function collectLibraryImages(data) {
     const images = new Map();
     for (const image of getGallery()) {
         if (safeImgSrc(image?.url))
             images.set(image.url, image);
     }
-    for (const chat of store().chats || []) {
+    for (const chat of data.chats || []) {
         for (const { messages } of savedThreads(chat)) {
             for (const message of messages) {
                 const url = safeImgSrc(message?.image?.url || message?.img);
@@ -6717,7 +6911,11 @@ function renderLibImages(grid) {
             }
         }
     }
-    const list = [...images.values()].sort((a, b) => new Date(b.ts).getTime() - new Date(a.ts).getTime()).filter(g => !query || String(g.prompt || '').toLowerCase().includes(query));
+    return [...images.values()].sort((a, b) => new Date(b.ts).getTime() - new Date(a.ts).getTime());
+}
+function renderLibImages(grid, images) {
+    const query = ($('libSearch')?.value || '').trim().toLowerCase();
+    const list = images.filter(g => !query || String(g.prompt || '').toLowerCase().includes(query));
     grid.className = 'lib-grid lib-media';
     grid.innerHTML = '';
     if (!list.length) {
@@ -6738,9 +6936,9 @@ function renderLibImages(grid) {
         grid.appendChild(b);
     });
 }
-function collectCreations() {
+function collectCreations(data = store()) {
     const items = [];
-    for (const chat of store().chats || []) {
+    for (const chat of data.chats || []) {
         for (const { branch, messages } of savedThreads(chat)) {
             messages.forEach((msg, idx) => {
                 if (msg?.role !== 'ai' || typeof msg.text !== 'string')
@@ -6758,9 +6956,9 @@ function collectCreations() {
     }
     return items.sort((a, b) => new Date(b.ts).getTime() - new Date(a.ts).getTime());
 }
-function renderLibPages(grid, creations = false) {
+function renderLibPages(grid, entries, creations = false) {
     const query = ($('libSearch')?.value || '').trim().toLowerCase();
-    const docs = (creations ? collectCreations() : collectDocs()).filter(d => !query || (d.title + ' ' + d.type).toLowerCase().includes(query));
+    const docs = entries.filter(d => !query || (d.title + ' ' + d.type + ' ' + (d.content || '')).toLowerCase().includes(query));
     grid.className = 'lib-grid lib-list';
     grid.innerHTML = '';
     if (!docs.length) {
@@ -6814,9 +7012,9 @@ function renderLibPages(grid, creations = false) {
         grid.appendChild(entry);
     });
 }
-function renderLibResearch(grid) {
+function renderLibResearch(grid, entries) {
     const query = ($('libSearch')?.value || '').trim().toLowerCase();
-    const chats = collectResearch().filter(c => !query || String(c.title || 'Research').toLowerCase().includes(query));
+    const chats = entries.filter(c => !query || [c.title, c.content, c.kind].some(value => value?.toLowerCase().includes(query)));
     grid.className = 'lib-grid lib-list';
     grid.innerHTML = '';
     if (chats.length) {
@@ -6844,7 +7042,7 @@ function updateLibCta(tab) {
     const cta = $('libCta'), text = $('libCtaText'), label = $('libCtaLabel'), btn = $('libCtaBtn');
     if (!cta || !text || !label || !btn)
         return;
-    if (tab === 'creations') {
+    if (tab === 'creations' || tab === 'pinned') {
         cta.style.display = 'none';
         return;
     }
@@ -6865,13 +7063,40 @@ function updateLibCta(tab) {
         btn.onclick = () => startPrompt('Create a serene landscape with mountains and a lake at sunset, photorealistic style.');
     }
 }
-function updateLibraryTabCounts() {
-    const counts = {
-        images: getGallery().length,
-        pages: collectDocs().length,
-        research: collectResearch().length,
-        creations: collectCreations().length,
-    };
+function collectLibraryPins(data) {
+    const pins = [];
+    for (const chat of data.chats) {
+        for (const { branch, messages } of savedThreads(chat)) {
+            messages.forEach((message, idx) => {
+                if (!message?.pinned)
+                    return;
+                pins.push({ id: chat.id, branchId: branch?.id, idx, title: chat.title || 'Untitled',
+                    text: String(message.text || 'Attachment'), ts: message.ts || chat.ts });
+            });
+        }
+    }
+    return pins.sort((a, b) => new Date(b.ts).getTime() - new Date(a.ts).getTime());
+}
+function renderLibraryPins(grid, pins) {
+    const query = ($('libSearch')?.value || '').trim().toLowerCase();
+    const matches = pins.filter(pin => [pin.title, pin.text].some(value => value.toLowerCase().includes(query)));
+    grid.className = 'lib-grid lib-list';
+    grid.replaceChildren();
+    if (!matches.length) {
+        grid.innerHTML = libEmpty(LIB_ICON.doc, query ? 'No matching pins' : 'No pinned messages', query ? 'Try another search.' : 'Choose Pin from a message menu to save it here.');
+        return;
+    }
+    for (const pin of sortLibrary(matches, (entry) => entry.title)) {
+        const row = document.createElement('button');
+        row.type = 'button';
+        row.className = 'lib-row';
+        row.innerHTML = `<span class="lib-row-ico">${ICON_PIN}</span><span class="lib-row-main"><span class="lib-row-title">${esc(pin.text.slice(0, 160))}</span><span class="lib-row-sub">${esc(pin.title)} · ${esc(relativeTime(pin.ts))}</span></span>`;
+        row.onclick = () => openChatAtMessage(pin.id, pin.idx, pin.branchId);
+        grid.append(row);
+    }
+}
+function updateLibraryTabCounts(entries) {
+    const counts = Object.fromEntries(Object.entries(entries).map(([key, items]) => [key, items.length]));
     document.querySelectorAll('.lib-tab-count[data-count]').forEach(el => {
         el.textContent = String(counts[el.dataset.count] || 0);
     });
@@ -6901,14 +7126,22 @@ function renderLibraryTab(tab) {
     const grid = $('libGrid');
     if (!grid)
         return;
+    // Derive counts and visible rows from the same account snapshot.
+    const data = store();
+    const entries = {
+        images: collectLibraryImages(data), pages: collectDocs(data), creations: collectCreations(data),
+        research: collectResearch(data), pinned: collectLibraryPins(data)
+    };
     if (libTab === 'pages' || libTab === 'creations')
-        renderLibPages(grid, libTab === 'creations');
+        renderLibPages(grid, entries[libTab], libTab === 'creations');
     else if (libTab === 'research')
-        renderLibResearch(grid);
+        renderLibResearch(grid, entries.research);
+    else if (libTab === 'pinned')
+        renderLibraryPins(grid, entries.pinned);
     else
-        renderLibImages(grid);
+        renderLibImages(grid, entries.images);
     updateLibCta(libTab);
-    updateLibraryTabCounts();
+    updateLibraryTabCounts(entries);
     if (previousTab !== libTab && !prefersReducedMotion()) {
         grid.animate?.([{ opacity: 0.4 }, { opacity: 1 }], { duration: 160, easing: 'ease-out' });
     }
@@ -6958,9 +7191,14 @@ function wireScreenNav() {
         }
         const input = group.querySelector('input');
         const clear = group.querySelector('.search-clear');
+        let pendingSearch = 0;
         input.addEventListener('input', () => {
             clear.hidden = !input.value;
-            action();
+            clearTimeout(pendingSearch);
+            if (id === 'libSearch' && input.value)
+                pendingSearch = window.setTimeout(action, 140);
+            else
+                action();
         });
         clear.onclick = () => {
             input.value = '';
@@ -7475,7 +7713,7 @@ function savedThreads(chat) {
         ...forks.filter(branch => branch?.id && Array.isArray(branch.msgs)).map(branch => ({ branch, messages: branch.msgs })),
     ];
 }
-function renderGlobalSearch(q) {
+function renderGlobalSearch(q, projectId = null) {
     const box = $('gsResults');
     if (!box)
         return;
@@ -7484,8 +7722,17 @@ function renderGlobalSearch(q) {
         return;
     }
     const results = [];
+    const role = $('gsRole')?.value;
+    const after = $('gsAfter')?.value;
+    const since = after ? new Date(after + 'T00:00:00').getTime() : 0;
     store().chats.forEach(c => {
+        if (projectId && c.projectId !== projectId)
+            return;
         savedThreads(c).forEach(({ branch, messages }) => messages.forEach((m, i) => {
+            if (role && m?.role !== role)
+                return;
+            if (since && !(new Date(m?.ts || c.ts).getTime() >= since))
+                return;
             if (m?.text && m.text.toLowerCase().includes(q))
                 results.push({ c, m, i, branch });
         }));
@@ -7511,14 +7758,15 @@ function renderGlobalSearch(q) {
         el.onclick = () => { closeModal(); openChatAtMessage(el.dataset.cid, +el.dataset.idx, el.dataset.branch || undefined); };
     });
 }
-function openGlobalSearch(initial = '') {
-    openModal('Search all chats', `
+function openGlobalSearch(initial = '', projectId = null) {
+    openModal(projectId ? 'Search project chats' : 'Search all chats', `
     <div class="gs-wrap">
       <div class="workspace-search gs-input-row" role="search" aria-label="Search all chats">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
         <input type="search" id="gsInput" aria-label="Search every message" placeholder="Search every message…" value="${esc(initial)}" autocomplete="off">
         <button type="button" class="search-clear" aria-label="Clear search" ${initial ? '' : 'hidden'}>×</button>
       </div>
+      <div class="search-refine"><select id="gsRole" aria-label="Filter by speaker"><option value="">Everyone</option><option value="user">You</option><option value="ai">Musa AI</option></select><label>Since <input type="date" id="gsAfter"></label></div>
       <div class="gs-results" id="gsResults"></div>
     </div>`);
     const source = $('gsInput');
@@ -7533,6 +7781,8 @@ function openGlobalSearch(initial = '') {
     }
     const inp = group.querySelector('input');
     inp.autocomplete = 'off';
+    for (const id of ['gsRole', 'gsAfter'])
+        $(id).onchange = () => inp.dispatchEvent(new Event('input'));
     const clear = group.querySelector('.search-clear');
     setTimeout(() => inp.focus(), 30);
     let timer = null;
@@ -7541,7 +7791,7 @@ function openGlobalSearch(initial = '') {
         clearTimeout(timer);
         timer = setTimeout(() => {
             if (inp.isConnected)
-                renderGlobalSearch(inp.value.trim().toLowerCase());
+                renderGlobalSearch(inp.value.trim().toLowerCase(), projectId);
         }, 110);
     };
     clear.onclick = () => {
@@ -7559,7 +7809,7 @@ function openGlobalSearch(initial = '') {
                 first.click();
         }
     };
-    renderGlobalSearch(initial.trim().toLowerCase());
+    renderGlobalSearch(initial.trim().toLowerCase(), projectId);
 }
 /* Open a specific chat and flash the matching message. */
 function openChatAtMessage(cid, idx, branchId) {
@@ -8257,6 +8507,7 @@ function restoreComposerAttachments() {
 }
 function clearComposerAttachments() {
     attachmentRevision++;
+    document.querySelectorAll('.file-read-status').forEach(node => node.remove());
     attachments = [];
     renderAttachPreview();
     updateSendBtn();
@@ -8305,9 +8556,25 @@ function readAsText(f) {
 }
 async function addFiles(files) {
     const revision = attachmentRevision;
+    const owner = user;
+    const status = document.createElement('div');
+    status.className = 'file-read-status';
+    status.setAttribute('role', 'status');
+    const host = document.querySelector('#expandedAttachPreview') || $('attachPreview');
+    host?.before(status);
+    try {
+        await readComposerBatch(files, revision, owner, status);
+    }
+    finally {
+        status.remove();
+    }
+}
+async function readComposerBatch(files, revision, owner, status) {
+    let index = 0;
     for (const f of files) {
-        if (revision !== attachmentRevision)
+        if (owner !== user || revision !== attachmentRevision)
             return;
+        status.textContent = 'Reading file ' + (++index) + ' of ' + files.length;
         if (f.size > 25 * 1024 * 1024) {
             toast('File too large (max 25MB)', 'err');
             continue;
@@ -8315,13 +8582,13 @@ async function addFiles(files) {
         try {
             if (f.type.startsWith('image/')) {
                 const dataUrl = await compressImage(f);
-                if (revision !== attachmentRevision)
+                if (owner !== user || revision !== attachmentRevision)
                     return;
                 attachments.push({ file: f, kind: 'image', dataUrl, name: f.name });
             }
             else if (f.type === 'application/pdf' || fileExt(f.name) === 'pdf') {
                 const text = (await extractPdfText(f)).trim();
-                if (revision !== attachmentRevision)
+                if (owner !== user || revision !== attachmentRevision)
                     return;
                 if (!text) {
                     toast(`No text found in ${f.name}`, 'err');
@@ -8332,7 +8599,7 @@ async function addFiles(files) {
             else if (f.type.startsWith('text/') || DOC_TEXT_EXTS.includes(fileExt(f.name))) {
                 // @ts-ignore legacy classic-script port
                 const text = (await readAsText(f)).trim();
-                if (revision !== attachmentRevision)
+                if (owner !== user || revision !== attachmentRevision)
                     return;
                 if (!text) {
                     toast(`${f.name} is empty`, 'err');
@@ -8345,9 +8612,17 @@ async function addFiles(files) {
             }
         }
         catch (err) {
-            if (revision !== attachmentRevision)
+            if (owner !== user || revision !== attachmentRevision)
                 return;
-            toast('File upload error: ' + err.message, 'err');
+            toast('Could not read file ' + index, 'err', 7000, 'toast', {
+                label: 'Retry',
+                handler: () => {
+                    if (owner === user && revision === attachmentRevision)
+                        void addFiles([f]);
+                    else
+                        toast('Return to the draft and select the file again.');
+                }
+            });
         }
     }
     if (attachments.filter(a => a.kind === 'doc').length > MAX_DOCS) {
@@ -9089,6 +9364,25 @@ function renderMsg(text, role, animate = true, imgDataUrl = null, msgTone = null
             ocrEl.onclick = () => runOcr(imgDataUrl);
         if (!fromHistory)
             scrollBot();
+    }
+    const actions = row.querySelector('.msg-actions');
+    if (!isShared && actions && text) {
+        const quote = document.createElement('button');
+        quote.type = 'button';
+        quote.className = 'msg-act';
+        quote.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 5 3 12l7 7M3 12h11q7 0 7 7"/></svg>Quote';
+        quote.onclick = () => {
+            const input = $('inp');
+            const selection = window.getSelection();
+            const prose = row.querySelector('.msg-prose');
+            const selected = selection && prose?.contains(selection.anchorNode) && prose.contains(selection.focusNode) && selection.toString().trim();
+            const excerpt = selected || prose?.innerText.trim() || text;
+            input.value += (input.value ? '\n\n' : '') + excerpt.split(/\r?\n/).map(line => '> ' + line).join('\n') + '\n\n';
+            input.dispatchEvent(new Event('input', { bubbles: true }));
+            input.focus();
+            input.setSelectionRange(input.value.length, input.value.length);
+        };
+        (actions.querySelector('.reply-more-panel') || actions).append(quote);
     }
     if (!fromHistory)
         updatePinnedBar();
@@ -10892,7 +11186,10 @@ function removeStreaming() {
    Generated images are saved to Puter cloud storage and referenced by a
    long-lived signed URL, so chats and the gallery stay lightweight.
    ════════════════════════════════════════ */
-function getGallery() { return getSetting('gallery', []) || []; }
+function getGallery() {
+    const value = unwrapTs(getSetting('gallery', []), 'v', []);
+    return Array.isArray(value) ? value : [];
+}
 /* Keep the image's own layout and controls intact while its pixels decode. */
 function watchAppImage(img) {
     const source = img.getAttribute('src') || '';
@@ -10935,15 +11232,21 @@ new MutationObserver(records => {
     }
 }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['src'] });
 document.querySelectorAll('img').forEach(watchAppImage);
-function setGallery(list) { setSetting('gallery', list); }
-async function persistGeneratedImage(dataUrl) {
+function setGallery(list) { setSetting('gallery', { ts: Date.now(), v: list }); }
+async function persistGeneratedImage(dataUrl, account = user) {
+    if (tempChat || account !== user)
+        return null;
     const id = 'gen_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
     let url = dataUrl;
     try {
         const blob = await (await fetch(dataUrl)).blob();
         const ext = (blob.type.split('/')[1] || 'png').replace('jpeg', 'jpg');
         const path = `musa-ai/gallery/${id}.${ext}`;
+        if (tempChat || account !== user)
+            return null;
         await puter.fs.write(path, blob, { createMissingParents: true });
+        if (account !== user)
+            return null;
         const signed = await puter.fs.getReadURL(path, '365d');
         if (signed)
             url = signed;
@@ -11352,6 +11655,7 @@ async function generateImage(prompt, opts = {}) {
     }
     if (window.__aiRunning)
         return;
+    const owner = { account: user, chatId, temporary: tempChat, branch: activeBranch };
     window.__aiRunning = true;
     setBusy(true);
     _userScrolled = false;
@@ -11412,6 +11716,10 @@ async function generateImage(prompt, opts = {}) {
         }
         if (controller.signal.aborted)
             return;
+        if (user !== owner.account || chatId !== owner.chatId || tempChat !== owner.temporary || activeBranch !== owner.branch) {
+            pending.remove();
+            return;
+        }
         if (!dataUrl)
             throw new Error('no image was returned');
         /* Paint instantly from the in-memory data URL, then persist to cloud in
@@ -11443,13 +11751,23 @@ async function generateImage(prompt, opts = {}) {
         toast('Image ready!', 'ok');
         /* Suggest what to do with the image next — variations, edits, styles. */
         addImageFollowups(label || prompt, ts, genChatId).catch(() => { });
-        persistGeneratedImage(dataUrl).then(({ id, url }) => {
+        if (owner.temporary) {
+            image.pending = false;
+            return;
+        }
+        persistGeneratedImage(dataUrl, owner.account).then(result => {
+            if (!result || user !== owner.account)
+                return;
+            const { id, url } = result;
             image.url = url;
             image.pending = false;
             msg.text = `![${alt}](${url})\n\n*"${label}"*`;
             addToGallery({ id, prompt: label, url, ts: Date.now() });
             patchStoredImageMessage(genChatId, ts, msg);
-        }).catch(() => { patchStoredImageMessage(genChatId, ts, msg); });
+        }).catch(() => {
+            if (user === owner.account)
+                patchStoredImageMessage(genChatId, ts, msg);
+        });
     }
     catch (e) {
         pending.remove();
@@ -11767,7 +12085,31 @@ function typesetMath(container) {
     }
     ensureKaTeX().then(run).catch(() => { });
 }
+function tableCsv(table) {
+    return Array.from(table.rows, row => Array.from(row.cells, cell => {
+        let value = cell.textContent.trim();
+        // Treat spreadsheet formulas from model output as text.
+        if (/^[=+@-]/.test(value) && !/^-\d+(?:\.\d+)?$/.test(value))
+            value = "'" + value;
+        return '"' + value.replace(/"/g, '""') + '"';
+    }).join(',')).join('\r\n');
+}
 function applyCode(container) {
+    container.querySelectorAll('table:not([data-exportable])').forEach((table) => {
+        table.dataset.exportable = 'true';
+        const save = document.createElement('button');
+        save.type = 'button';
+        save.className = 'utility-pill table-download';
+        save.textContent = 'Download CSV';
+        save.onclick = () => {
+            const link = document.createElement('a');
+            link.href = URL.createObjectURL(new Blob(['\uFEFF', tableCsv(table)], { type: 'text/csv;charset=utf-8' }));
+            link.download = 'musa-table.csv';
+            link.click();
+            setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+        };
+        table.after(save);
+    });
     container.querySelectorAll('pre').forEach(pre => {
         if (pre.querySelector('.code-hdr'))
             return;
@@ -12750,16 +13092,41 @@ $('inp').onkeydown = null;
    ════════════════════════════════════════ */
 const dropZone = document.body;
 let dragCounter = 0;
-dropZone.addEventListener('dragenter', e => { e.preventDefault(); dragCounter++; $('inputBox').style.borderColor = 'var(--accent)'; });
+function composerAcceptsFiles(target) {
+    if (!(target instanceof Element) || $('main').dataset.page !== 'welcome')
+        return false;
+    if (target.closest('#modalBody .expanded-draft'))
+        return true;
+    if (isOverlayOpen() || !$('inputBox').getClientRects().length || target.closest('#sidebar, #authScreen'))
+        return false;
+    if (target.closest('input, textarea, [contenteditable]'))
+        return target === $('inp');
+    return document.body === target || !!target.closest('#main');
+}
+dropZone.addEventListener('dragenter', e => {
+    if (!e.dataTransfer?.types.includes('Files'))
+        return;
+    e.preventDefault();
+    dragCounter++;
+    if (composerAcceptsFiles(e.target))
+        $('inputBox').style.borderColor = 'var(--accent)';
+});
 dropZone.addEventListener('dragleave', () => { dragCounter--; if (dragCounter <= 0) {
     dragCounter = 0;
     $('inputBox').style.borderColor = '';
 } });
-dropZone.addEventListener('dragover', e => e.preventDefault());
+dropZone.addEventListener('dragover', e => {
+    if (e.dataTransfer?.types.includes('Files'))
+        e.preventDefault();
+});
 dropZone.addEventListener('drop', async (e) => {
+    if (!e.dataTransfer?.files.length)
+        return;
     e.preventDefault();
     dragCounter = 0;
     $('inputBox').style.borderColor = '';
+    if (!composerAcceptsFiles(e.target))
+        return;
     const files = [...e.dataTransfer.files];
     if (files.length)
         await addFiles(files);
@@ -12769,7 +13136,7 @@ dropZone.addEventListener('drop', async (e) => {
    ════════════════════════════════════════ */
 document.addEventListener('paste', async (e) => {
     const files = [...(e.clipboardData?.files || [])];
-    if (files.length) {
+    if (files.length && composerAcceptsFiles(e.target)) {
         e.preventDefault();
         await addFiles(files);
     }
@@ -13078,6 +13445,7 @@ function saveToMemory(item) {
    forgets them (or deletes the chat they came from).
    ════════════════════════════════════════ */
 const AUTO_MEMORY_MAX = 300;
+let memoryRevision = 0;
 let _learningExchange = false;
 let _backfillingMemory = false;
 let _lastLearnToastAt = 0;
@@ -13110,28 +13478,67 @@ function renderLearnedMemList() {
         return;
     }
     list.innerHTML = '';
-    items.slice(-50).reverse().forEach(entry => {
+    const titles = new Map(store().chats.map(chat => [chat.id, chat.title]));
+    items.slice().reverse().forEach(entry => {
         const row = document.createElement('div');
         row.className = 'mem-item';
         const tx = document.createElement('span');
         tx.textContent = entry.text || '';
+        if (entry.chatId && titles.has(entry.chatId)) {
+            const source = document.createElement('small');
+            source.className = 'memory-origin';
+            source.textContent = 'From ' + (titles.get(entry.chatId) || 'Untitled chat');
+            tx.append(source);
+        }
         const del = document.createElement('button');
         del.className = 'mem-del';
         del.title = 'Forget this';
         del.textContent = '×';
         del.onclick = () => forgetAutoMemory(entry.text);
-        row.appendChild(tx);
-        row.appendChild(del);
+        del.setAttribute('aria-label', 'Forget ' + entry.text);
+        const edit = document.createElement('button');
+        edit.className = 'utility-pill';
+        edit.type = 'button';
+        edit.textContent = 'Edit';
+        const account = user;
+        edit.onclick = () => {
+            const field = document.createElement('textarea');
+            field.className = 'field-input';
+            field.maxLength = 300;
+            field.value = entry.text;
+            field.setAttribute('aria-label', 'Edit memory');
+            const cancel = document.createElement('button');
+            cancel.type = 'button';
+            cancel.className = 'utility-pill';
+            cancel.textContent = 'Cancel';
+            cancel.onclick = renderLearnedMemList;
+            row.replaceChildren(field, cancel, edit);
+            field.focus();
+            edit.textContent = 'Save';
+            edit.onclick = () => {
+                if (account !== user)
+                    return;
+                const value = field.value.trim().replace(/\s+/g, ' ');
+                const current = getAutoMem();
+                const item = current.items.find(m => m.id === entry.id && m.text === entry.text);
+                if (!item)
+                    return renderLearnedMemList();
+                if (!_memNorm(value) || current.items.some(m => m !== item && _memNorm(m.text) === _memNorm(value))) {
+                    toast('Enter a unique memory.');
+                    return;
+                }
+                memoryRevision++;
+                item.text = value;
+                setAutoMem(current);
+                renderLearnedMemList();
+            };
+        };
+        row.append(tx, edit, del);
         list.appendChild(row);
     });
-    if (items.length > 50) {
-        const more = document.createElement('div');
-        more.className = 'mem-empty';
-        more.textContent = 'Showing latest 50 of ' + items.length + '.';
-        list.appendChild(more);
-    }
 }
 function forgetAutoMemory(text) {
+    memoryRevision++;
     const obj = getAutoMem();
     const n = _memNorm(text);
     obj.items = obj.items.filter(m => _memNorm(m.text) !== n);
@@ -13139,7 +13546,7 @@ function forgetAutoMemory(text) {
     renderLearnedMemList();
     toast('Forgotten', 'ok');
 }
-const _memNorm = s => String(s || '').toLowerCase().replace(/[^a-z0-9 ]/g, '').replace(/\s+/g, ' ').trim();
+const _memNorm = s => String(s || '').normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{M}\p{N} ]/gu, '').replace(/\s+/g, ' ').trim();
 /* Merge extracted facts into memory; returns how many were actually added. */
 function addAutoMemories(facts, sourceChatId) {
     if (!Array.isArray(facts) || !facts.length)
@@ -13232,9 +13639,14 @@ async function learnFromExchange(userText, aiText, sourceChatId) {
     /* Skip trivial exchanges that can't hold durable facts. */
     if (u.length < 12 && a.length < 80)
         return;
+    const account = user;
+    const revision = memoryRevision;
     _learningExchange = true;
     try {
         const facts = await extractFacts(`User: ${u.slice(0, 2000)}\n\nAssistant: ${a.slice(0, 6000)}`);
+        if (revision !== memoryRevision || account !== user || tempChat || !getSetting('memlearning', true) ||
+            !store().chats.some(c => c.id === sourceChatId))
+            return;
         const added = addAutoMemories(facts, sourceChatId);
         if (added > 0) {
             devLog(`Auto-memory: learned ${added} new fact(s)`, 'ok');
@@ -13268,11 +13680,17 @@ async function learnFromPastChats(onProgress) {
         toast('No chats to learn from');
         return 0;
     }
+    const account = user;
+    const revision = memoryRevision;
     _backfillingMemory = true;
     let total = 0;
     try {
         for (let i = 0; i < chats.length; i++) {
+            if (revision !== memoryRevision || account !== user)
+                break;
             const c = chats[i];
+            if (!store().chats.some(item => item.id === c.id))
+                continue;
             const transcript = (c.msgs || [])
                 .filter(m => m.text && m.role)
                 .slice(-14)
@@ -13282,6 +13700,10 @@ async function learnFromPastChats(onProgress) {
                 continue;
             try {
                 const facts = await extractFacts(transcript);
+                if (revision !== memoryRevision || account !== user)
+                    break;
+                if (!store().chats.some(item => item.id === c.id))
+                    continue;
                 total += addAutoMemories(facts, c.id);
             }
             catch { /* keep going */ }
@@ -13297,6 +13719,7 @@ async function learnFromPastChats(onProgress) {
     return total;
 }
 function forgetAllAutoMemories() {
+    memoryRevision++;
     setAutoMem({ items: [] });
     toast('Learned memory cleared');
 }
@@ -13891,6 +14314,7 @@ function openModal(title, bodyHtml, onClose = null) {
     }
     catch { }
     $('modalTitle').textContent = title;
+    $('modalBody').classList.remove('writing-mode');
     $('modalBody').innerHTML = bodyHtml;
     const ov = $('modalOverlay');
     if (ov._closeTimer) {
@@ -14092,7 +14516,7 @@ function expandComposer() {
     if (busy)
         return;
     const input = $('inp');
-    const owner = chatId;
+    const owner = { chatId, user, tempChat, activeBranch };
     openModal('Edit message', '<textarea class="expanded-draft" aria-label="Message draft"></textarea><button type="button" class="msg-act" id="saveExpandedDraft">Done</button>');
     const editor = document.querySelector('.expanded-draft');
     const toolbar = document.createElement('div');
@@ -14124,7 +14548,18 @@ function expandComposer() {
         toolbar.append(button);
     }
     const count = document.createElement('small');
-    toolbar.append(count);
+    const full = document.createElement('button');
+    full.type = 'button';
+    full.className = 'msg-act';
+    full.textContent = 'Expand';
+    full.setAttribute('aria-pressed', 'false');
+    full.onclick = () => {
+        const active = $('modalBody').classList.toggle('writing-mode');
+        full.textContent = active ? 'Shrink' : 'Expand';
+        full.setAttribute('aria-pressed', String(active));
+        editor.focus();
+    };
+    toolbar.append(full, count);
     const updateCount = () => {
         const words = editor.value.match(/\S+/g)?.length || 0;
         count.textContent = words + (words === 1 ? ' word' : ' words');
@@ -14139,7 +14574,7 @@ function expandComposer() {
     };
     editor.oninput = () => {
         updateCount();
-        if (owner !== chatId)
+        if (owner.chatId !== chatId || owner.user !== user || owner.tempChat !== tempChat || owner.activeBranch !== activeBranch)
             return;
         input.value = editor.value;
         input.dispatchEvent(new Event('input', { bubbles: true }));
@@ -15865,13 +16300,13 @@ function renderProjectDetail() {
 }
 function renderProjectOverview(project) {
     const chats = store().chats.filter(chat => chat.projectId === project.id);
-    return `<div class="project-overview-grid"><article class="project-summary-card"><span class="project-summary-label">Project chats</span><strong>${chats.length}</strong><span>Conversations stay together without changing your chat folders.</span><button type="button" class="project-inline-action" data-project-switch="chats">View project chats <span aria-hidden="true">→</span></button></article><article class="project-summary-card"><span class="project-summary-label">Reference files</span><strong>${project.files.length}</strong><span>Text and PDF references can be included in this project's conversations.</span><button type="button" class="project-inline-action" data-project-switch="files">Manage files <span aria-hidden="true">→</span></button></article><article class="project-summary-card"><span class="project-summary-label">Project guidance</span><strong>${project.instructions ? 'Ready' : 'Optional'}</strong><span>Instructions are applied only to chats started in this project.</span><button type="button" class="project-inline-action" data-project-switch="instructions">Edit instructions <span aria-hidden="true">→</span></button></article></div>`;
+    return `<button type="button" class="utility-pill" id="exportProjectChats">Export chats as Markdown</button><div class="project-overview-grid"><article class="project-summary-card"><span class="project-summary-label">Project chats</span><strong>${chats.length}</strong><span>Conversations stay together without changing your chat folders.</span><button type="button" class="project-inline-action" data-project-switch="chats">View project chats <span aria-hidden="true">→</span></button></article><article class="project-summary-card"><span class="project-summary-label">Reference files</span><strong>${project.files.length}</strong><span>Text and PDF references can be included in this project's conversations.</span><button type="button" class="project-inline-action" data-project-switch="files">Manage files <span aria-hidden="true">→</span></button></article><article class="project-summary-card"><span class="project-summary-label">Project guidance</span><strong>${project.instructions ? 'Ready' : 'Optional'}</strong><span>Instructions are applied only to chats started in this project.</span><button type="button" class="project-inline-action" data-project-switch="instructions">Edit instructions <span aria-hidden="true">→</span></button></article></div>`;
 }
 function renderProjectChats(project) {
     const chats = store().chats.filter(chat => chat.projectId === project.id).sort((a, b) => (+b.updatedAt || 0) - (+a.updatedAt || 0));
     if (!chats.length)
         return '<div class="project-empty project-panel-empty"><h3>No chats in this project yet</h3><p>Start a project chat and its conversations will appear here.</p></div>';
-    return `<div class="project-chat-list">${chats.map(chat => `<button type="button" class="project-chat-row" data-project-chat="${esc(chat.id)}"><span class="project-chat-icon" aria-hidden="true">◌</span><span class="project-chat-copy"><strong>${esc(chat.title || 'Untitled chat')}</strong><span>${esc((chat.msgs || []).length + ' messages · Updated ' + projectFormatDate(chat.updatedAt))}</span></span><span class="project-chat-arrow" aria-hidden="true">→</span></button>`).join('')}</div>`;
+    return `<button type="button" class="utility-pill" id="searchProjectChats">Search project messages</button><div class="project-chat-list">${chats.map(chat => `<button type="button" class="project-chat-row" data-project-chat="${esc(chat.id)}"><span class="project-chat-icon" aria-hidden="true">◌</span><span class="project-chat-copy"><strong>${esc(chat.title || 'Untitled chat')}</strong><span>${esc((chat.msgs || []).length + ' messages · Updated ' + projectFormatDate(chat.updatedAt))}</span></span><span class="project-chat-arrow" aria-hidden="true">→</span></button>`).join('')}</div>`;
 }
 function renderProjectFiles(project) {
     const uploading = projectUploads.has(project.id);
@@ -15882,6 +16317,20 @@ function renderProjectInstructions(project) {
     return `<div class="project-instructions-card"><div class="project-panel-heading"><div><h3>Instructions for this project</h3><p>Give Musa relevant goals, preferences, or constraints. These instructions do not affect your other chats.</p></div></div><label class="sr-only" for="projectInstructionsInput">Project instructions</label><textarea class="project-instructions-input" id="projectInstructionsInput" data-project-id="${esc(project.id)}" maxlength="${PROJECT_INSTRUCTION_CHARS}" rows="8" placeholder="For example: Keep explanations beginner-friendly, use the attached course notes as the source of truth, and show each calculation step.">${esc(projectInstructionDrafts.get(project.id) ?? project.instructions)}</textarea><div class="project-instructions-footer"><span id="projectInstructionsStatus" role="status"></span><button type="button" class="project-primary-btn" id="projectInstructionsSave">Save instructions</button></div></div>`;
 }
 function wireProjectPanel(project) {
+    $('exportProjectChats')?.addEventListener('click', () => {
+        const chats = store().chats.filter(chat => chat.projectId === project.id);
+        if (!chats.length) {
+            toast('No project chats to export.');
+            return;
+        }
+        const text = '# ' + project.name + '\n\n' + chats.map(chat => chatMarkdown(chat, 2)).join('\n');
+        const anchor = document.createElement('a');
+        anchor.download = project.name.replace(/[^a-z0-9_-]+/gi, '_') + '-chats.md';
+        anchor.href = URL.createObjectURL(new Blob([text], { type: 'text/markdown;charset=utf-8' }));
+        anchor.click();
+        setTimeout(() => URL.revokeObjectURL(anchor.href), 30000);
+    });
+    $('searchProjectChats')?.addEventListener('click', () => openGlobalSearch('', project.id));
     panelQuery('[data-project-switch]').forEach(button => button.addEventListener('click', () => {
         selectedProjectTab = button.dataset.projectSwitch;
         renderProjectDetail();
@@ -16795,6 +17244,19 @@ function openSourcesPanel(sources, trigger, queries, replyDate) {
     recheckButton.onclick = savedQueries.length
         ? () => recheckSources(panel, sources, savedQueries, replyDate)
         : null;
+    const copy = panel.querySelector('#copyReferences');
+    if (copy)
+        copy.onclick = async () => {
+            try {
+                await navigator.clipboard.writeText(sources.map((s, i) => `[${i + 1}] ${s.title} — ${s.url}`).join('\n'));
+                copy.textContent = 'Copied';
+            }
+            catch {
+                copy.textContent = 'Clipboard unavailable';
+            }
+        };
+    if (copy)
+        copy.textContent = 'Copy references';
     showSourcesList(panel.querySelector('.sources-list'), sources);
     sourcesTrigger?.removeAttribute('aria-expanded');
     sourcesTrigger = trigger;
@@ -16807,7 +17269,16 @@ function showSourcesList(list, sources) {
     list.replaceChildren();
     for (const source of sources) {
         const link = document.createElement('a');
-        link.href = source.url;
+        let url;
+        try {
+            url = new URL(source.url);
+        }
+        catch {
+            continue;
+        }
+        if (!['http:', 'https:'].includes(url.protocol))
+            continue;
+        link.href = url.href;
         link.target = '_blank';
         link.rel = 'noopener noreferrer';
         const domain = window.musaUiElement?.('badge', 'sources-domain') || document.createElement('span');

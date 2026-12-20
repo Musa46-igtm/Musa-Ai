@@ -520,6 +520,19 @@ function openSourcesPanel(sources, trigger, queries, replyDate) {
     recheckButton.onclick = savedQueries.length
         ? () => recheckSources(panel, sources, savedQueries, replyDate)
         : null;
+    const copy = panel.querySelector('#copyReferences');
+    if (copy)
+        copy.onclick = async () => {
+            try {
+                await navigator.clipboard.writeText(sources.map((s, i) => `[${i + 1}] ${s.title} — ${s.url}`).join('\n'));
+                copy.textContent = 'Copied';
+            }
+            catch {
+                copy.textContent = 'Clipboard unavailable';
+            }
+        };
+    if (copy)
+        copy.textContent = 'Copy references';
     showSourcesList(panel.querySelector('.sources-list'), sources);
     sourcesTrigger?.removeAttribute('aria-expanded');
     sourcesTrigger = trigger;
@@ -532,7 +545,16 @@ function showSourcesList(list, sources) {
     list.replaceChildren();
     for (const source of sources) {
         const link = document.createElement('a');
-        link.href = source.url;
+        let url;
+        try {
+            url = new URL(source.url);
+        }
+        catch {
+            continue;
+        }
+        if (!['http:', 'https:'].includes(url.protocol))
+            continue;
+        link.href = url.href;
         link.target = '_blank';
         link.rel = 'noopener noreferrer';
         const domain = window.musaUiElement?.('badge', 'sources-domain') || document.createElement('span');

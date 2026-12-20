@@ -190,13 +190,19 @@ function savedThreads(chat) {
   ];
 }
 
-function renderGlobalSearch(q) {
+function renderGlobalSearch(q, projectId = null) {
   const box = $('gsResults');
   if (!box) return;
   if (!q) { box.innerHTML = '<div class="gs-empty">Search the text of every message in every conversation.</div>'; return; }
   const results = [];
+  const role = $('gsRole')?.value;
+  const after = $('gsAfter')?.value;
+  const since = after ? new Date(after + 'T00:00:00').getTime() : 0;
   store().chats.forEach(c => {
+    if (projectId && c.projectId !== projectId) return;
     savedThreads(c).forEach(({ branch, messages }) => messages.forEach((m, i) => {
+      if (role && m?.role !== role) return;
+      if (since && !(new Date(m?.ts || c.ts).getTime() >= since)) return;
       if (m?.text && m.text.toLowerCase().includes(q)) results.push({ c, m, i, branch });
     }));
   });
@@ -219,14 +225,15 @@ function renderGlobalSearch(q) {
   });
 }
 
-function openGlobalSearch(initial = '') {
-  openModal('Search all chats', `
+function openGlobalSearch(initial = '', projectId = null) {
+  openModal(projectId ? 'Search project chats' : 'Search all chats', `
     <div class="gs-wrap">
       <div class="workspace-search gs-input-row" role="search" aria-label="Search all chats">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
         <input type="search" id="gsInput" aria-label="Search every message" placeholder="Search every message…" value="${esc(initial)}" autocomplete="off">
         <button type="button" class="search-clear" aria-label="Clear search" ${initial ? '' : 'hidden'}>×</button>
       </div>
+      <div class="search-refine"><select id="gsRole" aria-label="Filter by speaker"><option value="">Everyone</option><option value="user">You</option><option value="ai">Musa AI</option></select><label>Since <input type="date" id="gsAfter"></label></div>
       <div class="gs-results" id="gsResults"></div>
     </div>`);
   const source = $('gsInput') as HTMLInputElement | null;
@@ -240,6 +247,7 @@ function openGlobalSearch(initial = '') {
   }
   const inp = group.querySelector('input');
   inp.autocomplete = 'off';
+  for (const id of ['gsRole', 'gsAfter']) $(id).onchange = () => inp.dispatchEvent(new Event('input'));
   const clear = group.querySelector<HTMLButtonElement>('.search-clear');
   setTimeout(() => inp.focus(), 30);
   let timer = null;
@@ -247,7 +255,7 @@ function openGlobalSearch(initial = '') {
     clear.hidden = !inp.value;
     clearTimeout(timer);
     timer = setTimeout(() => {
-      if (inp.isConnected) renderGlobalSearch(inp.value.trim().toLowerCase());
+      if (inp.isConnected) renderGlobalSearch(inp.value.trim().toLowerCase(), projectId);
     }, 110);
   };
   clear.onclick = () => {
@@ -260,7 +268,7 @@ function openGlobalSearch(initial = '') {
   inp.onkeydown = e => {
     if (e.key === 'Enter') { e.preventDefault(); const first = $('gsResults') && $('gsResults').querySelector('.gs-item'); if (first) first.click(); }
   };
-  renderGlobalSearch(initial.trim().toLowerCase());
+  renderGlobalSearch(initial.trim().toLowerCase(), projectId);
 }
 
 /* Open a specific chat and flash the matching message. */

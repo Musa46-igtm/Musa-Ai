@@ -277,13 +277,13 @@ function renderProjectDetail() {
 
 function renderProjectOverview(project) {
   const chats = store().chats.filter(chat => chat.projectId === project.id);
-  return `<div class="project-overview-grid"><article class="project-summary-card"><span class="project-summary-label">Project chats</span><strong>${chats.length}</strong><span>Conversations stay together without changing your chat folders.</span><button type="button" class="project-inline-action" data-project-switch="chats">View project chats <span aria-hidden="true">→</span></button></article><article class="project-summary-card"><span class="project-summary-label">Reference files</span><strong>${project.files.length}</strong><span>Text and PDF references can be included in this project's conversations.</span><button type="button" class="project-inline-action" data-project-switch="files">Manage files <span aria-hidden="true">→</span></button></article><article class="project-summary-card"><span class="project-summary-label">Project guidance</span><strong>${project.instructions ? 'Ready' : 'Optional'}</strong><span>Instructions are applied only to chats started in this project.</span><button type="button" class="project-inline-action" data-project-switch="instructions">Edit instructions <span aria-hidden="true">→</span></button></article></div>`;
+  return `<button type="button" class="utility-pill" id="exportProjectChats">Export chats as Markdown</button><div class="project-overview-grid"><article class="project-summary-card"><span class="project-summary-label">Project chats</span><strong>${chats.length}</strong><span>Conversations stay together without changing your chat folders.</span><button type="button" class="project-inline-action" data-project-switch="chats">View project chats <span aria-hidden="true">→</span></button></article><article class="project-summary-card"><span class="project-summary-label">Reference files</span><strong>${project.files.length}</strong><span>Text and PDF references can be included in this project's conversations.</span><button type="button" class="project-inline-action" data-project-switch="files">Manage files <span aria-hidden="true">→</span></button></article><article class="project-summary-card"><span class="project-summary-label">Project guidance</span><strong>${project.instructions ? 'Ready' : 'Optional'}</strong><span>Instructions are applied only to chats started in this project.</span><button type="button" class="project-inline-action" data-project-switch="instructions">Edit instructions <span aria-hidden="true">→</span></button></article></div>`;
 }
 
 function renderProjectChats(project) {
   const chats = store().chats.filter(chat => chat.projectId === project.id).sort((a, b) => (+b.updatedAt || 0) - (+a.updatedAt || 0));
   if (!chats.length) return '<div class="project-empty project-panel-empty"><h3>No chats in this project yet</h3><p>Start a project chat and its conversations will appear here.</p></div>';
-  return `<div class="project-chat-list">${chats.map(chat => `<button type="button" class="project-chat-row" data-project-chat="${esc(chat.id)}"><span class="project-chat-icon" aria-hidden="true">◌</span><span class="project-chat-copy"><strong>${esc(chat.title || 'Untitled chat')}</strong><span>${esc((chat.msgs || []).length + ' messages · Updated ' + projectFormatDate(chat.updatedAt))}</span></span><span class="project-chat-arrow" aria-hidden="true">→</span></button>`).join('')}</div>`;
+  return `<button type="button" class="utility-pill" id="searchProjectChats">Search project messages</button><div class="project-chat-list">${chats.map(chat => `<button type="button" class="project-chat-row" data-project-chat="${esc(chat.id)}"><span class="project-chat-icon" aria-hidden="true">◌</span><span class="project-chat-copy"><strong>${esc(chat.title || 'Untitled chat')}</strong><span>${esc((chat.msgs || []).length + ' messages · Updated ' + projectFormatDate(chat.updatedAt))}</span></span><span class="project-chat-arrow" aria-hidden="true">→</span></button>`).join('')}</div>`;
 }
 
 function renderProjectFiles(project) {
@@ -297,6 +297,17 @@ function renderProjectInstructions(project) {
 }
 
 function wireProjectPanel(project) {
+  $('exportProjectChats')?.addEventListener('click', () => {
+    const chats = store().chats.filter(chat => chat.projectId === project.id);
+    if (!chats.length) { toast('No project chats to export.'); return; }
+    const text = '# ' + project.name + '\n\n' + chats.map(chat => chatMarkdown(chat, 2)).join('\n');
+    const anchor = document.createElement('a');
+    anchor.download = project.name.replace(/[^a-z0-9_-]+/gi, '_') + '-chats.md';
+    anchor.href = URL.createObjectURL(new Blob([text], {type:'text/markdown;charset=utf-8'}));
+    anchor.click();
+    setTimeout(() => URL.revokeObjectURL(anchor.href), 30000);
+  });
+  $('searchProjectChats')?.addEventListener('click', () => openGlobalSearch('', project.id));
   panelQuery('[data-project-switch]').forEach(button => button.addEventListener('click', () => {
     selectedProjectTab = button.dataset.projectSwitch;
     renderProjectDetail();

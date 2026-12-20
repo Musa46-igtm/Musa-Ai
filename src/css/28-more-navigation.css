@@ -409,3 +409,17 @@ body:not(.on-welcome) #main[data-page="welcome"] > header .hdr-actions #moreBtn 
 @media (min-width: 768px) {
   #moreScreen .more-card[data-swap] { display: none; }
 }
+
+#main #libraryScreen .lib-tabs:not(.lib-tabs-enhanced),
+#main #libraryScreen .musa-library-tabs [data-slot="tabs-list"] {
+  display: flex;
+  flex-wrap: nowrap;
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+#main #libraryScreen :is(.lib-tab,[data-slot="tabs-trigger"]) { flex: 1 0 auto; }
+
+#reorderPhoneBar { padding: 9px 4px; border: 0; background: none; font: inherit; color: var(--text-0); font-weight: 600; cursor: pointer; }
+.shortcut-picker [data-reorder] { touch-action: none; user-select: none; }
+.shortcut-picker [data-reorder]:is(.swap-target,[aria-pressed=true]) { box-shadow: inset 0 0 0 2px var(--text-0); }
