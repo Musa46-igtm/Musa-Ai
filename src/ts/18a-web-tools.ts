@@ -446,7 +446,7 @@ function openSourcesPanel(sources: WebSource[], trigger: HTMLButtonElement, quer
   }
 
   if (!panel.open) {
-    const wide = matchMedia('(min-width: 960px) and (pointer: fine)');
+    const wide = matchMedia('(min-width: 960px)');
     const closeOnResize = () => panel.close();
     wide.addEventListener('change', closeOnResize);
     panel.onclose = () => {

@@ -2,7 +2,7 @@
    as the phone layout (glass circles, outlined model pill, grouped actions
    capsule). The values mirror the mobile header block in 19-product.css so
    the two stay recognisably one design. Layout (persistent sidebar) is unchanged. */
-@media (min-width: 768px) and (pointer: fine) {
+@media (min-width: 768px) {
   #main > header {
     min-height: 64px;
     padding-block: 7px;
@@ -54,7 +54,7 @@
 
 /* Mobile Home and chat headers use the same two-button action capsule. Keep
    the pair joined as one control instead of showing two floating circles. */
-@media (max-width: 767px), (pointer: coarse) {
+@media (max-width: 767px) {
   body #main[data-page="welcome"] > header .hdr-actions {
     padding: 0;
     overflow: visible;

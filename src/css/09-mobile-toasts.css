@@ -3,7 +3,7 @@
    ═══════════════════════════════════════════════════════════════ */
 
 /* ══════ MOBILE POLISH ══════ */
-@media (max-width: 767px), (pointer: coarse) {
+@media (max-width: 767px) {
   html, body { height: 100dvh; }
   #sidebar, #sbOverlay {
     top: 0;
@@ -152,7 +152,7 @@
 }
 
 /* ══════ DESKTOP REFINEMENTS ══════ */
-@media (min-width: 768px) and (pointer: fine) {
+@media (min-width: 768px) {
   :root {
     --sidebar-w: clamp(236px, 21vw, 280px);
     --chat-column-width: clamp(780px, 64vw, 900px);
@@ -203,7 +203,7 @@
 }
 
 /* ══════ DESKTOP REFINEMENT II — rail sidebar, header, type, bubbles ══════ */
-@media (min-width: 768px) and (pointer: fine) {
+@media (min-width: 768px) {
   #sbRailBtn { display: flex; align-items: center; justify-content: center; }
   #sidebar { transition: width var(--dur-normal) var(--ease-smooth); }
 

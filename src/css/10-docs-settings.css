@@ -297,7 +297,7 @@ body[data-theme="light"] .prof-avatar { background:linear-gradient(135deg, oklch
 }
 
 /* Tablet */
-@media (min-width:768px) and (pointer: fine) and (max-width:1100px) {
+@media (min-width:768px) and (max-width:1100px) {
   .prof-card { padding:0 24px 64px; }
   .prof-hdr { margin:0 -24px; padding-left:24px; padding-right:24px; }
   .prof-layout { gap:24px; }
@@ -517,3 +517,4 @@ body.reduce-motion *, body.reduce-motion *::before, body.reduce-motion *::after 
 
 /* Agent mode status dot in the Tools menu */
 .mode-dot.off { background:var(--text-3); box-shadow:none; opacity:.55; }
+#fullscreenRow[hidden] { display: none; }

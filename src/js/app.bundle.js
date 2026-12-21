@@ -1700,7 +1700,7 @@ function syncSettingsScroll() {
         return;
     }
     const modal = $('profileModal');
-    if (!modal?.classList.contains('on') || !window.matchMedia('(max-width: 767px), (pointer: coarse)').matches)
+    if (!modal?.classList.contains('on') || !window.matchMedia('(max-width: 767px)').matches)
         return;
     const pages = Array.from(modal.querySelectorAll('.prof-page'));
     const boundary = (modal.querySelector('.prof-nav')?.getBoundingClientRect().bottom || 0) + 24;
@@ -1722,7 +1722,7 @@ function openSettingsPage(key) {
     if (!modal)
         return;
     const target = $('pg-' + key);
-    if (window.matchMedia('(max-width: 767px), (pointer: coarse)').matches && target) {
+    if (window.matchMedia('(max-width: 767px)').matches && target) {
         const top = target.getBoundingClientRect().top - modal.getBoundingClientRect().top + modal.scrollTop;
         const header = modal.querySelector('.prof-hdr');
         const nav = modal.querySelector('.prof-nav');
@@ -1755,7 +1755,7 @@ function openProfile() {
     refreshStorageUsage();
     m.classList.add('on');
     m.scrollTop = 0;
-    if (window.matchMedia('(max-width: 767px), (pointer: coarse)').matches)
+    if (window.matchMedia('(max-width: 767px)').matches)
         syncSettingsScroll();
     try {
         document.body.style.overflow = 'hidden';
@@ -2651,6 +2651,30 @@ function initProfileModal() {
             setSetting('accent', name);
             toast('Accent updated', 'ok');
         });
+    // Browsers require a user gesture. Escape and system gestures can exit independently.
+    const fullscreen = $('swFullscreen');
+    if (document.fullscreenEnabled && document.documentElement.requestFullscreen && document.exitFullscreen) {
+        $('fullscreenRow').hidden = false;
+        const syncFullscreen = () => ringSw('swFullscreen', !!document.fullscreenElement);
+        document.addEventListener('fullscreenchange', syncFullscreen);
+        syncFullscreen();
+        fullscreen.onclick = async () => {
+            fullscreen.disabled = true;
+            try {
+                if (document.fullscreenElement)
+                    await document.exitFullscreen();
+                else
+                    await document.documentElement.requestFullscreen();
+            }
+            catch {
+                toast('Your browser blocked the full screen change.', 'err');
+            }
+            finally {
+                fullscreen.disabled = false;
+                syncFullscreen();
+            }
+        };
+    }
     /* Reduce motion */
     $('swMotion').onclick = () => {
         const v = !getSetting('reducemotion', false);
@@ -5062,7 +5086,7 @@ function syncMorePageCards() {
         }
     };
     btn.onkeydown = event => {
-        if (window.matchMedia('(max-width: 767px), (pointer: coarse)').matches)
+        if (window.matchMedia('(max-width: 767px)').matches)
             return;
         if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp')
             return;
@@ -17392,7 +17416,7 @@ function openSourcesPanel(sources, trigger, queries, replyDate) {
         return;
     }
     if (!panel.open) {
-        const wide = matchMedia('(min-width: 960px) and (pointer: fine)');
+        const wide = matchMedia('(min-width: 960px)');
         const closeOnResize = () => panel.close();
         wide.addEventListener('change', closeOnResize);
         panel.onclose = () => {
@@ -17728,7 +17752,7 @@ $('sbConnectionsBtn').onclick = () => {
       Each block is now measured before and after the change and glides
       between the two positions (FLIP). */
 (() => {
-    const desktop = matchMedia('(min-width: 768px) and (pointer: fine)');
+    const desktop = matchMedia('(min-width: 768px)');
     const starters = $('welcomeSuggestions');
     const mobileStarterParent = starters?.parentElement;
     const desktopStarterParent = $('desktopWelcomeStarters');

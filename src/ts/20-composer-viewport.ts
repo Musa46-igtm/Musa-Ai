@@ -16,7 +16,7 @@
       Each block is now measured before and after the change and glides
       between the two positions (FLIP). */
 (() => {
-  const desktop = matchMedia('(min-width: 768px) and (pointer: fine)');
+  const desktop = matchMedia('(min-width: 768px)');
   const starters = $('welcomeSuggestions');
   const mobileStarterParent = starters?.parentElement;
   const desktopStarterParent = $('desktopWelcomeStarters');

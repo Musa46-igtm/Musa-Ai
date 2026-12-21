@@ -468,7 +468,7 @@ function syncMorePageCards() {
         }
     };
     btn.onkeydown = event => {
-        if (window.matchMedia('(max-width: 767px), (pointer: coarse)').matches)
+        if (window.matchMedia('(max-width: 767px)').matches)
             return;
         if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp')
             return;

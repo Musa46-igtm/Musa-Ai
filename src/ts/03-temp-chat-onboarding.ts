@@ -119,7 +119,7 @@ function highlightSettingsSection(key: string) {
 }
 function syncSettingsScroll() {
   if (settingsJumpPending) { waitForSettingsScroll(); return; }
-  const modal = $('profileModal'); if (!modal?.classList.contains('on') || !window.matchMedia('(max-width: 767px), (pointer: coarse)').matches) return;
+  const modal = $('profileModal'); if (!modal?.classList.contains('on') || !window.matchMedia('(max-width: 767px)').matches) return;
   const pages = Array.from(modal.querySelectorAll('.prof-page')) as HTMLElement[];
   const boundary = (modal.querySelector('.prof-nav')?.getBoundingClientRect().bottom || 0) + 24;
   let active = pages[0];
@@ -136,7 +136,7 @@ function openSettingsPage(key) {
   const modal = $('profileModal');
   if (!modal) return;
   const target = $('pg-' + key);
-  if (window.matchMedia('(max-width: 767px), (pointer: coarse)').matches && target) {
+  if (window.matchMedia('(max-width: 767px)').matches && target) {
     const top = target.getBoundingClientRect().top - modal.getBoundingClientRect().top + modal.scrollTop;
     const header = modal.querySelector('.prof-hdr');
     const nav = modal.querySelector('.prof-nav');
@@ -167,7 +167,7 @@ function openProfile() {
   refreshStorageUsage();
   m.classList.add('on');
   m.scrollTop = 0;
-  if (window.matchMedia('(max-width: 767px), (pointer: coarse)').matches) syncSettingsScroll();
+  if (window.matchMedia('(max-width: 767px)').matches) syncSettingsScroll();
   try { document.body.style.overflow = 'hidden'; } catch {}
   dialogOpen(m);
 }
@@ -888,6 +888,26 @@ function initProfileModal() {
     setSetting('accent', name);
     toast('Accent updated', 'ok');
   });
+  // Browsers require a user gesture. Escape and system gestures can exit independently.
+  const fullscreen = $('swFullscreen') as HTMLButtonElement;
+  if (document.fullscreenEnabled && document.documentElement.requestFullscreen && document.exitFullscreen) {
+    $('fullscreenRow').hidden = false;
+    const syncFullscreen = () => ringSw('swFullscreen', !!document.fullscreenElement);
+    document.addEventListener('fullscreenchange', syncFullscreen);
+    syncFullscreen();
+    fullscreen.onclick = async () => {
+      fullscreen.disabled = true;
+      try {
+        if (document.fullscreenElement) await document.exitFullscreen();
+        else await document.documentElement.requestFullscreen();
+      } catch {
+        toast('Your browser blocked the full screen change.', 'err');
+      } finally {
+        fullscreen.disabled = false;
+        syncFullscreen();
+      }
+    };
+  }
   /* Reduce motion */
   $('swMotion').onclick = () => {
     const v = !getSetting('reducemotion', false);

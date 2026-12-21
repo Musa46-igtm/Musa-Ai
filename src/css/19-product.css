@@ -569,10 +569,10 @@ body[data-theme="light"] #main :is(.suggestion-chip:nth-child(4), .disc-card[dat
 }
 #main .screen-title { font-size: 1.13rem; font-weight: 660; letter-spacing: -.03em; }
 #main .screen-hdr .screen-title { flex: 1; text-align: center; margin: 0; }
-@media (max-width: 767px), (pointer: coarse) {
+@media (max-width: 767px) {
   #projectsScreen .screen-title { padding-inline-end: 52px; }
 }
-@media (min-width: 768px) and (pointer: fine) {
+@media (min-width: 768px) {
   #main .screen-hdr .screen-title { text-align: start; }
 }
 #main .screen-hdr :is(.screen-back, .screen-plus) { box-shadow: none; background: var(--bg-1); border: 1px solid var(--product-line); }
@@ -785,7 +785,7 @@ body[data-theme="light"] #main :is(.suggestion-chip:nth-child(4), .disc-card[dat
   #main .welcome-suggestions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   #main .welcome-suggestions .suggestion-chip { min-height: 74px; flex-direction: row; align-items: center; padding: 9px; }
 }
-@media (max-width: 767px), (pointer: coarse) {
+@media (max-width: 767px) {
   #main > header { min-height: 56px; padding: 7px 10px; }
   #main > header .hdr-center { gap: 6px !important; }
   #main > header .hdr-actions { gap: 1px; }
@@ -836,7 +836,7 @@ body[data-theme="light"] #main :is(.suggestion-chip:nth-child(4), .disc-card[dat
   #main .disc-reference { width: 82px; flex-basis: 82px; }
   #main .disc-body { padding-inline-start: 10px; }
 }
-@media (min-width: 768px) and (pointer: fine) {
+@media (min-width: 768px) {
   body:not(.sb-rail) { --sidebar-w: clamp(272px, 23vw, 310px); }
   body.sb-rail #sidebar .sb-nav-item { justify-content: center; font-size: 0; }
   body.sb-rail #sidebar .sb-section-row { justify-content: center; margin-inline: 8px; }
@@ -1075,7 +1075,7 @@ body[data-theme="dark"] {
   #offlineStatusPanel button { min-height: 44px; }
   #modalClose, .sources-close, #artifactPanel .artifact-acts button, #artifactPanel .artifact-toolbar button { min-width: 44px; min-height: 44px; }
 }
-@media (max-width: 767px), (pointer: coarse) {
+@media (max-width: 767px) {
   #modalOverlay:not(:has(.expanded-draft)) {
     align-items: center !important;
     padding: max(12px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)) !important;
@@ -1109,7 +1109,7 @@ body[data-theme="dark"] {
   from { opacity: 0; transform: scale(.975); }
   to { opacity: 1; transform: none; }
 }
-@media (max-width: 767px) and (prefers-reduced-motion: no-preference), (pointer: coarse) and (prefers-reduced-motion: no-preference) {
+@media (max-width: 767px) and (prefers-reduced-motion: no-preference) {
   body:not(.reduce-motion) #modalOverlay #modalBox,
   body:not(.reduce-motion) :is(#projectCreateDialog, #sourcesPanel)[open] {
     animation: mobileDialogFade 150ms var(--motion-out) both;
@@ -1119,7 +1119,7 @@ body[data-theme="dark"] {
   }
 }
 
-@media (min-width: 768px) and (pointer: fine) {
+@media (min-width: 768px) {
   #sourcesPanel {
     position: fixed;
     inset: 50% auto auto 50%;
@@ -1205,7 +1205,7 @@ body:not(.on-welcome) #main[data-page="welcome"] > header #tempChatBtn { display
 body:not(.on-welcome) #main[data-page="welcome"] > header .hdr-actions #tempChatBtn[aria-pressed="true"] ~ #mobileShareBtn {
   display: none !important;
 }
-@media (max-width: 767px), (pointer: coarse) {
+@media (max-width: 767px) {
   body:not(.on-welcome) #main[data-page="welcome"] > header {
     grid-template-columns: 48px minmax(0, 1fr) auto;
     column-gap: 8px;
@@ -1266,7 +1266,7 @@ body:not(.on-welcome) #main[data-page="welcome"] > header .hdr-actions #tempChat
 
 /* Home uses the same compact mobile header language as chat, while retaining
    the mode selector for Everyday, Developer, and Research. */
-@media (max-width: 767px), (pointer: coarse) {
+@media (max-width: 767px) {
   body.on-welcome #main[data-page="welcome"] > header {
     grid-template-columns: 48px minmax(0, 1fr) auto;
     column-gap: 8px;
@@ -1517,7 +1517,7 @@ body:not(.on-welcome) #main[data-page="welcome"]:not(:has(#branchBar.on, #pinned
   body:not(.on-welcome) #main #modelLabelCompact { display: block; max-width: 32vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   #welcome .welcome-hero { min-height: 116px; }
 }
-@media (768px <= width <= 1000px) and (pointer: fine) {
+@media (768px <= width <= 1000px) {
   #main[data-page="welcome"] > header .model-pick { position: static; }
   #main[data-page="welcome"] > header #modelDrop { left: auto; right: 12px; }
 }
@@ -1543,7 +1543,7 @@ body:not(.on-welcome) #main[data-page="welcome"]:not(:has(#branchBar.on, #pinned
 #profileModal .prof-meta { flex: 1; }
 #profileModal :is(.prof-name, .prof-acct) { white-space: normal; overflow-wrap: anywhere; }
 #profileModal .prof-name { font-size: 1rem; line-height: 1.35; }
-@media (max-width: 767px), (pointer: coarse) {
+@media (max-width: 767px) {
   #profileModal .prof-identity { width: 100%; margin-block: 12px 6px; }
 }
 @media (min-width: 768px) {
@@ -1640,7 +1640,7 @@ body:not(.on-welcome) #main[data-page="welcome"] #chatWrap {
   }
 }
 
-@media (max-width: 767px), (pointer: coarse) {
+@media (max-width: 767px) {
   #main .welcome-composer {
     -webkit-backdrop-filter: none !important;
     backdrop-filter: none !important;
@@ -1858,12 +1858,12 @@ body:not(.on-welcome) #main[data-page="welcome"] > header :is(.hdr-btn, .model-b
 }
 #profileModal button { -webkit-tap-highlight-color: transparent; }
 
-@media (max-width: 767px), (pointer: coarse) {
+@media (max-width: 767px) {
 }
 
 /* Keep desktop Home content compact while the shared composer stays docked
    below the welcome area. */
-@media (min-width: 768px) and (pointer: fine) {
+@media (min-width: 768px) {
   @container (min-width: 780px) {
   #main #welcome {
     overflow: hidden;
@@ -1899,7 +1899,7 @@ body:not(.on-welcome) #main[data-page="welcome"] > header :is(.hdr-btn, .model-b
   }
 }
 
-@media (min-width: 768px) and (pointer: fine) and (max-height: 619px) {
+@media (min-width: 768px) and (max-height: 619px) {
   #main #welcome { padding-block: 12px; }
   #main #welcome .welcome-hero { min-height: 112px; margin-block-end: 10px; }
   #main #welcome .welcome-hero .welcome-mark { width: 32px; height: 32px; margin-bottom: 8px; }
@@ -2739,7 +2739,7 @@ body #sidebar {
 #main .prompt-wrap .disc-arrow { display: none; }
 .prompt-save { position: absolute; inset: 9px 9px auto auto; z-index: 4; width: 40px; height: 40px; padding: 0; }
 .prompt-save[aria-pressed=true] svg { fill: currentColor; }
-@media (max-width: 767px), (pointer: coarse) {
+@media (max-width: 767px) {
   .prompt-save { top: 50%; transform: translateY(-50%); }
   #main .prompt-wrap .disc-card { padding-inline-end: 56px; }
 }

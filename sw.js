@@ -3,8 +3,8 @@
    every API call always go straight to the network. Every rendering library
    and font is same-origin (./vendor). Text, markdown, code and maths work
    offline from a fresh install; model weights remain opt-in downloads. */
-const CACHE = 'musa-ai-66a8df7bfd';
-const HTML_HASH = '0dd1fe8d57fac4f8';
+const CACHE = 'musa-ai-79fbd841d2';
+const HTML_HASH = 'e5638355b4c300d7';
 const SHELL = [
   './index.html',
   './manifest.webmanifest',
@@ -27,28 +27,28 @@ const SHELL = [
   './src/css/06-interactions.css?v=ddf2651a',
   './src/css/07-images.css?v=f44f66cd',
   './src/css/08-panels.css?v=c470aeff',
-  './src/css/09-mobile-toasts.css?v=6f7fb14d',
-  './src/css/10-docs-settings.css?v=7905361d',
+  './src/css/09-mobile-toasts.css?v=07e92f80',
+  './src/css/10-docs-settings.css?v=541235ac',
   './src/css/11-typography-motion.css?v=de128fe9',
-  './src/css/12-onboarding.css?v=43167bf3',
+  './src/css/12-onboarding.css?v=44bdbcff',
   './src/css/13-extras.css?v=0ba7d0db',
-  './src/css/14-mobile-overrides.css?v=46454bdb',
-  './src/css/15-motion.css?v=00e07b54',
-  './src/css/16-features.css?v=a27314bb',
-  './src/css/17-workspace.css?v=ac048d6e',
+  './src/css/14-mobile-overrides.css?v=27be009f',
+  './src/css/15-motion.css?v=33a1b2d3',
+  './src/css/16-features.css?v=7151c323',
+  './src/css/17-workspace.css?v=4bbded67',
   './src/css/18-local.css?v=962eedd9',
-  './src/css/19-product.css?v=4dbfd9d3',
+  './src/css/19-product.css?v=9591a626',
   './src/css/20-projects.css?v=71cd1d4d',
   './src/css/20-render-output.css?v=33ee5dc3',
-  './src/css/21-home-reference-layout.css?v=8adc7dc2',
-  './src/css/22-composer-polish.css?v=5dbb2b7e',
-  './src/css/23-desktop-parity.css?v=8e485c07',
+  './src/css/21-home-reference-layout.css?v=8f6d9913',
+  './src/css/22-composer-polish.css?v=63c78186',
+  './src/css/23-desktop-parity.css?v=02849855',
   './src/css/24-message-menu.css?v=558ef79f',
-  './src/css/25-desktop-workspace.css?v=b2047eed',
-  './src/css/26-temporary-welcome.css?v=2d0610c5',
+  './src/css/25-desktop-workspace.css?v=63050d3d',
+  './src/css/26-temporary-welcome.css?v=ffbf9601',
   './src/css/27-surface-transitions.css?v=dd250954',
   './src/css/28-more-navigation.css?v=88c83520',
-  './src/js/app.bundle.js?v=69decb98',
+  './src/js/app.bundle.js?v=77291ece',
   './vendor/lottie/lottie.min.js',
   './src/media/login-character.json',
   /* /build:src */

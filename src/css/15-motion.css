@@ -109,7 +109,7 @@ header {
   body.sb-dragging #sidebar, body.sb-dragging #sbOverlay { transition: none; }
   body.sb-dragging #sbOverlay { pointer-events: auto; }
 }
-@media (max-width: 767px) and (prefers-reduced-motion: reduce), (pointer: coarse) and (prefers-reduced-motion: reduce) {
+@media (max-width: 767px) and (prefers-reduced-motion: reduce) {
   #sidebar, #sbOverlay { transition: none; }
 }
 
@@ -231,7 +231,7 @@ body.reduce-motion *::after {
   body:not(.reduce-motion) :is(.reply-more[open] > .reply-more-panel, #sourcesPanel[open]) {
     animation: menuRise 0.18s var(--motion-out) both;
   }
-  @media (min-width: 960px) and (pointer: fine) {
+  @media (min-width: 960px) {
     body:not(.reduce-motion) #sourcesPanel[open] {
       animation-name: sourcesSlideIn;
     }
