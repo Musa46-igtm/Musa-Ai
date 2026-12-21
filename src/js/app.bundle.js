@@ -4240,7 +4240,7 @@ function setMenuIcon(state, dir) {
     if (dir && b.dataset.dir !== dir)
         b.dataset.dir = dir;
 }
-const desktopSidebarQuery = window.matchMedia('(min-width: 768px) and (pointer: fine)');
+const desktopSidebarQuery = window.matchMedia('(min-width: 768px)');
 const sidebar = $('sidebar');
 const sidebarTrigger = $('menuBtn');
 const workspaceMenus = document.querySelectorAll('.workspace-menu');
@@ -4899,7 +4899,7 @@ function choosePhoneSlot(card) {
     $('resetPhoneSlots').onclick = () => save([]);
 }
 function wirePhoneShortcut(card) {
-    const phone = () => matchMedia('(max-width: 767px), (pointer: coarse)').matches;
+    const phone = () => matchMedia('(max-width: 767px)').matches;
     let timer = 0, x = 0, y = 0, held = false;
     const cancel = () => window.clearTimeout(timer);
     const pick = () => {
@@ -17799,6 +17799,12 @@ $('sbConnectionsBtn').onclick = () => {
     const syncKeyboard = () => {
         frame = 0;
         const delta = isTouch() ? keyboardHeight() : 0;
+        // Anchor the tablet navigation to the unoccluded height through IME resizes.
+        if (desktopSidebarQuery.matches && isTouch()) {
+            const height = baseH + 'px';
+            if (root.style.getPropertyValue('--tablet-nav-height') !== height)
+                root.style.setProperty('--tablet-nav-height', height);
+        }
         // Track the entire viewport transition. The threshold only controls UI state.
         const open = delta > (keyboardOpen ? 60 : 120);
         if (vv && vv.scale === 1 && (open || (delta > 0 && (keyboardOpen || document.activeElement === composer)))) {

@@ -99,7 +99,7 @@ header {
 }
 
 /* ── 5. Sidebar drawer ────────────────────────────────────────── */
-@media (max-width: 767px), (pointer: coarse) {
+@media (max-width: 767px) {
   #sidebar {
     visibility: hidden;
     transition: transform var(--motion-panel) var(--motion-out), visibility 0s var(--motion-panel);

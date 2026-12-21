@@ -4,7 +4,7 @@
   display: none;
 }
 
-@media (min-width: 768px) and (pointer: fine) {
+@media (min-width: 768px) {
   #main :is(#discBack, #libBack) { display: none; }
   body #sidebar {
     background: linear-gradient(165deg, color-mix(in srgb, var(--accent) 5%, var(--bg-1)), var(--bg-0) 75%);
@@ -116,6 +116,9 @@
     color: var(--accent);
   }
 
+}
+
+@media (min-width: 768px) and (pointer: fine) {
   body.on-welcome #main[data-page="welcome"] {
     --desktop-welcome-width: min(100%, 720px);
     overflow: auto;
@@ -280,4 +283,72 @@
   body.on-welcome #main #welcome .welcome-suggestions .starter-icon { width: 44px; }
   body.on-welcome #main #welcome .welcome-suggestions .starter-copy strong { font-size: 1rem; }
   #sidebar .sb-item[data-id] .sb-title { font-size: .85rem; }
+}
+
+/* Tablet workspace. Size the canvas from the space left by the chosen rail. */
+@media (min-width: 768px) and (pointer: coarse) {
+  body:not(.sb-rail) { --sidebar-w: clamp(230px, 26vw, 286px); }
+  body:not(.desktop-sidebar-collapsed) #sidebar { width: var(--sidebar-w); border-radius: 0; }
+  body.on-welcome #main #welcome:not(.temporary-mode) .welcome-work { margin-block: auto; }
+  body :is(#sidebar, #workspaceRail) {
+    height: var(--tablet-nav-height, 100lvh);
+    align-self: flex-start;
+  }
+  #sidebar :is(.sb-item[data-id], .sb-nav-item, .desktop-sidebar-toggle),
+  #workspaceRail button { min-height: 44px; }
+  #main #menuBtn { display: none; }
+  body.on-welcome #main #welcome:not(.temporary-mode) {
+    container: tablet-home / inline-size;
+    padding-inline: clamp(22px, 4vw, 54px);
+  }
+  body.on-welcome #main #welcome:not(.temporary-mode) .welcome-center { width: min(100%, 940px); }
+  body.on-welcome #main #welcome:not(.temporary-mode) .welcome-hero {
+    padding: 0;
+    margin-bottom: 28px;
+  }
+  body.on-welcome #main #welcome:not(.temporary-mode) .welcome-suggestions {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+  }
+  body.on-welcome #main #welcome:not(.temporary-mode) .suggestion-chip {
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: space-between;
+    padding: clamp(12px, 2cqi, 20px);
+    min-height: 138px;
+    border-radius: 20px;
+    border: 1px solid var(--product-line);
+    background: color-mix(in srgb, var(--accent) 5%, var(--bg-1));
+    overflow-wrap: anywhere;
+  }
+  body.on-welcome #main #welcome .welcome-suggestions .starter-copy strong {
+    font-size: clamp(.875rem, 1.8cqi, 1rem);
+    white-space: normal;
+    line-height: 1.35;
+  }
+  @container tablet-home (min-width: 740px) {
+    body.on-welcome #main #welcome .welcome-work {
+      display: grid;
+      grid-template-columns: 1fr 1.12fr;
+      gap: 6%;
+      align-items: center;
+    }
+    body.on-welcome #main #welcome:not(.temporary-mode) .welcome-hero { margin: 0; }
+    body.on-welcome #main #welcome:not(.temporary-mode) .welcome-suggestions { grid-template-columns: 1fr; }
+    body.on-welcome #main #welcome:not(.temporary-mode) .suggestion-chip {
+      flex-direction: row;
+      align-items: center;
+      justify-content: flex-start;
+      min-height: 72px;
+      padding: 12px 16px;
+    }
+  }
+  html.kb-open body.on-welcome #main[data-page="welcome"] #welcome:not(.temporary-mode) .welcome-hero,
+  body.on-welcome:has(#inp:focus) #main[data-page="welcome"] #welcome:not(.temporary-mode) .welcome-hero { display: none; }
+  html.kb-open body.on-welcome #main #welcome:not(.temporary-mode) .welcome-suggestions {
+    grid-column: 1 / -1;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  html.kb-open body.on-welcome #main #welcome:not(.temporary-mode) .suggestion-chip { min-height: 88px; }
+  #main #moreScreen .more-card-grid { grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr)); }
 }

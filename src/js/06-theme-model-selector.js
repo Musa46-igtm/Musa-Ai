@@ -305,7 +305,7 @@ function choosePhoneSlot(card) {
     $('resetPhoneSlots').onclick = () => save([]);
 }
 function wirePhoneShortcut(card) {
-    const phone = () => matchMedia('(max-width: 767px), (pointer: coarse)').matches;
+    const phone = () => matchMedia('(max-width: 767px)').matches;
     let timer = 0, x = 0, y = 0, held = false;
     const cancel = () => window.clearTimeout(timer);
     const pick = () => {

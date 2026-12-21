@@ -87,6 +87,12 @@
     const syncKeyboard = () => {
         frame = 0;
         const delta = isTouch() ? keyboardHeight() : 0;
+        // Anchor the tablet navigation to the unoccluded height through IME resizes.
+        if (desktopSidebarQuery.matches && isTouch()) {
+            const height = baseH + 'px';
+            if (root.style.getPropertyValue('--tablet-nav-height') !== height)
+                root.style.setProperty('--tablet-nav-height', height);
+        }
         // Track the entire viewport transition. The threshold only controls UI state.
         const open = delta > (keyboardOpen ? 60 : 120);
         if (vv && vv.scale === 1 && (open || (delta > 0 && (keyboardOpen || document.activeElement === composer)))) {

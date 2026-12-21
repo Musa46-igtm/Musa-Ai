@@ -31,14 +31,14 @@
 /* The tools menu opens downward over the conversation list. */
 #sidebar > .sb-tools { z-index:20; }
 #sidebar.open { transform:translateX(0); }
-@media(min-width:768px) and (pointer: fine) { #sidebar { position:relative; transform:none; flex-shrink:0; } }
+@media(min-width:768px) { #sidebar { position:relative; transform:none; flex-shrink:0; } }
 
 #sbOverlay {
   position:fixed; inset:0; background:oklch(0 0 0 / 0.4); z-index:150;
   opacity:0; pointer-events:none; transition:opacity var(--dur-normal);
 }
 #sbOverlay.on { opacity:1; pointer-events:auto; }
-@media(min-width:768px) and (pointer: fine) { #sbOverlay { display:none !important; } }
+@media(min-width:768px) { #sbOverlay { display:none !important; } }
 
 #main {
   flex:1; display:flex; flex-direction:column;
@@ -287,7 +287,7 @@
 }
 .sb-new-profile:active { transform: scale(0.97); }
 
-@media (min-width: 768px) and (pointer: fine) {
+@media (min-width: 768px) {
   .sb-menu { display: none; }
 }
 

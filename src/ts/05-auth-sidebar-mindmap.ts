@@ -224,7 +224,7 @@ function setMenuIcon(state, dir) {
   }
   if (dir && b.dataset.dir !== dir) b.dataset.dir = dir;
 }
-const desktopSidebarQuery = window.matchMedia('(min-width: 768px) and (pointer: fine)');
+const desktopSidebarQuery = window.matchMedia('(min-width: 768px)');
 const sidebar = $('sidebar');
 const sidebarTrigger = $('menuBtn');
 const workspaceMenus = document.querySelectorAll<HTMLButtonElement>('.workspace-menu');

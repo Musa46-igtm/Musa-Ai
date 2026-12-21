@@ -791,7 +791,7 @@ img.app-image-loading { object-position: -99999px -99999px !important; backgroun
   .welcome-disclaimer { grid-column: 1; }
 }
 .desktop-sidebar-toggle.hdr-btn { display: none; }
-@media (min-width: 768px) and (pointer: fine) {
+@media (min-width: 768px) {
   #sidebar { overflow: hidden; transition: width 220ms var(--motion-out), visibility 220ms; }
   body.desktop-sidebar-collapsed #sidebar { width: 0; visibility: hidden; border: 0; }
   .desktop-sidebar-toggle.hdr-btn { display: grid; place-items: center; flex: none; position: relative; }

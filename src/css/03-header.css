@@ -22,7 +22,7 @@ body[data-theme="light"] header {
 }
 #menuBtn:active { transform:scale(0.97); }
 #menuBtn[data-state="arrow"] { color:var(--accent); border-color:var(--accent-soft); }
-@media (max-width: 767px), (pointer: coarse) { #menuBtn { display:flex; align-items:center; justify-content:center; } }
+@media (max-width: 767px) { #menuBtn { display:flex; align-items:center; justify-content:center; } }
 
 /* Morphing menu icon: hamburger → directional arrow → close X */
 .mb-ico { position:relative; width:18px; height:18px; display:block; }
