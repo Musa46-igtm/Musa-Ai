@@ -247,8 +247,8 @@
   #desktopWelcomeStarters .starter-copy > span { display: none; }
 }
 
-/* Share the compact reading size across desktop, respecting the saved preference. */
-@media (min-width: 768px) and (pointer: fine) {
+/* Share the compact reading size across desktop and tablet, respecting the saved preference. */
+@media (min-width: 768px) {
   #chat {
     --chat-text-size: max(12px, calc(var(--prose-size, 15px) - 1px));
   }
@@ -256,4 +256,28 @@
     font-size: var(--chat-text-size) !important;
     line-height: 1.55;
   }
+}
+
+/* Keep the tablet's touch targets full size. Only trim the space around them. */
+@media (min-width: 768px) and (pointer: coarse) {
+  #main[data-page="welcome"] > .input-zone > #inputBox {
+    --composer-padding: 3px;
+    --composer-radius: 21px;
+    --composer-field-height: 36px;
+    --composer-field-padding: 5px;
+    --composer-row-gap: 2px;
+    max-width: 640px;
+  }
+  #main[data-page="welcome"] > .input-zone > #inputBox #inp {
+    font-size: max(16px, 1rem);
+    line-height: 1.5;
+    max-height: min(32dvh, calc(var(--app-h, 100dvh) * .32), 192px);
+  }
+  body.on-welcome #welcome .welcome-hero .welcome-headline {
+    font-size: clamp(1.75rem, 3.5vw, 2.25rem);
+  }
+  body.on-welcome #main #welcome .welcome-suggestions { gap: 14px; }
+  body.on-welcome #main #welcome .welcome-suggestions .starter-icon { width: 44px; }
+  body.on-welcome #main #welcome .welcome-suggestions .starter-copy strong { font-size: 1rem; }
+  #sidebar .sb-item[data-id] .sb-title { font-size: .85rem; }
 }
