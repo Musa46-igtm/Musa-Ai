@@ -169,21 +169,26 @@
             .filter(el => el.offsetParent !== null);
     };
     let before = new Map();
-    const snapshot = () => { before = new Map(blocks().map(el => [el, layoutTop(el)])); };
+    const measureBlocks = () => new Map(blocks().map(el => [el, layoutTop(el)]));
+    const snapshot = () => { before = measureBlocks(); };
     /* CSS transitions that move layout (composer morph, hero collapse) are already smooth
        frame by frame; layering a glide on top would only add lag. */
-    const layoutTransitionRunning = () => document.getAnimations().some(a => /margin|padding|height|width/.test(a.transitionProperty || ''));
+    const layoutTransitionRunning = () => [welcome, hero, inputZone, $('inputBox')].some(node => node?.getAnimations().some(anim => 'transitionProperty' in anim &&
+        /margin|padding|height|width/.test(String(anim.transitionProperty))));
     const glide = () => {
-        const now = blocks();
+        if (!document.body.classList.contains('on-welcome'))
+            return;
+        // Read positions once, before starting any animations.
+        const now = measureBlocks();
         if (before.size && !reduceMotion() && !layoutTransitionRunning()) {
-            for (const el of now) {
+            for (const [el, top] of now) {
                 const was = before.get(el);
                 if (was === undefined) {
                     /* A block that just (re)appeared fades in rather than popping. */
-                    el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 220, easing: 'ease-out' });
+                    el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 150, easing: 'ease-out' });
                     continue;
                 }
-                const delta = was - layoutTop(el);
+                const delta = was - top;
                 if (Math.abs(delta) < 2 || Math.abs(delta) > 420)
                     continue;
                 let inFlight = 0; // continue smoothly from mid-animation
@@ -196,10 +201,10 @@
                     catch { }
                     anim.cancel();
                 }
-                el.animate([{ transform: `translateY(${delta + inFlight}px)` }, { transform: 'translateY(0)' }], { duration: 320, easing: 'cubic-bezier(.2,.8,.2,1)', id: 'welcome-glide' });
+                el.animate([{ transform: `translateY(${delta + inFlight}px)` }, { transform: 'translateY(0)' }], { duration: 210, easing: 'cubic-bezier(.2,.8,.2,1)', id: 'welcome-glide' });
             }
         }
-        snapshot();
+        before = now;
     };
     const welcome = document.getElementById('welcome');
     /* The greeting collapses by animating max-height, which only looks even when the
@@ -224,10 +229,15 @@
         if (center)
             observer.observe(center);
     }
-    /* Changes that move blocks without resizing anything (padding, hidden hero): reading
-       layout inside the event forces it to be current, so we animate before the next paint. */
-    for (const type of ['focusin', 'focusout', 'input'])
-        inputZone?.addEventListener(type, glide);
+    // Coalesce focus changes. ResizeObserver already handles growing drafts.
+    let glideFrame = 0;
+    const scheduleGlide = () => {
+        if (glideFrame || !document.body.classList.contains('on-welcome'))
+            return;
+        glideFrame = requestAnimationFrame(() => { glideFrame = 0; glide(); });
+    };
+    for (const type of ['focusin', 'focusout'])
+        inputZone?.addEventListener(type, scheduleGlide);
     /* Entering/leaving the home screen is not a glide — just re-baseline. */
     let wasWelcome = document.body.classList.contains('on-welcome');
     new MutationObserver(() => {

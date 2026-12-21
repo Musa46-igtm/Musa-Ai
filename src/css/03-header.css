@@ -214,3 +214,17 @@ body[data-theme="light"] header {
 /* Kebab rotates 90° into horizontal ellipsis while menu open */
 #moreBtn .ico-kebab { transition:transform var(--dur-normal) var(--ease-smooth), color var(--dur-fast); }
 #moreBtn[aria-expanded="true"] .ico-kebab { transform:rotate(90deg); color:var(--accent); }
+
+#main > header #fullscreenBtn[hidden],
+#fullscreenBtn:not(.is-fullscreen) path:last-child,
+#fullscreenBtn.is-fullscreen path:first-child { display: none; }
+#main > header #fullscreenBtn:not([hidden]) {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  flex: none;
+  border-radius: 50%;
+  touch-action: manipulation;
+}

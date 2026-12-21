@@ -1100,11 +1100,19 @@ function initProfileModal() {
     const fullscreen = $('swFullscreen');
     if (document.fullscreenEnabled && document.documentElement.requestFullscreen && document.exitFullscreen) {
         $('fullscreenRow').hidden = false;
-        const syncFullscreen = () => ringSw('swFullscreen', !!document.fullscreenElement);
+        const button = $('fullscreenBtn');
+        button.hidden = false;
+        const syncFullscreen = () => {
+            const active = !!document.fullscreenElement;
+            ringSw('swFullscreen', active);
+            button.classList.toggle('is-fullscreen', active);
+            button.title = active ? 'Exit full screen' : 'Enter full screen';
+            button.setAttribute('aria-label', button.title);
+        };
         document.addEventListener('fullscreenchange', syncFullscreen);
         syncFullscreen();
-        fullscreen.onclick = async () => {
-            fullscreen.disabled = true;
+        button.onclick = fullscreen.onclick = async () => {
+            button.disabled = fullscreen.disabled = true;
             try {
                 if (document.fullscreenElement)
                     await document.exitFullscreen();
@@ -1115,7 +1123,7 @@ function initProfileModal() {
                 toast('Your browser blocked the full screen change.', 'err');
             }
             finally {
-                fullscreen.disabled = false;
+                button.disabled = fullscreen.disabled = false;
                 syncFullscreen();
             }
         };
