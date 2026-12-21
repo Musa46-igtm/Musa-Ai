@@ -157,11 +157,6 @@
     }
   }
 }
-@media (max-width: 767px) and (prefers-reduced-motion: no-preference) {
-  body:not(.reduce-motion):not(.on-welcome) #main[data-page="welcome"] > .input-zone {
-    transition: padding-bottom 155ms cubic-bezier(.2,.8,.2,1);
-  }
-}
 #inputBox .replying-pill button {
   display: inline-grid;
   place-items: center;
@@ -321,7 +316,7 @@ body:not(.on-welcome) #main[data-page="welcome"] #scrollToBottomBtn {
         settles in one smooth motion. The hero needs a *numeric* max-height at
         every phone height: the "short screen" media query only starts matching
         at the moment the keyboard opens, and none → 0 cannot be animated. */
-@media (max-width: 767px) {
+@media (max-width: 767px), (pointer: coarse) {
   body.on-welcome #main #welcome .welcome-hero {
     max-height: var(--hero-h, 20rem);
     transition: max-height 320ms cubic-bezier(.2, .8, .2, 1),
@@ -332,7 +327,7 @@ body:not(.on-welcome) #main[data-page="welcome"] #scrollToBottomBtn {
     transition: padding-block-start 320ms cubic-bezier(.2, .8, .2, 1);
   }
 }
-@media (max-width: 767px) and (max-height: 640px) {
+@media (max-width: 767px) and (max-height: 640px), (pointer: coarse) and (max-height: 640px) {
   body.on-welcome:has(#inp:focus) #main #welcome .welcome-hero {
     display: block;            /* override the display:none in 21-home-reference-layout.css */
     max-height: 0;

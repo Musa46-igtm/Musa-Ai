@@ -268,7 +268,7 @@ function setMenuIcon(state, dir) {
     if (dir && b.dataset.dir !== dir)
         b.dataset.dir = dir;
 }
-const desktopSidebarQuery = window.matchMedia('(min-width: 768px)');
+const desktopSidebarQuery = window.matchMedia('(min-width: 768px) and (pointer: fine)');
 const sidebar = $('sidebar');
 const sidebarTrigger = $('menuBtn');
 const workspaceMenus = document.querySelectorAll('.workspace-menu');
@@ -427,18 +427,10 @@ try {
     desktopSidebarCollapsed = localStorage.getItem('musa_desktop_sidebar') === 'collapsed';
 }
 catch { }
-// A software keyboard temporarily frees space without changing the saved layout.
-function setTabletTyping(active) {
-    if (active === document.body.classList.contains('tablet-typing'))
-        return;
-    document.body.classList.toggle('tablet-typing', active);
-    syncDesktopSidebar();
-}
 function syncDesktopSidebar() {
-    const typing = document.body.classList.contains('tablet-typing');
-    const collapsed = desktopSidebarQuery.matches && (typing || desktopSidebarCollapsed);
+    const collapsed = desktopSidebarQuery.matches && desktopSidebarCollapsed;
     syncWorkspaceMenus(!desktopSidebarQuery.matches && sidebar.classList.contains('open'));
-    $('workspaceRail').inert = !collapsed || typing;
+    $('workspaceRail').inert = !collapsed;
     document.body.classList.toggle('desktop-sidebar-collapsed', collapsed);
     sidebar.inert = desktopSidebarQuery.matches ? collapsed : !sidebar.classList.contains('open');
     for (const button of desktopSidebarButtons) {
@@ -448,8 +440,6 @@ function syncDesktopSidebar() {
     }
 }
 function toggleDesktopSidebar(button) {
-    if (document.body.classList.contains('tablet-typing'))
-        return;
     desktopSidebarCollapsed = !desktopSidebarCollapsed;
     try {
         localStorage.setItem('musa_desktop_sidebar', desktopSidebarCollapsed ? 'collapsed' : 'expanded');
@@ -481,12 +471,6 @@ $('sbBottomNew')?.addEventListener('click', () => { closeSb(); startNewChat(); }
 $('sbBottomSearch')?.addEventListener('click', () => $('sbSearchAll')?.click());
 $('sbBottomSettings')?.addEventListener('click', () => openProfile());
 $('desktopHistorySearch')?.addEventListener('click', () => $('sbSearchAll')?.click());
-// Keep the keyboard up until the tap lands, even on browsers that blur on pointerdown.
-$('tabletNewChat')?.addEventListener('pointerdown', event => event.preventDefault());
-$('tabletNewChat')?.addEventListener('click', () => {
-    startNewChat();
-    $('inp')?.focus({ preventScroll: true });
-});
 $('desktopProfileSettings')?.addEventListener('click', () => openProfile());
 /* Mobile drawer: a live drag that tracks the finger instead of snapping at a
    fixed threshold. The panel follows the touch, the menu button morphs into a

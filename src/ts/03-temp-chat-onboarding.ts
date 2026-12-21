@@ -119,7 +119,7 @@ function highlightSettingsSection(key: string) {
 }
 function syncSettingsScroll() {
   if (settingsJumpPending) { waitForSettingsScroll(); return; }
-  const modal = $('profileModal'); if (!modal?.classList.contains('on') || !window.matchMedia('(max-width: 767px)').matches) return;
+  const modal = $('profileModal'); if (!modal?.classList.contains('on') || !window.matchMedia('(max-width: 767px), (pointer: coarse)').matches) return;
   const pages = Array.from(modal.querySelectorAll('.prof-page')) as HTMLElement[];
   const boundary = (modal.querySelector('.prof-nav')?.getBoundingClientRect().bottom || 0) + 24;
   let active = pages[0];
@@ -136,7 +136,7 @@ function openSettingsPage(key) {
   const modal = $('profileModal');
   if (!modal) return;
   const target = $('pg-' + key);
-  if (window.matchMedia('(max-width: 767px)').matches && target) {
+  if (window.matchMedia('(max-width: 767px), (pointer: coarse)').matches && target) {
     const top = target.getBoundingClientRect().top - modal.getBoundingClientRect().top + modal.scrollTop;
     const header = modal.querySelector('.prof-hdr');
     const nav = modal.querySelector('.prof-nav');
@@ -167,7 +167,7 @@ function openProfile() {
   refreshStorageUsage();
   m.classList.add('on');
   m.scrollTop = 0;
-  if (window.matchMedia('(max-width: 767px)').matches) syncSettingsScroll();
+  if (window.matchMedia('(max-width: 767px), (pointer: coarse)').matches) syncSettingsScroll();
   try { document.body.style.overflow = 'hidden'; } catch {}
   dialogOpen(m);
 }

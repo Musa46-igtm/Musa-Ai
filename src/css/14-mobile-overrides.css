@@ -4,7 +4,7 @@
    Nothing settings-related may come after this block.
    Placed AFTER the PREMIUM BUTTON SYSTEM and RECONCILIATION blocks so
    mobile-specific settings styles win over the premium glassmorphism. */
-@media (max-width: 767px) {
+@media (max-width: 767px), (pointer: coarse) {
   .prof-layout { flex-direction:column; gap:0; align-items:stretch; justify-content:flex-start; width:100%; min-width:0; }
   /* No rail, no page names — one combined settings list. */
   .prof-nav { display:none !important; }

@@ -3,8 +3,8 @@
    every API call always go straight to the network. Every rendering library
    and font is same-origin (./vendor). Text, markdown, code and maths work
    offline from a fresh install; model weights remain opt-in downloads. */
-const CACHE = 'musa-ai-1ecf29af25';
-const HTML_HASH = 'a6b3ad234054b153';
+const CACHE = 'musa-ai-5d439b3dbd';
+const HTML_HASH = '290a07a32a0671f8';
 const SHELL = [
   './index.html',
   './manifest.webmanifest',
@@ -20,35 +20,35 @@ const SHELL = [
   /* build:src */
   './src/css/00-base.css?v=f16f053d',
   './src/css/01-auth.css?v=d4601620',
-  './src/css/02-layout-sidebar.css?v=909d4570',
-  './src/css/03-header.css?v=2da8af04',
+  './src/css/02-layout-sidebar.css?v=8c3ca42c',
+  './src/css/03-header.css?v=70209178',
   './src/css/04-chat-input.css?v=8da880ea',
   './src/css/05-chat-extras.css?v=5e9e9ac0',
   './src/css/06-interactions.css?v=ddf2651a',
   './src/css/07-images.css?v=f44f66cd',
   './src/css/08-panels.css?v=c470aeff',
-  './src/css/09-mobile-toasts.css?v=07e92f80',
-  './src/css/10-docs-settings.css?v=66ca0807',
+  './src/css/09-mobile-toasts.css?v=6f7fb14d',
+  './src/css/10-docs-settings.css?v=7905361d',
   './src/css/11-typography-motion.css?v=de128fe9',
-  './src/css/12-onboarding.css?v=deb9419d',
+  './src/css/12-onboarding.css?v=43167bf3',
   './src/css/13-extras.css?v=0ba7d0db',
-  './src/css/14-mobile-overrides.css?v=27be009f',
-  './src/css/15-motion.css?v=33a1b2d3',
-  './src/css/16-features.css?v=99b5a64a',
-  './src/css/17-workspace.css?v=4bbded67',
+  './src/css/14-mobile-overrides.css?v=46454bdb',
+  './src/css/15-motion.css?v=d45fdefb',
+  './src/css/16-features.css?v=e8ad7cdc',
+  './src/css/17-workspace.css?v=ac048d6e',
   './src/css/18-local.css?v=962eedd9',
-  './src/css/19-product.css?v=9591a626',
+  './src/css/19-product.css?v=c2a6ad85',
   './src/css/20-projects.css?v=71cd1d4d',
   './src/css/20-render-output.css?v=33ee5dc3',
-  './src/css/21-home-reference-layout.css?v=8f6d9913',
-  './src/css/22-composer-polish.css?v=941f3955',
-  './src/css/23-desktop-parity.css?v=02849855',
+  './src/css/21-home-reference-layout.css?v=8adc7dc2',
+  './src/css/22-composer-polish.css?v=5dbb2b7e',
+  './src/css/23-desktop-parity.css?v=8e485c07',
   './src/css/24-message-menu.css?v=558ef79f',
-  './src/css/25-desktop-workspace.css?v=ad2c0f4d',
-  './src/css/26-temporary-welcome.css?v=ffbf9601',
+  './src/css/25-desktop-workspace.css?v=492da166',
+  './src/css/26-temporary-welcome.css?v=2d0610c5',
   './src/css/27-surface-transitions.css?v=dd250954',
-  './src/css/28-more-navigation.css?v=86f13b42',
-  './src/js/app.bundle.js?v=0209d04c',
+  './src/css/28-more-navigation.css?v=554fcedb',
+  './src/js/app.bundle.js?v=2111d9ec',
   './vendor/lottie/lottie.min.js',
   './src/media/login-character.json',
   /* /build:src */

@@ -279,7 +279,7 @@ body :where(button, a, input, select, textarea, summary, [role=button]):focus-vi
 @media (hover: hover) and (pointer: fine) {
   #modalClose:hover, .workspace-search .search-clear:hover { background: var(--accent-soft); color: var(--text-0); }
 }
-@media (max-width: 767px) {
+@media (max-width: 767px), (pointer: coarse) {
   #sbSearchAll { min-height: 44px; }
   #main .disc-cards { grid-template-columns: 1fr; gap: 8px; }
   #main button.disc-card { display: grid; grid-template-columns: clamp(66px, 17vw, 94px) minmax(0, 1fr); align-items: center; padding: 8px; }
@@ -301,14 +301,14 @@ body :where(button, a, input, select, textarea, summary, [role=button]):focus-vi
   #welcome .welcome-tools { margin-top: 14px; }
   #welcome .welcome-tool-links { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
-@media (max-width: 767px) {
+@media (max-width: 767px), (pointer: coarse) {
   #welcome .welcome-tools { margin-top: 14px; }
   #welcome .welcome-tool-links { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 360px) {
   #welcome .welcome-tool-links { grid-template-columns: 1fr; }
 }
-@media (min-width: 768px) {
+@media (min-width: 768px) and (pointer: fine) {
   #main .disc-card { display: flex; flex-direction: column; align-items: stretch; }
   #main .lib-cta { flex-direction: row; justify-content: space-between; text-align: start; padding: 16px var(--musa-pad); }
   #chat .msg.ai .msg-prose > p { max-width: 74ch; }

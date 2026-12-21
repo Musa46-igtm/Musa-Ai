@@ -92,7 +92,7 @@ body.on-welcome #main[data-page="welcome"]:has(> #welcome.temporary-mode) > .des
 .temporary-personalization input { flex: none; accent-color: var(--accent); }
 .temporary-personalization fieldset p { padding: 6px 9px 3px; margin: 2px 0 0; }
 
-@media (min-width: 768px) {
+@media (min-width: 768px) and (pointer: fine) {
   body.on-welcome #main[data-page="welcome"]:has(> #welcome.temporary-mode) > .input-zone {
     margin-block-end: auto;
   }

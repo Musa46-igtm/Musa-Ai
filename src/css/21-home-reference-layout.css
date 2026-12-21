@@ -121,7 +121,7 @@ body.on-welcome #main #welcome .welcome-suggestions .starter-copy strong {
 
 body.on-welcome #main #welcome .welcome-suggestions .starter-copy > span { display: none; }
 
-@media (max-width: 767px) {
+@media (max-width: 767px), (pointer: coarse) {
   body.on-welcome #main #welcome {
     padding-block: clamp(36px, 13.5dvh, 112px) 16px;
   }
@@ -134,7 +134,7 @@ body.on-welcome #main #welcome .welcome-suggestions .starter-copy > span { displ
   body.on-welcome #main #welcome .welcome-suggestions { gap: 12px; }
 }
 
-@media (max-width: 767px) and (max-height: 640px) {
+@media (max-width: 767px) and (max-height: 640px), (pointer: coarse) and (max-height: 640px) {
   body.on-welcome:has(#inp:focus) #main #welcome { padding-block-start: 10px; }
   body.on-welcome:has(#inp:focus) #main #welcome .welcome-hero { display: none; }
   body.on-welcome:has(#inp:focus) #main #welcome .welcome-suggestions { gap: 10px; }

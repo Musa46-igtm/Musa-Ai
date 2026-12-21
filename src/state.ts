@@ -84,7 +84,7 @@ let state: State = {
   activeFolderId: null,
   sidebarOpen: false,
   sidebarCollapsed: false,
-  isMobile: window.innerWidth < 768,
+  isMobile: window.matchMedia('(max-width: 767px), (pointer: coarse)').matches,
   selectedModel: null,
   availableModels: [],
   currentMode: 'norm',
@@ -447,7 +447,7 @@ export async function initState(): Promise<void> {
   // Listen for resize
   window.addEventListener('resize', () => {
     const wasMobile = state.isMobile;
-    const isMobile = window.innerWidth < 768;
+    const isMobile = window.matchMedia('(max-width: 767px), (pointer: coarse)').matches;
     if (wasMobile !== isMobile) {
       setMobile(isMobile);
       if (!isMobile) setSidebarOpen(false);

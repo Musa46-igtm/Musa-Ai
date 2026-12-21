@@ -487,7 +487,7 @@ function openSourcesPanel(sources, trigger, queries, replyDate) {
         return;
     }
     if (!panel.open) {
-        const wide = matchMedia('(min-width: 960px)');
+        const wide = matchMedia('(min-width: 960px) and (pointer: fine)');
         const closeOnResize = () => panel.close();
         wide.addEventListener('change', closeOnResize);
         panel.onclose = () => {

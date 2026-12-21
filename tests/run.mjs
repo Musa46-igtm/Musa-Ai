@@ -440,7 +440,7 @@ test('sidebar tools, connections shortcut, and Home have separate actions', () =
   assert.match(history, /nav\('welcome', \$\('navHome'\)\)/);
   assert.match(sidebar, /openProfile\(\);\s*openSettingsPage\('connection'\);/,
     'the Connections shortcut must open its own settings section');
-  assert.match(settings, /window\.matchMedia\('\(max-width: 767px\)'\)\.matches && target/,
+  assert.match(settings, /window\.matchMedia\('\(max-width: 767px\), \(pointer: coarse\)'\)\.matches && target/,
     'mobile Connections navigation must target its section in the stacked settings page');
 });
 

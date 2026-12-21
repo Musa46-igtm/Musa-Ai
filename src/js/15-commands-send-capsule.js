@@ -161,7 +161,7 @@ document.addEventListener('click', e => {
         closeSlashMenu();
 });
 $('inputBox').addEventListener('click', event => {
-    if (!matchMedia('(max-width: 767px) and (pointer: coarse)').matches ||
+    if (!matchMedia('(pointer: coarse)').matches ||
         !(event.target instanceof Element) ||
         event.target.closest('button, summary, input, textarea, select, a, [role="button"]'))
         return;

@@ -1701,7 +1701,7 @@ function syncSettingsScroll() {
         return;
     }
     const modal = $('profileModal');
-    if (!modal?.classList.contains('on') || !window.matchMedia('(max-width: 767px)').matches)
+    if (!modal?.classList.contains('on') || !window.matchMedia('(max-width: 767px), (pointer: coarse)').matches)
         return;
     const pages = Array.from(modal.querySelectorAll('.prof-page'));
     const boundary = (modal.querySelector('.prof-nav')?.getBoundingClientRect().bottom || 0) + 24;
@@ -1723,7 +1723,7 @@ function openSettingsPage(key) {
     if (!modal)
         return;
     const target = $('pg-' + key);
-    if (window.matchMedia('(max-width: 767px)').matches && target) {
+    if (window.matchMedia('(max-width: 767px), (pointer: coarse)').matches && target) {
         const top = target.getBoundingClientRect().top - modal.getBoundingClientRect().top + modal.scrollTop;
         const header = modal.querySelector('.prof-hdr');
         const nav = modal.querySelector('.prof-nav');
@@ -1756,7 +1756,7 @@ function openProfile() {
     refreshStorageUsage();
     m.classList.add('on');
     m.scrollTop = 0;
-    if (window.matchMedia('(max-width: 767px)').matches)
+    if (window.matchMedia('(max-width: 767px), (pointer: coarse)').matches)
         syncSettingsScroll();
     try {
         document.body.style.overflow = 'hidden';
@@ -4241,7 +4241,7 @@ function setMenuIcon(state, dir) {
     if (dir && b.dataset.dir !== dir)
         b.dataset.dir = dir;
 }
-const desktopSidebarQuery = window.matchMedia('(min-width: 768px)');
+const desktopSidebarQuery = window.matchMedia('(min-width: 768px) and (pointer: fine)');
 const sidebar = $('sidebar');
 const sidebarTrigger = $('menuBtn');
 const workspaceMenus = document.querySelectorAll('.workspace-menu');
@@ -4400,18 +4400,10 @@ try {
     desktopSidebarCollapsed = localStorage.getItem('musa_desktop_sidebar') === 'collapsed';
 }
 catch { }
-// A software keyboard temporarily frees space without changing the saved layout.
-function setTabletTyping(active) {
-    if (active === document.body.classList.contains('tablet-typing'))
-        return;
-    document.body.classList.toggle('tablet-typing', active);
-    syncDesktopSidebar();
-}
 function syncDesktopSidebar() {
-    const typing = document.body.classList.contains('tablet-typing');
-    const collapsed = desktopSidebarQuery.matches && (typing || desktopSidebarCollapsed);
+    const collapsed = desktopSidebarQuery.matches && desktopSidebarCollapsed;
     syncWorkspaceMenus(!desktopSidebarQuery.matches && sidebar.classList.contains('open'));
-    $('workspaceRail').inert = !collapsed || typing;
+    $('workspaceRail').inert = !collapsed;
     document.body.classList.toggle('desktop-sidebar-collapsed', collapsed);
     sidebar.inert = desktopSidebarQuery.matches ? collapsed : !sidebar.classList.contains('open');
     for (const button of desktopSidebarButtons) {
@@ -4421,8 +4413,6 @@ function syncDesktopSidebar() {
     }
 }
 function toggleDesktopSidebar(button) {
-    if (document.body.classList.contains('tablet-typing'))
-        return;
     desktopSidebarCollapsed = !desktopSidebarCollapsed;
     try {
         localStorage.setItem('musa_desktop_sidebar', desktopSidebarCollapsed ? 'collapsed' : 'expanded');
@@ -4454,12 +4444,6 @@ $('sbBottomNew')?.addEventListener('click', () => { closeSb(); startNewChat(); }
 $('sbBottomSearch')?.addEventListener('click', () => $('sbSearchAll')?.click());
 $('sbBottomSettings')?.addEventListener('click', () => openProfile());
 $('desktopHistorySearch')?.addEventListener('click', () => $('sbSearchAll')?.click());
-// Keep the keyboard up until the tap lands, even on browsers that blur on pointerdown.
-$('tabletNewChat')?.addEventListener('pointerdown', event => event.preventDefault());
-$('tabletNewChat')?.addEventListener('click', () => {
-    startNewChat();
-    $('inp')?.focus({ preventScroll: true });
-});
 $('desktopProfileSettings')?.addEventListener('click', () => openProfile());
 /* Mobile drawer: a live drag that tracks the finger instead of snapping at a
    fixed threshold. The panel follows the touch, the menu button morphs into a
@@ -4916,7 +4900,7 @@ function choosePhoneSlot(card) {
     $('resetPhoneSlots').onclick = () => save([]);
 }
 function wirePhoneShortcut(card) {
-    const phone = () => matchMedia('(max-width: 767px)').matches;
+    const phone = () => matchMedia('(max-width: 767px), (pointer: coarse)').matches;
     let timer = 0, x = 0, y = 0, held = false;
     const cancel = () => window.clearTimeout(timer);
     const pick = () => {
@@ -5047,10 +5031,6 @@ function syncMorePageCards() {
             section.hidden = section.dataset.menuView !== view;
         $('moreChatActions').hidden = !chat;
         $('moreShareBtn').hidden = inChat && $('mobileShareBtn').getClientRects().length > 0;
-        if (chat && document.body.classList.contains('tablet-typing')) {
-            for (const section of menu.querySelectorAll('[data-new-chat-section]'))
-                section.hidden = true;
-        }
         const title = tempChat ? 'Temporary chat' : titleText(chat?.title || 'Conversation');
         $('threadTitle').textContent = title;
         $('threadTitle').title = title;
@@ -5083,7 +5063,7 @@ function syncMorePageCards() {
         }
     };
     btn.onkeydown = event => {
-        if (window.matchMedia('(max-width: 767px)').matches)
+        if (window.matchMedia('(max-width: 767px), (pointer: coarse)').matches)
             return;
         if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp')
             return;
@@ -14086,7 +14066,7 @@ document.addEventListener('click', e => {
         closeSlashMenu();
 });
 $('inputBox').addEventListener('click', event => {
-    if (!matchMedia('(max-width: 767px) and (pointer: coarse)').matches ||
+    if (!matchMedia('(pointer: coarse)').matches ||
         !(event.target instanceof Element) ||
         event.target.closest('button, summary, input, textarea, select, a, [role="button"]'))
         return;
@@ -17413,7 +17393,7 @@ function openSourcesPanel(sources, trigger, queries, replyDate) {
         return;
     }
     if (!panel.open) {
-        const wide = matchMedia('(min-width: 960px)');
+        const wide = matchMedia('(min-width: 960px) and (pointer: fine)');
         const closeOnResize = () => panel.close();
         wide.addEventListener('change', closeOnResize);
         panel.onclose = () => {
@@ -17749,7 +17729,7 @@ $('sbConnectionsBtn').onclick = () => {
       Each block is now measured before and after the change and glides
       between the two positions (FLIP). */
 (() => {
-    const desktop = matchMedia('(min-width: 768px)');
+    const desktop = matchMedia('(min-width: 768px) and (pointer: fine)');
     const starters = $('welcomeSuggestions');
     const mobileStarterParent = starters?.parentElement;
     const desktopStarterParent = $('desktopWelcomeStarters');
@@ -17796,8 +17776,11 @@ $('sbConnectionsBtn').onclick = () => {
     let dismissFrame = 0;
     const feed = $('chat');
     let followKeyboard = false;
+    let phoneRestHeight = 0;
     const atBottom = () => feed && feed.scrollHeight - feed.scrollTop - feed.clientHeight <= 4;
     composer?.addEventListener('focus', () => {
+        if (!desktop.matches && !keyboardOpen)
+            phoneRestHeight = window.innerHeight;
         cancelAnimationFrame(dismissFrame);
         followKeyboard = isTouch() && !!atBottom();
         queueKeyboard();
@@ -17807,6 +17790,7 @@ $('sbConnectionsBtn').onclick = () => {
         if (window.innerWidth !== baseW) { // rotation / window resize: re-baseline
             baseW = window.innerWidth;
             baseH = window.innerHeight;
+            phoneRestHeight = 0;
             widthChangedAt = Date.now();
         }
         baseH = Math.max(baseH, window.innerHeight);
@@ -17828,10 +17812,18 @@ $('sbConnectionsBtn').onclick = () => {
         else {
             root.style.removeProperty('--app-h');
         }
+        // Keep the resting phone height while the layout viewport resizes.
+        // CSS subtracts only the height the keyboard actually covers.
+        if (inputZone && !desktop.matches && isTouch()) {
+            if (open && !phoneRestHeight)
+                phoneRestHeight = baseH;
+            if (!open && document.activeElement !== composer && window.innerHeight >= phoneRestHeight)
+                phoneRestHeight = 0;
+            const value = phoneRestHeight ? phoneRestHeight + 'px' : '';
+            if (inputZone.style.getPropertyValue('--phone-rest-height') !== value)
+                inputZone.style.setProperty('--phone-rest-height', value);
+        }
         root.classList.toggle('kb-open', open);
-        const typing = desktop.matches && open && (document.activeElement === composer ||
-            (document.body.classList.contains('tablet-typing') && !document.activeElement?.matches('input, textarea, [contenteditable=true]')));
-        setTabletTyping(typing);
         if (followKeyboard && (open || keyboardOpen) && !document.body.classList.contains('on-welcome'))
             scrollBot(false);
         if (!open && keyboardOpen)
@@ -17889,14 +17881,13 @@ $('sbConnectionsBtn').onclick = () => {
        frame by frame; layering a glide on top would only add lag. */
     const layoutTransitionRunning = () => document.getAnimations().some(a => /margin|padding|height|width/.test(a.transitionProperty || ''));
     const glide = () => {
-        const tablet = desktop.matches && isTouch();
         const now = blocks();
         if (before.size && !reduceMotion() && !layoutTransitionRunning()) {
             for (const el of now) {
                 const was = before.get(el);
                 if (was === undefined) {
                     /* A block that just (re)appeared fades in rather than popping. */
-                    el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: tablet ? 115 : 220, easing: 'ease-out' });
+                    el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 220, easing: 'ease-out' });
                     continue;
                 }
                 const delta = was - layoutTop(el);
@@ -17912,7 +17903,7 @@ $('sbConnectionsBtn').onclick = () => {
                     catch { }
                     anim.cancel();
                 }
-                el.animate([{ transform: `translateY(${delta + inFlight}px)` }, { transform: 'translateY(0)' }], { duration: tablet ? 145 : 320, easing: 'cubic-bezier(.2,.8,.2,1)', id: 'welcome-glide' });
+                el.animate([{ transform: `translateY(${delta + inFlight}px)` }, { transform: 'translateY(0)' }], { duration: 320, easing: 'cubic-bezier(.2,.8,.2,1)', id: 'welcome-glide' });
             }
         }
         snapshot();

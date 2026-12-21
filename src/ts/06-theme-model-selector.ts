@@ -326,7 +326,7 @@ function choosePhoneSlot(card: HTMLButtonElement) {
 }
 
 function wirePhoneShortcut(card: HTMLButtonElement) {
-  const phone = () => matchMedia('(max-width: 767px)').matches;
+  const phone = () => matchMedia('(max-width: 767px), (pointer: coarse)').matches;
   let timer = 0, x = 0, y = 0, held = false;
   const cancel = () => window.clearTimeout(timer);
   const pick = () => {
@@ -444,9 +444,6 @@ function syncMorePageCards() {
     for (const section of menu.querySelectorAll<HTMLElement>('[data-menu-view]')) section.hidden = section.dataset.menuView !== view;
     $('moreChatActions').hidden = !chat;
     $('moreShareBtn').hidden = inChat && $('mobileShareBtn').getClientRects().length > 0;
-    if (chat && document.body.classList.contains('tablet-typing')) {
-      for (const section of menu.querySelectorAll<HTMLElement>('[data-new-chat-section]')) section.hidden = true;
-    }
 
     const title = tempChat ? 'Temporary chat' : titleText(chat?.title || 'Conversation');
     $('threadTitle').textContent = title;
@@ -479,7 +476,7 @@ function syncMorePageCards() {
     }
   };
   btn.onkeydown = event => {
-    if (window.matchMedia('(max-width: 767px)').matches) return;
+    if (window.matchMedia('(max-width: 767px), (pointer: coarse)').matches) return;
     if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
     event.preventDefault();
     if (!menu.classList.contains('on')) open();

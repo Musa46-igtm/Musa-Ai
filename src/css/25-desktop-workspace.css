@@ -4,7 +4,7 @@
   display: none;
 }
 
-@media (min-width: 768px) {
+@media (min-width: 768px) and (pointer: fine) {
   #main :is(#discBack, #libBack) { display: none; }
   body #sidebar {
     background: linear-gradient(165deg, color-mix(in srgb, var(--accent) 5%, var(--bg-1)), var(--bg-0) 75%);
@@ -247,111 +247,13 @@
   #desktopWelcomeStarters .starter-copy > span { display: none; }
 }
 
-#tabletNewChat { display: none; }
-
-/* Tablet keyboards leave a short viewport, especially in landscape. */
-@media (min-width: 768px) {
-  body.tablet-typing #workspaceRail { display: none; }
-  body:not(.on-welcome) #main[data-page="welcome"] > header #tabletNewChat {
-    grid-area: 1 / 1;
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    min-height: 44px;
-    padding: 0 16px;
-    border: 1px solid var(--product-line);
-    border-radius: 999px;
-    background: var(--bg-2);
-    color: var(--text-0);
-    font: 650 14px/1 var(--font);
-    cursor: pointer;
-    visibility: hidden;
-    opacity: 0;
-    transform: translateX(-8px);
-  }
-  body.tablet-typing:not(.on-welcome) #main[data-page="welcome"] > header #tabletNewChat {
-    visibility: visible;
-    opacity: 1;
-    transform: none;
-  }
-  #tabletNewChat:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
-  body.tablet-typing.on-welcome #main[data-page="welcome"] > #welcome:not(.temporary-mode),
-  body.tablet-typing.on-welcome #main[data-page="welcome"] > .desktop-welcome-starters {
-    display: none;
-  }
-  body.tablet-typing.on-welcome #main[data-page="welcome"] > .input-zone {
-    margin-block-start: auto;
-  }
-  body.tablet-typing #main #inp { font-size: max(16px, 1rem); }
-}
-
-/* Share the compact reading size across desktop and tablet, respecting the saved preference. */
-@media (min-width: 768px) {
+/* Share the compact reading size across desktop, respecting the saved preference. */
+@media (min-width: 768px) and (pointer: fine) {
   #chat {
     --chat-text-size: max(12px, calc(var(--prose-size, 15px) - 1px));
   }
   #chat .msg-prose {
     font-size: var(--chat-text-size) !important;
     line-height: 1.55;
-  }
-}
-
-/* Keep the tablet's touch targets full size. Only trim the space around them. */
-@media (min-width: 768px) and (pointer: coarse) {
-  #main[data-page="welcome"] > .input-zone > #inputBox {
-    --composer-padding: 3px;
-    --composer-radius: 21px;
-    --composer-field-height: 36px;
-    --composer-field-padding: 5px;
-    --composer-row-gap: 2px;
-    max-width: 640px;
-  }
-  #main[data-page="welcome"] > .input-zone > #inputBox #inp {
-    font-size: max(16px, 1rem);
-    line-height: 1.5;
-    max-height: min(32dvh, calc(var(--app-h, 100dvh) * .32), 192px);
-  }
-  body.on-welcome #main[data-page="welcome"] > .desktop-welcome-starters {
-    width: min(100%, calc(640px + 2 * clamp(16px, 3vw, 32px)));
-  }
-}
-
-@media (min-width: 768px) and (pointer: coarse) and (prefers-reduced-motion: no-preference) {
-  body:not(.reduce-motion) {
-    --tablet-ease: cubic-bezier(.22, .8, .25, 1);
-  }
-  body:not(.reduce-motion) #tabletNewChat {
-    transition: opacity 100ms ease, transform 128ms var(--tablet-ease), visibility 100ms;
-  }
-  /* Trade space between the sidebar and rail in the same frame. */
-  body:not(.reduce-motion) #sidebar {
-    transition: width 128ms var(--tablet-ease), visibility 128ms;
-  }
-  body:not(.reduce-motion) #workspaceRail {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    flex: 0 0 0px;
-    min-width: 0;
-    overflow: clip;
-    padding-inline: 0;
-    opacity: 0;
-    visibility: hidden;
-    transition: flex-basis 128ms var(--tablet-ease), opacity 95ms ease;
-  }
-  body.desktop-sidebar-collapsed:not(.tablet-typing, .reduce-motion) #workspaceRail {
-    flex-basis: 60px;
-    opacity: 1;
-    visibility: visible;
-  }
-  body:not(.reduce-motion) #main[data-page="welcome"] > .input-zone > #inputBox #inp {
-    transition: margin-bottom 112ms var(--tablet-ease), padding 112ms var(--tablet-ease), min-height 112ms var(--tablet-ease);
-  }
-  body.on-welcome:not(.reduce-motion) #main[data-page="welcome"] > :is(#welcome, .desktop-welcome-starters) {
-    transition: opacity 105ms ease-out, translate 128ms var(--tablet-ease);
-    @starting-style {
-      opacity: 0;
-      translate: 0 3px;
-    }
   }
 }

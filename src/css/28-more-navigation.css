@@ -125,7 +125,7 @@
 
 #main #projectsScreen .screen-title { text-align: center; padding-inline-end: 56px; }
 #main .screen-hdr .workspace-menu { touch-action: manipulation; }
-@media (min-width: 768px) {
+@media (min-width: 768px) and (pointer: fine) {
   #main .screen-hdr .workspace-menu { display: none; }
   #main :is(#projectsScreen, #moreScreen) .screen-title { padding: 0; text-align: start; }
   #main > :is(#projectsScreen, #moreScreen) > .screen-body {
@@ -144,8 +144,8 @@
 
 }
 
-@media (max-width: 767px) {
-  :root { --phone-nav-space: calc(62px + env(safe-area-inset-bottom, 0px)); }
+@media (max-width: 767px), (pointer: coarse) {
+  :root { --phone-nav-rest: calc(62px + env(safe-area-inset-bottom, 0px)); --phone-nav-space: var(--phone-nav-rest); }
   html.kb-open { --phone-nav-space: 50px; }
   #phoneNav {
     position: fixed;
@@ -219,14 +219,17 @@
     bottom: auto;
     padding-block: 0;
   }
-  #main[data-page="welcome"]:has(#inp:focus) > .input-zone {
-    padding-bottom: max(8px, env(safe-area-inset-bottom, 0px));
-  }
   #phoneNav button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
   #phoneNav svg { position: relative; width: 24px; height: 24px; }
 
-  #main[data-page="welcome"] > .input-zone {
-    padding-bottom: calc(var(--phone-nav-space) + 6px);
+  html.kb-open #main[data-page="welcome"] > .input-zone {
+    --phone-visible-height: var(--app-h, 100dvh);
+  }
+  html #main[data-page="welcome"] > .input-zone {
+    /* The keyboard and bottom bar occupy overlapping space. Stop at the
+       resting bar position even if the input still holds focus. */
+    padding-bottom: max(8px, calc(var(--phone-nav-rest) + 6px + var(--phone-visible-height, 100dvh) - var(--phone-rest-height, 100dvh))) !important;
+    transition-property: none !important;
   }
   #main > #moreScreen .more-screen-body {
     gap: 14px;
@@ -260,7 +263,7 @@ body:not(.on-welcome) #main[data-page="welcome"] > header .hdr-actions #tempChat
 body:not(.on-welcome) #main[data-page="welcome"] > header .hdr-actions #mobileShareBtn,
 body:not(.on-welcome) #main[data-page="welcome"] > header .hdr-actions #moreBtn { display: inline-flex !important; }
 
-@media (max-width: 767px) {
+@media (max-width: 767px), (pointer: coarse) {
   /* Follow the same overlay state as the drawer; the nav stays underneath it. */
   #sbOverlay.on ~ #phoneNav,
   body.sb-dragging #phoneNav {
@@ -275,7 +278,7 @@ body:not(.on-welcome) #main[data-page="welcome"] > header .hdr-actions #moreBtn 
   #phoneNav::before { display: none; }
 }
 
-@media (max-width: 767px) and (prefers-reduced-motion: no-preference) {
+@media (max-width: 767px) and (prefers-reduced-motion: no-preference), (pointer: coarse) and (prefers-reduced-motion: no-preference) {
   body:not(.reduce-motion) #phoneNav button {
     transition: transform 120ms var(--motion-out), color 120ms ease;
   }
@@ -332,7 +335,7 @@ body:not(.on-welcome) #main[data-page="welcome"] > header .hdr-actions #moreBtn 
   #main #libraryScreen .library-filter-row { gap: 6px; }
   #main #libraryScreen .workspace-search input { font-size: .82rem; }
 }
-@media (max-width: 767px) {
+@media (max-width: 767px), (pointer: coarse) {
   #main #projectsScreen > .project-screen-body { padding-block: 14px 6px; }
   #main #projectsScreen .project-list-heading { gap: 12px; margin-bottom: 14px; }
   #main #projectsScreen .project-list-heading h2 { font-size: 1.25rem; }
@@ -345,9 +348,6 @@ body:not(.on-welcome) #main[data-page="welcome"] > header .hdr-actions #moreBtn 
 }
 @container (min-width: 410px) and (max-width: 605px) {
   #main #discCards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-}
-@media (min-width: 768px) and (pointer: coarse) and (prefers-reduced-motion: no-preference) {
-  body:not(.reduce-motion) { --surface-reveal: 120ms; --surface-dismiss: 95ms; }
 }
 @media (max-height: 520px) {
   #main > .screen > .screen-hdr { min-height: 50px; height: 50px; padding-block: 3px; }
@@ -370,7 +370,7 @@ body:not(.on-welcome) #main[data-page="welcome"] > header .hdr-actions #moreBtn 
 }
 
 .phone-shortcut-hint { display: none; }
-@media (max-width: 767px) {
+@media (max-width: 767px), (pointer: coarse) {
   #phoneNav button[hidden] { display: none; }
   #phoneNav button[aria-pressed="true"]::before { background: var(--accent-soft); }
   #phoneNav button[aria-pressed="true"] { color: var(--accent); }
@@ -403,10 +403,10 @@ body:not(.on-welcome) #main[data-page="welcome"] > header .hdr-actions #moreBtn 
 .shortcut-picker svg { width: 20px; height: 20px; }
 #resetPhoneSlots { width: 100%; margin-top: 4px; color: var(--text-1); background: transparent; border: 0; min-height: 44px; }
 
-@media (max-width: 767px) {
+@media (max-width: 767px), (pointer: coarse) {
   #moreScreen .more-card.swapped-out { display: none; }
 }
-@media (min-width: 768px) {
+@media (min-width: 768px) and (pointer: fine) {
   #moreScreen .more-card[data-swap] { display: none; }
 }
 

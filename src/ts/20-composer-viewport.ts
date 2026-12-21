@@ -16,7 +16,7 @@
       Each block is now measured before and after the change and glides
       between the two positions (FLIP). */
 (() => {
-  const desktop = matchMedia('(min-width: 768px)');
+  const desktop = matchMedia('(min-width: 768px) and (pointer: fine)');
   const starters = $('welcomeSuggestions');
   const mobileStarterParent = starters?.parentElement;
   const desktopStarterParent = $('desktopWelcomeStarters');
@@ -59,8 +59,10 @@
   let dismissFrame = 0;
   const feed = $('chat');
   let followKeyboard = false;
+  let phoneRestHeight = 0;
   const atBottom = () => feed && feed.scrollHeight - feed.scrollTop - feed.clientHeight <= 4;
   composer?.addEventListener('focus', () => {
+    if (!desktop.matches && !keyboardOpen) phoneRestHeight = window.innerHeight;
     cancelAnimationFrame(dismissFrame);
     followKeyboard = isTouch() && !!atBottom();
     queueKeyboard();
@@ -71,6 +73,7 @@
     if (window.innerWidth !== baseW) {          // rotation / window resize: re-baseline
       baseW = window.innerWidth;
       baseH = window.innerHeight;
+      phoneRestHeight = 0;
       widthChangedAt = Date.now();
     }
     baseH = Math.max(baseH, window.innerHeight);
@@ -90,10 +93,16 @@
     } else {
       root.style.removeProperty('--app-h');
     }
+    // Keep the resting phone height while the layout viewport resizes.
+    // CSS subtracts only the height the keyboard actually covers.
+    if (inputZone && !desktop.matches && isTouch()) {
+      if (open && !phoneRestHeight) phoneRestHeight = baseH;
+      if (!open && document.activeElement !== composer && window.innerHeight >= phoneRestHeight) phoneRestHeight = 0;
+      const value = phoneRestHeight ? phoneRestHeight + 'px' : '';
+      if (inputZone.style.getPropertyValue('--phone-rest-height') !== value)
+        inputZone.style.setProperty('--phone-rest-height', value);
+    }
     root.classList.toggle('kb-open', open);
-    const typing = desktop.matches && open && (document.activeElement === composer ||
-      (document.body.classList.contains('tablet-typing') && !document.activeElement?.matches('input, textarea, [contenteditable=true]')));
-    setTabletTyping(typing);
     if (followKeyboard && (open || keyboardOpen) && !document.body.classList.contains('on-welcome')) scrollBot(false);
     if (!open && keyboardOpen) followKeyboard = false;
     if (open === keyboardOpen) return;
@@ -143,14 +152,13 @@
     document.getAnimations().some(a => /margin|padding|height|width/.test((a as any).transitionProperty || ''));
 
   const glide = () => {
-    const tablet = desktop.matches && isTouch();
     const now = blocks();
     if (before.size && !reduceMotion() && !layoutTransitionRunning()) {
       for (const el of now) {
         const was = before.get(el);
         if (was === undefined) {
           /* A block that just (re)appeared fades in rather than popping. */
-          el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: tablet ? 115 : 220, easing: 'ease-out' });
+          el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 220, easing: 'ease-out' });
           continue;
         }
         const delta = was - layoutTop(el);
@@ -163,7 +171,7 @@
         }
         el.animate(
           [{ transform: `translateY(${delta + inFlight}px)` }, { transform: 'translateY(0)' }],
-          { duration: tablet ? 145 : 320, easing: 'cubic-bezier(.2,.8,.2,1)', id: 'welcome-glide' } as KeyframeAnimationOptions,
+          { duration: 320, easing: 'cubic-bezier(.2,.8,.2,1)', id: 'welcome-glide' } as KeyframeAnimationOptions,
         );
       }
     }

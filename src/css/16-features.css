@@ -100,7 +100,7 @@ body[data-theme="light"]:not([data-accent]) {
 }
 
 /* ── Focus mode: slide the desktop rail away and give the chat room ── */
-@media (min-width: 768px) {
+@media (min-width: 768px) and (pointer: fine) {
   #sidebar {
     transition: transform 0.22s var(--ease), margin-left 0.22s var(--ease);
   }
@@ -337,7 +337,7 @@ body #sidebar {
 }
 
 /* Wider screens retain the sidebar layout and the centered reading column. */
-@media (min-width: 768px) {
+@media (min-width: 768px) and (pointer: fine) {
   #main > header { margin-inline: var(--chat-gutter); }
   .welcome-center { width: min(100%, var(--chat-column-width)); }
 }
@@ -461,7 +461,7 @@ body #sidebar {
 }
 .reply-more-panel .msg-act { width: 100%; white-space: nowrap; text-align: start; }
 
-@media (max-width: 767px) {
+@media (max-width: 767px), (pointer: coarse) {
   .msg.ai .msg-act { min-height: 44px; }
   .reply-more > summary { min-width: 44px; }
 }
@@ -564,7 +564,7 @@ body #sidebar {
 .sources-domain { color: var(--accent); font-size: 12px; }
 .sources-snippet { color: var(--text-2); font-size: 13px; }
 
-@media (min-width: 960px) {
+@media (min-width: 960px) and (pointer: fine) {
   body:has(#sourcesPanel[open]) { padding-inline-end: 392px; }
   #sourcesPanel {
     inset: 12px 12px 12px auto;
@@ -712,7 +712,7 @@ img.app-image-loading { object-position: -99999px -99999px !important; backgroun
 @keyframes app-image-shimmer { to { background-position: -220% 0; } }
 @media (prefers-reduced-motion: reduce) { img.app-image-loading { animation: none; } }
 .screen-intro { margin: 0 0 18px; color: var(--text-2); line-height: 1.5; }
-@media (min-width: 768px) {
+@media (min-width: 768px) and (pointer: fine) {
   #main > .screen { position: absolute; container-type: inline-size; }
   #main > .screen > .screen-hdr { padding: 16px clamp(20px, 4vw, 52px); }
   #main > .screen > .screen-body { width: min(100%, 1440px); margin-inline: auto; padding: 28px clamp(20px, 4vw, 52px); }
@@ -762,7 +762,7 @@ img.app-image-loading { object-position: -99999px -99999px !important; backgroun
 .sb-nav-item.sb-nav-on { box-shadow: 0 6px 16px -12px var(--accent); }
 #modalBox, .prof-card { border-color: var(--glass-border); }
 
-@media (min-width: 768px) {
+@media (min-width: 768px) and (pointer: fine) {
   #welcome { container-type: inline-size; }
   #welcome .welcome-center { width: min(100%, 720px); text-align: start; }
   .welcome-hero {
@@ -791,7 +791,7 @@ img.app-image-loading { object-position: -99999px -99999px !important; backgroun
   .welcome-disclaimer { grid-column: 1; }
 }
 .desktop-sidebar-toggle.hdr-btn { display: none; }
-@media (min-width: 768px) {
+@media (min-width: 768px) and (pointer: fine) {
   #sidebar { overflow: hidden; transition: width 220ms var(--motion-out), visibility 220ms; }
   body.desktop-sidebar-collapsed #sidebar { width: 0; visibility: hidden; border: 0; }
   .desktop-sidebar-toggle.hdr-btn { display: grid; place-items: center; flex: none; position: relative; }
@@ -1022,7 +1022,7 @@ body [data-sonner-toaster] { z-index: 10001; font-family: var(--font); }
 #main .input-box:focus-within { outline: none; box-shadow: 0 0 0 2px var(--accent-soft) !important; }
 #main .input-left { border-top-color: var(--glass-border); }
 #main .input-row textarea { padding-block: 10px; }
-@media (min-width: 768px) {
+@media (min-width: 768px) and (pointer: fine) {
   #chat .msg-inner { max-width: min(100%, 820px); gap: 15px; }
   #chat .msg.user .msg-body { max-width: 76%; }
   #main .input-box { max-width: min(100%, 820px); }
@@ -1033,7 +1033,7 @@ body [data-sonner-toaster] { z-index: 10001; font-family: var(--font); }
   #main .input-left { grid-area: 2 / 1; border: 0; padding-top: 0; margin: 0; }
   #main .input-row .send-btn { grid-area: 2 / 2; align-self: end; }
 }
-@media (max-width: 767px) {
+@media (max-width: 767px), (pointer: coarse) {
   #chat { padding-block: 14px 12px; }
   #chat .msg { padding-block: 10px; }
   #chat .msg-meta { margin-bottom: 6px; gap: 5px; }
@@ -1043,7 +1043,7 @@ body [data-sonner-toaster] { z-index: 10001; font-family: var(--font); }
 @media (pointer: coarse) {
   .msg-prose .musa-render-items.quiz button { min-height: 44px; }
 }
-@media (min-width: 1200px) {
+@media (min-width: 1200px) and (pointer: fine) {
   .desktop-header-tools { display: flex; gap: 6px; align-items: center; padding-inline-start: 10px; border-inline-start: 1px solid var(--glass-border); }
   .desktop-header-tools .hdr-btn { width: auto; padding-inline: 10px; gap: 6px; white-space: nowrap; }
   .desktop-header-tools span { font-size: 17px; line-height: 1; }
@@ -1160,7 +1160,7 @@ body [data-sonner-toaster] { z-index: 10001; font-family: var(--font); }
 #profileModal .field-input,#profileModal .field-area,#profileModal .field-select {min-height:38px;border-radius:9px!important;background:var(--bg-1)!important;box-shadow:none}
 #profileModal .field-area {min-height:100px}
 #profileModal .field-save:focus-visible,#profileModal .pref-click:focus-visible {outline:2px solid var(--accent);outline-offset:2px}
-@media(max-width:767px){
+@media (max-width: 767px), (pointer: coarse) {
   #profileModal .settings-workspace {padding:0 18px calc(32px + env(safe-area-inset-bottom,0px))}
   #profileModal .prof-hdr {margin:0 -18px;padding:10px 18px}
   .settings-header-caption {display:none}
@@ -1186,7 +1186,7 @@ body [data-sonner-toaster] { z-index: 10001; font-family: var(--font); }
 #profileModal .musa-settings-toggle [data-slot=toggle-group-item] {border:0;box-shadow:none;background:transparent;color:var(--text-2);border-radius:8px;font-size:12px;min-height:36px;padding:8px 11px;white-space:normal}
 #profileModal .musa-settings-toggle [data-state=on] {background:var(--accent-soft);color:var(--accent);font-weight:650}
 #profileModal .musa-settings-toggle [data-slot=toggle-group-item]:focus-visible {outline:2px solid var(--accent);outline-offset:2px}
-@media(max-width:767px){#profileModal .musa-settings-toggle-host{width:100%}}
+@media (max-width: 767px), (pointer: coarse) {#profileModal .musa-settings-toggle-host{width:100%}}
 /* Compact settings, overflow-safe controls and scrolling section rail. */
 #profileModal .settings-workspace {box-sizing:border-box;padding-inline:clamp(16px,3vw,52px)}
 #profileModal .prof-hdr {margin-inline:calc(-1 * clamp(16px,3vw,52px));padding-inline:clamp(16px,3vw,52px)}
@@ -1203,7 +1203,7 @@ body [data-sonner-toaster] { z-index: 10001; font-family: var(--font); }
 #profileModal .musa-settings-toggle {width:auto}
 #profileModal .musa-settings-toggle [data-slot=toggle-group-item] {min-height:32px;padding:6px 9px}
 #profileModal .prof-nav-btn {min-height:36px}
-@media(max-width:767px){
+@media (max-width: 767px), (pointer: coarse) {
 #profileModal .settings-workspace{padding-inline:14px}
 #profileModal .prof-hdr{margin-inline:-14px;padding:8px 14px}
 #profileModal .prof-nav{width:calc(100% + 28px);margin-inline:-14px;padding:6px 14px;top:57px;box-sizing:border-box;overscroll-behavior-x:contain}
@@ -1284,7 +1284,7 @@ body [data-sonner-toaster] { z-index: 10001; font-family: var(--font); }
 #profileModal :is(.prof-page-title, .prof-sec-title) { margin: 0; }
 body.compact #chat .msg { padding-block: 3px; }
 
-@media (max-width: 767px) {
+@media (max-width: 767px), (pointer: coarse) {
   #profileModal {
     --settings-inset: clamp(12px, 4vw, 22px);
     --settings-header: 56px;

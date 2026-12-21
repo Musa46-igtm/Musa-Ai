@@ -305,7 +305,7 @@ function choosePhoneSlot(card) {
     $('resetPhoneSlots').onclick = () => save([]);
 }
 function wirePhoneShortcut(card) {
-    const phone = () => matchMedia('(max-width: 767px)').matches;
+    const phone = () => matchMedia('(max-width: 767px), (pointer: coarse)').matches;
     let timer = 0, x = 0, y = 0, held = false;
     const cancel = () => window.clearTimeout(timer);
     const pick = () => {
@@ -436,10 +436,6 @@ function syncMorePageCards() {
             section.hidden = section.dataset.menuView !== view;
         $('moreChatActions').hidden = !chat;
         $('moreShareBtn').hidden = inChat && $('mobileShareBtn').getClientRects().length > 0;
-        if (chat && document.body.classList.contains('tablet-typing')) {
-            for (const section of menu.querySelectorAll('[data-new-chat-section]'))
-                section.hidden = true;
-        }
         const title = tempChat ? 'Temporary chat' : titleText(chat?.title || 'Conversation');
         $('threadTitle').textContent = title;
         $('threadTitle').title = title;
@@ -472,7 +468,7 @@ function syncMorePageCards() {
         }
     };
     btn.onkeydown = event => {
-        if (window.matchMedia('(max-width: 767px)').matches)
+        if (window.matchMedia('(max-width: 767px), (pointer: coarse)').matches)
             return;
         if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp')
             return;

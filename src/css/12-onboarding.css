@@ -73,7 +73,7 @@
 @media (hover: hover) and (pointer: fine) {
 .ob-btn.primary:hover { opacity:.9; transform:translateY(-1px); box-shadow:0 4px 16px var(--accent-glow); }
 }
-@media (max-width:767px) {
+@media (max-width: 767px), (pointer: coarse) {
   .ob-card { padding:30px 24px 20px; }
   .ob-body { min-height:270px; }
   .ob-title { font-size:20px; }
@@ -649,7 +649,7 @@ button:focus-visible,
 .welcome-arrow { margin-inline-start: auto; }
 .welcome-disclaimer { margin: 16px 0 0; color: var(--text-3); font-size: 12px; }
 
-@media (min-width: 1080px) {
+@media (min-width: 1080px) and (pointer: fine) {
   .welcome-suggestions { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .welcome-suggestions .suggestion-chip { align-items: flex-start; justify-content: flex-start; flex-direction: column; padding: 12px; }
 }
