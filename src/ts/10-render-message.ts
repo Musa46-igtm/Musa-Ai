@@ -179,7 +179,7 @@ function renderMsg(text, role, animate=true, imgDataUrl=null, msgTone=null, msgI
     const more = row.querySelector<HTMLDetailsElement>('.reply-more');
     if (more) {
       const summary = more.querySelector('summary');
-      wireMessageSwipe(row, () => { more.open = true; });
+      wireMessageSwipe(row);
       more.addEventListener('focusout', e => {
         if (e.relatedTarget instanceof Node && !more.contains(e.relatedTarget)) more.open = false;
       });
@@ -332,7 +332,7 @@ function renderMsg(text, role, animate=true, imgDataUrl=null, msgTone=null, msgI
     if (copyEl) copyEl.onclick = async () => { await navigator.clipboard.writeText(text).catch(() => {}); toast('Copied!', 'ok'); };
     const pinEl = row.querySelector('.act-pin-u');
     if (pinEl) pinEl.onclick = () => togglePin(msgIndex);
-    if (row.querySelector('.msg-actions')) wireMessageSwipe(row, () => (window as any).openMessageMenu?.(row, 'menu'));
+    if (row.querySelector('.msg-actions')) wireMessageSwipe(row);
     const ocrEl = row.querySelector('.act-ocr');
 // @ts-ignore legacy classic-script port
     if (ocrEl) ocrEl.onclick = () => runOcr(imgDataUrl);
@@ -342,9 +342,8 @@ function renderMsg(text, role, animate=true, imgDataUrl=null, msgTone=null, msgI
   if (!isShared && actions && text) {
     const quote = document.createElement('button');
     quote.type = 'button';
-    quote.className = 'msg-act';
-    quote.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 5 3 12l7 7M3 12h11q7 0 7 7"/></svg>Quote';
-    quote.classList.add('act-quote');
+    quote.className = 'msg-act act-quote';
+    quote.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 5 3 12l7 7M3 12h11q7 0 7 7"/></svg>Reply';
     quote.onclick = () => {
       const prose = row.querySelector<HTMLElement>('.msg-prose');
       const selection = window.getSelection();
@@ -352,7 +351,7 @@ function renderMsg(text, role, animate=true, imgDataUrl=null, msgTone=null, msgI
       const copy = prose?.cloneNode(true) as HTMLElement;
       copy?.querySelectorAll('button, nav, .code-hdr, .action-disclosure').forEach(el => el.remove());
       copy?.querySelectorAll('br,p,li,pre,h1,h2,h3,h4,tr').forEach(node => node.after('\n'));
-      appendQuote(selected || copy?.textContent?.trim() || text);
+      appendQuote(selected || copy?.textContent?.trim() || text, row);
     };
     (actions.querySelector('.reply-more-panel') || actions).append(quote);
   }
@@ -1406,75 +1405,65 @@ function addResponseOutline(prose: Element) {
   update(-Infinity);
 }
 
+let pendingReply: {row: Element; text: string; owner: string} | null = null;
+const replyOwner = () => JSON.stringify([user, chatId, activeBranch, tempChat]);
 function clearPendingReplyState() {
-  (window as any).__pendingReplyQuote = '';
-  (window as any).__pendingReplyScope = '';
-  const indicator = $('replyingPill');
-  if (indicator) indicator.hidden = true;
+  pendingReply = null;
+  $('replyingPill').hidden = true;
 }
-
-function appendQuote(excerpt: string) {
-  const input = $('inp') as HTMLTextAreaElement;
-  if (!input || !excerpt.trim()) return;
-  (window as any).__pendingReplyQuote = excerpt.trim();
-  (window as any).__pendingReplyScope = JSON.stringify([chatId || '__home__', activeBranch || null]);
-  const indicator = $('replyingPill');
-  if (indicator) indicator.hidden = false;
-  const cancel = $('cancelReplyBtn');
-  if (cancel && !(cancel as HTMLElement).dataset.bound) {
-    cancel.addEventListener('click', () => {
-      clearPendingReplyState();
-      input.focus();
-    });
-    (cancel as HTMLElement).dataset.bound = 'true';
-  }
+function appendQuote(excerpt: string, row: Element) {
+  if (!excerpt.trim() || !$('chat').contains(row)) return;
+  undoPendingSend();
+  pendingReply = {row, text: excerpt.trim(), owner: replyOwner()};
+  $('replyingPill').hidden = false;
   window.getSelection()?.removeAllRanges();
-  input.focus();
+  $('inp').focus();
 }
+function takeReply() {
+  const reply = pendingReply;
+  if (!reply) return '';
+  clearPendingReplyState();
+  if (reply.owner !== replyOwner() || !$('chat').contains(reply.row)) return '';
+  return reply.text.split(/\r?\n/).map(line => '> ' + line).join('\n') + '\n\n';
+}
+$('replyingPill').querySelector('button').onpointerdown = event => event.preventDefault();
+$('replyingPill').querySelector('button').onclick = () => {
+  undoPendingSend();
+  clearPendingReplyState();
+  $('inp').focus();
+};
+new MutationObserver(() => {
+  if (pendingReply && (!$('chat').contains(pendingReply.row) || pendingReply.owner !== replyOwner())) clearPendingReplyState();
+}).observe($('chat'), {childList: true});
 
-function wireMessageSwipe(row: HTMLElement, reveal: () => void) {
-  const tray = document.createElement('div');
-  tray.className = 'swipe-tray';
-  tray.hidden = true;
-  row.append(tray);
-  const dismiss = () => { tray.classList.remove('reply-ready'); tray.hidden = true; row.style.removeProperty('--swipe-offset'); };
-  const reply = document.createElement('span');
-  reply.className = 'swipe-reply-label';
-  reply.textContent = 'Replying';
-  tray.append(reply);
-  const threshold = 112;
-  let start: { id: number; x: number; y: number } | undefined;
-  row.addEventListener('pointerdown', event => {
+function wireMessageSwipe(row: HTMLElement) {
+  let start: {id: number; x: number; y: number} | undefined;
+  const reset = () => {
     start = undefined;
+    row.style.removeProperty('--swipe-offset');
+  };
+  row.classList.add('reply-swipe');
+  row.addEventListener('pointerdown', event => {
+    reset();
     if (event.pointerType !== 'touch' || !event.isPrimary || !(event.target instanceof Element) ||
         event.target.closest('a, button, input, summary, pre, table, .musa-render, .select-mode, textarea, [contenteditable]') ||
         !window.getSelection()?.isCollapsed || event.clientX > innerWidth - 20) return;
-    start = { id: event.pointerId, x: event.clientX, y: event.clientY };
+    start = {id: event.pointerId, x: event.clientX, y: event.clientY};
   });
   row.addEventListener('pointermove', event => {
     if (!start || event.pointerId !== start.id) return;
     const dx = start.x - event.clientX;
-    if (dx <= 8 || dx < Math.abs(start.y - event.clientY) * 1.7) { dismiss(); return; }
-    tray.classList.toggle('reply-ready', dx >= threshold && !!row.querySelector('.act-quote'));
-    tray.hidden = false;
-    tray.style.top = Math.max(0, Math.min(row.clientHeight - 44, start.y - row.getBoundingClientRect().top - 22)) + 'px';
-    row.style.setProperty('--swipe-offset', -Math.min(dx, tray.offsetWidth) + 'px');
+    const dy = Math.abs(event.clientY - start.y);
+    if (dx < -10 || (dy > 10 && dx < dy * 1.7)) return reset();
+    if (!prefersReducedMotion()) row.style.setProperty('--swipe-offset', -Math.min(40, Math.max(0, dx - 8) * .55) + 'px');
   });
-  row.addEventListener('pointercancel', () => { start = undefined; dismiss(); });
+  row.addEventListener('pointercancel', reset);
   row.addEventListener('pointerup', event => {
     if (!start || start.id !== event.pointerId) return;
-    const dx = event.clientX - start.x;
-    const dy = event.clientY - start.y;
-    start = undefined;
-    const quote = row.querySelector<HTMLButtonElement>('.act-quote');
-    if (dx <= -threshold && quote && -dx > Math.abs(dy) * 1.7 && tray.classList.contains('reply-ready')) {
-      dismiss();
-      quote.click();
-    } else if (dx < -52 && Math.abs(dx) > Math.abs(dy) * 1.7) {
-      tray.classList.remove('reply-ready');
-      tray.hidden = false;
-      row.style.setProperty('--swipe-offset', -tray.offsetWidth + 'px');
-    } else dismiss();
+    const dx = start.x - event.clientX;
+    const dy = Math.abs(event.clientY - start.y);
+    reset();
+    if (dx >= 64 && dx > dy * 1.7) row.querySelector<HTMLButtonElement>('.act-quote')?.click();
   });
 }
 

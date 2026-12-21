@@ -25,7 +25,7 @@
     const quote = document.createElement('button');
     quote.type = 'button';
     quote.className = 'utility-pill quote-selection';
-    quote.textContent = 'Quote selection';
+    quote.textContent = 'Reply to selection';
     quote.hidden = true;
     chat.after(quote);
     let selected = null;
@@ -51,7 +51,7 @@
     quote.onpointerdown = event => event.preventDefault();
     quote.onclick = () => {
         if (selected && chat.contains(selected.row))
-            appendQuote(selected.text);
+            appendQuote(selected.text, selected.row);
         clearQuote();
     };
     const LONG_PRESS_MS = 450;
@@ -62,7 +62,7 @@
     const BAR_HIDE_DELAY = 220;
     /* Targets that keep their own behaviour: links, controls, code, tables, media… */
     const NATIVE = 'a, button, input, textarea, select, summary, details, pre, code, table, img, video, canvas, ' +
-        '[contenteditable="true"], .musa-render, .code-hdr, .doc-card, .reaction-tray, .reaction-picker, .swipe-tray, .msg-menu';
+        '[contenteditable="true"], .musa-render, .code-hdr, .doc-card, .reaction-tray, .reaction-picker, .msg-menu';
     let menu = null;
     let current = null;
     let openedAt = 0;
@@ -529,6 +529,6 @@
             open(row, 'menu', { focusReturn: row });
         }
     });
-    /* Other modules (the swipe tray's "More") can open the menu directly. */
+    /* Other modules can open the menu directly. */
     window.openMessageMenu = (row, variant = 'menu', trigger) => open(row, variant, { focusReturn: trigger });
 })();

@@ -2777,10 +2777,29 @@ body #sidebar {
   white-space: nowrap;
   box-shadow: 0 5px 22px #0002;
 }
-.quote-selection[hidden], #chat .msg-prose.answer-folded, .swipe-reply-label { display: none; }
-.swipe-tray.reply-ready .swipe-reply-label { display: flex; align-items: center; min-height: 30px; padding: 0 11px; border: 1px solid color-mix(in srgb, var(--accent) 28%, transparent); border-radius: 999px; color: var(--accent); background: var(--accent-soft); font-size: .74rem; font-weight: 700; white-space: nowrap; }
+.quote-selection[hidden], #chat .msg-prose.answer-folded { display: none; }
+.msg.reply-swipe { touch-action: pan-y pinch-zoom; }
+.msg.reply-swipe > .msg-inner { translate: var(--swipe-offset, 0px) 0; }
+@media (prefers-reduced-motion: no-preference) {
+  body:not(.reduce-motion) .msg.reply-swipe:not([style*="--swipe-offset"]) > .msg-inner { transition: translate 140ms ease-out; }
+}
 .fold-answer { background: transparent; border: none; font: inherit; font-size: .8rem; color: var(--text-2); cursor: pointer; padding: 8px 0; }
 .fold-answer::after { content: ' ↑'; }
 .fold-answer[aria-expanded=false]::after { content: ' ↓'; }
 .question-steps { display: flex; justify-content: space-between; gap: 8px; margin-block: 4px 12px; }
 .question-steps button:disabled { opacity: .4; cursor: default; }
+
+#modalOverlay #modalBox:has(.branch-review) { width: min(960px, 95vw); max-width: none; }
+.branch-options { display: flex; overflow-x: auto; gap: 6px; padding: 4px; }
+.branch-options button { flex: none; max-width: 100%; overflow-wrap: anywhere; }
+.branch-context { margin: 10px 0 16px; color: var(--text-2); font-size: .82rem; overflow-wrap: anywhere; }
+.branch-columns { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 14px; }
+.branch-columns section { background: var(--bg-2); padding: 14px; border-radius: 18px; overflow-wrap: anywhere; }
+.branch-heading { background: transparent; border: none; color: var(--text-0); text-align: start; padding: 0 0 14px; font: inherit; font-weight: 650; cursor: pointer; }
+.branch-columns [role=region] { overflow: auto; max-height: 48dvh; font-size: .9rem; overscroll-behavior: contain; }
+.branch-columns strong { font-size: .78rem; color: var(--text-2); }
+.branch-columns p { white-space: pre-wrap; line-height: 1.55; margin: 4px 0 16px; }
+@media (max-width: 620px) {
+  .branch-columns { grid-template-columns: 1fr; gap: 8px; }
+  .branch-columns [role=region] { max-height: 21dvh; }
+}

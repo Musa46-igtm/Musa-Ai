@@ -135,6 +135,77 @@ function resetBranches() {
     branchCounter = 0;
     $('branchBar').classList.remove('on');
 }
+function compareBranch(branchId) {
+    const branch = branches.find(item => item.id === branchId);
+    if (!branch)
+        return;
+    const main = activeBranch === null ? chatMsgs : getMainMsgs();
+    const fork = Math.max(0, Math.min(main.length, Number(branch.forkIndex) + 1));
+    const alternate = activeBranch === branch.id ? chatMsgs : branch.msgs;
+    openModal('Compare branches', `<div class="branch-review">
+    <div class="branch-options" role="group" aria-label="Choose branch"></div>
+    <p class="branch-context"></p>
+    <div class="branch-columns"></div>
+  </div>`);
+    const root = document.querySelector('#modalBody .branch-review');
+    root.querySelector('.branch-context').textContent = 'After message ' + fork + ' · ' +
+        String(main[fork - 1]?.text || 'Attachment').slice(0, 128);
+    const options = root.querySelector('.branch-options');
+    for (const item of branches) {
+        const chip = document.createElement('button');
+        chip.type = 'button';
+        chip.className = 'utility-pill';
+        chip.textContent = item.name;
+        chip.setAttribute('aria-pressed', String(item.id === branch.id));
+        chip.onclick = () => {
+            if (item.id === branch.id)
+                return;
+            compareBranch(item.id);
+            document.querySelector('.branch-options [aria-pressed=true]')?.focus();
+        };
+        options.append(chip);
+    }
+    for (const side of [
+        { name: 'Main', messages: main.slice(fork), id: null },
+        { name: branch.name, messages: alternate, id: branch.id }
+    ]) {
+        const column = document.createElement('section');
+        const heading = document.createElement('button');
+        heading.type = 'button';
+        heading.className = 'branch-heading';
+        heading.textContent = side.name + (side.id === activeBranch ? ' · Current' : ' ↗');
+        heading.title = 'Open ' + side.name;
+        heading.onclick = () => {
+            if (busy) {
+                toast('Wait for the current response to finish.');
+                return;
+            }
+            closeModal();
+            if (side.id === activeBranch)
+                return;
+            if (side.id === null)
+                switchToMain();
+            else
+                switchToBranch(side.id);
+        };
+        column.append(heading);
+        const thread = document.createElement('div');
+        thread.tabIndex = 0;
+        thread.setAttribute('role', 'region');
+        thread.setAttribute('aria-label', side.name);
+        for (const message of side.messages) {
+            const author = document.createElement('strong');
+            author.textContent = message.role === 'user' ? 'You' : 'Musa AI';
+            const content = document.createElement('p');
+            content.textContent = message.image?.label || message.image?.prompt || message.text || 'Attachment';
+            thread.append(author, content);
+        }
+        if (!thread.children.length)
+            thread.textContent = 'No messages after this point.';
+        column.append(thread);
+        root.querySelector('.branch-columns').append(column);
+    }
+}
 function renderBranchBar() {
     const bar = $('branchBar');
     if (branches.length === 0) {
@@ -143,6 +214,12 @@ function renderBranchBar() {
     }
     bar.classList.add('on');
     bar.innerHTML = '<span class="branch-label"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="6" y1="3" x2="6" y2="15"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M18 9a9 9 0 0 1-9 9"/></svg> Branches:</span>';
+    const compare = document.createElement('button');
+    compare.type = 'button';
+    compare.className = 'branch-pill';
+    compare.textContent = 'Compare';
+    compare.onclick = () => compareBranch(activeBranch ?? branches[0].id);
+    bar.append(compare);
     // Main thread pill
     const mainPill = document.createElement('button');
     mainPill.type = 'button';

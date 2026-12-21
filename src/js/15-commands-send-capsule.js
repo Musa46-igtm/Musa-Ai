@@ -278,16 +278,13 @@ async function sendConfirmedDraft(sourceCard) {
     const val = inputEl ? inputEl.value.trim() : '';
     if (!val && !attachments.length)
         return;
-    const replyScope = JSON.stringify([chatId || '__home__', activeBranch || null]);
-    const replyQuote = String(window.__pendingReplyScope || '') === replyScope
-        ? String(window.__pendingReplyQuote || '').trim() : '';
-    clearPendingReplyState();
+    const replyQuote = takeReply();
     applyModelUI();
     saveDraftText('');
     _userScrolled = false;
     markUnansweredRenderCardsStale(sourceCard);
     /* ── Memory interception (held in temporary chat — nothing may persist) ── */
-    const memItem = tryExtractMemory(val);
+    const memItem = replyQuote ? null : tryExtractMemory(val);
     if (memItem && !tempChat) {
         inputEl.value = '';
         inputEl.style.height = 'auto';
@@ -383,9 +380,8 @@ async function sendConfirmedDraft(sourceCard) {
     }
     /* Keep reply context in the model prompt, but never expose it in the composer
        or the visible user message rendered in the conversation. */
-    if (replyQuote) {
-        finalMsg = `Reply to this message:\n> ${replyQuote.split(/\r?\n/).join('\n> ')}\n\n${finalMsg}`;
-    }
+    if (replyQuote)
+        finalMsg = 'Reply to this message:\n' + replyQuote + finalMsg;
     showChat();
     /* Clear the shared composer after moving into the conversation. */
     const clearEl = $('inp');

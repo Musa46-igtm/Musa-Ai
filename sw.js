@@ -3,8 +3,8 @@
    every API call always go straight to the network. Every rendering library
    and font is same-origin (./vendor). Text, markdown, code and maths work
    offline from a fresh install; model weights remain opt-in downloads. */
-const CACHE = 'musa-ai-ca0bbd7beb';
-const HTML_HASH = 'e440637459feb24c';
+const CACHE = 'musa-ai-e81d376c89';
+const HTML_HASH = '8ac89ca92bbac822';
 const SHELL = [
   './index.html',
   './manifest.webmanifest',
@@ -34,21 +34,21 @@ const SHELL = [
   './src/css/13-extras.css?v=0ba7d0db',
   './src/css/14-mobile-overrides.css?v=27be009f',
   './src/css/15-motion.css?v=33a1b2d3',
-  './src/css/16-features.css?v=f49b78c8',
+  './src/css/16-features.css?v=99b5a64a',
   './src/css/17-workspace.css?v=4bbded67',
   './src/css/18-local.css?v=962eedd9',
-  './src/css/19-product.css?v=29bffe79',
+  './src/css/19-product.css?v=d63be350',
   './src/css/20-projects.css?v=71cd1d4d',
   './src/css/20-render-output.css?v=33ee5dc3',
   './src/css/21-home-reference-layout.css?v=8f6d9913',
-  './src/css/22-composer-polish.css?v=1771c631',
+  './src/css/22-composer-polish.css?v=5ceefb68',
   './src/css/23-desktop-parity.css?v=02849855',
   './src/css/24-message-menu.css?v=558ef79f',
   './src/css/25-desktop-workspace.css?v=ad2c0f4d',
   './src/css/26-temporary-welcome.css?v=ffbf9601',
   './src/css/27-surface-transitions.css?v=dd250954',
   './src/css/28-more-navigation.css?v=86f13b42',
-  './src/js/app.bundle.js?v=8b2e1041',
+  './src/js/app.bundle.js?v=0b6f22e6',
   './vendor/lottie/lottie.min.js',
   './src/media/login-character.json',
   /* /build:src */

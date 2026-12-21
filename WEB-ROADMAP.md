@@ -5,7 +5,7 @@ This tracks the first implementation pass. Each row lists changes made and work 
 | Area | Implemented in this pass | Remaining work or verification |
 | --- | --- | --- |
 | 1. UI | Shared compact controls, focus styles, theme-aware search dialogs and empty states | Audit spacing, icon consistency, loading states, undo feedback, reduced motion and landscape layouts. Check haptic and PWA icon support. |
-| 2. Chat | Selected quotes, long left swipe to reply, previous/next questions, folding long answers, speech pause/resume and pinned messages | Branch comparison, queues, recovery, delete undo and generation status. Verify speech controls on physical devices. Verify scroll restoration under streaming. |
+| 2. Chat | Reply pill for selections and left swipes, previous/next questions, folding long answers, speech pause/resume pinned messages and branch comparison | Queues, recovery, delete undo and generation status. Verify speech controls on physical devices. Verify scroll restoration under streaming. |
 | 3. Composer | Larger writing mode, file reading status, retry on read failure, scoped drag and paste | Verify physical keyboards, preview transcription, add references, prompt suggestions, context limits, routing and fallback tests with live providers. |
 | 4. Navigation | Reorder phone shortcuts by dragging or tapping two. Search by speaker and date | Attachment filters, swipe and bulk actions, pin ordering, trash recovery, grouping and sidebar customization. |
 | 5. Memory | Edit, trace and forget learned facts by conversation. Invalidate stale learning results | Categories, expiration, conflicts, project controls and per-response disclosure. |

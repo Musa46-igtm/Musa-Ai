@@ -551,19 +551,49 @@ if (!jsdom) {
     browser.window.close();
   });
 
-  test('Multiline quotes append to a draft and notify the composer once', () => {
-    const browser = new jsdom.JSDOM('<textarea id="inp">draft</textarea>', {runScripts:'outside-only'});
+  test('Branch comparison skips shared history and reads live branch edits as plain text', () => {
+    const browser = new jsdom.JSDOM('<div id="modalBody"></div>', {runScripts:'outside-only'});
     const page = browser.window;
-    page.$ = id => page.document.getElementById(id);
+    Object.assign(page, {
+      branches:[{id:'fork',name:'Experiment',forkIndex:0,msgs:[{text:'old'}]}],
+      activeBranch:'fork', chatMsgs:[{role:'ai',text:'<b>new</b>'}],
+      getMainMsgs:() => [{text:'shared'},{role:'user',text:'original'}],
+      openModal:(_,html) => { page.document.getElementById('modalBody').innerHTML = html; }
+    });
+    const source = read('src/js/07-tone-branches-history.js');
+    page.eval(source.slice(source.indexOf('function compareBranch'),source.indexOf('function renderBranchBar')));
+    page.compareBranch('fork');
+    const columns = page.document.querySelectorAll('.branch-columns [role=region]');
+    assert.equal(columns.length,2);
+    assert.equal(columns[0].textContent,'Youoriginal');
+    assert.equal(columns[1].textContent,'Musa AI<b>new</b>');
+    assert.equal(columns[1].querySelector('b'),null);
+    browser.window.close();
+  });
+
+  test('Reply pill keeps context separate from drafts and clears on cancel, send or chat change', () => {
+    const browser = new jsdom.JSDOM(read('index.html'), {runScripts:'outside-only'});
+    const page = browser.window;
+    Object.assign(page, {$: id => page.document.getElementById(id), undoPendingSend: () => {},
+      user:'tester', chatId:'one', activeBranch:null, tempChat:false});
     const source = read('src/js/10-render-message.js');
-    page.eval(source.slice(source.indexOf('function appendQuote'),source.indexOf('function wireMessageSwipe')));
+    page.eval(source.slice(source.indexOf('let pendingReply'),source.indexOf('function wireMessageSwipe')));
+    const row = page.document.createElement('div');
+    page.$('chat').append(row);
     const input = page.$('inp');
-    let updates = 0;
-    input.addEventListener('input', () => updates++);
-    page.appendQuote('first\r\nsecond');
-    assert.equal(input.value,'draft\n\n> first\n> second\n\n');
-    assert.equal(updates,1);
-    assert.equal(input.selectionStart,input.value.length);
+    input.value = 'draft';
+    page.appendQuote('first',row);
+    assert.equal(page.$('replyingPill').hidden,false);
+    page.$('replyingPill').querySelector('button').click();
+    assert.equal(page.takeReply(),'');
+    page.appendQuote('first\r\nsecond',row);
+    assert.equal(page.takeReply(),'> first\n> second\n\n');
+    assert.equal(page.$('replyingPill').hidden,true);
+    assert.equal(page.takeReply(),'');
+    page.appendQuote('private',row);
+    page.chatId = 'two';
+    assert.equal(page.takeReply(),'');
+    assert.equal(input.value,'draft');
     browser.window.close();
   });
 
@@ -696,6 +726,7 @@ if (!jsdom) {
     page.activeBranch = 'original-branch';
     page._userScrolled = true;
     page.undoPendingSend = () => {};
+    page.clearPendingReplyState = () => {};
     page.startNewChat = () => assert.fail('Back must keep the current chat');
     const source = read('src/js/07-tone-branches-history.js');
     page.eval(source.slice(source.indexOf('const SCREENS'), source.indexOf('   DISCOVER + LIBRARY')).split('/* ═')[0]);

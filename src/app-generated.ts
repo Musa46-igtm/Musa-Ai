@@ -6136,6 +6136,77 @@ function resetBranches() {
     branchCounter = 0;
     $('branchBar').classList.remove('on');
 }
+function compareBranch(branchId) {
+    const branch = branches.find(item => item.id === branchId);
+    if (!branch)
+        return;
+    const main = activeBranch === null ? chatMsgs : getMainMsgs();
+    const fork = Math.max(0, Math.min(main.length, Number(branch.forkIndex) + 1));
+    const alternate = activeBranch === branch.id ? chatMsgs : branch.msgs;
+    openModal('Compare branches', `<div class="branch-review">
+    <div class="branch-options" role="group" aria-label="Choose branch"></div>
+    <p class="branch-context"></p>
+    <div class="branch-columns"></div>
+  </div>`);
+    const root = document.querySelector('#modalBody .branch-review');
+    root.querySelector('.branch-context').textContent = 'After message ' + fork + ' · ' +
+        String(main[fork - 1]?.text || 'Attachment').slice(0, 128);
+    const options = root.querySelector('.branch-options');
+    for (const item of branches) {
+        const chip = document.createElement('button');
+        chip.type = 'button';
+        chip.className = 'utility-pill';
+        chip.textContent = item.name;
+        chip.setAttribute('aria-pressed', String(item.id === branch.id));
+        chip.onclick = () => {
+            if (item.id === branch.id)
+                return;
+            compareBranch(item.id);
+            document.querySelector('.branch-options [aria-pressed=true]')?.focus();
+        };
+        options.append(chip);
+    }
+    for (const side of [
+        { name: 'Main', messages: main.slice(fork), id: null },
+        { name: branch.name, messages: alternate, id: branch.id }
+    ]) {
+        const column = document.createElement('section');
+        const heading = document.createElement('button');
+        heading.type = 'button';
+        heading.className = 'branch-heading';
+        heading.textContent = side.name + (side.id === activeBranch ? ' · Current' : ' ↗');
+        heading.title = 'Open ' + side.name;
+        heading.onclick = () => {
+            if (busy) {
+                toast('Wait for the current response to finish.');
+                return;
+            }
+            closeModal();
+            if (side.id === activeBranch)
+                return;
+            if (side.id === null)
+                switchToMain();
+            else
+                switchToBranch(side.id);
+        };
+        column.append(heading);
+        const thread = document.createElement('div');
+        thread.tabIndex = 0;
+        thread.setAttribute('role', 'region');
+        thread.setAttribute('aria-label', side.name);
+        for (const message of side.messages) {
+            const author = document.createElement('strong');
+            author.textContent = message.role === 'user' ? 'You' : 'Musa AI';
+            const content = document.createElement('p');
+            content.textContent = message.image?.label || message.image?.prompt || message.text || 'Attachment';
+            thread.append(author, content);
+        }
+        if (!thread.children.length)
+            thread.textContent = 'No messages after this point.';
+        column.append(thread);
+        root.querySelector('.branch-columns').append(column);
+    }
+}
 function renderBranchBar() {
     const bar = $('branchBar');
     if (branches.length === 0) {
@@ -6144,6 +6215,12 @@ function renderBranchBar() {
     }
     bar.classList.add('on');
     bar.innerHTML = '<span class="branch-label"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="6" y1="3" x2="6" y2="15"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M18 9a9 9 0 0 1-9 9"/></svg> Branches:</span>';
+    const compare = document.createElement('button');
+    compare.type = 'button';
+    compare.className = 'branch-pill';
+    compare.textContent = 'Compare';
+    compare.onclick = () => compareBranch(activeBranch ?? branches[0].id);
+    bar.append(compare);
     // Main thread pill
     const mainPill = document.createElement('button');
     mainPill.type = 'button';
@@ -9193,7 +9270,7 @@ function renderMsg(text, role, animate = true, imgDataUrl = null, msgTone = null
         const more = row.querySelector('.reply-more');
         if (more) {
             const summary = more.querySelector('summary');
-            wireMessageSwipe(row, () => { more.open = true; });
+            wireMessageSwipe(row);
             more.addEventListener('focusout', e => {
                 if (e.relatedTarget instanceof Node && !more.contains(e.relatedTarget))
                     more.open = false;
@@ -9373,7 +9450,7 @@ function renderMsg(text, role, animate = true, imgDataUrl = null, msgTone = null
         if (pinEl)
             pinEl.onclick = () => togglePin(msgIndex);
         if (row.querySelector('.msg-actions'))
-            wireMessageSwipe(row, () => window.openMessageMenu?.(row, 'menu'));
+            wireMessageSwipe(row);
         const ocrEl = row.querySelector('.act-ocr');
         // @ts-ignore legacy classic-script port
         if (ocrEl)
@@ -9385,9 +9462,8 @@ function renderMsg(text, role, animate = true, imgDataUrl = null, msgTone = null
     if (!isShared && actions && text) {
         const quote = document.createElement('button');
         quote.type = 'button';
-        quote.className = 'msg-act';
-        quote.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 5 3 12l7 7M3 12h11q7 0 7 7"/></svg>Quote';
-        quote.classList.add('act-quote');
+        quote.className = 'msg-act act-quote';
+        quote.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 5 3 12l7 7M3 12h11q7 0 7 7"/></svg>Reply';
         quote.onclick = () => {
             const prose = row.querySelector('.msg-prose');
             const selection = window.getSelection();
@@ -9395,7 +9471,7 @@ function renderMsg(text, role, animate = true, imgDataUrl = null, msgTone = null
             const copy = prose?.cloneNode(true);
             copy?.querySelectorAll('button, nav, .code-hdr, .action-disclosure').forEach(el => el.remove());
             copy?.querySelectorAll('br,p,li,pre,h1,h2,h3,h4,tr').forEach(node => node.after('\n'));
-            appendQuote(selected || copy?.textContent?.trim() || text);
+            appendQuote(selected || copy?.textContent?.trim() || text, row);
         };
         (actions.querySelector('.reply-more-panel') || actions).append(quote);
     }
@@ -10637,47 +10713,49 @@ function addResponseOutline(prose) {
     outlineUpdates.set(nav, update);
     update(-Infinity);
 }
+let pendingReply = null;
+const replyOwner = () => JSON.stringify([user, chatId, activeBranch, tempChat]);
 function clearPendingReplyState() {
-    window.__pendingReplyQuote = '';
-    window.__pendingReplyScope = '';
-    const indicator = $('replyingPill');
-    if (indicator)
-        indicator.hidden = true;
+    pendingReply = null;
+    $('replyingPill').hidden = true;
 }
-function appendQuote(excerpt) {
-    const input = $('inp');
-    if (!input || !excerpt.trim())
+function appendQuote(excerpt, row) {
+    if (!excerpt.trim() || !$('chat').contains(row))
         return;
-    window.__pendingReplyQuote = excerpt.trim();
-    window.__pendingReplyScope = JSON.stringify([chatId || '__home__', activeBranch || null]);
-    const indicator = $('replyingPill');
-    if (indicator)
-        indicator.hidden = false;
-    const cancel = $('cancelReplyBtn');
-    if (cancel && !cancel.dataset.bound) {
-        cancel.addEventListener('click', () => {
-            clearPendingReplyState();
-            input.focus();
-        });
-        cancel.dataset.bound = 'true';
-    }
+    undoPendingSend();
+    pendingReply = { row, text: excerpt.trim(), owner: replyOwner() };
+    $('replyingPill').hidden = false;
     window.getSelection()?.removeAllRanges();
-    input.focus();
+    $('inp').focus();
 }
-function wireMessageSwipe(row, reveal) {
-    const tray = document.createElement('div');
-    tray.className = 'swipe-tray';
-    tray.hidden = true;
-    row.append(tray);
-    const dismiss = () => { tray.classList.remove('reply-ready'); tray.hidden = true; row.style.removeProperty('--swipe-offset'); };
-    const reply = document.createElement('span');
-    reply.className = 'swipe-reply-label';
-    reply.textContent = 'Replying';
-    tray.append(reply);
-    const threshold = 112;
+function takeReply() {
+    const reply = pendingReply;
+    if (!reply)
+        return '';
+    clearPendingReplyState();
+    if (reply.owner !== replyOwner() || !$('chat').contains(reply.row))
+        return '';
+    return reply.text.split(/\r?\n/).map(line => '> ' + line).join('\n') + '\n\n';
+}
+$('replyingPill').querySelector('button').onpointerdown = event => event.preventDefault();
+$('replyingPill').querySelector('button').onclick = () => {
+    undoPendingSend();
+    clearPendingReplyState();
+    $('inp').focus();
+};
+new MutationObserver(() => {
+    if (pendingReply && (!$('chat').contains(pendingReply.row) || pendingReply.owner !== replyOwner()))
+        clearPendingReplyState();
+}).observe($('chat'), { childList: true });
+function wireMessageSwipe(row) {
     let start;
-    row.addEventListener('pointerdown', event => {
+    const reset = () => {
         start = undefined;
+        row.style.removeProperty('--swipe-offset');
+    };
+    row.classList.add('reply-swipe');
+    row.addEventListener('pointerdown', event => {
+        reset();
         if (event.pointerType !== 'touch' || !event.isPrimary || !(event.target instanceof Element) ||
             event.target.closest('a, button, input, summary, pre, table, .musa-render, .select-mode, textarea, [contenteditable]') ||
             !window.getSelection()?.isCollapsed || event.clientX > innerWidth - 20)
@@ -10688,34 +10766,21 @@ function wireMessageSwipe(row, reveal) {
         if (!start || event.pointerId !== start.id)
             return;
         const dx = start.x - event.clientX;
-        if (dx <= 8 || dx < Math.abs(start.y - event.clientY) * 1.7) {
-            dismiss();
-            return;
-        }
-        tray.classList.toggle('reply-ready', dx >= threshold && !!row.querySelector('.act-quote'));
-        tray.hidden = false;
-        tray.style.top = Math.max(0, Math.min(row.clientHeight - 44, start.y - row.getBoundingClientRect().top - 22)) + 'px';
-        row.style.setProperty('--swipe-offset', -Math.min(dx, tray.offsetWidth) + 'px');
+        const dy = Math.abs(event.clientY - start.y);
+        if (dx < -10 || (dy > 10 && dx < dy * 1.7))
+            return reset();
+        if (!prefersReducedMotion())
+            row.style.setProperty('--swipe-offset', -Math.min(40, Math.max(0, dx - 8) * .55) + 'px');
     });
-    row.addEventListener('pointercancel', () => { start = undefined; dismiss(); });
+    row.addEventListener('pointercancel', reset);
     row.addEventListener('pointerup', event => {
         if (!start || start.id !== event.pointerId)
             return;
-        const dx = event.clientX - start.x;
-        const dy = event.clientY - start.y;
-        start = undefined;
-        const quote = row.querySelector('.act-quote');
-        if (dx <= -threshold && quote && -dx > Math.abs(dy) * 1.7 && tray.classList.contains('reply-ready')) {
-            dismiss();
-            quote.click();
-        }
-        else if (dx < -52 && Math.abs(dx) > Math.abs(dy) * 1.7) {
-            tray.classList.remove('reply-ready');
-            tray.hidden = false;
-            row.style.setProperty('--swipe-offset', -tray.offsetWidth + 'px');
-        }
-        else
-            dismiss();
+        const dx = start.x - event.clientX;
+        const dy = Math.abs(event.clientY - start.y);
+        reset();
+        if (dx >= 64 && dx > dy * 1.7)
+            row.querySelector('.act-quote')?.click();
     });
 }
 function openSideConversation(reply, index, timestamp) {
@@ -14127,16 +14192,13 @@ async function sendConfirmedDraft(sourceCard) {
     const val = inputEl ? inputEl.value.trim() : '';
     if (!val && !attachments.length)
         return;
-    const replyScope = JSON.stringify([chatId || '__home__', activeBranch || null]);
-    const replyQuote = String(window.__pendingReplyScope || '') === replyScope
-        ? String(window.__pendingReplyQuote || '').trim() : '';
-    clearPendingReplyState();
+    const replyQuote = takeReply();
     applyModelUI();
     saveDraftText('');
     _userScrolled = false;
     markUnansweredRenderCardsStale(sourceCard);
     /* ── Memory interception (held in temporary chat — nothing may persist) ── */
-    const memItem = tryExtractMemory(val);
+    const memItem = replyQuote ? null : tryExtractMemory(val);
     if (memItem && !tempChat) {
         inputEl.value = '';
         inputEl.style.height = 'auto';
@@ -14232,9 +14294,8 @@ async function sendConfirmedDraft(sourceCard) {
     }
     /* Keep reply context in the model prompt, but never expose it in the composer
        or the visible user message rendered in the conversation. */
-    if (replyQuote) {
-        finalMsg = `Reply to this message:\n> ${replyQuote.split(/\r?\n/).join('\n> ')}\n\n${finalMsg}`;
-    }
+    if (replyQuote)
+        finalMsg = 'Reply to this message:\n' + replyQuote + finalMsg;
     showChat();
     /* Clear the shared composer after moving into the conversation. */
     const clearEl = $('inp');
@@ -18087,7 +18148,7 @@ if (authLottieHost && authLottieScreen) {
     const quote = document.createElement('button');
     quote.type = 'button';
     quote.className = 'utility-pill quote-selection';
-    quote.textContent = 'Quote selection';
+    quote.textContent = 'Reply to selection';
     quote.hidden = true;
     chat.after(quote);
     let selected = null;
@@ -18113,7 +18174,7 @@ if (authLottieHost && authLottieScreen) {
     quote.onpointerdown = event => event.preventDefault();
     quote.onclick = () => {
         if (selected && chat.contains(selected.row))
-            appendQuote(selected.text);
+            appendQuote(selected.text, selected.row);
         clearQuote();
     };
     const LONG_PRESS_MS = 450;
@@ -18124,7 +18185,7 @@ if (authLottieHost && authLottieScreen) {
     const BAR_HIDE_DELAY = 220;
     /* Targets that keep their own behaviour: links, controls, code, tables, media… */
     const NATIVE = 'a, button, input, textarea, select, summary, details, pre, code, table, img, video, canvas, ' +
-        '[contenteditable="true"], .musa-render, .code-hdr, .doc-card, .reaction-tray, .reaction-picker, .swipe-tray, .msg-menu';
+        '[contenteditable="true"], .musa-render, .code-hdr, .doc-card, .reaction-tray, .reaction-picker, .msg-menu';
     let menu = null;
     let current = null;
     let openedAt = 0;
@@ -18591,7 +18652,7 @@ if (authLottieHost && authLottieScreen) {
             open(row, 'menu', { focusReturn: row });
         }
     });
-    /* Other modules (the swipe tray's "More") can open the menu directly. */
+    /* Other modules can open the menu directly. */
     window.openMessageMenu = (row, variant = 'menu', trigger) => open(row, variant, { focusReturn: trigger });
 })();
 
