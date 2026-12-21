@@ -6,15 +6,19 @@
         fade the tool icons in so nothing pops. */
 @media (prefers-reduced-motion: no-preference) {
   body:not(.reduce-motion) #main[data-page="welcome"] > .input-zone > #inputBox {
-    transition: border-radius 200ms cubic-bezier(.2, .8, .2, 1);
+    --composer-morph: 185ms cubic-bezier(.22, .8, .22, 1);
+    transition: border-radius var(--composer-morph);
+  }
+  body:not(.reduce-motion) #main[data-page="welcome"] > .input-zone > #inputBox .input-row {
+    transition: grid-template-columns var(--composer-morph);
   }
   body:not(.reduce-motion) #main[data-page="welcome"] > .input-zone > #inputBox #inp {
-    transition: margin-bottom 200ms cubic-bezier(.2, .8, .2, 1),
-                padding-inline 200ms cubic-bezier(.2, .8, .2, 1);
+    transition: margin-bottom var(--composer-morph), padding var(--composer-morph),
+                min-height var(--composer-morph);
   }
   body:not(.reduce-motion) #inputBox .input-left > *,
   body:not(.reduce-motion) #inputBox #sendBtn:not(:disabled) {
-    animation: composerToolsIn 200ms cubic-bezier(.2, .8, .2, 1) both;
+    animation: composerToolsIn 155ms cubic-bezier(.2, .8, .2, 1) both;
   }
 }
 @keyframes composerToolsIn {

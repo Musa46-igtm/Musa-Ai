@@ -1773,12 +1773,6 @@ body:not(.on-welcome) #main[data-page="welcome"]:has(#branchBar.on, #pinnedBar.o
     & :is(.composer-model-picker, .composer-mode-picker, #expandComposerBtn, #chaosToggleBtn, #imageModeBtn, #sendBtn:disabled) {
       display: none;
     }
-    @media (prefers-reduced-motion: no-preference) {
-      body:not(.reduce-motion) & {
-        transition: border-radius 160ms var(--motion-out);
-        & #inp { transition: margin-bottom 160ms var(--motion-out), padding-inline 160ms var(--motion-out); }
-      }
-    }
   }
   @media (prefers-reduced-transparency: reduce), (forced-colors: active) {
     --composer-tint: var(--bg-1);

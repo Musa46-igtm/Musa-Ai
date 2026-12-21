@@ -285,13 +285,19 @@
   #sidebar :is(.sb-item[data-id], .sb-nav-item, .desktop-sidebar-toggle),
   #workspaceRail button { min-height: 44px; }
   #main #menuBtn { display: none; }
-  /* Keep the desktop composer visible above short landscape keyboards. */
-  html.kb-open body.on-welcome #main[data-page="welcome"] > .desktop-welcome-starters,
+  /* Keep the canvas painted while only the workspace follows the keyboard. */
+  html.kb-open, html.kb-open body { height: 100dvh; }
+  html.kb-open #main { height: min(100%, var(--app-h, 100dvh)); }
   html.kb-open body.on-welcome #main[data-page="welcome"] > #welcome:not(.temporary-mode) {
-    display: none;
+    padding-block: 10px;
+  }
+  html.kb-open body.on-welcome #main[data-page="welcome"] > .desktop-welcome-starters {
+    flex: 0 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    padding-block: 0;
   }
   html.kb-open body.on-welcome #main[data-page="welcome"] > .input-zone {
-    margin-block-start: auto;
-    padding-bottom: 13px;
+    padding-bottom: 13px !important;
   }
 }

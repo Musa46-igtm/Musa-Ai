@@ -425,3 +425,26 @@ body:not(.on-welcome) #main[data-page="welcome"] > header .hdr-actions #moreBtn 
 #reorderPhoneBar { padding: 9px 4px; border: 0; background: none; font: inherit; color: var(--text-0); font-weight: 600; cursor: pointer; }
 .shortcut-picker [data-reorder] { touch-action: none; user-select: none; }
 .shortcut-picker [data-reorder]:is(.swap-target,[aria-pressed=true]) { box-shadow: inset 0 0 0 2px var(--text-0); }
+
+/* Fullscreen phones may report zero insets even with a centered camera. */
+html.fullscreen-phone:fullscreen {
+  padding: 0;
+  --camera-top: max(var(--safe-top), 32px);
+  --camera-edge: 0px;
+}
+html.fullscreen-phone.camera-at-edge:fullscreen {
+  --camera-top: var(--safe-top);
+  --camera-edge: 32px;
+}
+html.fullscreen-phone:fullscreen body {
+  padding-top: var(--camera-top);
+  padding-left: max(var(--safe-left), var(--camera-edge));
+  padding-right: max(var(--safe-right), var(--camera-edge));
+}
+@media (max-width: 767px) {
+  html.fullscreen-phone:fullscreen #sidebar > .sb-scroll {
+    padding-top: max(12px, var(--camera-top));
+    padding-left: max(var(--safe-left), var(--camera-edge));
+    padding-right: max(var(--safe-right), var(--camera-edge));
+  }
+}

@@ -17832,6 +17832,11 @@ $('sbConnectionsBtn').onclick = () => {
     const syncKeyboard = () => {
         frame = 0;
         const delta = isTouch() ? keyboardHeight() : 0;
+        // A software keyboard can flip CSS orientation without rotating the phone.
+        const fullscreenPhone = !!document.fullscreenElement && isTouch() &&
+            (baseW < 768 || baseH <= 500);
+        root.classList.toggle('fullscreen-phone', fullscreenPhone);
+        root.classList.toggle('camera-at-edge', fullscreenPhone && baseW > baseH);
         // Anchor the tablet navigation to the unoccluded height through IME resizes.
         if (desktopSidebarQuery.matches && isTouch()) {
             const height = baseH + 'px';
@@ -17891,6 +17896,14 @@ $('sbConnectionsBtn').onclick = () => {
     }
     document.addEventListener('focusin', () => { if (keyboardOpen)
         queueKeyboard(); });
+    // Browser chrome changes the resting height without a keyboard gesture.
+    document.addEventListener('fullscreenchange', () => {
+        if (!keyboardOpen) {
+            baseH = window.innerHeight;
+            phoneRestHeight = 0;
+        }
+        queueKeyboard();
+    });
     window.addEventListener('resize', queueKeyboard);
     window.addEventListener('orientationchange', () => setTimeout(queueKeyboard, 250));
     syncKeyboard();
@@ -17921,7 +17934,7 @@ $('sbConnectionsBtn').onclick = () => {
     const layoutTransitionRunning = () => [welcome, hero, inputZone, $('inputBox')].some(node => node?.getAnimations().some(anim => 'transitionProperty' in anim &&
         /margin|padding|height|width/.test(String(anim.transitionProperty))));
     const glide = () => {
-        if (!document.body.classList.contains('on-welcome'))
+        if (desktop.matches || !document.body.classList.contains('on-welcome'))
             return;
         // Read positions once, before starting any animations.
         const now = measureBlocks();
