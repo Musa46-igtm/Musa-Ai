@@ -117,7 +117,9 @@
   max-width: 100%;
   margin: 3px 5px 4px;
 }
-#inputBox .replying-pill:not([hidden]) {
+#inputBox .replying-pill {
+  box-sizing: border-box;
+  height: 36px;
   display: inline-flex;
   align-items: center;
   width: fit-content;
@@ -132,6 +134,33 @@
   font-size: .78rem;
   font-weight: 650;
   line-height: 1;
+}
+#inputBox .replying-pill[hidden] { display: none; }
+@media (prefers-reduced-motion: no-preference) {
+  body:not(.reduce-motion) #inputBox .replying-pill {
+    transition: height 155ms ease-out, margin-block 155ms ease-out, opacity 120ms ease-out, transform 155ms ease-out, display 155ms allow-discrete;
+    transform-origin: left bottom;
+  }
+  #inputBox .replying-pill[hidden] {
+    height: 0;
+    margin-block: 0;
+    opacity: 0;
+    transform: translateY(4px) scale(.96);
+    pointer-events: none;
+  }
+  @starting-style {
+    #inputBox .replying-pill:not([hidden]) {
+      height: 0;
+      margin-block: 0;
+      opacity: 0;
+      transform: translateY(4px) scale(.96);
+    }
+  }
+}
+@media (max-width: 767px) and (prefers-reduced-motion: no-preference) {
+  body:not(.reduce-motion):not(.on-welcome) #main[data-page="welcome"] > .input-zone {
+    transition: padding-bottom 155ms cubic-bezier(.2,.8,.2,1);
+  }
 }
 #inputBox .replying-pill button {
   display: inline-grid;

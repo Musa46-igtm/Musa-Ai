@@ -50,21 +50,23 @@
             scrollBot(false);
     };
     syncScrollButtonOffset();
-    window.addEventListener('resize', syncScrollButtonOffset);
     if (inputZone && typeof ResizeObserver === 'function')
         new ResizeObserver(syncScrollButtonOffset).observe(inputZone);
+    else
+        window.addEventListener('resize', syncScrollButtonOffset);
     /* ── 1 + 2. Keyboard ─────────────────────────────── */
     let baseW = window.innerWidth;
     let baseH = window.innerHeight;
     let widthChangedAt = 0;
     let keyboardOpen = false;
     let frame = 0;
-    let dismissTimer = 0;
+    let dismissFrame = 0;
     const feed = $('chat');
     let followKeyboard = false;
     const atBottom = () => feed && feed.scrollHeight - feed.scrollTop - feed.clientHeight <= 4;
     composer?.addEventListener('focus', () => {
-        followKeyboard = desktop.matches && isTouch() && !!atBottom();
+        cancelAnimationFrame(dismissFrame);
+        followKeyboard = isTouch() && !!atBottom();
         queueKeyboard();
     });
     feed?.addEventListener('touchstart', () => { followKeyboard = false; }, { passive: true });
@@ -80,9 +82,13 @@
     };
     const syncKeyboard = () => {
         frame = 0;
-        const open = isTouch() && keyboardHeight() > 120;
-        if (open && vv) {
-            root.style.setProperty('--app-h', Math.round(vv.height) + 'px');
+        const delta = isTouch() ? keyboardHeight() : 0;
+        // Track the entire viewport transition. The threshold only controls UI state.
+        const open = delta > (keyboardOpen ? 60 : 120);
+        if (vv && vv.scale === 1 && (open || (delta > 0 && (keyboardOpen || document.activeElement === composer)))) {
+            const height = Math.round(vv.height) + 'px';
+            if (root.style.getPropertyValue('--app-h') !== height)
+                root.style.setProperty('--app-h', height);
             if (vv.offsetTop || window.scrollY)
                 window.scrollTo(0, 0); // iOS scrolls the page up
         }
@@ -93,31 +99,29 @@
         const typing = desktop.matches && open && (document.activeElement === composer ||
             (document.body.classList.contains('tablet-typing') && !document.activeElement?.matches('input, textarea, [contenteditable=true]')));
         setTabletTyping(typing);
-        if (!typing) {
-            if (keyboardOpen)
-                followKeyboard = false;
-        }
-        else if (followKeyboard && !document.body.classList.contains('on-welcome')) {
+        if (followKeyboard && (open || keyboardOpen) && !document.body.classList.contains('on-welcome'))
             scrollBot(false);
-        }
+        if (!open && keyboardOpen)
+            followKeyboard = false;
         if (open === keyboardOpen)
             return;
         keyboardOpen = open;
-        clearTimeout(dismissTimer);
+        cancelAnimationFrame(dismissFrame);
         if (!open)
             closeModelTierMenu();
         if (!open && composer && document.activeElement === composer) {
             /* The hide-keyboard key can leave the caret in the composer. */
-            dismissTimer = window.setTimeout(() => {
-                if (keyboardOpen || Date.now() - widthChangedAt < 800)
+            dismissFrame = requestAnimationFrame(() => {
+                if (keyboardOpen || keyboardHeight() > 120 || Date.now() - widthChangedAt < 800)
                     return;
                 if (document.activeElement === composer)
                     composer.blur();
-            }, 120);
+            });
         }
     };
     const queueKeyboard = () => { if (!frame)
         frame = requestAnimationFrame(syncKeyboard); };
+    composer?.addEventListener('blur', queueKeyboard);
     if (vv) {
         vv.addEventListener('resize', queueKeyboard);
         vv.addEventListener('scroll', queueKeyboard);

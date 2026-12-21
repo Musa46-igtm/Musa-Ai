@@ -2779,9 +2779,9 @@ body #sidebar {
 }
 .quote-selection[hidden], #chat .msg-prose.answer-folded { display: none; }
 .msg.reply-swipe { touch-action: pan-y pinch-zoom; }
-.msg.reply-swipe > .msg-inner { translate: var(--swipe-offset, 0px) 0; }
+.msg.reply-swipe > .msg-inner { translate: 0 0; }
 @media (prefers-reduced-motion: no-preference) {
-  body:not(.reduce-motion) .msg.reply-swipe:not([style*="--swipe-offset"]) > .msg-inner { transition: translate 140ms ease-out; }
+  body:not(.reduce-motion) .msg.reply-swipe > .msg-inner:not(.reply-dragging) { transition: translate 185ms cubic-bezier(.2,.8,.2,1); }
 }
 .fold-answer { background: transparent; border: none; font: inherit; font-size: .8rem; color: var(--text-2); cursor: pointer; padding: 8px 0; }
 .fold-answer::after { content: ' ↑'; }

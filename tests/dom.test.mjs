@@ -584,7 +584,12 @@ if (!jsdom) {
     input.value = 'draft';
     page.appendQuote('first',row);
     assert.equal(page.$('replyingPill').hidden,false);
+    assert.equal(page.document.activeElement, input);
     page.$('replyingPill').querySelector('button').click();
+    assert.equal(page.document.activeElement, input);
+    input.blur();
+    page.$('replyingPill').querySelector('button').click();
+    assert.notEqual(page.document.activeElement, input);
     assert.equal(page.takeReply(),'');
     page.appendQuote('first\r\nsecond',row);
     assert.equal(page.takeReply(),'> first\n> second\n\n');

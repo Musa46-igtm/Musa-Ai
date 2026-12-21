@@ -348,10 +348,8 @@ function renderMsg(text, role, animate=true, imgDataUrl=null, msgTone=null, msgI
       const prose = row.querySelector<HTMLElement>('.msg-prose');
       const selection = window.getSelection();
       const selected = selection && prose?.contains(selection.anchorNode) && prose.contains(selection.focusNode) && selection.toString().trim();
-      const copy = prose?.cloneNode(true) as HTMLElement;
-      copy?.querySelectorAll('button, nav, .code-hdr, .action-disclosure').forEach(el => el.remove());
-      copy?.querySelectorAll('br,p,li,pre,h1,h2,h3,h4,tr').forEach(node => node.after('\n'));
-      appendQuote(selected || copy?.textContent?.trim() || text, row);
+      // Focus during the gesture. Only extract a rich reply when actually sending.
+      appendQuote(selected || text, row, !selected);
     };
     (actions.querySelector('.reply-more-panel') || actions).append(quote);
   }
@@ -1405,42 +1403,51 @@ function addResponseOutline(prose: Element) {
   update(-Infinity);
 }
 
-let pendingReply: {row: Element; text: string; owner: string} | null = null;
+let pendingReply: {row: Element; text: string; owner: string; whole: boolean} | null = null;
 const replyOwner = () => JSON.stringify([user, chatId, activeBranch, tempChat]);
 function clearPendingReplyState() {
   pendingReply = null;
   $('replyingPill').hidden = true;
 }
-function appendQuote(excerpt: string, row: Element) {
+function appendQuote(excerpt: string, row: Element, whole = false) {
   if (!excerpt.trim() || !$('chat').contains(row)) return;
   undoPendingSend();
-  pendingReply = {row, text: excerpt.trim(), owner: replyOwner()};
+  pendingReply = {row, text: excerpt.trim(), owner: replyOwner(), whole};
   $('replyingPill').hidden = false;
   window.getSelection()?.removeAllRanges();
-  $('inp').focus();
+  $('inp').focus({preventScroll:true});
 }
 function takeReply() {
   const reply = pendingReply;
   if (!reply) return '';
   clearPendingReplyState();
   if (reply.owner !== replyOwner() || !$('chat').contains(reply.row)) return '';
-  return reply.text.split(/\r?\n/).map(line => '> ' + line).join('\n') + '\n\n';
+  let excerpt = reply.text;
+  if (reply.whole) {
+    const copy = reply.row.querySelector('.msg-prose')?.cloneNode(true) as HTMLElement;
+    copy?.querySelectorAll('button, nav, .code-hdr, .action-disclosure').forEach(el => el.remove());
+    copy?.querySelectorAll('br,p,li,pre,h1,h2,h3,h4,tr').forEach(node => node.after('\n'));
+    excerpt = copy?.textContent?.trim() || excerpt;
+  }
+  return excerpt.split(/\r?\n/).map(line => '> ' + line).join('\n') + '\n\n';
 }
 $('replyingPill').querySelector('button').onpointerdown = event => event.preventDefault();
 $('replyingPill').querySelector('button').onclick = () => {
   undoPendingSend();
   clearPendingReplyState();
-  $('inp').focus();
 };
 new MutationObserver(() => {
   if (pendingReply && (!$('chat').contains(pendingReply.row) || pendingReply.owner !== replyOwner())) clearPendingReplyState();
 }).observe($('chat'), {childList: true});
 
 function wireMessageSwipe(row: HTMLElement) {
-  let start: {id: number; x: number; y: number} | undefined;
+  const inner = row.querySelector<HTMLElement>('.msg-inner');
+  if (!inner) return;
+  let start: {id: number; x: number; y: number; motion: boolean} | undefined;
   const reset = () => {
     start = undefined;
-    row.style.removeProperty('--swipe-offset');
+    inner.classList.remove('reply-dragging');
+    inner.style.removeProperty('translate');
   };
   row.classList.add('reply-swipe');
   row.addEventListener('pointerdown', event => {
@@ -1448,14 +1455,17 @@ function wireMessageSwipe(row: HTMLElement) {
     if (event.pointerType !== 'touch' || !event.isPrimary || !(event.target instanceof Element) ||
         event.target.closest('a, button, input, summary, pre, table, .musa-render, .select-mode, textarea, [contenteditable]') ||
         !window.getSelection()?.isCollapsed || event.clientX > innerWidth - 20) return;
-    start = {id: event.pointerId, x: event.clientX, y: event.clientY};
+    start = {id: event.pointerId, x: event.clientX, y: event.clientY, motion: !prefersReducedMotion()};
   });
   row.addEventListener('pointermove', event => {
     if (!start || event.pointerId !== start.id) return;
     const dx = start.x - event.clientX;
     const dy = Math.abs(event.clientY - start.y);
     if (dx < -10 || (dy > 10 && dx < dy * 1.7)) return reset();
-    if (!prefersReducedMotion()) row.style.setProperty('--swipe-offset', -Math.min(40, Math.max(0, dx - 8) * .55) + 'px');
+    if (!start.motion || (dx <= 8 && !inner.style.translate)) return;
+    inner.classList.add('reply-dragging');
+    const travel = Math.max(0, dx - 8);
+    inner.style.translate = -52 * (1 - Math.exp(-travel / 66)) + 'px 0';
   });
   row.addEventListener('pointercancel', reset);
   row.addEventListener('pointerup', event => {

@@ -9468,10 +9468,8 @@ function renderMsg(text, role, animate = true, imgDataUrl = null, msgTone = null
             const prose = row.querySelector('.msg-prose');
             const selection = window.getSelection();
             const selected = selection && prose?.contains(selection.anchorNode) && prose.contains(selection.focusNode) && selection.toString().trim();
-            const copy = prose?.cloneNode(true);
-            copy?.querySelectorAll('button, nav, .code-hdr, .action-disclosure').forEach(el => el.remove());
-            copy?.querySelectorAll('br,p,li,pre,h1,h2,h3,h4,tr').forEach(node => node.after('\n'));
-            appendQuote(selected || copy?.textContent?.trim() || text, row);
+            // Focus during the gesture. Only extract a rich reply when actually sending.
+            appendQuote(selected || text, row, !selected);
         };
         (actions.querySelector('.reply-more-panel') || actions).append(quote);
     }
@@ -10719,14 +10717,14 @@ function clearPendingReplyState() {
     pendingReply = null;
     $('replyingPill').hidden = true;
 }
-function appendQuote(excerpt, row) {
+function appendQuote(excerpt, row, whole = false) {
     if (!excerpt.trim() || !$('chat').contains(row))
         return;
     undoPendingSend();
-    pendingReply = { row, text: excerpt.trim(), owner: replyOwner() };
+    pendingReply = { row, text: excerpt.trim(), owner: replyOwner(), whole };
     $('replyingPill').hidden = false;
     window.getSelection()?.removeAllRanges();
-    $('inp').focus();
+    $('inp').focus({ preventScroll: true });
 }
 function takeReply() {
     const reply = pendingReply;
@@ -10735,23 +10733,33 @@ function takeReply() {
     clearPendingReplyState();
     if (reply.owner !== replyOwner() || !$('chat').contains(reply.row))
         return '';
-    return reply.text.split(/\r?\n/).map(line => '> ' + line).join('\n') + '\n\n';
+    let excerpt = reply.text;
+    if (reply.whole) {
+        const copy = reply.row.querySelector('.msg-prose')?.cloneNode(true);
+        copy?.querySelectorAll('button, nav, .code-hdr, .action-disclosure').forEach(el => el.remove());
+        copy?.querySelectorAll('br,p,li,pre,h1,h2,h3,h4,tr').forEach(node => node.after('\n'));
+        excerpt = copy?.textContent?.trim() || excerpt;
+    }
+    return excerpt.split(/\r?\n/).map(line => '> ' + line).join('\n') + '\n\n';
 }
 $('replyingPill').querySelector('button').onpointerdown = event => event.preventDefault();
 $('replyingPill').querySelector('button').onclick = () => {
     undoPendingSend();
     clearPendingReplyState();
-    $('inp').focus();
 };
 new MutationObserver(() => {
     if (pendingReply && (!$('chat').contains(pendingReply.row) || pendingReply.owner !== replyOwner()))
         clearPendingReplyState();
 }).observe($('chat'), { childList: true });
 function wireMessageSwipe(row) {
+    const inner = row.querySelector('.msg-inner');
+    if (!inner)
+        return;
     let start;
     const reset = () => {
         start = undefined;
-        row.style.removeProperty('--swipe-offset');
+        inner.classList.remove('reply-dragging');
+        inner.style.removeProperty('translate');
     };
     row.classList.add('reply-swipe');
     row.addEventListener('pointerdown', event => {
@@ -10760,7 +10768,7 @@ function wireMessageSwipe(row) {
             event.target.closest('a, button, input, summary, pre, table, .musa-render, .select-mode, textarea, [contenteditable]') ||
             !window.getSelection()?.isCollapsed || event.clientX > innerWidth - 20)
             return;
-        start = { id: event.pointerId, x: event.clientX, y: event.clientY };
+        start = { id: event.pointerId, x: event.clientX, y: event.clientY, motion: !prefersReducedMotion() };
     });
     row.addEventListener('pointermove', event => {
         if (!start || event.pointerId !== start.id)
@@ -10769,8 +10777,11 @@ function wireMessageSwipe(row) {
         const dy = Math.abs(event.clientY - start.y);
         if (dx < -10 || (dy > 10 && dx < dy * 1.7))
             return reset();
-        if (!prefersReducedMotion())
-            row.style.setProperty('--swipe-offset', -Math.min(40, Math.max(0, dx - 8) * .55) + 'px');
+        if (!start.motion || (dx <= 8 && !inner.style.translate))
+            return;
+        inner.classList.add('reply-dragging');
+        const travel = Math.max(0, dx - 8);
+        inner.style.translate = -52 * (1 - Math.exp(-travel / 66)) + 'px 0';
     });
     row.addEventListener('pointercancel', reset);
     row.addEventListener('pointerup', event => {
@@ -17772,21 +17783,23 @@ $('sbConnectionsBtn').onclick = () => {
             scrollBot(false);
     };
     syncScrollButtonOffset();
-    window.addEventListener('resize', syncScrollButtonOffset);
     if (inputZone && typeof ResizeObserver === 'function')
         new ResizeObserver(syncScrollButtonOffset).observe(inputZone);
+    else
+        window.addEventListener('resize', syncScrollButtonOffset);
     /* ── 1 + 2. Keyboard ─────────────────────────────── */
     let baseW = window.innerWidth;
     let baseH = window.innerHeight;
     let widthChangedAt = 0;
     let keyboardOpen = false;
     let frame = 0;
-    let dismissTimer = 0;
+    let dismissFrame = 0;
     const feed = $('chat');
     let followKeyboard = false;
     const atBottom = () => feed && feed.scrollHeight - feed.scrollTop - feed.clientHeight <= 4;
     composer?.addEventListener('focus', () => {
-        followKeyboard = desktop.matches && isTouch() && !!atBottom();
+        cancelAnimationFrame(dismissFrame);
+        followKeyboard = isTouch() && !!atBottom();
         queueKeyboard();
     });
     feed?.addEventListener('touchstart', () => { followKeyboard = false; }, { passive: true });
@@ -17802,9 +17815,13 @@ $('sbConnectionsBtn').onclick = () => {
     };
     const syncKeyboard = () => {
         frame = 0;
-        const open = isTouch() && keyboardHeight() > 120;
-        if (open && vv) {
-            root.style.setProperty('--app-h', Math.round(vv.height) + 'px');
+        const delta = isTouch() ? keyboardHeight() : 0;
+        // Track the entire viewport transition. The threshold only controls UI state.
+        const open = delta > (keyboardOpen ? 60 : 120);
+        if (vv && vv.scale === 1 && (open || (delta > 0 && (keyboardOpen || document.activeElement === composer)))) {
+            const height = Math.round(vv.height) + 'px';
+            if (root.style.getPropertyValue('--app-h') !== height)
+                root.style.setProperty('--app-h', height);
             if (vv.offsetTop || window.scrollY)
                 window.scrollTo(0, 0); // iOS scrolls the page up
         }
@@ -17815,31 +17832,29 @@ $('sbConnectionsBtn').onclick = () => {
         const typing = desktop.matches && open && (document.activeElement === composer ||
             (document.body.classList.contains('tablet-typing') && !document.activeElement?.matches('input, textarea, [contenteditable=true]')));
         setTabletTyping(typing);
-        if (!typing) {
-            if (keyboardOpen)
-                followKeyboard = false;
-        }
-        else if (followKeyboard && !document.body.classList.contains('on-welcome')) {
+        if (followKeyboard && (open || keyboardOpen) && !document.body.classList.contains('on-welcome'))
             scrollBot(false);
-        }
+        if (!open && keyboardOpen)
+            followKeyboard = false;
         if (open === keyboardOpen)
             return;
         keyboardOpen = open;
-        clearTimeout(dismissTimer);
+        cancelAnimationFrame(dismissFrame);
         if (!open)
             closeModelTierMenu();
         if (!open && composer && document.activeElement === composer) {
             /* The hide-keyboard key can leave the caret in the composer. */
-            dismissTimer = window.setTimeout(() => {
-                if (keyboardOpen || Date.now() - widthChangedAt < 800)
+            dismissFrame = requestAnimationFrame(() => {
+                if (keyboardOpen || keyboardHeight() > 120 || Date.now() - widthChangedAt < 800)
                     return;
                 if (document.activeElement === composer)
                     composer.blur();
-            }, 120);
+            });
         }
     };
     const queueKeyboard = () => { if (!frame)
         frame = requestAnimationFrame(syncKeyboard); };
+    composer?.addEventListener('blur', queueKeyboard);
     if (vv) {
         vv.addEventListener('resize', queueKeyboard);
         vv.addEventListener('scroll', queueKeyboard);
