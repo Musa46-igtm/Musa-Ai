@@ -61,6 +61,12 @@ async function boot() {
 }
 
 async function authOK(id, email = '') {
+  stopLiveSync();
+  saveSequence++;
+  _indexReady = false;
+  _localRev = -1;
+  _chatPushSigs.clear();
+  draftAttachments.clear();
   user = id;
   profileEmail = email;
   adoptPendingAuthTheme();
@@ -95,9 +101,6 @@ async function authOK(id, email = '') {
   if (unameEl) unameEl.textContent = id.split('@')[0];
   applyProfileIdentity();
   devLog('Signed in', 'ok');
-  /* Fresh per-account push bookkeeping (accounts can be switched). */
-  _chatPushSigs = new Map();
-  _cloudSeedTried = false;
 
   syncMorePageCards();
   // Fill Home from this account's local mode before the sign-in screen lifts.
@@ -124,35 +127,41 @@ async function authOK(id, email = '') {
 }
 
 async function hydrateAccount() {
+  const account = user;
+  const stale = () => account !== user || signingOut;
   const history = $('histList');
   if (history && !store().chats.length) {
     history.setAttribute('aria-busy', 'true');
     history.innerHTML = '<span class="sr-only">Loading conversations</span>' +
       '<div class="history-skeleton" aria-hidden="true"><i></i><i></i><i></i></div>';
   } else renderHistory();
-  try { await cloudSyncUser(); }
-  catch { toast('Cloud sync unavailable. Showing chats saved in this browser.', 'err'); }
-  finally { history?.removeAttribute('aria-busy'); renderHistory(); }
-  /* After the first sync every local chat has a known cloud signature, so
-     later saves only push what actually changed. */
-  seedPushSigs(store());
-  /* Seed our version marker from the cloud so the live poll doesn't think
-     everything changed on the first tick (and doesn't miss anything either). */
-  const r0 = await cloudRev();
-  if (r0 !== null) _localRev = r0;
+  const version = cloudRev();
+  await cloudSyncUser();
+  if (stale()) return;
+  history?.removeAttribute('aria-busy');
+  renderHistory();
+  if (!_indexReady && navigator.onLine && !cloudSuspended()) {
+    toast('Cloud sync pending. Showing chats saved in this browser.', 'warn');
+  }
+  const rev = await version;
+  if (stale()) return;
+  if (_indexReady && rev !== null && _localRev === -1) _localRev = rev;
   /* One-time correction: overwrite today's cloud usage if the old bug had
      inflated it. MUST run BEFORE syncUsageFromCloud, otherwise that pull's
      max-merge resurrects the polluted cloud value into our corrected local. */
   await pushUsageCorrection();
+  if (stale()) return;
   /* Pull this device's daily usage mirror so the counter reflects other devices too */
   await syncUsageFromCloud();
+  if (stale()) return;
   // Unscoped legacy notes have no verifiable owner. Leave them local.
   await syncSettingsFromCloud();
+  if (stale()) return;
   await syncProfileFromCloud(true);
 
   /* Begin live cross-device sync: pull chats/modes/deletes every 15s
      so another device's changes appear here without a reload. */
-  if (signingOut) return;
+  if (stale()) return;
   startLiveSync();
 
   renderHistory();

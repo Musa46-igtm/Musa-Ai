@@ -12,6 +12,7 @@ function openModal(title, bodyHtml, onClose = null) {
   const ov = $('modalOverlay');
   if (ov._closeTimer) { clearTimeout(ov._closeTimer); ov._closeTimer = null; }
   ov.classList.remove('closing');
+  ov.inert = false;
   ov.style.display = 'flex';
   ov._onClose = onClose || null;
   dialogOpen(ov);
@@ -21,6 +22,7 @@ function closeModal() {
   if (ov.style.display === 'none' || ov.classList.contains('closing')) return;
   if (ov._onClose) { const fn = ov._onClose; ov._onClose = null; fn(); }
   dialogClose(ov);
+  ov.inert = true;
   const finish = () => {
     ov.classList.remove('closing');
     ov.style.display = 'none';

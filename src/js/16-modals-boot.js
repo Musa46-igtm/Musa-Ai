@@ -21,6 +21,7 @@ function openModal(title, bodyHtml, onClose = null) {
         ov._closeTimer = null;
     }
     ov.classList.remove('closing');
+    ov.inert = false;
     ov.style.display = 'flex';
     ov._onClose = onClose || null;
     dialogOpen(ov);
@@ -35,6 +36,7 @@ function closeModal() {
         fn();
     }
     dialogClose(ov);
+    ov.inert = true;
     const finish = () => {
         ov.classList.remove('closing');
         ov.style.display = 'none';

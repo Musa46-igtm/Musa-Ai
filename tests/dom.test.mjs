@@ -1133,6 +1133,13 @@ if (!jsdom) {
 
     win.setStreamingProse(prose, 'plain **text**');
     assert.match(prose.innerHTML, /<strong>text<\/strong>/);
+    win.setStreamingProse(prose, 'First paragraph\n\n```js\nconst a = 1;');
+    const first = prose.querySelector('p');
+    const code = prose.querySelector('code');
+    win.setStreamingProse(prose, 'First paragraph\n\n```js\nconst a = 1;\nconst b = 2;');
+    assert.equal(prose.querySelector('p'), first);
+    assert.equal(prose.querySelector('code'), code);
+    assert.match(code.textContent, /const b = 2/);
     const card = 'Intro\n```musa-render\n{"title":"Hidden payload"}\n```\nAfter';
     let cardSkeleton;
     for (let end = 1; end <= card.length; end++) {
@@ -1310,4 +1317,137 @@ if (jsdom) test('Thread matches preserve rich text and pins distinguish equal ti
   assert.equal(match.endContainer.parentElement.tagName, 'STRONG');
   assert.equal(page.findThreadRange(prose, '.*'), null);
   dom.window.close();
+});
+
+if (jsdom) {
+  function syncFixture() {
+    const { window: page } = new jsdom.JSDOM('', { runScripts: 'outside-only', url: 'https://musa.test/' });
+    const writes = [];
+    Object.assign(page, {
+      user: 'alice', signingOut: false, devLog() {}, purgeAutoMemoryForChats() {},
+      draftAttachments: new Map(), toast() {},
+      puter: { kv: { get: async () => null, set: async (key, value) => { writes.push({ key, value }); } } },
+    });
+    page.eval(read('src/js/00-pure.js'));
+    page.eval(read('src/js/04-storage-sync-settings.js'));
+    const history = read('src/js/07-tone-branches-history.js');
+    page.eval(history.slice(history.indexOf('function removeChatDrafts'), history.indexOf('function saveDraftText')));
+    const chat = { id: 'one', updatedAt: 1, msgs: [{ text: 'local' }] };
+    page.localStorage.setItem('musa2_alice', JSON.stringify({ chats: [chat] }));
+    return { page, writes, chat };
+  }
+
+  test('Unavailable or malformed cloud data never triggers first-login uploads', async () => {
+    const { page, writes } = syncFixture();
+    try {
+      for (const readIndex of [async () => { throw new Error('offline'); }, async () => ({ unexpected: true })]) {
+        page.puter.kv.get = readIndex;
+        await page.cloudSyncUser();
+        page.save(page.store());
+        await Promise.resolve();
+        assert.equal(writes.length, 0);
+      }
+      page.puter.kv.get = async () => null;
+      await page.cloudSyncUser();
+      assert.deepEqual(writes.map(item => item.key), ['musa_chat_alice_one', 'musa2_alice']);
+    } finally { page.close(); }
+  });
+
+  test('A delayed cloud body cannot overwrite a local edit or follow a user across accounts', async () => {
+    for (const action of ['edit', 'switch', 'missing']) {
+      const { page, writes, chat } = syncFixture();
+      try {
+        page.puter.kv.get = async key => {
+          if (key === 'musa2_alice') return { v: 2, chats: [{ id: 'one', updatedAt: 2, msgCount: 1 }] };
+          if (action === 'switch') page.user = 'bob';
+          if (action === 'edit') page.localStorage.setItem('musa2_alice', JSON.stringify({ chats: [{ ...chat, updatedAt: 3 }] }));
+          if (action === 'missing') return null;
+          return { ...chat, updatedAt: 2, msgs: [{ text: 'remote' }] };
+        };
+        await page.cloudSyncUser();
+        const stored = JSON.parse(page.localStorage.getItem('musa2_alice')).chats[0];
+        assert.equal(stored.updatedAt, action === 'edit' ? 3 : 1);
+        assert.equal(stored.msgs[0].text, 'local');
+        assert.equal(page.localStorage.getItem('musa2_bob'), null);
+        assert.equal(writes.length, 0);
+      } finally { page.close(); }
+    }
+  });
+
+  test('A failed body write leaves the index unchanged and retries on the next sync', async () => {
+    const { page, writes } = syncFixture();
+    try {
+      page.puter.kv.set = async key => {
+        writes.push(key);
+        if (writes.length === 1) throw new Error('unavailable');
+      };
+      await page.cloudSyncUser();
+      assert.deepEqual(writes, ['musa_chat_alice_one']);
+      await page.cloudSyncUser();
+      assert.deepEqual(writes, ['musa_chat_alice_one','musa_chat_alice_one','musa2_alice']);
+      const placeholder = { id: 'two', msgs: [], msgCount: 8, hasBranches: true };
+      await page.queueChatPush(placeholder, true);
+      assert.equal(writes.length, 3);
+      assert.equal(page.metaOf(placeholder).msgCount, 8);
+      assert.equal(page.metaOf(placeholder).hasBranches, true);
+    } finally { page.close(); }
+  });
+
+  test('Deleting a chat cleans up parked attachments and branch drafts only for its owner', () => {
+    const { page } = syncFixture();
+    try {
+      const keys = [['alice','one'],['alice','one','fork'],['bob','one'],['alice',null,'one'],['alice','two']]
+        .map(parts => 'musa_draft_' + JSON.stringify(parts));
+      for (const key of keys) {
+        page.localStorage.setItem(key, 'private draft');
+        page.draftAttachments.set(key, [{}]);
+      }
+      page.removeChatDrafts(['one'], 'fork');
+      assert.equal(page.localStorage.getItem(keys[1]), null);
+      assert.equal(page.localStorage.getItem(keys[0]), 'private draft');
+      page.removeChatDrafts(['one']);
+      assert.deepEqual([...page.draftAttachments.keys()], keys.slice(2));
+      assert.deepEqual(keys.map(key => !!page.localStorage.getItem(key)), [false,false,true,true,true]);
+    } finally { page.close(); }
+  });
+}
+
+if (jsdom) test('A rapid second Send click cannot stop the new response', () => {
+  const { window: page } = new jsdom.JSDOM('<button id="sendBtn"></button>', { runScripts: 'outside-only' });
+  let stops = 0;
+  Object.assign(page, {
+    $: id => page.document.getElementById(id), busy: false, abortRequested: false,
+    doSend() { page.busy = true; }, _stopSignal() { stops++; },
+  });
+  const code = read('src/js/13-prompts-followups-send.js');
+  page.eval(code.slice(code.indexOf('function handleSendTrigger'), code.indexOf('/* Draft guard')));
+  const click = detail => page.$('sendBtn').dispatchEvent(new page.MouseEvent('click', { detail }));
+  click(1);
+  click(2);
+  assert.equal(stops, 0);
+  click(1);
+  assert.equal(stops, 1);
+  page.close();
+});
+
+if (jsdom) test('Queued dialog focus does not jump back after close or steal focus from a field', () => {
+  const { window: page } = new jsdom.JSDOM('<button id="trigger"></button><section><button></button><input></section>',
+    {runScripts:'outside-only'});
+  let nextFrame;
+  page.requestAnimationFrame = callback => { nextFrame = callback; };
+  const source = read('src/js/02-utils-devlog.js');
+  page.eval(source.slice(source.indexOf('const _dialogStack'), source.indexOf('/* Motion helper')));
+  const trigger = page.document.getElementById('trigger');
+  const overlay = page.document.querySelector('section');
+  const input = overlay.querySelector('input');
+  trigger.focus();
+  page.dialogOpen(overlay);
+  page.dialogClose(overlay);
+  nextFrame();
+  assert.equal(page.document.activeElement, trigger);
+  page.dialogOpen(overlay);
+  input.focus();
+  nextFrame();
+  assert.equal(page.document.activeElement, input);
+  page.close();
 });

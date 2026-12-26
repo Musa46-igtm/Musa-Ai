@@ -119,8 +119,8 @@ function metaOf(c) {
         id: c.id, title: c.title, ts: c.ts,
         updatedAt: +c.updatedAt || 0, tone: c.tone, mode: c.mode,
         folder: c.folder || null, projectId: c.projectId || null, pinned: !!c.pinned,
-        msgCount: (c.msgs || []).length,
-        hasBranches: !!(c.branches && c.branches.length),
+        msgCount: c.msgs?.length || c.msgCount || 0,
+        hasBranches: !!(c.branches?.length || (!c.msgs?.length && c.hasBranches)),
     };
 }
 function sigOf(c) { const m = metaOf(c); return m ? JSON.stringify(m) : ''; }
@@ -1303,8 +1303,11 @@ function dialogOpen(el) {
     if (!el.hasAttribute('tabindex'))
         el.setAttribute('tabindex', '-1');
     el.setAttribute('aria-hidden', 'false');
-    _dialogStack.push({ el, returnTo });
+    const entry = { el, returnTo };
+    _dialogStack.push(entry);
     requestAnimationFrame(() => {
+        if (_dialogStack.at(-1) !== entry || !el.isConnected || el.contains(document.activeElement))
+            return;
         const first = focusablesIn(el)[0];
         try {
             (first || el).focus({ preventScroll: true });
@@ -2523,7 +2526,14 @@ function initProfileModal() {
             return;
         if (!confirm('Last chance — permanently erase every chat on all devices?'))
             return;
-        d.chats.map(c => c.id).forEach(tombstoneChat);
+        if (busy) {
+            toast('Wait for the current reply to finish.');
+            return;
+        }
+        undoPendingSend();
+        if (chatId)
+            clearComposerAttachments();
+        tombstoneChats(d.chats.map(c => c.id));
         _modeLocked = false;
         chatId = null;
         chatMsgs = [];
@@ -2973,7 +2983,7 @@ function save(d) {
         devLog('Local storage full — trimming old inline images', 'warn');
         let slimmed = false;
         try {
-            const slim = { ...d, chats: d.chats.map(c => ({ ...c, msgs: [...(c.msgs || [])] })) };
+            const slim = { ...d, chats: d.chats.map(c => ({ ...c, msgs: (c.msgs || []).map(m => m && ({ ...m, ...(m.image ? { image: { ...m.image } } : {}) })) })) };
             const withImages = [];
             slim.chats.forEach(c => (c.msgs || []).forEach(m => {
                 if (m && ((typeof m.img === 'string' && m.img.startsWith('data:')) ||
@@ -3000,15 +3010,35 @@ function save(d) {
     /* Order matters: publish the index and chat bodies BEFORE the rev marker.
        A device that sees a new rev must never pull a stale index. */
     broadcastChange(); // instant same-browser notification
-    if ((typeof navigator === 'undefined' || navigator.onLine !== false) && window.puter && typeof puter.kv?.set === 'function') {
-        const jobs = [cloudPushIndex(d)];
-        (d.chats || []).forEach(c => jobs.push(queueChatPush(c)));
-        Promise.all(jobs).then(() => bumpCloudVersion());
+    // Never publish a partial local index before checking this account's cloud data.
+    const sequence = ++saveSequence;
+    if (!_indexReady) {
+        _localRev = -1;
+        return;
     }
-    else {
-        bumpCloudVersion();
-    }
+    const account = user;
+    // Serialize writes and coalesce queued edits. Publish the index only once
+    // its bodies are available, then notify other devices.
+    saveChain = saveChain.then(async () => {
+        const current = () => sequence === saveSequence && account === user && !signingOut;
+        if (!current())
+            return;
+        const changed = (d.chats || []).filter(c => c?.id && _chatPushSigs.get(c.id) !== sigOf(c));
+        const uploaded = await pushChatsBatched(changed);
+        if (!current())
+            return;
+        if (!uploaded || !await cloudPushIndex(d)) {
+            if (current())
+                _localRev = -1;
+            return;
+        }
+        if (current())
+            bumpCloudVersion();
+    }).catch(() => { if (account === user)
+        _localRev = -1; });
 }
+let saveSequence = 0;
+let saveChain = Promise.resolve();
 /* Surface quota pressure instead of failing silently. Rate-limited so a burst
    of saves doesn't stack toasts. */
 let _quotaNoticeAt = 0;
@@ -3284,7 +3314,7 @@ async function cloudDel(key) {
    can pull cheaply on each sync tick.
    Local storage still keeps the full store for instant/offline reads. */
 let _chatPushSigs = new Map();
-let _cloudSeedTried = false;
+let _indexReady = false;
 function chatCloudKey(id) { return 'musa_chat_' + (user || 'anon') + '_' + id; }
 function cloudPushIndex(d) {
     if (cloudSuspended() || !user || !window.puter || typeof puter.kv?.set !== 'function')
@@ -3298,40 +3328,42 @@ function cloudPushIndex(d) {
             ranked.pop();
         idx.chats = ranked;
     }
-    cloudPush('musa2_' + user, idx);
+    return cloudPush('musa2_' + user, idx);
 }
 function queueChatPush(c, force = false) {
     if (cloudSuspended() || !c || !c.id || !user)
         return Promise.resolve(false);
     if (!window.puter || typeof puter.kv?.set !== 'function')
         return Promise.resolve(false);
+    // A metadata placeholder must never replace the real conversation body.
+    if (c.msgCount > 0 && !c.msgs?.length)
+        return Promise.resolve(true);
+    const account = user;
     const sig = sigOf(c);
     if (!force && _chatPushSigs.get(c.id) === sig)
         return Promise.resolve(true);
     /* Record the signature only after a confirmed write; otherwise a transient
        KV failure leaves the body missing while the index advertises the chat. */
     return cloudPush(chatCloudKey(c.id), fitChatForCloud(c)).then(ok => {
-        if (ok)
+        if (ok && account === user)
             _chatPushSigs.set(c.id, sig);
         return ok;
     });
 }
-function seedPushSigs(d) {
-    _chatPushSigs = new Map();
-    (d.chats || []).forEach(c => { if (c && c.id)
-        _chatPushSigs.set(c.id, sigOf(c)); });
-}
-/* Initial upload of many chats — batched so Puter isn't flooded. */
+/* Limit initial uploads so a large library doesn't flood the provider. */
 async function pushChatsBatched(chats) {
-    if (cloudSuspended())
-        return;
-    const list = (chats || []).filter(c => c && c.id);
-    for (let i = 0; i < list.length; i += 4) {
-        await Promise.all(list.slice(i, i + 4).map(c => cloudPush(chatCloudKey(c.id), fitChatForCloud(c))));
-        if (i + 4 < list.length)
-            await new Promise(r => setTimeout(r, 120));
+    const account = user;
+    const sequence = saveSequence;
+    for (let i = 0; i < chats.length; i += 4) {
+        if (account !== user || sequence !== saveSequence || signingOut || cloudSuspended())
+            return false;
+        const results = await Promise.all(chats.slice(i, i + 4).map(c => queueChatPush(c, true)));
+        if (!results.every(Boolean))
+            return false;
+        if (i + 4 < chats.length)
+            await new Promise(resolve => setTimeout(resolve, 120));
     }
-    list.forEach(c => _chatPushSigs.set(c.id, sigOf(c)));
+    return true;
 }
 /* Union-merge a local store with a remote one, respecting deletions on both sides.
    Merge priority is `updatedAt` (not `ts`) so a later title/message edit always
@@ -3340,7 +3372,7 @@ async function pushChatsBatched(chats) {
 /* Cheap "did anything change?" probe: a tiny version counter in KV.
    Polling this (instead of pulling the whole store) keeps cross-device
    sync snappy without hammering Puter on every tick. */
-let _localRev = 0;
+let _localRev = -1;
 async function cloudRev() {
     try {
         if (typeof navigator !== 'undefined' && navigator.onLine === false)
@@ -3358,9 +3390,13 @@ async function cloudRev() {
     }
 }
 function bumpCloudVersion() {
-    // Use a monotonic timestamp so two devices never produce a colliding version.
-    _localRev = Date.now();
-    cloudPush('musa_rev_' + user, { rev: _localRev });
+    const account = user;
+    const rev = Math.max(Date.now(), _localRev + 1);
+    _localRev = rev;
+    cloudPush('musa_rev_' + account, { rev }).then(ok => {
+        if (!ok && account === user && _localRev === rev)
+            _localRev = -1;
+    });
     broadcastChange(); // tell same-browser tabs to pull now
 }
 /* One-time upgrade from the old "everything in one KV value" layout. */
@@ -3371,15 +3407,14 @@ async function migrateLegacyRemote(remote, local, isLive) {
         c.updatedAt = Date.parse(c.ts || 0) || Date.now(); });
     // @ts-ignore legacy classic-script port
     merged.updatedAt = Date.now();
+    const account = user;
+    const raw = JSON.stringify(merged);
     try {
-        localStorage.setItem('musa2_' + user, JSON.stringify(merged));
+        localStorage.setItem('musa2_' + account, raw);
     }
-    catch { }
-    if (!_cloudSeedTried) {
-        _cloudSeedTried = true;
-        cloudPushIndex(merged);
-        await pushChatsBatched(merged.chats);
-        devLog('Chats migrated to per-chat cloud storage', 'ok');
+    catch {
+        warnQuota(true);
+        return false;
     }
     purgeAutoMemoryForChats(merged.deleted || []);
     if (isLive) {
@@ -3387,6 +3422,10 @@ async function migrateLegacyRemote(remote, local, isLive) {
         loadBranchesFromStore();
         renderActiveChat();
     }
+    if (!await pushChatsBatched(merged.chats) || account !== user || signingOut ||
+        localStorage.getItem('musa2_' + account) !== raw)
+        return false;
+    return cloudPushIndex(merged);
 }
 /* Fill in chat bodies for metadata rows discovered on first login. Batched
    so a large library doesn't stall or flood Puter. */
@@ -3420,14 +3459,20 @@ async function hydrateMissingChats(ids) {
                 continue;
             const d = store();
             let any = false, activeHydrated = false;
-            bodies.forEach(b => {
-                if (!b || !b.id || !Array.isArray(b.msgs))
+            bodies.forEach((b, i) => {
+                if (!b || b.id !== batch[i] || !Array.isArray(b.msgs)) {
+                    _localRev = -1;
                     return;
+                }
                 const idx = d.chats.findIndex(c => c && c.id === b.id);
                 if (idx === -1)
                     return;
                 const cur = d.chats[idx];
                 const curEmpty = !(cur.msgs && cur.msgs.length);
+                if (curEmpty && (+b.updatedAt || 0) < (+cur.updatedAt || 0)) {
+                    _localRev = -1;
+                    return;
+                }
                 if (curEmpty || (+b.updatedAt || 0) >= (+cur.updatedAt || 0)) {
                     d.chats[idx] = b;
                     any = true;
@@ -3440,7 +3485,11 @@ async function hydrateMissingChats(ids) {
                 try {
                     localStorage.setItem('musa2_' + user, JSON.stringify(d));
                 }
-                catch { }
+                catch {
+                    _localRev = -1;
+                    warnQuota(true);
+                    return;
+                }
                 renderHistory();
                 if (activeHydrated && chatId && !busy && !chatMsgs.length)
                     renderActiveChat();
@@ -3458,29 +3507,51 @@ function cloudSyncUser(isLive = false) {
     /* Serialize every full sync — poll, login and BroadcastChannel all funnel
        through here. Overlapping merges each write their own `out` snapshot and
        can lose tombstones/folders from the other one. */
-    _syncChain = _syncChain.then(() => _cloudSyncUserBody(isLive)).catch(() => { });
+    const account = user;
+    _syncChain = _syncChain.then(async () => {
+        if (account !== user || signingOut)
+            return;
+        await saveChain;
+        if (account !== user || signingOut)
+            return;
+        const sequence = saveSequence;
+        _indexReady = false;
+        const ok = await _cloudSyncUserBody(isLive);
+        if (account !== user || signingOut)
+            return;
+        _indexReady = !!ok && sequence === saveSequence;
+        if (!_indexReady)
+            _localRev = -1;
+    });
     return _syncChain;
 }
 async function _cloudSyncUserBody(isLive = false) {
     try {
         if (cloudSuspended() || !user || !window.puter || typeof puter.kv?.get !== 'function')
             return;
-        const local = store();
-        const remote = await cloudPull('musa2_' + user);
-        /* First run on this account: seed the cloud from local data. */
-        if (!remote || !Array.isArray(remote.chats)) {
-            if (!_cloudSeedTried) {
-                _cloudSeedTried = true;
-                cloudPushIndex(local);
-                if (local.chats.length)
-                    await pushChatsBatched(local.chats);
-            }
-            return;
+        const account = user;
+        const key = 'musa2_' + account;
+        const remote = await cloudPull(key, true);
+        if (remote === undefined || account !== user || signingOut)
+            return false;
+        // Read local state after the network wait. If another tab or a new turn
+        // changes it during body downloads, discard this merge and retry next poll.
+        const snapshot = localStorage.getItem(key);
+        const local = snapshot ? JSON.parse(snapshot) : { chats: [] };
+        if (!Array.isArray(local?.chats))
+            return false;
+        const current = () => account === user && !signingOut && snapshot === localStorage.getItem(key);
+        if (remote === null) {
+            if (!await pushChatsBatched(local.chats) || !current())
+                return false;
+            return await cloudPushIndex(local);
         }
-        if (isLegacyStore(remote)) {
-            await migrateLegacyRemote(remote, local, isLive);
-            return;
-        }
+        if (!Array.isArray(remote.chats))
+            return false;
+        if (isLegacyStore(remote))
+            return await migrateLegacyRemote(remote, local, isLive);
+        const uploads = [];
+        let incomplete = false;
         const deleted = new Set([...(local.deleted || []), ...(remote.deleted || [])]);
         const localById = new Map();
         (local.chats || []).forEach(c => { if (c && c.id)
@@ -3488,7 +3559,7 @@ async function _cloudSyncUserBody(isLive = false) {
         const remoteIds = new Set((remote.chats || []).map(m => m && m.id));
         const merged = [];
         const toHydrate = [];
-        let changed = false, localOnlyAdded = false;
+        let changed = false;
         for (const meta of (remote.chats || [])) {
             if (!meta || !meta.id || deleted.has(meta.id))
                 continue;
@@ -3501,7 +3572,9 @@ async function _cloudSyncUserBody(isLive = false) {
             if (!remoteNewer && !emptyPlaceholder) {
                 merged.push(mine);
                 if (lSig > rSig)
-                    queueChatPush(mine);
+                    uploads.push(mine);
+                else
+                    _chatPushSigs.set(mine.id, sigOf(mine));
                 continue;
             }
             /* A brand-new device can discover hundreds of chats at once. Pulling
@@ -3520,14 +3593,17 @@ async function _cloudSyncUserBody(isLive = false) {
             }
             /* Remote is newer for a chat we already have — fetch its new body. */
             const fetched = await cloudPull(chatCloudKey(meta.id));
-            if (fetched && Array.isArray(fetched.msgs)) {
+            if (account !== user || signingOut)
+                return false;
+            if (fetched?.id === meta.id && Array.isArray(fetched.msgs) && (+fetched.updatedAt || 0) >= rSig) {
                 merged.push(fetched);
                 _chatPushSigs.set(fetched.id, sigOf(fetched));
                 changed = true;
             }
             else {
-                merged.push(Object.assign({}, mine, meta, { msgs: mine.msgs, branches: mine.branches }));
-                changed = true;
+                // Stamping a stale body with remote metadata prevents all future retries.
+                merged.push(mine);
+                incomplete = true;
             }
         }
         /* Local chats missing from the index: created offline or on a new device. */
@@ -3535,12 +3611,11 @@ async function _cloudSyncUserBody(isLive = false) {
             if (!c || !c.id || deleted.has(c.id) || remoteIds.has(c.id))
                 continue;
             merged.push(c);
-            queueChatPush(c);
+            uploads.push(c);
             changed = true;
-            localOnlyAdded = true;
         }
         const deletedFolders = new Set([...(local.deletedFolders || []), ...(remote.deletedFolders || [])]);
-        const folderMap = {};
+        const folderMap = Object.create(null);
         [...(remote.folders || []), ...(local.folders || [])].forEach(f => {
             if (f && f.id && !deletedFolders.has(f.id))
                 folderMap[f.id] = f;
@@ -3549,25 +3624,25 @@ async function _cloudSyncUserBody(isLive = false) {
             chats: merged, deleted: [...deleted], deletedFolders: [...deletedFolders],
             folders: Object.values(folderMap), updatedAt: Date.now(),
         };
-        /* Publish local-only chats AND tombstones, then bump the rev so other
-           devices actually re-pull. Previously offline chats were pushed as bodies
-           only and stayed invisible forever in the cloud index. */
+        if (!current())
+            return false;
         const remoteDelSet = new Set(remote.deleted || []);
-        if (localOnlyAdded || [...deleted].some(id => !remoteDelSet.has(id))) {
-            cloudPushIndex(out);
-            bumpCloudVersion();
-        }
-        const beforeMeta = JSON.stringify((local.chats || []).map(metaOf));
-        const afterMeta = JSON.stringify(merged.map(metaOf));
-        const structurallyChanged = changed || beforeMeta !== afterMeta ||
+        const publish = uploads.length || [...deleted].some(id => !remoteDelSet.has(id)) ||
+            [...deletedFolders].some(id => !(remote.deletedFolders || []).includes(id));
+        const structurallyChanged = changed || local.chats.length !== merged.length ||
+            merged.some((chat, i) => chat !== local.chats[i]) ||
             (local.deleted || []).length !== deleted.size ||
             (local.deletedFolders || []).length !== deletedFolders.size ||
             (local.folders || []).length !== Object.keys(folderMap).length;
         if (structurallyChanged) {
             try {
-                localStorage.setItem('musa2_' + user, JSON.stringify(out));
+                localStorage.setItem(key, JSON.stringify(out));
             }
-            catch { }
+            catch {
+                warnQuota(true);
+                return false;
+            }
+            removeChatDrafts(out.deleted);
             purgeAutoMemoryForChats(out.deleted);
             if (isLive) {
                 renderHistory();
@@ -3579,9 +3654,23 @@ async function _cloudSyncUserBody(isLive = false) {
             }
         }
         if (toHydrate.length)
-            hydrateMissingChats(toHydrate);
+            void hydrateMissingChats(toHydrate);
+        if (incomplete)
+            return false;
+        if (publish) {
+            const beforeUpload = localStorage.getItem(key);
+            if (!await pushChatsBatched(uploads) || account !== user || signingOut ||
+                localStorage.getItem(key) !== beforeUpload)
+                return false;
+            if (!await cloudPushIndex(out) || account !== user || signingOut)
+                return false;
+            bumpCloudVersion();
+        }
+        return true;
     }
-    catch { /* cloud unavailable — stay on local */ }
+    catch {
+        return false;
+    }
 }
 /* Lightweight poll: only pull the full store when the cloud version changed. */
 let _pollBusy = false;
@@ -3589,7 +3678,7 @@ async function pollCloud() {
     /* Never stack polls — if a tick's network work outlasts the 3s interval
        the calls pile up and the main thread queues their continuations, which
        shows up as periodic lag spikes. */
-    if (_pollBusy)
+    if (_pollBusy || document.hidden || signingOut)
         return;
     _pollBusy = true;
     try {
@@ -3600,13 +3689,16 @@ async function pollCloud() {
     }
 }
 async function _pollCloudBody() {
+    const account = user;
     const rev = await cloudRev();
+    if (account !== user || signingOut)
+        return;
     if (rev === null) {
         if (typeof syncProjectsFromCloud === 'function')
             await syncProjectsFromCloud();
         return;
     }
-    if (rev !== _localRev) {
+    if (!_indexReady || rev !== _localRev) {
         _localRev = rev;
         await cloudSyncUser(true);
     }
@@ -3815,17 +3907,18 @@ async function pullSettingsUsage() {
 /* Cross-device delete: mark the id as tombstoned everywhere, drop it
    locally, and push immediately. The live-sync loop (below) then
    propagates it to every other device. */
-function tombstoneChat(id) {
+function tombstoneChats(ids) {
     const d = store();
-    d.deleted = d.deleted || [];
-    if (!d.deleted.includes(id))
-        d.deleted.push(id);
-    d.chats = d.chats.filter(c => c.id !== id);
+    const removed = new Set(ids);
+    removeChatDrafts(ids);
+    d.deleted = [...new Set([...(d.deleted || []), ...ids])];
+    d.chats = d.chats.filter(c => !removed.has(c.id));
     save(d);
-    cloudDel(chatCloudKey(id)); // free the chat body in the cloud too
-    _chatPushSigs.delete(id);
-    /* Forget everything the AI learned from that chat. */
-    purgeAutoMemoryForChats([id]);
+    for (const id of removed) {
+        cloudDel(chatCloudKey(id));
+        _chatPushSigs.delete(id);
+    }
+    purgeAutoMemoryForChats(ids);
 }
 /* ════════════════════════════════════════
    LIVE SYNC  — periodic pull so chats/modes/deletes from another
@@ -3893,7 +3986,7 @@ if (typeof window.addEventListener === 'function')
                 await cloudSyncUser(true);
                 await syncProfileFromCloud(true);
                 const rev = await cloudRev();
-                if (rev !== null)
+                if (_indexReady && rev !== null)
                     _localRev = rev;
                 startLiveSync();
                 renderHistory();
@@ -4083,6 +4176,12 @@ async function boot() {
     $('authScreen')?.classList.remove('auth-checking');
 }
 async function authOK(id, email = '') {
+    stopLiveSync();
+    saveSequence++;
+    _indexReady = false;
+    _localRev = -1;
+    _chatPushSigs.clear();
+    draftAttachments.clear();
     user = id;
     profileEmail = email;
     adoptPendingAuthTheme();
@@ -4135,9 +4234,6 @@ async function authOK(id, email = '') {
         unameEl.textContent = id.split('@')[0];
     applyProfileIdentity();
     devLog('Signed in', 'ok');
-    /* Fresh per-account push bookkeeping (accounts can be switched). */
-    _chatPushSigs = new Map();
-    _cloudSeedTried = false;
     syncMorePageCards();
     // Fill Home from this account's local mode before the sign-in screen lifts.
     restoreMode();
@@ -4163,6 +4259,8 @@ async function authOK(id, email = '') {
     });
 }
 async function hydrateAccount() {
+    const account = user;
+    const stale = () => account !== user || signingOut;
     const history = $('histList');
     if (history && !store().chats.length) {
         history.setAttribute('aria-busy', 'true');
@@ -4171,36 +4269,38 @@ async function hydrateAccount() {
     }
     else
         renderHistory();
-    try {
-        await cloudSyncUser();
+    const version = cloudRev();
+    await cloudSyncUser();
+    if (stale())
+        return;
+    history?.removeAttribute('aria-busy');
+    renderHistory();
+    if (!_indexReady && navigator.onLine && !cloudSuspended()) {
+        toast('Cloud sync pending. Showing chats saved in this browser.', 'warn');
     }
-    catch {
-        toast('Cloud sync unavailable. Showing chats saved in this browser.', 'err');
-    }
-    finally {
-        history?.removeAttribute('aria-busy');
-        renderHistory();
-    }
-    /* After the first sync every local chat has a known cloud signature, so
-       later saves only push what actually changed. */
-    seedPushSigs(store());
-    /* Seed our version marker from the cloud so the live poll doesn't think
-       everything changed on the first tick (and doesn't miss anything either). */
-    const r0 = await cloudRev();
-    if (r0 !== null)
-        _localRev = r0;
+    const rev = await version;
+    if (stale())
+        return;
+    if (_indexReady && rev !== null && _localRev === -1)
+        _localRev = rev;
     /* One-time correction: overwrite today's cloud usage if the old bug had
        inflated it. MUST run BEFORE syncUsageFromCloud, otherwise that pull's
        max-merge resurrects the polluted cloud value into our corrected local. */
     await pushUsageCorrection();
+    if (stale())
+        return;
     /* Pull this device's daily usage mirror so the counter reflects other devices too */
     await syncUsageFromCloud();
+    if (stale())
+        return;
     // Unscoped legacy notes have no verifiable owner. Leave them local.
     await syncSettingsFromCloud();
+    if (stale())
+        return;
     await syncProfileFromCloud(true);
     /* Begin live cross-device sync: pull chats/modes/deletes every 15s
        so another device's changes appear here without a reload. */
-    if (signingOut)
+    if (stale())
         return;
     startLiveSync();
     renderHistory();
@@ -5519,10 +5619,42 @@ function setStreamingProse(prose, text, docMode) {
     else {
         const visible = visibleRenderProse(text);
         const cardPending = /^[ \t]{0,3}```musa-render[ \t]*\r?$/im.test(text);
+        // Keep completed blocks mounted during streaming. Reparse the full source
+        // for Markdown references, but only replace changed nodes in the live DOM.
+        if (prose._streamText === visible && prose._streamCard === cardPending && !prose.querySelector('.doc-preparing'))
+            return;
+        prose._streamText = visible;
+        prose._streamCard = cardPending;
         const html = renderMarkdown(visible);
         let skeleton = prose.querySelector('.render-skeleton');
         if (!cardPending) {
-            prose.innerHTML = html;
+            const next = document.createElement('template');
+            next.innerHTML = html;
+            let current = prose.firstChild;
+            while (current && next.content.firstChild && current.isEqualNode(next.content.firstChild)) {
+                current = current.nextSibling;
+                next.content.firstChild.remove();
+            }
+            // A growing fenced block can be thousands of lines. Keep its scroll
+            // container and only append text when the new block is a strict extension.
+            const incoming = next.content.firstChild;
+            if (current?.nodeName === 'PRE' && incoming?.nodeName === 'PRE') {
+                const code = current.querySelector(':scope > code');
+                const update = incoming.querySelector(':scope > code');
+                if (code && update && code.className === update.className && !code.childElementCount &&
+                    !update.childElementCount && code.firstChild?.nodeType === Node.TEXT_NODE &&
+                    update.textContent.startsWith(code.textContent)) {
+                    code.firstChild.appendData(update.textContent.slice(code.textContent.length));
+                    incoming.remove();
+                    current = current.nextSibling;
+                }
+            }
+            while (current) {
+                const following = current.nextSibling;
+                current.remove();
+                current = following;
+            }
+            prose.append(next.content);
         }
         else {
             let copy = prose.querySelector('.render-stream-copy');
@@ -6407,6 +6539,7 @@ function deleteBranch(brId) {
         return;
     if (activeBranch === brId)
         switchToMain();
+    removeChatDrafts([chatId], brId);
     branches = branches.filter(b => b.id !== brId);
     const maxNum = branches.reduce((max, br) => {
         const n = parseInt((br.name || '').replace('Branch ', ''), 10);
@@ -6588,6 +6721,38 @@ function draftKey() {
         owner.push(activeProjectId);
     return 'musa_draft_' + JSON.stringify(owner);
 }
+// Remove saved text and parked files for deleted threads, including branches.
+// Keys are account-scoped. A project draft has no chat id and must survive.
+function removeChatDrafts(ids, branch) {
+    if (!user || !ids.length)
+        return;
+    const removed = new Set(ids);
+    const prefix = 'musa_draft_';
+    function matches(key) {
+        if (!key?.startsWith(prefix))
+            return false;
+        try {
+            const [owner, id, fork] = JSON.parse(key.slice(prefix.length));
+            return owner === user && !!id && removed.has(id) && (!branch || fork === branch);
+        }
+        catch {
+            return false;
+        }
+    }
+    for (const key of draftAttachments.keys())
+        if (matches(key))
+            draftAttachments.delete(key);
+    try {
+        for (let i = localStorage.length - 1; i >= 0; i--) {
+            const key = localStorage.key(i);
+            if (matches(key))
+                localStorage.removeItem(key);
+        }
+    }
+    catch {
+        toast('Could not remove saved drafts on this device.', 'warn');
+    }
+}
 function saveDraftText(value) {
     const key = draftKey();
     if (!key)
@@ -6598,7 +6763,9 @@ function saveDraftText(value) {
         else
             localStorage.removeItem(key);
     }
-    catch { /* Keep the active text if browser storage is full. */ }
+    catch {
+        warnQuota(true);
+    }
 }
 function restoreDraftText(input) {
     if (typeof restoreComposerAttachments === 'function')
@@ -8533,15 +8700,9 @@ $('ctxDelete').onclick = () => {
         confirmChatDeletion(id);
 };
 function doDelete(id) {
-    for (const key of draftAttachments.keys()) {
-        if (JSON.parse(key.replace('musa_draft_', ''))[1] === id)
-            draftAttachments.delete(key);
-    }
-    if (chatId === id) {
+    if (chatId === id)
         clearComposerAttachments();
-        saveDraftText('');
-    }
-    tombstoneChat(id); // marks deleted everywhere + pushes to cloud
+    tombstoneChats([id]);
     if (chatId === id)
         startNewChat();
     renderHistory();
@@ -8597,7 +8758,7 @@ let signingOut = false;
 async function signOutUser() {
     if (!user || signingOut)
         return;
-    if ((attachments.length || (tempChat && $('inp').value.trim()) || busy) &&
+    if ((attachments.length || draftAttachments.size || (tempChat && $('inp').value.trim()) || busy) &&
         !confirm('Sign out? Temporary drafts, attachments and unfinished replies may be lost.'))
         return;
     signingOut = true;
@@ -8736,18 +8897,23 @@ async function extractPdfText(f) {
     const lib = await ensurePdfJs();
     const buf = await f.arrayBuffer();
     const pdf = await lib.getDocument({ data: buf }).promise;
-    let out = '';
-    const pages = Math.min(pdf.numPages, 60);
-    for (let p = 1; p <= pages; p++) {
-        const page = await pdf.getPage(p);
-        const content = await page.getTextContent();
-        out += content.items.map(it => it.str).join(' ') + '\n\n';
-        if (out.length > MAX_DOC_CHARS)
-            break;
+    try {
+        let out = '';
+        const pages = Math.min(pdf.numPages, 60);
+        for (let p = 1; p <= pages; p++) {
+            const page = await pdf.getPage(p);
+            const content = await page.getTextContent();
+            out += content.items.map(it => it.str).join(' ') + '\n\n';
+            if (out.length > MAX_DOC_CHARS)
+                break;
+        }
+        if (pdf.numPages > pages)
+            out += `\n…(${pdf.numPages - pages} more pages omitted)`;
+        return out;
     }
-    if (pdf.numPages > pages)
-        out += `\n…(${pdf.numPages - pages} more pages omitted)`;
-    return out;
+    finally {
+        await pdf.destroy();
+    }
 }
 function readAsText(f) {
     return new Promise((resolve, reject) => {
@@ -11411,7 +11577,7 @@ function scrollBot(smooth = true, force = false) {
     // A smooth scroll started during streaming can keep pulling against a swipe.
     scrollableChat.scrollTo({
         top: scrollableChat.scrollHeight,
-        behavior: smooth && (!busy || force) ? 'smooth' : 'instant',
+        behavior: smooth && (!busy || force) && !prefersReducedMotion() ? 'smooth' : 'instant',
     });
 }
 function pauseChatFollow() {
@@ -12442,7 +12608,8 @@ function applyCode(container) {
         const raw = code.textContent;
         const lm = code.className.match(/language-(\w+)/);
         const lang = lm ? lm[1] : 'text';
-        if (window.hljs)
+        // Auto-detecting against every language on large plain-text blocks stalls history.
+        if (window.hljs && lm && raw.length <= 50000 && hljs.getLanguage?.(lang))
             hljs.highlightElement(code);
         const hdr = window.musaUiElement?.('header', 'code-hdr') || document.createElement('div');
         hdr.className = 'code-hdr';
@@ -12471,14 +12638,16 @@ function applyCode(container) {
             }
             actions.replaceWith(group);
         }
-        const count = raw.split(/\r?\n/).length;
-        hdr.querySelector('.code-hdr-lang').textContent = lang + ' · ' + count + ' lines';
+        const count = raw.replace(/\r?\n$/, '').split(/\r?\n/).length;
+        hdr.querySelector('.code-hdr-lang').textContent = lang + ' · ' + count + (count === 1 ? ' line' : ' lines');
         const collapse = window.musaUiElement?.('button', 'code-act cb-collapse', { type: 'button' }) || document.createElement('button');
         collapse.classList.add('code-act', 'cb-collapse');
         collapse.textContent = 'Collapse';
         collapse.setAttribute('aria-expanded', 'true');
         collapse.onclick = () => { code.hidden = !code.hidden; pre.classList.toggle('code-collapsed', code.hidden); collapse.textContent = code.hidden ? 'Expand' : 'Collapse'; collapse.setAttribute('aria-expanded', String(!code.hidden)); };
+        collapse.setAttribute('type', 'button');
         const actions = hdr.querySelector('.code-acts');
+        actions.querySelectorAll('button').forEach(button => { button.type = 'button'; });
         const more = document.createElement('details');
         more.className = 'action-disclosure code-options';
         more.innerHTML = '<summary class="code-act" aria-label="More code actions">More</summary><div class="action-disclosure-items"></div>';
@@ -13354,6 +13523,9 @@ function updateSendBtn() {
    SEND / STOP — single unified handler
    ════════════════════════════════════════ */
 function handleSendTrigger(e) {
+    // The second click of a double-click must not hit the newly shown Stop action.
+    if (e.detail > 1)
+        return;
     const btn = $('sendBtn');
     if (btn.disabled && !busy)
         return;
@@ -13397,12 +13569,13 @@ function autoResize(el) {
     const cap = Number.isFinite(cssMax) && cssMax > 0 ? cssMax : 160;
     const before = el.offsetHeight;
     const feed = document.getElementById('chat');
-    const pinned = !!feed && feed.scrollHeight - feed.scrollTop - feed.clientHeight < 80;
+    const pinned = !!feed && !feed.closest('.gone') && feed.scrollHeight - feed.scrollTop - feed.clientHeight <= 4;
     el.style.height = 'auto';
-    const next = Math.min(el.scrollHeight, cap);
+    const contentHeight = el.scrollHeight;
+    const next = Math.min(contentHeight, cap);
     el.style.height = next + 'px';
     /* Only show a scrollbar once the field really is at its limit. */
-    el.style.overflowY = el.scrollHeight > cap + 1 ? 'auto' : 'hidden';
+    el.style.overflowY = contentHeight > cap + 1 ? 'auto' : 'hidden';
     /* A growing composer shrinks the feed above it: keep the latest message in view. */
     if (pinned && next !== before)
         feed.scrollTop = feed.scrollHeight;
@@ -14150,6 +14323,8 @@ $('inp').addEventListener('input', () => {
 });
 /* Keyboard nav for slash menu */
 $('inp').addEventListener('keydown', e => {
+    if (e.isComposing || e.keyCode === 229)
+        return;
     const menu = $('slashMenu');
     if (!menu.classList.contains('on'))
         return;
@@ -14201,7 +14376,7 @@ $('inp').addEventListener('keydown', e => {
         return;
     e.preventDefault();
     const send = $('sendBtn');
-    if (busy || window.__aiRunning || !send || send.disabled)
+    if (e.repeat || busy || window.__aiRunning || !send || send.disabled)
         return;
     send.click();
 });
@@ -14278,6 +14453,15 @@ function doSend(onCommit, sourceCard) {
     const files = [...attachments];
     if (!draft.trim() && !files.length)
         return;
+    // Do not turn an index-only placeholder into a new, incomplete chat body.
+    if (chatId && !tempChat && !activeBranch && !chatMsgs.length) {
+        const saved = store().chats.find(item => item.id === chatId);
+        if (saved?.msgCount > 0 && !saved.msgs?.length) {
+            toast('Chat history is still loading. Your message hasn’t been sent.', 'warn');
+            void hydrateMissingChats([chatId]);
+            return;
+        }
+    }
     const preference = Number(getSetting('sendDelay', 0));
     const delay = [0, 3, 5, 10].includes(preference) ? preference : 3;
     if (!delay) {
@@ -14649,6 +14833,7 @@ function openModal(title, bodyHtml, onClose = null) {
         ov._closeTimer = null;
     }
     ov.classList.remove('closing');
+    ov.inert = false;
     ov.style.display = 'flex';
     ov._onClose = onClose || null;
     dialogOpen(ov);
@@ -14663,6 +14848,7 @@ function closeModal() {
         fn();
     }
     dialogClose(ov);
+    ov.inert = true;
     const finish = () => {
         ov.classList.remove('closing');
         ov.style.display = 'none';

@@ -920,10 +920,41 @@ function setStreamingProse(prose, text, docMode) {
 
     const visible = visibleRenderProse(text);
     const cardPending = /^[ \t]{0,3}```musa-render[ \t]*\r?$/im.test(text);
+    // Keep completed blocks mounted during streaming. Reparse the full source
+    // for Markdown references, but only replace changed nodes in the live DOM.
+    if (prose._streamText === visible && prose._streamCard === cardPending && !prose.querySelector('.doc-preparing')) return;
+    prose._streamText = visible;
+    prose._streamCard = cardPending;
     const html = renderMarkdown(visible);
     let skeleton = prose.querySelector('.render-skeleton');
     if (!cardPending) {
-      prose.innerHTML = html;
+      const next = document.createElement('template');
+      next.innerHTML = html;
+      let current = prose.firstChild;
+      while (current && next.content.firstChild && current.isEqualNode(next.content.firstChild)) {
+        current = current.nextSibling;
+        next.content.firstChild.remove();
+      }
+      // A growing fenced block can be thousands of lines. Keep its scroll
+      // container and only append text when the new block is a strict extension.
+      const incoming = next.content.firstChild;
+      if (current?.nodeName === 'PRE' && incoming?.nodeName === 'PRE') {
+        const code = current.querySelector(':scope > code');
+        const update = (incoming as HTMLElement).querySelector(':scope > code');
+        if (code && update && code.className === update.className && !code.childElementCount &&
+            !update.childElementCount && code.firstChild?.nodeType === Node.TEXT_NODE &&
+            update.textContent.startsWith(code.textContent)) {
+          code.firstChild.appendData(update.textContent.slice(code.textContent.length));
+          incoming.remove();
+          current = current.nextSibling;
+        }
+      }
+      while (current) {
+        const following = current.nextSibling;
+        current.remove();
+        current = following;
+      }
+      prose.append(next.content);
     } else {
       let copy = prose.querySelector('.render-stream-copy');
       if (!copy) {

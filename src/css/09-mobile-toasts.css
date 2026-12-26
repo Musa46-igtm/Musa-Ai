@@ -52,7 +52,7 @@
   .msg-prose pre code { padding: 12px 13px; font-size: 12px; max-height: 60vh; }
   .code-hdr { padding: 8px 12px; }
   .msg-prose table { font-size: 13px; }
-  .msg-prose th, .msg-prose td { padding: 7px 10px; white-space: nowrap; }
+  .msg-prose th, .msg-prose td { padding: 8px 11px; min-width: 6rem; max-width: 70vw; overflow-wrap: anywhere; }
 
   /* Touch: keep actions reachable */
   .msg-actions { opacity: 1; margin-top: 7px; gap: 6px 8px; }

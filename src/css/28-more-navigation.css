@@ -8,7 +8,8 @@
   flex: 1;
   text-align: center;
 }
-#moreScreen .screen-title:focus { outline: none; }
+/* Page headings receive focus for screen-reader announcements only. */
+#main .screen-title[tabindex="-1"]:focus { outline: none; }
 #main .screen-hdr :is(.workspace-menu, .more-settings) {
   display: grid;
   place-items: center;
@@ -317,14 +318,6 @@ body:not(.on-welcome) #main[data-page="welcome"] > header .hdr-actions #moreBtn 
 #main #libraryScreen :is(.lib-cta, .lib-empty, .lib-thumb) { border-radius: 18px; }
 #main #libraryScreen .library-filter-row { margin-block: 14px 18px; }
 @container (max-width: 605px) {
-  #libraryScreen .lib-tabs:not(.lib-tabs-enhanced),
-  #libraryScreen .musa-library-tabs [data-slot="tabs-list"] {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    width: 100%;
-    height: auto;
-  }
-  #libraryScreen :is(.lib-tab, [data-slot="tabs-trigger"]) { min-height: 44px; }
   #main .discover-controls .workspace-search { flex-basis: 100%; }
   #main #discFilters { width: 100%; }
   #main #discCards { gap: 10px; }
@@ -416,11 +409,34 @@ body:not(.on-welcome) #main[data-page="welcome"] > header .hdr-actions #moreBtn 
 #main #libraryScreen .musa-library-tabs [data-slot="tabs-list"] {
   display: flex;
   flex-wrap: nowrap;
+  justify-content: flex-start;
+  width: 100%;
   max-width: 100%;
+  height: auto;
+  gap: 4px;
+  padding: 4px;
   overflow-x: auto;
-  scrollbar-width: none;
+  overscroll-behavior-x: contain;
+  scroll-padding-inline: 4px;
+  scrollbar-width: thin;
 }
-#main #libraryScreen :is(.lib-tab,[data-slot="tabs-trigger"]) { flex: 1 0 auto; }
+#main #libraryScreen :is(.lib-tab,[data-slot="tabs-trigger"]) {
+  flex: 1 0 auto;
+  padding-inline: 12px;
+  border-radius: 10px;
+  white-space: nowrap;
+  font-weight: 580;
+  color: var(--text-1);
+}
+#main #libraryScreen :is(.lib-tab.on,[data-slot="tabs-trigger"][data-state="active"]) {
+  background: var(--accent-soft);
+  color: var(--text-0);
+  box-shadow: none;
+}
+#main #libraryScreen :is(.lib-tab,[data-slot="tabs-trigger"]):focus-visible {
+  outline: 2px solid var(--text-1);
+  outline-offset: -3px;
+}
 
 #reorderPhoneBar { padding: 9px 4px; border: 0; background: none; font: inherit; color: var(--text-0); font-weight: 600; cursor: pointer; }
 .shortcut-picker [data-reorder] { touch-action: none; user-select: none; }

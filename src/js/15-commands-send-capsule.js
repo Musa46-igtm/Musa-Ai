@@ -100,6 +100,8 @@ $('inp').addEventListener('input', () => {
 });
 /* Keyboard nav for slash menu */
 $('inp').addEventListener('keydown', e => {
+    if (e.isComposing || e.keyCode === 229)
+        return;
     const menu = $('slashMenu');
     if (!menu.classList.contains('on'))
         return;
@@ -151,7 +153,7 @@ $('inp').addEventListener('keydown', e => {
         return;
     e.preventDefault();
     const send = $('sendBtn');
-    if (busy || window.__aiRunning || !send || send.disabled)
+    if (e.repeat || busy || window.__aiRunning || !send || send.disabled)
         return;
     send.click();
 });
@@ -228,6 +230,15 @@ function doSend(onCommit, sourceCard) {
     const files = [...attachments];
     if (!draft.trim() && !files.length)
         return;
+    // Do not turn an index-only placeholder into a new, incomplete chat body.
+    if (chatId && !tempChat && !activeBranch && !chatMsgs.length) {
+        const saved = store().chats.find(item => item.id === chatId);
+        if (saved?.msgCount > 0 && !saved.msgs?.length) {
+            toast('Chat history is still loading. Your message hasn’t been sent.', 'warn');
+            void hydrateMissingChats([chatId]);
+            return;
+        }
+    }
     const preference = Number(getSetting('sendDelay', 0));
     const delay = [0, 3, 5, 10].includes(preference) ? preference : 3;
     if (!delay) {

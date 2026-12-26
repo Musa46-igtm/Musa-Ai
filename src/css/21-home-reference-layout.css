@@ -136,6 +136,30 @@ body.on-welcome #main #welcome .welcome-suggestions .starter-copy > span { displ
 
 @media (max-width: 767px) and (max-height: 640px) {
   body.on-welcome:has(#inp:focus) #main #welcome { padding-block-start: 10px; }
-  body.on-welcome:has(#inp:focus) #main #welcome .welcome-hero { display: none; }
   body.on-welcome:has(#inp:focus) #main #welcome .welcome-suggestions { gap: 10px; }
+}
+
+/* In short landscape windows the expanded draft can leave just one line
+   above the composer. Keep the heading readable and the starters scrollable. */
+@media (max-width: 767px) and (max-height: 520px) {
+  body.on-welcome #main #welcome:not(.temporary-mode) {
+    padding-block: 2px 12px;
+    padding-inline: max(14px, var(--safe-left)) max(14px, var(--safe-right));
+    overscroll-behavior: contain;
+  }
+  body.on-welcome #main #welcome .welcome-hero { padding: 0; margin-block-end: 2px; }
+  body.on-welcome #main #welcome .welcome-headline {
+    max-inline-size: none;
+    font-size: clamp(1.12rem, 3vw, 1.32rem);
+    line-height: 1.15;
+    letter-spacing: -.025em;
+  }
+  body.on-welcome #main #welcome .welcome-suggestions {
+    grid-template-columns: repeat(auto-fit, minmax(min(165px, 100%), 1fr));
+    gap: 6px 12px;
+  }
+  body.on-welcome #main #welcome .welcome-suggestions .suggestion-chip { min-height: 44px; gap: 8px; }
+  body.on-welcome #main #welcome .welcome-suggestions .starter-icon { width: 34px; border-radius: 11px; }
+  body.on-welcome #main #welcome .welcome-suggestions .starter-icon svg { width: 18px; height: 18px; }
+  body.on-welcome #main #welcome .welcome-suggestions .starter-copy strong { font-size: .85rem; }
 }

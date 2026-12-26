@@ -146,8 +146,11 @@ function dialogOpen(el) {
     if (!el.hasAttribute('tabindex'))
         el.setAttribute('tabindex', '-1');
     el.setAttribute('aria-hidden', 'false');
-    _dialogStack.push({ el, returnTo });
+    const entry = { el, returnTo };
+    _dialogStack.push(entry);
     requestAnimationFrame(() => {
+        if (_dialogStack.at(-1) !== entry || !el.isConnected || el.contains(document.activeElement))
+            return;
         const first = focusablesIn(el)[0];
         try {
             (first || el).focus({ preventScroll: true });

@@ -824,7 +824,8 @@ function applyCode(container) {
     const raw = code.textContent;
     const lm = code.className.match(/language-(\w+)/);
     const lang = lm ? lm[1] : 'text';
-    if (window.hljs) hljs.highlightElement(code);
+    // Auto-detecting against every language on large plain-text blocks stalls history.
+    if (window.hljs && lm && raw.length <= 50000 && hljs.getLanguage?.(lang)) hljs.highlightElement(code);
     const hdr = window.musaUiElement?.('header','code-hdr') || document.createElement('div'); hdr.className = 'code-hdr';
     const runnable = ['javascript','js','html'].includes(lang.toLowerCase());
     const previewable = ['javascript','js','html','css'].includes(lang.toLowerCase());
@@ -849,12 +850,14 @@ function applyCode(container) {
       }
       actions.replaceWith(group);
     }
-    const count = raw.split(/\r?\n/).length;
-    hdr.querySelector('.code-hdr-lang').textContent = lang + ' · ' + count + ' lines';
+    const count = raw.replace(/\r?\n$/, '').split(/\r?\n/).length;
+    hdr.querySelector('.code-hdr-lang').textContent = lang + ' · ' + count + (count === 1 ? ' line' : ' lines');
     const collapse = window.musaUiElement?.('button','code-act cb-collapse',{type:'button'}) || document.createElement('button');
     collapse.classList.add('code-act','cb-collapse'); collapse.textContent='Collapse'; collapse.setAttribute('aria-expanded','true');
     collapse.onclick = () => {code.hidden = !code.hidden; pre.classList.toggle('code-collapsed',code.hidden); collapse.textContent=code.hidden?'Expand':'Collapse'; collapse.setAttribute('aria-expanded',String(!code.hidden));};
+    collapse.setAttribute('type', 'button');
     const actions = hdr.querySelector('.code-acts');
+    actions.querySelectorAll('button').forEach(button => { button.type = 'button'; });
     const more = document.createElement('details');
     more.className = 'action-disclosure code-options';
     more.innerHTML = '<summary class="code-act" aria-label="More code actions">More</summary><div class="action-disclosure-items"></div>';

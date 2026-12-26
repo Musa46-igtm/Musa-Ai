@@ -30,7 +30,7 @@ function save(d) {
         devLog('Local storage full — trimming old inline images', 'warn');
         let slimmed = false;
         try {
-            const slim = { ...d, chats: d.chats.map(c => ({ ...c, msgs: [...(c.msgs || [])] })) };
+            const slim = { ...d, chats: d.chats.map(c => ({ ...c, msgs: (c.msgs || []).map(m => m && ({ ...m, ...(m.image ? { image: { ...m.image } } : {}) })) })) };
             const withImages = [];
             slim.chats.forEach(c => (c.msgs || []).forEach(m => {
                 if (m && ((typeof m.img === 'string' && m.img.startsWith('data:')) ||
@@ -57,15 +57,35 @@ function save(d) {
     /* Order matters: publish the index and chat bodies BEFORE the rev marker.
        A device that sees a new rev must never pull a stale index. */
     broadcastChange(); // instant same-browser notification
-    if ((typeof navigator === 'undefined' || navigator.onLine !== false) && window.puter && typeof puter.kv?.set === 'function') {
-        const jobs = [cloudPushIndex(d)];
-        (d.chats || []).forEach(c => jobs.push(queueChatPush(c)));
-        Promise.all(jobs).then(() => bumpCloudVersion());
+    // Never publish a partial local index before checking this account's cloud data.
+    const sequence = ++saveSequence;
+    if (!_indexReady) {
+        _localRev = -1;
+        return;
     }
-    else {
-        bumpCloudVersion();
-    }
+    const account = user;
+    // Serialize writes and coalesce queued edits. Publish the index only once
+    // its bodies are available, then notify other devices.
+    saveChain = saveChain.then(async () => {
+        const current = () => sequence === saveSequence && account === user && !signingOut;
+        if (!current())
+            return;
+        const changed = (d.chats || []).filter(c => c?.id && _chatPushSigs.get(c.id) !== sigOf(c));
+        const uploaded = await pushChatsBatched(changed);
+        if (!current())
+            return;
+        if (!uploaded || !await cloudPushIndex(d)) {
+            if (current())
+                _localRev = -1;
+            return;
+        }
+        if (current())
+            bumpCloudVersion();
+    }).catch(() => { if (account === user)
+        _localRev = -1; });
 }
+let saveSequence = 0;
+let saveChain = Promise.resolve();
 /* Surface quota pressure instead of failing silently. Rate-limited so a burst
    of saves doesn't stack toasts. */
 let _quotaNoticeAt = 0;
@@ -341,7 +361,7 @@ async function cloudDel(key) {
    can pull cheaply on each sync tick.
    Local storage still keeps the full store for instant/offline reads. */
 let _chatPushSigs = new Map();
-let _cloudSeedTried = false;
+let _indexReady = false;
 function chatCloudKey(id) { return 'musa_chat_' + (user || 'anon') + '_' + id; }
 function cloudPushIndex(d) {
     if (cloudSuspended() || !user || !window.puter || typeof puter.kv?.set !== 'function')
@@ -355,40 +375,42 @@ function cloudPushIndex(d) {
             ranked.pop();
         idx.chats = ranked;
     }
-    cloudPush('musa2_' + user, idx);
+    return cloudPush('musa2_' + user, idx);
 }
 function queueChatPush(c, force = false) {
     if (cloudSuspended() || !c || !c.id || !user)
         return Promise.resolve(false);
     if (!window.puter || typeof puter.kv?.set !== 'function')
         return Promise.resolve(false);
+    // A metadata placeholder must never replace the real conversation body.
+    if (c.msgCount > 0 && !c.msgs?.length)
+        return Promise.resolve(true);
+    const account = user;
     const sig = sigOf(c);
     if (!force && _chatPushSigs.get(c.id) === sig)
         return Promise.resolve(true);
     /* Record the signature only after a confirmed write; otherwise a transient
        KV failure leaves the body missing while the index advertises the chat. */
     return cloudPush(chatCloudKey(c.id), fitChatForCloud(c)).then(ok => {
-        if (ok)
+        if (ok && account === user)
             _chatPushSigs.set(c.id, sig);
         return ok;
     });
 }
-function seedPushSigs(d) {
-    _chatPushSigs = new Map();
-    (d.chats || []).forEach(c => { if (c && c.id)
-        _chatPushSigs.set(c.id, sigOf(c)); });
-}
-/* Initial upload of many chats — batched so Puter isn't flooded. */
+/* Limit initial uploads so a large library doesn't flood the provider. */
 async function pushChatsBatched(chats) {
-    if (cloudSuspended())
-        return;
-    const list = (chats || []).filter(c => c && c.id);
-    for (let i = 0; i < list.length; i += 4) {
-        await Promise.all(list.slice(i, i + 4).map(c => cloudPush(chatCloudKey(c.id), fitChatForCloud(c))));
-        if (i + 4 < list.length)
-            await new Promise(r => setTimeout(r, 120));
+    const account = user;
+    const sequence = saveSequence;
+    for (let i = 0; i < chats.length; i += 4) {
+        if (account !== user || sequence !== saveSequence || signingOut || cloudSuspended())
+            return false;
+        const results = await Promise.all(chats.slice(i, i + 4).map(c => queueChatPush(c, true)));
+        if (!results.every(Boolean))
+            return false;
+        if (i + 4 < chats.length)
+            await new Promise(resolve => setTimeout(resolve, 120));
     }
-    list.forEach(c => _chatPushSigs.set(c.id, sigOf(c)));
+    return true;
 }
 /* Union-merge a local store with a remote one, respecting deletions on both sides.
    Merge priority is `updatedAt` (not `ts`) so a later title/message edit always
@@ -397,7 +419,7 @@ async function pushChatsBatched(chats) {
 /* Cheap "did anything change?" probe: a tiny version counter in KV.
    Polling this (instead of pulling the whole store) keeps cross-device
    sync snappy without hammering Puter on every tick. */
-let _localRev = 0;
+let _localRev = -1;
 async function cloudRev() {
     try {
         if (typeof navigator !== 'undefined' && navigator.onLine === false)
@@ -415,9 +437,13 @@ async function cloudRev() {
     }
 }
 function bumpCloudVersion() {
-    // Use a monotonic timestamp so two devices never produce a colliding version.
-    _localRev = Date.now();
-    cloudPush('musa_rev_' + user, { rev: _localRev });
+    const account = user;
+    const rev = Math.max(Date.now(), _localRev + 1);
+    _localRev = rev;
+    cloudPush('musa_rev_' + account, { rev }).then(ok => {
+        if (!ok && account === user && _localRev === rev)
+            _localRev = -1;
+    });
     broadcastChange(); // tell same-browser tabs to pull now
 }
 /* One-time upgrade from the old "everything in one KV value" layout. */
@@ -428,15 +454,14 @@ async function migrateLegacyRemote(remote, local, isLive) {
         c.updatedAt = Date.parse(c.ts || 0) || Date.now(); });
     // @ts-ignore legacy classic-script port
     merged.updatedAt = Date.now();
+    const account = user;
+    const raw = JSON.stringify(merged);
     try {
-        localStorage.setItem('musa2_' + user, JSON.stringify(merged));
+        localStorage.setItem('musa2_' + account, raw);
     }
-    catch { }
-    if (!_cloudSeedTried) {
-        _cloudSeedTried = true;
-        cloudPushIndex(merged);
-        await pushChatsBatched(merged.chats);
-        devLog('Chats migrated to per-chat cloud storage', 'ok');
+    catch {
+        warnQuota(true);
+        return false;
     }
     purgeAutoMemoryForChats(merged.deleted || []);
     if (isLive) {
@@ -444,6 +469,10 @@ async function migrateLegacyRemote(remote, local, isLive) {
         loadBranchesFromStore();
         renderActiveChat();
     }
+    if (!await pushChatsBatched(merged.chats) || account !== user || signingOut ||
+        localStorage.getItem('musa2_' + account) !== raw)
+        return false;
+    return cloudPushIndex(merged);
 }
 /* Fill in chat bodies for metadata rows discovered on first login. Batched
    so a large library doesn't stall or flood Puter. */
@@ -477,14 +506,20 @@ async function hydrateMissingChats(ids) {
                 continue;
             const d = store();
             let any = false, activeHydrated = false;
-            bodies.forEach(b => {
-                if (!b || !b.id || !Array.isArray(b.msgs))
+            bodies.forEach((b, i) => {
+                if (!b || b.id !== batch[i] || !Array.isArray(b.msgs)) {
+                    _localRev = -1;
                     return;
+                }
                 const idx = d.chats.findIndex(c => c && c.id === b.id);
                 if (idx === -1)
                     return;
                 const cur = d.chats[idx];
                 const curEmpty = !(cur.msgs && cur.msgs.length);
+                if (curEmpty && (+b.updatedAt || 0) < (+cur.updatedAt || 0)) {
+                    _localRev = -1;
+                    return;
+                }
                 if (curEmpty || (+b.updatedAt || 0) >= (+cur.updatedAt || 0)) {
                     d.chats[idx] = b;
                     any = true;
@@ -497,7 +532,11 @@ async function hydrateMissingChats(ids) {
                 try {
                     localStorage.setItem('musa2_' + user, JSON.stringify(d));
                 }
-                catch { }
+                catch {
+                    _localRev = -1;
+                    warnQuota(true);
+                    return;
+                }
                 renderHistory();
                 if (activeHydrated && chatId && !busy && !chatMsgs.length)
                     renderActiveChat();
@@ -515,29 +554,51 @@ function cloudSyncUser(isLive = false) {
     /* Serialize every full sync — poll, login and BroadcastChannel all funnel
        through here. Overlapping merges each write their own `out` snapshot and
        can lose tombstones/folders from the other one. */
-    _syncChain = _syncChain.then(() => _cloudSyncUserBody(isLive)).catch(() => { });
+    const account = user;
+    _syncChain = _syncChain.then(async () => {
+        if (account !== user || signingOut)
+            return;
+        await saveChain;
+        if (account !== user || signingOut)
+            return;
+        const sequence = saveSequence;
+        _indexReady = false;
+        const ok = await _cloudSyncUserBody(isLive);
+        if (account !== user || signingOut)
+            return;
+        _indexReady = !!ok && sequence === saveSequence;
+        if (!_indexReady)
+            _localRev = -1;
+    });
     return _syncChain;
 }
 async function _cloudSyncUserBody(isLive = false) {
     try {
         if (cloudSuspended() || !user || !window.puter || typeof puter.kv?.get !== 'function')
             return;
-        const local = store();
-        const remote = await cloudPull('musa2_' + user);
-        /* First run on this account: seed the cloud from local data. */
-        if (!remote || !Array.isArray(remote.chats)) {
-            if (!_cloudSeedTried) {
-                _cloudSeedTried = true;
-                cloudPushIndex(local);
-                if (local.chats.length)
-                    await pushChatsBatched(local.chats);
-            }
-            return;
+        const account = user;
+        const key = 'musa2_' + account;
+        const remote = await cloudPull(key, true);
+        if (remote === undefined || account !== user || signingOut)
+            return false;
+        // Read local state after the network wait. If another tab or a new turn
+        // changes it during body downloads, discard this merge and retry next poll.
+        const snapshot = localStorage.getItem(key);
+        const local = snapshot ? JSON.parse(snapshot) : { chats: [] };
+        if (!Array.isArray(local?.chats))
+            return false;
+        const current = () => account === user && !signingOut && snapshot === localStorage.getItem(key);
+        if (remote === null) {
+            if (!await pushChatsBatched(local.chats) || !current())
+                return false;
+            return await cloudPushIndex(local);
         }
-        if (isLegacyStore(remote)) {
-            await migrateLegacyRemote(remote, local, isLive);
-            return;
-        }
+        if (!Array.isArray(remote.chats))
+            return false;
+        if (isLegacyStore(remote))
+            return await migrateLegacyRemote(remote, local, isLive);
+        const uploads = [];
+        let incomplete = false;
         const deleted = new Set([...(local.deleted || []), ...(remote.deleted || [])]);
         const localById = new Map();
         (local.chats || []).forEach(c => { if (c && c.id)
@@ -545,7 +606,7 @@ async function _cloudSyncUserBody(isLive = false) {
         const remoteIds = new Set((remote.chats || []).map(m => m && m.id));
         const merged = [];
         const toHydrate = [];
-        let changed = false, localOnlyAdded = false;
+        let changed = false;
         for (const meta of (remote.chats || [])) {
             if (!meta || !meta.id || deleted.has(meta.id))
                 continue;
@@ -558,7 +619,9 @@ async function _cloudSyncUserBody(isLive = false) {
             if (!remoteNewer && !emptyPlaceholder) {
                 merged.push(mine);
                 if (lSig > rSig)
-                    queueChatPush(mine);
+                    uploads.push(mine);
+                else
+                    _chatPushSigs.set(mine.id, sigOf(mine));
                 continue;
             }
             /* A brand-new device can discover hundreds of chats at once. Pulling
@@ -577,14 +640,17 @@ async function _cloudSyncUserBody(isLive = false) {
             }
             /* Remote is newer for a chat we already have — fetch its new body. */
             const fetched = await cloudPull(chatCloudKey(meta.id));
-            if (fetched && Array.isArray(fetched.msgs)) {
+            if (account !== user || signingOut)
+                return false;
+            if (fetched?.id === meta.id && Array.isArray(fetched.msgs) && (+fetched.updatedAt || 0) >= rSig) {
                 merged.push(fetched);
                 _chatPushSigs.set(fetched.id, sigOf(fetched));
                 changed = true;
             }
             else {
-                merged.push(Object.assign({}, mine, meta, { msgs: mine.msgs, branches: mine.branches }));
-                changed = true;
+                // Stamping a stale body with remote metadata prevents all future retries.
+                merged.push(mine);
+                incomplete = true;
             }
         }
         /* Local chats missing from the index: created offline or on a new device. */
@@ -592,12 +658,11 @@ async function _cloudSyncUserBody(isLive = false) {
             if (!c || !c.id || deleted.has(c.id) || remoteIds.has(c.id))
                 continue;
             merged.push(c);
-            queueChatPush(c);
+            uploads.push(c);
             changed = true;
-            localOnlyAdded = true;
         }
         const deletedFolders = new Set([...(local.deletedFolders || []), ...(remote.deletedFolders || [])]);
-        const folderMap = {};
+        const folderMap = Object.create(null);
         [...(remote.folders || []), ...(local.folders || [])].forEach(f => {
             if (f && f.id && !deletedFolders.has(f.id))
                 folderMap[f.id] = f;
@@ -606,25 +671,25 @@ async function _cloudSyncUserBody(isLive = false) {
             chats: merged, deleted: [...deleted], deletedFolders: [...deletedFolders],
             folders: Object.values(folderMap), updatedAt: Date.now(),
         };
-        /* Publish local-only chats AND tombstones, then bump the rev so other
-           devices actually re-pull. Previously offline chats were pushed as bodies
-           only and stayed invisible forever in the cloud index. */
+        if (!current())
+            return false;
         const remoteDelSet = new Set(remote.deleted || []);
-        if (localOnlyAdded || [...deleted].some(id => !remoteDelSet.has(id))) {
-            cloudPushIndex(out);
-            bumpCloudVersion();
-        }
-        const beforeMeta = JSON.stringify((local.chats || []).map(metaOf));
-        const afterMeta = JSON.stringify(merged.map(metaOf));
-        const structurallyChanged = changed || beforeMeta !== afterMeta ||
+        const publish = uploads.length || [...deleted].some(id => !remoteDelSet.has(id)) ||
+            [...deletedFolders].some(id => !(remote.deletedFolders || []).includes(id));
+        const structurallyChanged = changed || local.chats.length !== merged.length ||
+            merged.some((chat, i) => chat !== local.chats[i]) ||
             (local.deleted || []).length !== deleted.size ||
             (local.deletedFolders || []).length !== deletedFolders.size ||
             (local.folders || []).length !== Object.keys(folderMap).length;
         if (structurallyChanged) {
             try {
-                localStorage.setItem('musa2_' + user, JSON.stringify(out));
+                localStorage.setItem(key, JSON.stringify(out));
             }
-            catch { }
+            catch {
+                warnQuota(true);
+                return false;
+            }
+            removeChatDrafts(out.deleted);
             purgeAutoMemoryForChats(out.deleted);
             if (isLive) {
                 renderHistory();
@@ -636,9 +701,23 @@ async function _cloudSyncUserBody(isLive = false) {
             }
         }
         if (toHydrate.length)
-            hydrateMissingChats(toHydrate);
+            void hydrateMissingChats(toHydrate);
+        if (incomplete)
+            return false;
+        if (publish) {
+            const beforeUpload = localStorage.getItem(key);
+            if (!await pushChatsBatched(uploads) || account !== user || signingOut ||
+                localStorage.getItem(key) !== beforeUpload)
+                return false;
+            if (!await cloudPushIndex(out) || account !== user || signingOut)
+                return false;
+            bumpCloudVersion();
+        }
+        return true;
     }
-    catch { /* cloud unavailable — stay on local */ }
+    catch {
+        return false;
+    }
 }
 /* Lightweight poll: only pull the full store when the cloud version changed. */
 let _pollBusy = false;
@@ -646,7 +725,7 @@ async function pollCloud() {
     /* Never stack polls — if a tick's network work outlasts the 3s interval
        the calls pile up and the main thread queues their continuations, which
        shows up as periodic lag spikes. */
-    if (_pollBusy)
+    if (_pollBusy || document.hidden || signingOut)
         return;
     _pollBusy = true;
     try {
@@ -657,13 +736,16 @@ async function pollCloud() {
     }
 }
 async function _pollCloudBody() {
+    const account = user;
     const rev = await cloudRev();
+    if (account !== user || signingOut)
+        return;
     if (rev === null) {
         if (typeof syncProjectsFromCloud === 'function')
             await syncProjectsFromCloud();
         return;
     }
-    if (rev !== _localRev) {
+    if (!_indexReady || rev !== _localRev) {
         _localRev = rev;
         await cloudSyncUser(true);
     }
@@ -872,17 +954,18 @@ async function pullSettingsUsage() {
 /* Cross-device delete: mark the id as tombstoned everywhere, drop it
    locally, and push immediately. The live-sync loop (below) then
    propagates it to every other device. */
-function tombstoneChat(id) {
+function tombstoneChats(ids) {
     const d = store();
-    d.deleted = d.deleted || [];
-    if (!d.deleted.includes(id))
-        d.deleted.push(id);
-    d.chats = d.chats.filter(c => c.id !== id);
+    const removed = new Set(ids);
+    removeChatDrafts(ids);
+    d.deleted = [...new Set([...(d.deleted || []), ...ids])];
+    d.chats = d.chats.filter(c => !removed.has(c.id));
     save(d);
-    cloudDel(chatCloudKey(id)); // free the chat body in the cloud too
-    _chatPushSigs.delete(id);
-    /* Forget everything the AI learned from that chat. */
-    purgeAutoMemoryForChats([id]);
+    for (const id of removed) {
+        cloudDel(chatCloudKey(id));
+        _chatPushSigs.delete(id);
+    }
+    purgeAutoMemoryForChats(ids);
 }
 /* ════════════════════════════════════════
    LIVE SYNC  — periodic pull so chats/modes/deletes from another
@@ -950,7 +1033,7 @@ if (typeof window.addEventListener === 'function')
                 await cloudSyncUser(true);
                 await syncProfileFromCloud(true);
                 const rev = await cloudRev();
-                if (rev !== null)
+                if (_indexReady && rev !== null)
                     _localRev = rev;
                 startLiveSync();
                 renderHistory();

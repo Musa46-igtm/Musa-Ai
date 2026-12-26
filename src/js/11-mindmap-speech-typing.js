@@ -306,7 +306,7 @@ function scrollBot(smooth = true, force = false) {
     // A smooth scroll started during streaming can keep pulling against a swipe.
     scrollableChat.scrollTo({
         top: scrollableChat.scrollHeight,
-        behavior: smooth && (!busy || force) ? 'smooth' : 'instant',
+        behavior: smooth && (!busy || force) && !prefersReducedMotion() ? 'smooth' : 'instant',
     });
 }
 function pauseChatFollow() {

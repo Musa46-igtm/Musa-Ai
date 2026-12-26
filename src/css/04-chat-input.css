@@ -68,9 +68,16 @@
   color:var(--text-1); margin:.8em 0; font-style:italic;
 }
 .msg-prose hr { border:none; border-top:1px solid var(--border); margin:1.2em 0; }
-.msg-prose table { width:100%; border-collapse:collapse; margin:.8em 0; font-size:14px; display:block; overflow-x:auto; }
-.msg-prose th,.msg-prose td { padding:8px 12px; border:1px solid var(--border); text-align:left; }
-.msg-prose th { background:var(--glass-bg); font-weight:600; }
+.msg-prose table {
+  width: fit-content; max-width: 100%; margin: .9em 0 .55em;
+  display: block; overflow-x: auto; border-collapse: separate; border-spacing: 0;
+  border: 1px solid var(--product-line); border-radius: 12px; font-size: 14px;
+  font-variant-numeric: tabular-nums; line-height: 1.5;
+}
+.msg-prose th,.msg-prose td { padding: 10px 14px; vertical-align: top; text-align: start; }
+.msg-prose th { background: var(--glass-bg); font-weight: 620; }
+.msg-prose tbody td { border-top: 1px solid var(--product-line); }
+.msg-prose :is(th,td) + :is(th,td) { border-inline-start: 1px solid var(--product-line); }
 .msg-prose code:not(pre code) {
   background:var(--glass-bg); padding:2px 6px; border-radius:5px;
   font-family:var(--mono); font-size:13px; color:var(--accent);

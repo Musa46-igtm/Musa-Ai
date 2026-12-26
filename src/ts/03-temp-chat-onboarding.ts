@@ -771,7 +771,10 @@ function initProfileModal() {
     if (!d.chats.length) { toast('No chats to delete'); return; }
     if (!confirm(`Delete all ${d.chats.length} conversations? This cannot be undone.`)) return;
     if (!confirm('Last chance — permanently erase every chat on all devices?')) return;
-    d.chats.map(c => c.id).forEach(tombstoneChat);
+    if (busy) { toast('Wait for the current reply to finish.'); return; }
+    undoPendingSend();
+    if (chatId) clearComposerAttachments();
+    tombstoneChats(d.chats.map(c => c.id));
     _modeLocked = false; chatId = null; chatMsgs = [];
     const cb = $('chat'); if (cb) cb.innerHTML = '';
     showWelcome(); renderHistory();

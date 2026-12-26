@@ -367,6 +367,7 @@ function switchToBranch(brId) {
 function deleteBranch(brId) {
   if (busy) return;
   if (activeBranch === brId) switchToMain();
+  removeChatDrafts([chatId], brId);
   branches = branches.filter(b => b.id !== brId);
   const maxNum = branches.reduce((max, br) => {
     const n = parseInt((br.name || '').replace('Branch ', ''), 10);
@@ -559,13 +560,34 @@ function draftKey() {
   if (!chatId && activeProjectId) owner.push(activeProjectId);
   return 'musa_draft_' + JSON.stringify(owner);
 }
+// Remove saved text and parked files for deleted threads, including branches.
+// Keys are account-scoped. A project draft has no chat id and must survive.
+function removeChatDrafts(ids: string[], branch?: string) {
+  if (!user || !ids.length) return;
+  const removed = new Set(ids);
+  const prefix = 'musa_draft_';
+  function matches(key: string) {
+    if (!key?.startsWith(prefix)) return false;
+    try {
+      const [owner, id, fork] = JSON.parse(key.slice(prefix.length));
+      return owner === user && !!id && removed.has(id) && (!branch || fork === branch);
+    } catch { return false; }
+  }
+  for (const key of draftAttachments.keys()) if (matches(key)) draftAttachments.delete(key);
+  try {
+    for (let i = localStorage.length - 1; i >= 0; i--) {
+      const key = localStorage.key(i);
+      if (matches(key)) localStorage.removeItem(key);
+    }
+  } catch { toast('Could not remove saved drafts on this device.', 'warn'); }
+}
 function saveDraftText(value: string) {
   const key = draftKey();
   if (!key) return;
   try {
     if (value) localStorage.setItem(key, value);
     else localStorage.removeItem(key);
-  } catch { /* Keep the active text if browser storage is full. */ }
+  } catch { warnQuota(true); }
 }
 function restoreDraftText(input) {
   if (typeof restoreComposerAttachments === 'function') restoreComposerAttachments();

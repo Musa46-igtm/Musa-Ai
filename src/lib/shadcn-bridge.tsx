@@ -1,4 +1,3 @@
-import { FlowDiagram } from "./flow-diagram";
 import { Search, ListFilter, X, Plus, Paperclip, Maximize2, Zap, ImagePlus } from "lucide-react";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
@@ -9,7 +8,6 @@ import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/compone
 import { createElement, useMemo, useRef, useState, useEffect, type ElementType, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { flushSync } from "react-dom";
-import { renderToStaticMarkup } from "react-dom/server";
 import { Card, CardHeader, CardContent, CardFooter, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { ButtonGroup } from "@/components/ui/button-group";
@@ -41,41 +39,56 @@ const primitives: Record<string, ElementType> = {
   input: Input, inputGroup: InputGroup, inputGroupTextarea: InputGroupTextarea, skeleton: Skeleton, empty: Empty, progress: Progress, alert: Alert,
 };
 
-/* Render the upstream components as DOM elements. The existing conversation
-   controller owns their event handlers and lifecycle in both build formats. */
+// Legacy controllers own these DOM nodes. Clone inert shadcn markup from one
+// detached client root so the browser doesn't need the React server renderer.
+const staging = document.createElement("div");
+const stagingRoot = createRoot(staging);
+function staticElement(content: ReactNode): HTMLElement {
+  flushSync(() => stagingRoot.render(content));
+  const element = staging.firstElementChild;
+  if (!(element instanceof HTMLElement)) throw new Error("Invalid UI component");
+  return element.cloneNode(true) as HTMLElement;
+}
+
+const templates = new Map<string, HTMLElement>();
 window.musaUiElement = (name, className, attributes = {}) => {
   const Component = primitives[name];
   if (!Component) throw new Error("Unknown UI component");
-  const template = document.createElement("template");
+  // Only reuse structural markup. Never cache form values or user content.
+  const reusable = Object.keys(attributes).every(key => key === "type" || key === "variant");
+  const key = reusable ? JSON.stringify([name, className, attributes]) : null;
+  const cached = key && templates.get(key);
+  if (cached) return cached.cloneNode(true) as HTMLElement;
   const props = name === "button" ? { className, variant: "ghost", type: "button" }
     : name === "badge" ? { className, variant: "outline" } : { className };
-  template.innerHTML = renderToStaticMarkup(createElement(Component, { ...props, ...attributes }));
-  const element = template.content.firstElementChild;
-  if (!(element instanceof HTMLElement)) throw new Error("Invalid UI component");
+  const element = staticElement(createElement(Component, { ...props, ...attributes }));
+  if (key && templates.size < 96) templates.set(key, element.cloneNode(true) as HTMLElement);
   return element;
 };
 
 // Return ordinary DOM so the same search controller serves both app builds.
 window.musaUiSearch = (source) => {
   const label = source.getAttribute("aria-label") || "Search";
-  const template = document.createElement("template");
-  template.innerHTML = renderToStaticMarkup(
+  const group = staticElement(
     <InputGroup className="workspace-search" role="search" aria-label={label}>
       <InputGroupAddon aria-hidden="true"><Search size={16}/></InputGroupAddon>
-      <InputGroupInput id={source.id} type="search" defaultValue={source.value}
+      <InputGroupInput id={source.id} type="search"
         placeholder={source.placeholder} aria-label={label}/>
       <InputGroupButton className="search-clear" size="icon-sm" aria-label="Clear search" hidden={!source.value}>
         <X size={16}/>
       </InputGroupButton>
     </InputGroup>
   );
-  return template.content.firstElementChild as HTMLElement;
+  group.querySelector("input")!.value = source.value;
+  return group;
 };
 
 // Interactive registry components need a real React lifecycle. Legacy chat
 // history can replace whole message rows, so release disconnected roots.
 const mountedRoots = new Map<HTMLElement, Root>();
-const observer = new MutationObserver(() => {
+const observer = new MutationObserver(records => {
+  // New tokens and text replacements cannot disconnect a React host.
+  if (!records.some(record => Array.from(record.removedNodes).some(node => node.nodeType === 1))) return;
   for (const [host, root] of mountedRoots) {
     if (!host.isConnected) {
       mountedRoots.delete(host);
@@ -350,6 +363,8 @@ window.musaUiOpenDiagram = (body, title, onClose) => {
 
 window.musaUiMountFlow = async (host, graph) => {
   try {
+    if (!host.isConnected) return false;
+    const { FlowDiagram } = await import("./flow-diagram");
     if (!host.isConnected) return false;
     mount(host, <FlowDiagram graph={graph}/>);
     return true;

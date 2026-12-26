@@ -916,15 +916,9 @@ $('ctxDelete').onclick = () => {
         confirmChatDeletion(id);
 };
 function doDelete(id) {
-    for (const key of draftAttachments.keys()) {
-        if (JSON.parse(key.replace('musa_draft_', ''))[1] === id)
-            draftAttachments.delete(key);
-    }
-    if (chatId === id) {
+    if (chatId === id)
         clearComposerAttachments();
-        saveDraftText('');
-    }
-    tombstoneChat(id); // marks deleted everywhere + pushes to cloud
+    tombstoneChats([id]);
     if (chatId === id)
         startNewChat();
     renderHistory();
@@ -980,7 +974,7 @@ let signingOut = false;
 async function signOutUser() {
     if (!user || signingOut)
         return;
-    if ((attachments.length || (tempChat && $('inp').value.trim()) || busy) &&
+    if ((attachments.length || draftAttachments.size || (tempChat && $('inp').value.trim()) || busy) &&
         !confirm('Sign out? Temporary drafts, attachments and unfinished replies may be lost.'))
         return;
     signingOut = true;

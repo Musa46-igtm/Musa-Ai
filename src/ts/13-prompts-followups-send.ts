@@ -290,6 +290,8 @@ function updateSendBtn() {
    SEND / STOP — single unified handler
    ════════════════════════════════════════ */
 function handleSendTrigger(e) {
+  // The second click of a double-click must not hit the newly shown Stop action.
+  if (e.detail > 1) return;
   const btn = $('sendBtn');
   if (btn.disabled && !busy) return;
   /* When busy, this same button is the STOP control */
@@ -323,12 +325,13 @@ function autoResize(el) {
   const cap = Number.isFinite(cssMax) && cssMax > 0 ? cssMax : 160;
   const before = el.offsetHeight;
   const feed = document.getElementById('chat');
-  const pinned = !!feed && feed.scrollHeight - feed.scrollTop - feed.clientHeight < 80;
+  const pinned = !!feed && !feed.closest('.gone') && feed.scrollHeight - feed.scrollTop - feed.clientHeight <= 4;
   el.style.height = 'auto';
-  const next = Math.min(el.scrollHeight, cap);
+  const contentHeight = el.scrollHeight;
+  const next = Math.min(contentHeight, cap);
   el.style.height = next + 'px';
   /* Only show a scrollbar once the field really is at its limit. */
-  el.style.overflowY = el.scrollHeight > cap + 1 ? 'auto' : 'hidden';
+  el.style.overflowY = contentHeight > cap + 1 ? 'auto' : 'hidden';
   /* A growing composer shrinks the feed above it: keep the latest message in view. */
   if (pinned && next !== before) feed.scrollTop = feed.scrollHeight;
 }

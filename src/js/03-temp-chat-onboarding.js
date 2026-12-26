@@ -953,7 +953,14 @@ function initProfileModal() {
             return;
         if (!confirm('Last chance — permanently erase every chat on all devices?'))
             return;
-        d.chats.map(c => c.id).forEach(tombstoneChat);
+        if (busy) {
+            toast('Wait for the current reply to finish.');
+            return;
+        }
+        undoPendingSend();
+        if (chatId)
+            clearComposerAttachments();
+        tombstoneChats(d.chats.map(c => c.id));
         _modeLocked = false;
         chatId = null;
         chatMsgs = [];

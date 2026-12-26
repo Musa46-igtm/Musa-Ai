@@ -502,7 +502,7 @@ test('streaming auto-scroll pauses even slightly above the bottom and can resume
     clientHeight: 500,
     scrollHeight: 1500,
     scrollTop: 1000,
-    scrollTo({ top }) { this.scrollTop = Math.min(top, this.scrollHeight - this.clientHeight); },
+    scrollTo({ top, behavior }) { this.behavior = behavior; this.scrollTop = Math.min(top, this.scrollHeight - this.clientHeight); },
   });
   const jump = { classList: { toggle() {} } };
   const main = { classList: { toggle() {} } };
@@ -510,6 +510,7 @@ test('streaming auto-scroll pauses even slightly above the bottom and can resume
   const scrollSource = script.slice(script.indexOf('let _userScrolled'), script.indexOf('   TYPING INDICATOR'));
   const vmContext = vm.createContext({
     $: id => ({ chat, main, scrollToBottomBtn: jump }[id]),
+    prefersReducedMotion: () => true,
     busy: true,
   });
   // The section ends just before the next banner comment.
@@ -541,6 +542,7 @@ test('streaming auto-scroll pauses even slightly above the bottom and can resume
   assert.equal(chat.scrollTop, 1010, 'the completed response must preserve the reading position');
 
   jump.onclick();
+  assert.equal(chat.behavior, 'instant');
   assert.equal(chat.scrollTop, 1090, 'the jump button returns to the latest output');
 });
 

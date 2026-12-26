@@ -46,8 +46,8 @@ function metaOf(c) {
     id: c.id, title: c.title, ts: c.ts,
     updatedAt: +c.updatedAt || 0, tone: c.tone, mode: c.mode,
     folder: c.folder || null, projectId: c.projectId || null, pinned: !!c.pinned,
-    msgCount: (c.msgs || []).length,
-    hasBranches: !!(c.branches && c.branches.length),
+    msgCount: c.msgs?.length || c.msgCount || 0,
+    hasBranches: !!(c.branches?.length || (!c.msgs?.length && c.hasBranches)),
   };
 }
 function sigOf(c) { const m = metaOf(c); return m ? JSON.stringify(m) : ''; }

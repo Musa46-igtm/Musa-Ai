@@ -48,18 +48,23 @@ async function extractPdfText(f) {
     const lib = await ensurePdfJs();
     const buf = await f.arrayBuffer();
     const pdf = await lib.getDocument({ data: buf }).promise;
-    let out = '';
-    const pages = Math.min(pdf.numPages, 60);
-    for (let p = 1; p <= pages; p++) {
-        const page = await pdf.getPage(p);
-        const content = await page.getTextContent();
-        out += content.items.map(it => it.str).join(' ') + '\n\n';
-        if (out.length > MAX_DOC_CHARS)
-            break;
+    try {
+        let out = '';
+        const pages = Math.min(pdf.numPages, 60);
+        for (let p = 1; p <= pages; p++) {
+            const page = await pdf.getPage(p);
+            const content = await page.getTextContent();
+            out += content.items.map(it => it.str).join(' ') + '\n\n';
+            if (out.length > MAX_DOC_CHARS)
+                break;
+        }
+        if (pdf.numPages > pages)
+            out += `\n…(${pdf.numPages - pages} more pages omitted)`;
+        return out;
     }
-    if (pdf.numPages > pages)
-        out += `\n…(${pdf.numPages - pages} more pages omitted)`;
-    return out;
+    finally {
+        await pdf.destroy();
+    }
 }
 function readAsText(f) {
     return new Promise((resolve, reject) => {

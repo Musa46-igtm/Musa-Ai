@@ -3,8 +3,8 @@
    every API call always go straight to the network. Every rendering library
    and font is same-origin (./vendor). Text, markdown, code and maths work
    offline from a fresh install; model weights remain opt-in downloads. */
-const CACHE = 'musa-ai-4ed99c8641';
-const HTML_HASH = '536f96ebfb3201c3';
+const CACHE = 'musa-ai-4e3f2a4d61';
+const HTML_HASH = '7981808853376b30';
 const SHELL = [
   './index.html',
   './manifest.webmanifest',
@@ -22,12 +22,12 @@ const SHELL = [
   './src/css/01-auth.css?v=d4601620',
   './src/css/02-layout-sidebar.css?v=909d4570',
   './src/css/03-header.css?v=7d0233bd',
-  './src/css/04-chat-input.css?v=8da880ea',
+  './src/css/04-chat-input.css?v=3186a1f9',
   './src/css/05-chat-extras.css?v=5e9e9ac0',
   './src/css/06-interactions.css?v=ddf2651a',
   './src/css/07-images.css?v=f44f66cd',
   './src/css/08-panels.css?v=c470aeff',
-  './src/css/09-mobile-toasts.css?v=07e92f80',
+  './src/css/09-mobile-toasts.css?v=c4cd978c',
   './src/css/10-docs-settings.css?v=541235ac',
   './src/css/11-typography-motion.css?v=de128fe9',
   './src/css/12-onboarding.css?v=44bdbcff',
@@ -37,19 +37,19 @@ const SHELL = [
   './src/css/16-features.css?v=7151c323',
   './src/css/17-workspace.css?v=4bbded67',
   './src/css/18-local.css?v=962eedd9',
-  './src/css/19-product.css?v=811361d8',
+  './src/css/19-product.css?v=6a83eee3',
   './src/css/20-projects.css?v=71cd1d4d',
   './src/css/20-render-output.css?v=33ee5dc3',
-  './src/css/21-home-reference-layout.css?v=8f6d9913',
-  './src/css/22-composer-polish.css?v=324fcd70',
+  './src/css/21-home-reference-layout.css?v=cd556983',
+  './src/css/22-composer-polish.css?v=79aef689',
   './src/css/23-desktop-parity.css?v=02849855',
   './src/css/24-message-menu.css?v=558ef79f',
   './src/css/25-desktop-workspace.css?v=e97c240b',
   './src/css/26-temporary-welcome.css?v=ffbf9601',
   './src/css/27-surface-transitions.css?v=31609a30',
-  './src/css/28-more-navigation.css?v=f0ff2cbf',
+  './src/css/28-more-navigation.css?v=b59650fb',
   './src/css/29-chat-index.css?v=d89cee0b',
-  './src/js/app.bundle.js?v=a5582742',
+  './src/js/app.bundle.js?v=b7070ec4',
   './vendor/lottie/lottie.min.js',
   './src/media/login-character.json',
   /* /build:src */
@@ -73,6 +73,7 @@ const SHELL = [
 
 const scope = new URL(self.registration.scope);
 const shellURL = new URL('index.html', scope);
+const shellAssets = new Set(SHELL.map(path => new URL(path, scope).href));
 const appAssets = SHELL.filter(path => /^\.\/(?:assets|src\/(?:css|js|local)|vendor\/(?:dompurify|marked|highlight))\//.test(path));
 const required = ['./index.html', './manifest.webmanifest', ...appAssets];
 
@@ -148,7 +149,7 @@ self.addEventListener('fetch', event => {
     return;
   }
   const path = url.pathname.slice(scope.pathname.length);
-  if (!/^(?:assets|vendor|src)\//.test(path) && !SHELL.some(entry => new URL(entry, scope).href === url.href)) return;
+  if (!/^(?:assets|vendor|src)\//.test(path) && !shellAssets.has(url.href)) return;
   event.respondWith((async () => {
     const cache = await caches.open(CACHE);
     const cached = await cache.match(request);
@@ -158,7 +159,9 @@ self.addEventListener('fetch', event => {
       if (previous) return previous;
     }
     const response = await fetch(request);
-    if (response.ok && !response.headers.get('content-type')?.includes('text/html')) {
+    // Never cache a partial download, an error document or a private response.
+    if (response.status === 200 && !response.headers.get('content-type')?.includes('text/html') &&
+        !/no-store|private/i.test(response.headers.get('cache-control') || '')) {
       await cache.put(request, response.clone()).catch(() => {});
     }
     return response;
