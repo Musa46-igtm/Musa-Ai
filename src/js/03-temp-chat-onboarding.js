@@ -209,8 +209,14 @@ function openProfile() {
     dialogOpen(m);
 }
 function closeProfile() {
+    if (connectionDirty && !confirm('Discard unsaved connection changes?'))
+        return false;
     if (profileEditorDirty && typeof confirm === 'function' && !confirm('Discard your unsaved profile changes?'))
         return false;
+    if (connectionDirty) {
+        connectionDirty = false;
+        syncConnectionUI();
+    }
     const m = $('profileModal');
     if (profileEditorDirty) {
         profileEditorDirty = false;
@@ -421,13 +427,21 @@ function syncProfileUI() {
     ringSw('swAgentMode', !!getSetting('agentmode', false));
     ringSw('swAgentApproval', !!getSetting('agentapproval', true));
     ringSw('swWebAccess', !!getSetting('webaccess', true));
-    syncConnectionUI();
+    if (!connectionDirty)
+        syncConnectionUI();
 }
 /* One place owns the Connections page: ring, field values, placeholders and
    hints. Keeping it here stops the preset buttons and Saved settings from
    drifting apart. */
-function syncConnectionUI() {
-    const cfg = getAIConfig();
+let connectionDirty = false;
+function connectionStatus(text, dirty = true) {
+    connectionDirty = dirty;
+    $('aiStatus').textContent = text;
+    $('aiReset').hidden = !dirty;
+}
+function syncConnectionUI(cfg = getAIConfig()) {
+    if (!connectionDirty)
+        connectionStatus(cfg.enabled ? 'Custom connection enabled' : 'Using Puter', false);
     ringSeg('aiProvider', 'seg-btn', data => data.dataset.provider, cfg.provider);
     ringSeg('aiCors', 'seg-btn', data => data.dataset.proxy, cfg.corsProxy || 'direct');
     ringSw('swCustomAI', !!cfg.enabled);
@@ -478,32 +492,20 @@ function syncConnectionUI() {
         note.innerHTML = 'The connection uses <code>/chat/completions</code>. Chat requests include the API key and any context used in the reply, such as history, instructions, and memory. Musa saves the key in this browser.' + routing + media;
     }
 }
-/* Clicking a preset fills defaults but never overwrites the user's key. */
+/* Presets are drafts. Never transfer credentials to another provider. */
 function applyAIProviderPreset(provider) {
     const preset = AI_PROVIDERS[provider];
-    if (!preset)
+    const draft = readConnectionFromUI();
+    if (!preset || draft.provider === provider)
         return null;
-    const cfg = getAIConfig();
-    const next = { ...cfg, provider };
-    /* Preserve what the user has typed but not saved yet — especially the key. */
-    const keyEl = $('aiApiKey');
-    if (keyEl)
-        next.apiKey = keyEl.value.trim();
-    if (provider !== 'custom') {
-        next.baseUrl = preset.baseUrl;
-        const listed = aiProviderModels(provider).some(m => m.id === cfg.model);
-        if (cfg.provider !== provider || !cfg.model || !listed)
-            next.model = preset.model;
-        if (cfg.provider !== provider || !cfg.utilityModel)
-            next.utilityModel = preset.utilityModel;
-    }
-    /* A preset owns its relay default: NIM needs Corsfix, OpenAI does not. */
-    if (cfg.provider !== provider || !cfg.corsProxy)
-        next.corsProxy = preset.corsProxy || 'direct';
-    const saved = setAIConfig(next);
-    syncConnectionUI();
-    syncConnectivityModel();
-    return saved;
+    const saved = getAIConfig();
+    const next = saved.provider === provider ? saved : {
+        ...defaultAIConfig(), provider, baseUrl: preset.baseUrl, model: preset.model,
+        utilityModel: preset.utilityModel, corsProxy: preset.corsProxy, enabled: draft.enabled,
+    };
+    connectionStatus('Preview only. Save to apply this provider.');
+    syncConnectionUI(next);
+    return next;
 }
 /* Read the current form without changing the active connection. */
 function readConnectionFromUI() {
@@ -520,12 +522,31 @@ function readConnectionFromUI() {
     };
 }
 function saveConnectionFromUI() {
-    const cfg = setAIConfig(readConnectionFromUI());
+    const draft = readConnectionFromUI();
+    if (draft.enabled && (!draft.baseUrl || !draft.apiKey)) {
+        connectionStatus('Enter a base URL and API key to enable this connection.');
+        return;
+    }
+    try {
+        if (draft.baseUrl || draft.apiKey)
+            validateConnectionUrl(draft.baseUrl, draft.corsProxy);
+    }
+    catch (error) {
+        connectionStatus(error.message);
+        return;
+    }
+    try {
+        setAIConfig(draft);
+    }
+    catch {
+        connectionStatus('Could not save. Check browser storage and retry.');
+        return;
+    }
+    connectionDirty = false;
     syncConnectionUI();
     syncConnectivityModel();
-    return cfg;
+    toast('Connection saved on this device', 'ok');
 }
-/* Highlight the currently-active choice inside a segmented control. */
 function ringSeg(containerId, btnClass, getVal, activeVal) {
     const box = $(containerId);
     if (!box)
@@ -1001,43 +1022,34 @@ function initProfileModal() {
             const cfg = applyAIProviderPreset(b.dataset.provider);
             if (!cfg)
                 return;
-            toast(cfg.provider === 'nvidia'
-                ? 'NVIDIA NIM defaults loaded — add your NGC key'
-                : cfg.provider === 'openai'
-                    ? 'OpenAI defaults loaded — add your key'
-                    : 'Custom provider selected');
+            toast('Provider preview loaded. Save to apply.');
         });
+    const markConnectionDraft = () => connectionStatus('Unsaved changes. Test or save to continue.');
+    const resetKey = () => {
+        if (!$('aiApiKey').value) {
+            markConnectionDraft();
+            return;
+        }
+        $('aiApiKey').value = '';
+        connectionStatus('Destination changed. Re-enter the key for this connection.');
+    };
+    $('aiBaseUrl').addEventListener('input', resetKey);
+    for (const id of ['aiApiKey', 'aiModel', 'aiUtilityModel'])
+        $(id).addEventListener('input', markConnectionDraft);
     const corsBox = $('aiCors');
-    if (corsBox)
-        corsBox.addEventListener('click', e => {
-            const b = e.target.closest('.seg-btn');
-            if (!b)
-                return;
-            ringSeg('aiCors', 'seg-btn', d => d.dataset.proxy, b.dataset.proxy);
-            const cfg = saveConnectionFromUI();
-            toast(cfg.corsProxy === 'corsfix'
-                ? 'Corsfix relay on — needed for NVIDIA, forwards your key'
-                : 'Direct connection on — only works with CORS-enabled endpoints');
-        });
-    const swApi = $('swCustomAI');
-    if (swApi)
-        swApi.onclick = () => {
-            const v = !getAIConfig().enabled;
-            ringSw('swCustomAI', v);
-            const cfg = saveConnectionFromUI();
-            if (v && (!cfg.baseUrl || !cfg.apiKey)) {
-                toast('Add a base URL and API key below to use a custom provider', 'err');
-            }
-            else {
-                toast(v ? 'Custom API enabled' : 'Using Puter again');
-            }
-        };
-    const saveApi = $('aiSave');
-    if (saveApi)
-        saveApi.onclick = () => {
-            const cfg = saveConnectionFromUI();
-            toast(cfg.enabled && (!cfg.baseUrl || !cfg.apiKey) ? 'Add a base URL and key before enabling' : 'Connection saved on this device', cfg.enabled && (!cfg.baseUrl || !cfg.apiKey) ? 'err' : 'ok');
-        };
+    corsBox.addEventListener('click', e => {
+        const button = e.target.closest('.seg-btn');
+        if (!button || button.classList.contains('on'))
+            return;
+        resetKey();
+        syncConnectionUI({ ...readConnectionFromUI(), corsProxy: button.dataset.proxy });
+    });
+    $('swCustomAI').onclick = () => {
+        ringSw('swCustomAI', !readConnectionFromUI().enabled);
+        markConnectionDraft();
+    };
+    $('aiReset').onclick = () => { connectionDirty = false; syncConnectionUI(); };
+    $('aiSave').onclick = saveConnectionFromUI;
     const testApi = $('aiTest');
     if (testApi)
         testApi.onclick = async () => {
@@ -1046,8 +1058,9 @@ function initProfileModal() {
             b.disabled = true;
             b.textContent = 'Testing…';
             try {
-                const reply = await testAIConnection(draft);
-                toast('Connected: ' + reply + ' · Save connection to apply.', 'ok');
+                await testAIConnection(draft);
+                if (JSON.stringify(draft) === JSON.stringify(readConnectionFromUI()))
+                    toast(connectionDirty ? 'Connected. Save to apply changes.' : 'Connection verified.', 'ok');
             }
             catch (e) {
                 toast('Connection failed: ' + ((e && e.message) || e), 'err');
@@ -1277,7 +1290,11 @@ function maybeShowOnboarding() {
     }
     catch { }
     if (!seen)
-        setTimeout(openOnboarding, 700);
+        setTimeout(() => {
+            if (user && !busy && !chatId && !$('inp').value && !isOverlayOpen() &&
+                document.activeElement !== $('inp') && document.body.classList.contains('on-welcome'))
+                openOnboarding();
+        }, 700);
 }
 $('obNext').onclick = () => {
     if (_obIdx < OB_SLIDES.length - 1) {

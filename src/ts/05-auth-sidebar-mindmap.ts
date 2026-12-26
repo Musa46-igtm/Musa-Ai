@@ -1,14 +1,28 @@
 /* ════════════════════════════════════════
    AUTH
    ════════════════════════════════════════ */
-const AUTH_USED_KEY = 'musa_auth_used';
-function hasUsedMusaBefore() {
-  try { return localStorage.getItem(AUTH_USED_KEY) === '1'; } catch { return false; }
+function accountIdFor(profile: any): string {
+  for (const field of [profile?.username, profile?.email, profile?.uuid]) {
+    if (typeof field === 'string' && field.trim() && field.trim() !== 'anon') return field.trim();
+  }
+  throw new Error('Could not verify the account identity.');
 }
-function syncResumeLogin() {
-  const button = $('resumeLoginBtn') as HTMLButtonElement | null;
-  if (button) button.disabled = !hasUsedMusaBefore();
+
+async function sessionCheck<T>(task: Promise<T>): Promise<T> {
+  let timer: ReturnType<typeof setTimeout>;
+  try {
+    return await Promise.race([task, new Promise<never>((_, reject) => {
+      timer = setTimeout(() => reject(new Error('Session check timed out')), 12000);
+    })]);
+  } finally { clearTimeout(timer!); }
 }
+
+function showAuthError(text: string) {
+  const box = $('authErrMsg');
+  box.textContent = text;
+  box.style.display = 'block';
+}
+
 async function boot() {
   // Keep the first-paint theme until we know which account to read.
   try {
@@ -23,26 +37,26 @@ async function boot() {
      Puter confirms who is actually signed in. This prevents one account's
      data from leaking into a different account's session. */
   try {
-    const isLoggedIn = await puter.auth.isSignedIn();
-    if (isLoggedIn) {
-      const u = await puter.auth.getUser();
-      const liveId = u.username || u.email || 'User';
-      /* If the cached ID doesn't match the live session, clear stale data */
-      const cached = localStorage.getItem('musa_user_id');
-      if (cached && cached !== liveId) {
-        localStorage.removeItem('musa_user_id');
-        devLog('Stale session cleared (was ' + cached + ', now ' + liveId + ')', 'warn');
+    const profile: any = await sessionCheck((async () => {
+      if (!window.puter?.auth) {
+        await new Promise<void>((resolve, reject) => {
+          const sdk = $('puterSdk');
+          if (!sdk || sdk.dataset.failed) return reject(new Error('Sign-in unavailable'));
+          sdk.addEventListener('load', () => resolve(), { once: true });
+          sdk.addEventListener('error', reject, { once: true });
+        });
       }
-      await authOK(liveId, typeof u.email === 'string' ? u.email : '');
+      return await puter.auth.isSignedIn() ? puter.auth.getUser() : null;
+    })());
+    if (profile) {
+      await authOK(accountIdFor(profile), typeof profile.email === 'string' ? profile.email : '');
       return;
     }
-  } catch(e) { devLog('Auth check: ' + e.message, 'err'); }
-
-  /* No active Puter session — clear the session cache, but preserve only the
-     non-sensitive fact that this device has used Musa before. */
-  localStorage.removeItem('musa_user_id');
+    try { localStorage.removeItem('musa_user_id'); } catch {}
+  } catch {
+    showAuthError('We couldn’t verify your session. Try signing in again or use on-device chat.');
+  }
   applyThemeAttribute(effectiveTheme(storedThemeChoice()));
-  syncResumeLogin();
   $('authScreen')?.classList.remove('auth-checking');
 }
 
@@ -52,8 +66,7 @@ async function authOK(id, email = '') {
   adoptPendingAuthTheme();
   profileEditorDirty = false;
   pendingProfileAvatar = null;
-  try { localStorage.setItem(AUTH_USED_KEY, '1'); } catch {}
-  localStorage.setItem('musa_user_id', id);
+  try { localStorage.setItem('musa_user_id', id); } catch {}
   undoPendingSend();
   clearComposerAttachments();
   /* Account switch (or sign-in without reload) must never carry the previous
@@ -81,7 +94,7 @@ async function authOK(id, email = '') {
   const unameEl = $('sbUname');
   if (unameEl) unameEl.textContent = id.split('@')[0];
   applyProfileIdentity();
-  devLog('Signed in as ' + id, 'ok');
+  devLog('Signed in', 'ok');
   /* Fresh per-account push bookkeeping (accounts can be switched). */
   _chatPushSigs = new Map();
   _cloudSeedTried = false;
@@ -89,19 +102,37 @@ async function authOK(id, email = '') {
   syncMorePageCards();
   // Fill Home from this account's local mode before the sign-in screen lifts.
   restoreMode();
-  renderWelcomeSuggestions();
+  /* Restore the temporary-chat preference (the conversation itself never persists). */
+  try { tempChat = localStorage.getItem('musa_temp_' + (user || 'anon')) === '1'; } catch {}
+  $('tempChatBtn')?.setAttribute('aria-pressed', String(tempChat));
+  showWelcome();
+  wireScreenNav();
+  checkCapsules();
+  renderUsageMeter();
+
   const authScreen = $('authScreen');
   authScreen.classList.add('gone');
   authScreen.classList.remove('auth-checking');
 
-  /* Pull latest chats from cloud first so this device reflects other devices */
+  // A background sync failure must never be presented as a failed login.
+  void hydrateAccount().catch(() => {
+    if (user === id && !signingOut) {
+      startLiveSync();
+      toast('Some cloud data is unavailable. You can still use your local chats.', 'err');
+    }
+  });
+}
+
+async function hydrateAccount() {
   const history = $('histList');
   if (history && !store().chats.length) {
     history.setAttribute('aria-busy', 'true');
     history.innerHTML = '<span class="sr-only">Loading conversations</span>' +
       '<div class="history-skeleton" aria-hidden="true"><i></i><i></i><i></i></div>';
   } else renderHistory();
-  try { await cloudSyncUser(); } finally { history?.removeAttribute('aria-busy'); renderHistory(); }
+  try { await cloudSyncUser(); }
+  catch { toast('Cloud sync unavailable. Showing chats saved in this browser.', 'err'); }
+  finally { history?.removeAttribute('aria-busy'); renderHistory(); }
   /* After the first sync every local chat has a known cloud signature, so
      later saves only push what actually changed. */
   seedPushSigs(store());
@@ -115,31 +146,21 @@ async function authOK(id, email = '') {
   await pushUsageCorrection();
   /* Pull this device's daily usage mirror so the counter reflects other devices too */
   await syncUsageFromCloud();
-  /* Migrate old global memory/system-prompt keys, then pull memory +
-     custom system prompt + time capsules from the cloud. */
-  migrateLegacySettings();
+  // Unscoped legacy notes have no verifiable owner. Leave them local.
   await syncSettingsFromCloud();
   await syncProfileFromCloud(true);
 
   /* Begin live cross-device sync: pull chats/modes/deletes every 15s
      so another device's changes appear here without a reload. */
+  if (signingOut) return;
   startLiveSync();
 
   renderHistory();
-  restoreMode();
   initDevToggle();
   updateModeUI(currentMode);
   syncConnectivityModel();
-  /* Restore the temporary-chat preference (the conversation itself never persists). */
-  try { tempChat = localStorage.getItem('musa_temp_' + (user || 'anon')) === '1'; } catch {}
-  $('tempChatBtn')?.setAttribute('aria-pressed', String(tempChat));
-  showWelcome();
-  wireScreenNav();
-  checkCapsules();
-  renderUsageMeter();
-  
   /* First-run onboarding tour for new accounts (once per user). */
-  try { maybeShowOnboarding(); } catch {}
+  if (!chatId && !busy && !$('inp').value && document.body.classList.contains('on-welcome')) maybeShowOnboarding();
   // Repair any stuck "Naming…" titles (including the older three-dot spelling)
   const stuckTitle = t => t === 'Naming…' || t === 'Naming...';
   const d = store();
@@ -159,52 +180,41 @@ async function authOK(id, email = '') {
 }
 
 async function startPuterSignIn(button: HTMLButtonElement) {
-  const errDiv = $('authErrMsg');
-  if (errDiv) errDiv.style.display = 'none';
-  if (!window.puter || !puter.auth) {
-    if (errDiv) {
-      errDiv.textContent = 'Could not reach the sign-in service. Check your connection and reload.';
-      errDiv.style.display = 'block';
-    }
+  if (button.disabled) return;
+  $('authErrMsg').style.display = 'none';
+  if (!window.puter?.auth) {
+    showAuthError('Sign-in is unavailable. Check your connection and reload, or use on-device chat.');
     return;
   }
-  button.disabled = true; button.classList.add('loading');
+  button.disabled = true;
+  button.classList.add('loading');
+  button.setAttribute('aria-busy', 'true');
   try {
     await puter.auth.signIn();
-    const u = await puter.auth.getUser();
-    await authOK(u.username || u.email || 'User', typeof u.email === 'string' ? u.email : '');
-  } catch(e) {
-    devLog('Google auth failed: ' + (e && e.message), 'err');
-    const msg = (e?.message || '').toLowerCase();
-    const isPopupBlocked = msg.includes('popup') || msg.includes('blocked') || msg.includes('closed') || msg.includes('cancel') || msg.includes('open');
-    const isNetwork = msg.includes('network') || msg.includes('fetch') || msg.includes('offline') || msg.includes('timeout');
-    const text = isPopupBlocked
-      ? 'Sign-in was interrupted. Allow popups for this site, then try again.'
-      : isNetwork
-        ? 'Network problem during sign-in. Check your connection and try again.'
-        : 'Sign-in failed. Please try again in a moment.';
-    if (errDiv) { errDiv.textContent = text; errDiv.style.display = 'block'; }
-    else toast(text, 'err');
+    const profile: any = await sessionCheck(puter.auth.getUser());
+    await authOK(accountIdFor(profile), typeof profile.email === 'string' ? profile.email : '');
+  } catch (e) {
+    const message = String(e?.message || '');
+    showAuthError(/popup|blocked|closed|cancel/i.test(message)
+      ? 'Sign-in was interrupted. Allow pop-ups for this site and try again.'
+      : 'We couldn’t sign you in. Check your connection and try again.');
   } finally {
-    button.classList.remove('loading');
     button.disabled = false;
-    syncResumeLogin();
+    button.classList.remove('loading');
+    button.removeAttribute('aria-busy');
   }
 }
 
 $('googleBtn').onclick = () => startPuterSignIn($('googleBtn') as HTMLButtonElement);
-$('resumeLoginBtn').onclick = () => startPuterSignIn($('resumeLoginBtn') as HTMLButtonElement);
-syncResumeLogin();
 
 $('authPrivacyBtn').addEventListener('click', () => {
   openModal('Privacy', `
     <div class="privacy-sheet">
-      <p><strong>Your conversations belong to you.</strong> Chats, memories, preferences, and profile details you add (including your birthday and photo) are stored in your own Puter account and mirrored between your signed-in devices. Photos are resized in your browser before syncing. Nothing is sent to a server we operate — there isn't one.</p>
-      <p><strong>Model calls</strong> go directly from your browser to the model provider through Puter. Like any AI service, prompts are processed to generate a reply; avoid sharing secrets you wouldn't share with any online assistant.</p>
-      <p><strong>Web access</strong> is optional and on by default. When Musa searches or opens a page, that query or URL goes to Puter or a free no-key search service — you can switch it off any time in Settings → Web access. Website results are read only; nothing on a page can change your settings.</p>
-      <p><strong>Temporary chat</strong> keeps a conversation out of local storage and cloud sync entirely.</p>
-      <p><strong>Data controls</strong> in Settings let you export everything, delete every conversation, or forget what the assistant has learned.</p>
-      <p class="privacy-note">Sign out at any time from Settings → Account.</p>
+      <p><strong>Account and storage</strong> Musa saves conversations, drafts and settings in this browser. Chats, memory, profile details and preferences can also sync through your Puter account. Signing out does not erase browser storage.</p>
+      <p><strong>AI providers</strong> Online requests send prompts and relevant context, which may include files, conversation history and memory, to Puter or your configured provider. Custom API keys are stored in this browser. If you select Corsfix, it also receives your key and request.</p>
+      <p><strong>Web access</strong> Searches and page requests can send queries and URLs to external services. You can turn this off in Settings.</p>
+      <p><strong>Temporary chats</strong> These stay out of chat history. Online providers still process your requests. Choose Unpersonalized to skip saved personalization.</p>
+      <p class="privacy-note">Use Settings to export conversations, manage memory or sign out. Avoid using saved keys on shared devices.</p>
     </div>`);
 });
 

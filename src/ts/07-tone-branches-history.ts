@@ -509,7 +509,8 @@ function welcomePromptSelection(date = new Date(), mode = currentMode, project =
   const chips = [...distinct, ...ordered.filter(chip => !distinct.includes(chip))].slice(0, 3);
   const previous = rotated.find(chip => chip.p === recent?.prompt);
   if (chips.length < 3 && previous) chips.push(previous);
-  return { context, chips };
+  const deck = [...chips, ...rotated.filter(chip => !chips.includes(chip))];
+  return { context, chips, deck };
 }
 
 function setGreeting(date = new Date()) {
@@ -583,9 +584,22 @@ function restoreDraftText(input) {
   discard.type = 'button';
   discard.textContent = 'Discard';
   discard.onclick = () => {
+    if (!key || draftKey() !== key || input.value !== value) return;
     input.value = '';
     input.dispatchEvent(new Event('input', { bubbles: true }));
     input.focus();
+    toast('Draft discarded', '', 6000, 'toast', {
+      label: 'Undo',
+      handler: () => {
+        if (draftKey() !== key || input.value || busy) {
+          toast('Return to the original empty composer to restore this draft.');
+          return;
+        }
+        input.value = value;
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+        input.focus();
+      },
+    });
   };
   hint.append(discard);
   input.parentElement.parentElement.after(hint);
@@ -1231,14 +1245,20 @@ function initHomeComposer() {
   updateSendBtn();
 }
 
-function renderWelcomeSuggestions() {
+function renderWelcomeSuggestions(shuffle = false) {
   const container = $('welcomeSuggestions');
   if (!container) return;
   const recent = !tempChat && lastWelcomeStarter?.account === user ? lastWelcomeStarter : undefined;
   const selection = welcomePromptSelection(new Date(), currentMode, !!activeProjectId, recent);
-  const renderKey = currentMode + ':' + selection.context.key + ':' + selection.chips.map(chip => chip.title).join('|');
+  const scope = [currentMode, selection.context.key, !!activeProjectId, tempChat, recent?.prompt].join('|');
+  const offset = container.dataset.scope === scope ? Number(container.dataset.offset || 0) : 0;
+  const deck = selection.deck;
+  const next = shuffle ? (offset + Math.min(3, deck.length - 3)) % deck.length : offset;
+  const chips = [...deck.slice(next), ...deck.slice(0, next)].slice(0, 3);
+  const renderKey = scope + ':' + next;
+  container.dataset.scope = scope;
+  container.dataset.offset = String(next);
   if (container.dataset.renderKey === renderKey) return;
-  const chips = selection.chips;
   container.dataset.renderKey = renderKey;
   container.dataset.mode = currentMode;
   container.innerHTML = '';
@@ -1261,6 +1281,15 @@ function renderWelcomeSuggestions() {
     };
     container.appendChild(button);
   });
+  if (deck.length > chips.length) {
+    const more = document.createElement('button');
+    more.type = 'button';
+    more.className = 'starter-refresh';
+    more.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10a9 9 0 0 1 15-5l3 3m0-6v6h-6M21 14a9 9 0 0 1-15 5l-3-3m0 6v-6h6"/></svg>More ideas';
+    more.onclick = () => renderWelcomeSuggestions(true);
+    container.append(more);
+    if (shuffle) more.focus();
+  }
 }
 
 function refreshWelcomeContext() {

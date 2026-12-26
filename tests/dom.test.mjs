@@ -1195,3 +1195,30 @@ if (!jsdom) {
     assert.equal(btn.disabled, false, 'an attachment also enables sending');
   });
 }
+
+if (jsdom) test('Search scopes recent chats, titles, filters and paged messages to the selected project', () => {
+  const dom = new jsdom.JSDOM('<input id="gsRole"><input id="gsAfter"><div id="gsCount"></div><div id="gsResults"></div>', { runScripts:'outside-only' });
+  const page = dom.window;
+  page.$ = id => page.document.getElementById(id);
+  page.eval(read('src/js/00-pure.js'));
+  const source = read('src/js/08-search-menus.js');
+  page.eval(source.slice(source.indexOf('function highlightSnippet'),source.indexOf('function openGlobalSearch')));
+  const chats = [
+    {id:'1',projectId:'a',title:'Project <plan>',msgs:Array.from({length:103},()=>({role:'ai',text:'Next\n step'}))},
+    {id:'2',projectId:'b',title:'Other plan',msgs:[]},
+  ];
+  const results = page.$('gsResults');
+  page.renderGlobalSearch('', 'a', chats);
+  assert.equal(results.querySelectorAll('.gs-item').length,1);
+  page.renderGlobalSearch('PLAN','a',chats);
+  assert.equal(results.querySelector('mark').textContent,'plan');
+  assert.equal(results.querySelector('plan'),null);
+  page.renderGlobalSearch('next step','a',chats);
+  assert.equal(results.querySelectorAll('.gs-item').length,25);
+  while (results.querySelector('.gs-more')) results.querySelector('.gs-more').click();
+  assert.equal(results.querySelectorAll('.gs-item').length,103);
+  page.$('gsRole').value='user';
+  page.renderGlobalSearch('next step','a',chats);
+  assert.ok(results.querySelector('.gs-empty'));
+  page.close();
+});

@@ -1009,25 +1009,6 @@ function setSetting(base, value, sync = true) {
     if (sync)
         cloudPush(k, value); // mirror to cloud even if local storage is full
 }
-/* Migrate the old global memory / system-prompt keys into the new per-user cloud store */
-function migrateLegacySettings() {
-    try {
-        const legacyNotes = localStorage.getItem('musa_notes');
-        if (legacyNotes !== null) {
-            if (!localStorage.getItem(userKey('notes')))
-                setMemory(legacyNotes);
-            // Always remove: leaving it lets a different account import the same note.
-            localStorage.removeItem('musa_notes');
-        }
-        const legacySP = localStorage.getItem('musa_sysprompt');
-        if (legacySP !== null) {
-            if (!localStorage.getItem(userKey('sysprompt')))
-                setSysPrompt(legacySP);
-            localStorage.removeItem('musa_sysprompt');
-        }
-    }
-    catch { /* ignore */ }
-}
 /* Pull these settings down from the cloud on login so another device's
    edits surface here. */
 async function syncSettingsFromCloud() {

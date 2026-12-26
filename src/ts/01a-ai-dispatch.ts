@@ -109,9 +109,11 @@ const AI_PROVIDERS: any = {
 };
 
 function inferAIProvider(baseUrl: any): string {
-  const url = String(baseUrl || '').toLowerCase();
-  if (url.includes('integrate.api.nvidia.com')) return 'nvidia';
-  if (url.includes('api.openai.com')) return 'openai';
+  try {
+    const origin = new URL(baseUrl).origin;
+    if (origin === 'https://integrate.api.nvidia.com') return 'nvidia';
+    if (origin === 'https://api.openai.com') return 'openai';
+  } catch { /* Incomplete URL while editing. */ }
   return 'custom';
 }
 
@@ -181,7 +183,7 @@ function setAIConfig(cfg) {
     : (next.corsProxy === 'corsfix' || next.corsProxy === 'direct'
       ? next.corsProxy
       : ((AI_PROVIDERS[next.provider] || AI_PROVIDERS.custom).corsProxy || 'direct'));
-  try { localStorage.setItem(userKey('aiConnection'), JSON.stringify(next)); } catch {}
+  localStorage.setItem(userKey('aiConnection'), JSON.stringify(next));
   return next;
 }
 
@@ -272,7 +274,17 @@ function isNvidiaEndpoint(url: any): boolean {
 function relayedUrl(url: string, proxy: any): string {
   return proxy === 'corsfix' ? CORSFIX_PROXY + encodeURIComponent(url) : url;
 }
+function validateConnectionUrl(value: string, proxy: string) {
+  let url: URL;
+  try { url = new URL(value); } catch { throw new Error('Enter a valid provider URL.'); }
+  const local = ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname);
+  if (url.username || url.password || url.search || url.hash)
+    throw new Error('Use a base URL without credentials, query parameters or fragments.');
+  if (url.protocol !== 'https:' && !(local && url.protocol === 'http:' && proxy === 'direct'))
+    throw new Error('Use HTTPS or a direct connection to localhost.');
+}
 async function relayFetch(url: string, init: any, proxy: any) {
+  validateConnectionUrl(url, proxy);
   let res;
   try {
     res = await fetch(relayedUrl(url, proxy), init);

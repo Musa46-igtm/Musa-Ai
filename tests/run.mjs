@@ -673,8 +673,8 @@ test('NVIDIA NIM is a first-class connection preset', () => {
   assert.match(settings, /corsProxy: relay \? relay\.dataset\.proxy/, 'Save must keep the chosen relay');
 
   assert.match(settings, /function applyAIProviderPreset/, 'preset clicks must fill defaults');
-  assert.match(settings, /function applyAIProviderPreset[\s\S]{0,300}\$\('aiApiKey'\)/,
-    'choosing a preset must not discard an unsaved API key');
+  assert.doesNotMatch(settings.slice(settings.indexOf('function applyAIProviderPreset'), settings.indexOf('function readConnectionFromUI')), /setAIConfig\(/,
+    'preset previews must not overwrite a connection');
   assert.match(settings, /function syncConnectionUI/, 'preset and saved state must share one renderer');
   assert.match(settings, /providerBox\.addEventListener\('click'/, 'the segmented control must be wired');
   assert.match(settings, /provider: active \? active\.dataset\.provider/, 'Save must keep the chosen provider');

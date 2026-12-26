@@ -221,60 +221,101 @@ function savedThreads(chat) {
         ...forks.filter(branch => branch?.id && Array.isArray(branch.msgs)).map(branch => ({ branch, messages: branch.msgs })),
     ];
 }
-function renderGlobalSearch(q, projectId = null) {
+function renderGlobalSearch(q, projectId = null, chats = store().chats) {
     const box = $('gsResults');
     if (!box)
         return;
-    if (!q) {
-        box.innerHTML = '<div class="gs-empty">Search the text of every message in every conversation.</div>';
-        return;
-    }
-    const results = [];
+    q = q.trim().toLowerCase().replace(/\s+/g, ' ');
     const role = $('gsRole')?.value;
     const after = $('gsAfter')?.value;
     const since = after ? new Date(after + 'T00:00:00').getTime() : 0;
-    store().chats.forEach(c => {
+    const recent = !q && !role && !after;
+    const matches = text => typeof text === 'string' && text.toLowerCase().replace(/\s+/g, ' ').includes(q);
+    const results = [];
+    for (const c of chats) {
         if (projectId && c.projectId !== projectId)
-            return;
-        savedThreads(c).forEach(({ branch, messages }) => messages.forEach((m, i) => {
-            if (role && m?.role !== role)
-                return;
-            if (since && !(new Date(m?.ts || c.ts).getTime() >= since))
-                return;
-            if (m?.text && m.text.toLowerCase().includes(q))
-                results.push({ c, m, i, branch });
-        }));
-    });
-    // @ts-ignore legacy classic-script port
-    results.sort((a, b) => new Date(b.c.ts || 0) - new Date(a.c.ts || 0) || a.i - b.i);
-    const top = results.slice(0, 100);
-    if (!top.length) {
-        box.innerHTML = '<div class="gs-empty">No matches found.</div>';
+            continue;
+        const time = new Date(c.updatedAt || c.ts || 0).getTime() || 0;
+        if (recent || (!role && q && matches(c.title) && time >= since)) {
+            results.push({ c, time, i: -1, branch: null, m: null });
+        }
+        if (recent)
+            continue;
+        for (const { branch, messages } of savedThreads(c)) {
+            messages.forEach((m, i) => {
+                if (!m?.text || (role && m.role !== role) || !matches(m.text))
+                    return;
+                const stamp = new Date(m.ts || time).getTime() || 0;
+                if (stamp >= since)
+                    results.push({ c, time: stamp, i, branch, m });
+            });
+        }
+    }
+    results.sort((a, b) => Number(!!a.m) - Number(!!b.m) || b.time - a.time);
+    const count = $('gsCount');
+    if (count)
+        count.textContent = recent ? 'Recent chats' : results.length + (results.length === 1 ? ' result' : ' results');
+    box.replaceChildren();
+    box.scrollTop = 0;
+    if (!results.length) {
+        box.innerHTML = recent
+            ? '<div class="gs-empty">Your saved conversations will appear here.</div>'
+            : '<div class="gs-empty"><strong>No matches found</strong><span>Try fewer words or change the filters.</span></div>';
         return;
     }
-    box.innerHTML = `<div class="gs-count">${results.length} match${results.length > 1 ? 'es' : ''}${results.length > top.length ? ' (showing first ' + top.length + ')' : ''}</div>` +
-        top.map(r => `
-      <button type="button" class="gs-item" data-cid="${esc(r.c.id)}" data-idx="${r.i}" data-branch="${esc(r.branch?.id || '')}">
-        <span class="gs-item-top">
-          <span class="gs-role ${r.m.role === 'user' ? 'user' : 'ai'}">${r.m.role === 'user' ? 'You' : 'Musa AI'}</span>
-          <span class="gs-chat">${esc(r.c.title || 'Untitled')}${r.branch ? ' · ' + esc(r.branch.name) : ''}</span>
-          <span class="gs-time">${relativeTime(r.m.ts || r.c.ts)}</span>
-        </span>
-        <span class="gs-snippet">${highlightSnippet(r.m.text, q)}</span>
-      </button>`).join('');
-    box.querySelectorAll('.gs-item').forEach(el => {
-        el.onclick = () => { closeModal(); openChatAtMessage(el.dataset.cid, +el.dataset.idx, el.dataset.branch || undefined); };
-    });
+    let cursor = 0;
+    const appendPage = () => {
+        const start = cursor;
+        const page = results.slice(cursor, cursor + (recent ? 8 : 25));
+        cursor += page.length;
+        for (const { c, m, i, branch, time } of page) {
+            const item = document.createElement('button');
+            item.type = 'button';
+            item.className = 'gs-item';
+            const title = (c.title || 'Untitled') + (branch ? ' · ' + branch.name : '');
+            const icon = c.pinned ? 'M9 3h6v6l3 4v2H6v-2l3-4zM12 15v6' : 'M5 4h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9l-6 3V6a2 2 0 0 1 2-2z';
+            item.innerHTML = `<span class="gs-item-top">
+        <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="${icon}"/></svg>
+        <span class="gs-chat">${m ? esc(title) : highlightSnippet(title, q)}</span>
+        <span class="gs-time">${time ? esc(relativeTime(time)) : ''}</span></span>`;
+            if (m)
+                item.insertAdjacentHTML('beforeend', `<span class="gs-snippet"><strong>${m.role === 'user' ? 'You' : 'Musa AI'}</strong> · ${highlightSnippet(m.text, q)}</span>`);
+            item.onclick = () => {
+                if (typeof busy !== 'undefined' && busy) {
+                    toast('Wait for the reply to finish before switching chats.');
+                    return;
+                }
+                closeModal();
+                if (m)
+                    openChatAtMessage(c.id, i, branch?.id);
+                else
+                    openSavedChat(c.id);
+            };
+            box.append(item);
+        }
+        if (start)
+            box.children[start]?.focus();
+        if (cursor < results.length) {
+            const more = document.createElement('button');
+            more.type = 'button';
+            more.className = 'gs-more';
+            more.textContent = 'Show more';
+            more.onclick = () => { more.remove(); appendPage(); };
+            box.append(more);
+        }
+    };
+    appendPage();
 }
 function openGlobalSearch(initial = '', projectId = null) {
     openModal(projectId ? 'Search project chats' : 'Search all chats', `
     <div class="gs-wrap">
       <div class="workspace-search gs-input-row" role="search" aria-label="Search all chats">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-        <input type="search" id="gsInput" aria-label="Search every message" placeholder="Search every message…" value="${esc(initial)}" autocomplete="off">
+        <input type="search" id="gsInput" aria-label="Search titles and messages" placeholder="Search titles and messages…" value="${esc(initial)}" autocomplete="off">
         <button type="button" class="search-clear" aria-label="Clear search" ${initial ? '' : 'hidden'}>×</button>
       </div>
       <div class="search-refine"><select id="gsRole" aria-label="Filter by speaker"><option value="">Everyone</option><option value="user">You</option><option value="ai">Musa AI</option></select><label>Since <input type="date" id="gsAfter"></label></div>
+      <div class="gs-summary"><span class="gs-count" id="gsCount" role="status"></span><button type="button" id="gsReset" hidden>Reset filters</button></div>
       <div class="gs-results" id="gsResults"></div>
     </div>`);
     const source = $('gsInput');
@@ -289,35 +330,58 @@ function openGlobalSearch(initial = '', projectId = null) {
     }
     const inp = group.querySelector('input');
     inp.autocomplete = 'off';
-    for (const id of ['gsRole', 'gsAfter'])
-        $(id).onchange = () => inp.dispatchEvent(new Event('input'));
+    // Read local storage once per search session, never once per keystroke.
+    const chats = store().chats.filter(chat => !projectId || chat.projectId === projectId);
     const clear = group.querySelector('.search-clear');
-    setTimeout(() => inp.focus(), 30);
-    let timer = null;
+    const reset = $('gsReset');
+    const results = $('gsResults');
+    let timer;
+    const render = () => {
+        clearTimeout(timer);
+        timer = undefined;
+        if (!inp.isConnected)
+            return;
+        reset.hidden = !$('gsRole').value && !$('gsAfter').value;
+        clear.hidden = !inp.value;
+        renderGlobalSearch(inp.value, projectId, chats);
+    };
+    for (const id of ['gsRole', 'gsAfter'])
+        $(id).onchange = render;
+    reset.onclick = () => {
+        $('gsRole').value = $('gsAfter').value = '';
+        render();
+        inp.focus();
+    };
     inp.oninput = () => {
         clear.hidden = !inp.value;
         clearTimeout(timer);
-        timer = setTimeout(() => {
-            if (inp.isConnected)
-                renderGlobalSearch(inp.value.trim().toLowerCase(), projectId);
-        }, 110);
+        timer = setTimeout(render, 100);
     };
-    clear.onclick = () => {
-        clearTimeout(timer);
-        inp.value = '';
-        clear.hidden = true;
-        renderGlobalSearch('');
-        inp.focus();
+    clear.onclick = () => { inp.value = ''; render(); inp.focus(); };
+    inp.onkeydown = event => {
+        if (event.isComposing || !['Enter', 'ArrowDown'].includes(event.key))
+            return;
+        event.preventDefault();
+        if (timer !== undefined)
+            render();
+        const first = results.querySelector('.gs-item');
+        if (event.key === 'Enter')
+            first?.click();
+        else
+            first?.focus();
     };
-    inp.onkeydown = e => {
-        if (e.key === 'Enter') {
-            e.preventDefault();
-            const first = $('gsResults') && $('gsResults').querySelector('.gs-item');
-            if (first)
-                first.click();
-        }
+    results.onkeydown = event => {
+        if (!['ArrowUp', 'ArrowDown'].includes(event.key))
+            return;
+        event.preventDefault();
+        const target = event.target;
+        if (event.key === 'ArrowUp')
+            (target.previousElementSibling || inp).focus();
+        else
+            target.nextElementSibling?.focus();
     };
-    renderGlobalSearch(initial.trim().toLowerCase(), projectId);
+    render();
+    inp.focus();
 }
 /* Open a specific chat and flash the matching message. */
 function openChatAtMessage(cid, idx, branchId) {
@@ -912,36 +976,48 @@ document.addEventListener('keydown', e => {
 });
 $('profSignOut').onclick = () => { if (closeProfile())
     signOutUser(); };
+let signingOut = false;
 async function signOutUser() {
-    stopLiveSync(); // halt the live-sync loop on sign-out
+    if (!user || signingOut)
+        return;
+    if ((attachments.length || (tempChat && $('inp').value.trim()) || busy) &&
+        !confirm('Sign out? Temporary drafts, attachments and unfinished replies may be lost.'))
+        return;
+    signingOut = true;
     undoPendingSend();
-    clearComposerAttachments();
-    draftAttachments.clear();
+    stopLiveSync();
     try {
-        await puter.auth.signOut();
+        await sessionCheck((async () => {
+            await puter.auth.signOut();
+            if (await puter.auth.isSignedIn())
+                throw new Error('Still signed in');
+        })());
+    }
+    catch {
+        signingOut = false;
+        startLiveSync();
+        toast('Sign-out could not be confirmed. Check your connection and retry.', 'err');
+        return;
+    }
+    try {
+        localStorage.removeItem('musa_user_id');
     }
     catch { }
-    localStorage.removeItem('musa_user_id');
-    _modeLocked = false;
-    user = null;
-    profileEmail = '';
-    profileEditorDirty = false;
-    pendingProfileAvatar = null;
-    applyProfileIdentity();
-    chatId = null;
-    chatMsgs = [];
-    checkCapsules();
-    if ($('chat'))
-        $('chat').innerHTML = '';
-    showWelcome();
-    const as = $('authScreen');
-    if (as)
-        as.classList.remove('gone');
-    closeSb();
-    const hl = $('histList');
-    if (hl)
-        hl.innerHTML = '<div class="sb-empty">No conversations yet.<br>Start a new chat above.</div>';
+    leaveAccount();
 }
+// Discard per-account in-memory state, including editor contents and open dialogs.
+function leaveAccount() {
+    stopLiveSync();
+    undoPendingSend();
+    signingOut = true;
+    document.body.inert = true;
+    document.body.style.visibility = 'hidden';
+    window.location.reload();
+}
+window.addEventListener('storage', event => {
+    if (user && event.key === 'musa_user_id' && event.newValue !== user)
+        leaveAccount();
+});
 $('profExportAll').onclick = () => {
     const d = store();
     if (!d.chats.length) {

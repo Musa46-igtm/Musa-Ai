@@ -20,7 +20,7 @@
 <!-- Puter is the one dependency that must stay remote: it brokers sign-in and
      model calls, which need the network by definition. Everything else is
      vendored under ./vendor (pinned, same-origin, offline-capable). -->
-<script src="https://js.puter.com/v2/"></script>
+<script id="puterSdk" async src="https://js.puter.com/v2/" onerror="this.dataset.failed=1"></script>
 <script src="./vendor/marked/marked.umd.min.js"></script>
 <link rel="stylesheet" href="./vendor/highlight/github-dark.min.css">
 <script src="./vendor/highlight/highlight.min.js"></script>
@@ -52,14 +52,14 @@
   <link rel="stylesheet" href="./src/css/16-features.css?v=7151c323">
   <link rel="stylesheet" href="./src/css/17-workspace.css?v=4bbded67">
   <link rel="stylesheet" href="./src/css/18-local.css?v=962eedd9">
-  <link rel="stylesheet" href="./src/css/19-product.css?v=285527c8">
+  <link rel="stylesheet" href="./src/css/19-product.css?v=75e17a2d">
   <link rel="stylesheet" href="./src/css/20-projects.css?v=71cd1d4d">
   <link rel="stylesheet" href="./src/css/20-render-output.css?v=33ee5dc3">
   <link rel="stylesheet" href="./src/css/21-home-reference-layout.css?v=8f6d9913">
   <link rel="stylesheet" href="./src/css/22-composer-polish.css?v=324fcd70">
   <link rel="stylesheet" href="./src/css/23-desktop-parity.css?v=02849855">
   <link rel="stylesheet" href="./src/css/24-message-menu.css?v=558ef79f">
-  <link rel="stylesheet" href="./src/css/25-desktop-workspace.css?v=4799f4c0">
+  <link rel="stylesheet" href="./src/css/25-desktop-workspace.css?v=e97c240b">
   <link rel="stylesheet" href="./src/css/26-temporary-welcome.css?v=ffbf9601">
   <link rel="stylesheet" href="./src/css/27-surface-transitions.css?v=31609a30">
   <link rel="stylesheet" href="./src/css/28-more-navigation.css?v=f0ff2cbf">
@@ -116,18 +116,17 @@
         <div id="authLottie" aria-label="Musa AI animated welcome illustration"></div>
       </div>
       <p class="auth-kicker">Musa AI</p>
-      <h1 class="auth-h">Intelligence, made yours.</h1>
-      <p class="auth-sub">A space to think, create and discover.</p>
-      <button class="auth-google" id="googleBtn" type="button">
-        <span class="auth-google-label">Get started</span>
+      <h1 class="auth-h">What will you create?</h1>
+      <p class="auth-sub">Ask questions, work with files and pick up your conversations on any device.</p>
+      <button class="auth-google" id="googleBtn" type="button" aria-label="Continue with Puter">
+        <span class="auth-google-label">Continue with Puter</span>
         <span class="auth-google-spin" aria-hidden="true"></span>
       </button>
-      <button class="auth-resume" id="resumeLoginBtn" type="button" disabled>Resume login</button>
       <button type="button" class="local-entry" id="authLocalBtn">Use on-device chat</button>
       <div id="authErrMsg" class="auth-err" role="alert" style="display:none"></div>
-      <div class="auth-secure"><span>Authentication is securely handled by Puter.</span></div>
+      <div class="auth-secure"><span>Sign in or create an account with Puter.</span></div>
     </main>
-    <footer class="auth-foot"><span>Designed for the curious.</span><button type="button" class="auth-foot-link" id="authPrivacyBtn">Privacy</button></footer>
+    <footer class="auth-foot"><span>Musa AI</span><button type="button" class="auth-foot-link" id="authPrivacyBtn">Privacy</button></footer>
   </div>
 </div>
 
@@ -1045,7 +1044,7 @@
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--text-2)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polygon points="10 8 16 12 10 16 10 8"/></svg>
               </div>
               <div class="pref-row pref-click red" id="profSignOut">
-                <div class="pref-row-h"><span class="pref-label">Sign out</span><span class="pref-hint">Leave this account</span></div>
+                <div class="pref-row-h"><span class="pref-label">Sign out</span><span class="pref-hint">Local data stays in this browser</span></div>
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg>
               </div>
             </div>
@@ -1094,6 +1093,10 @@
                 <div class="pref-row-h"><span class="pref-label">Fast model</span><span class="pref-hint" id="aiFastHint">Optional — used for titles, follow-ups and memory</span></div>
                 <input class="field-input" id="aiUtilityModel" type="text" spellcheck="false" placeholder="Same as chat model">
               </div>
+              <div class="connection-status">
+                <span id="aiStatus" role="status" aria-live="polite"></span>
+                <button type="button" id="aiReset" hidden>Discard changes</button>
+              </div>
               <div class="pref-row">
                 <button class="field-save" id="aiSave">Save connection</button>
                 <button class="field-sub" id="aiTest">Test</button>
@@ -1139,7 +1142,7 @@
 </dialog>
 
 <!-- build:js -->
-  <script src="./src/js/app.bundle.js?v=9fcfa286"></script>
+  <script src="./src/js/app.bundle.js?v=2fe4e1b4"></script>
 <!-- /build:js -->
 
 <script>

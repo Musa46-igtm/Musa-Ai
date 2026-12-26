@@ -70,7 +70,7 @@ function isOverlayOpen() {
     const modal = el('modalOverlay');
     const prof = el('profileModal');
     const onboard = el('onboardOverlay');
-    return !!document.querySelector('dialog[open]') ||
+    return !!document.querySelector('#authScreen:not(.gone), dialog[open]') ||
         !!(modal && modal.style.display !== 'none') ||
         !!(prof && prof.classList.contains('on')) ||
         !!(onboard && onboard.classList.contains('on'));

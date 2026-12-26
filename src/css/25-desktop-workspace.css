@@ -301,3 +301,30 @@
     padding-bottom: 13px !important;
   }
 }
+
+#welcomeSuggestions .starter-refresh {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  gap: 9px;
+  min-height: 40px;
+  padding: 0 13px;
+  background: transparent;
+  border: 0;
+  border-radius: 999px;
+  color: var(--text-2);
+  font: 600 .84rem/1.4 var(--font);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+#welcomeSuggestions .starter-refresh:is(:hover,:focus-visible) {
+  color: var(--text-0);
+  background: var(--accent-soft);
+}
+@media (pointer: coarse) {
+  #welcomeSuggestions .starter-refresh { min-height: 44px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  body:not(.reduce-motion) #welcomeSuggestions .starter-refresh svg { transition: transform 180ms var(--motion-out); }
+  #welcomeSuggestions .starter-refresh:active svg { transform: rotate(85deg); }
+}

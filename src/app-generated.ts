@@ -694,11 +694,14 @@ const AI_PROVIDERS = {
     },
 };
 function inferAIProvider(baseUrl) {
-    const url = String(baseUrl || '').toLowerCase();
-    if (url.includes('integrate.api.nvidia.com'))
-        return 'nvidia';
-    if (url.includes('api.openai.com'))
-        return 'openai';
+    try {
+        const origin = new URL(baseUrl).origin;
+        if (origin === 'https://integrate.api.nvidia.com')
+            return 'nvidia';
+        if (origin === 'https://api.openai.com')
+            return 'openai';
+    }
+    catch { /* Incomplete URL while editing. */ }
     return 'custom';
 }
 function aiProviderModels(provider) {
@@ -767,10 +770,7 @@ function setAIConfig(cfg) {
         : (next.corsProxy === 'corsfix' || next.corsProxy === 'direct'
             ? next.corsProxy
             : ((AI_PROVIDERS[next.provider] || AI_PROVIDERS.custom).corsProxy || 'direct'));
-    try {
-        localStorage.setItem(userKey('aiConnection'), JSON.stringify(next));
-    }
-    catch { }
+    localStorage.setItem(userKey('aiConnection'), JSON.stringify(next));
     return next;
 }
 function aiConfigured() {
@@ -860,7 +860,22 @@ function isNvidiaEndpoint(url) {
 function relayedUrl(url, proxy) {
     return proxy === 'corsfix' ? CORSFIX_PROXY + encodeURIComponent(url) : url;
 }
+function validateConnectionUrl(value, proxy) {
+    let url;
+    try {
+        url = new URL(value);
+    }
+    catch {
+        throw new Error('Enter a valid provider URL.');
+    }
+    const local = ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname);
+    if (url.username || url.password || url.search || url.hash)
+        throw new Error('Use a base URL without credentials, query parameters or fragments.');
+    if (url.protocol !== 'https:' && !(local && url.protocol === 'http:' && proxy === 'direct'))
+        throw new Error('Use HTTPS or a direct connection to localhost.');
+}
 async function relayFetch(url, init, proxy) {
+    validateConnectionUrl(url, proxy);
     let res;
     try {
         res = await fetch(relayedUrl(url, proxy), init);
@@ -1213,7 +1228,7 @@ function isOverlayOpen() {
     const modal = el('modalOverlay');
     const prof = el('profileModal');
     const onboard = el('onboardOverlay');
-    return !!document.querySelector('dialog[open]') ||
+    return !!document.querySelector('#authScreen:not(.gone), dialog[open]') ||
         !!(modal && modal.style.display !== 'none') ||
         !!(prof && prof.classList.contains('on')) ||
         !!(onboard && onboard.classList.contains('on'));
@@ -1765,8 +1780,14 @@ function openProfile() {
     dialogOpen(m);
 }
 function closeProfile() {
+    if (connectionDirty && !confirm('Discard unsaved connection changes?'))
+        return false;
     if (profileEditorDirty && typeof confirm === 'function' && !confirm('Discard your unsaved profile changes?'))
         return false;
+    if (connectionDirty) {
+        connectionDirty = false;
+        syncConnectionUI();
+    }
     const m = $('profileModal');
     if (profileEditorDirty) {
         profileEditorDirty = false;
@@ -1977,13 +1998,21 @@ function syncProfileUI() {
     ringSw('swAgentMode', !!getSetting('agentmode', false));
     ringSw('swAgentApproval', !!getSetting('agentapproval', true));
     ringSw('swWebAccess', !!getSetting('webaccess', true));
-    syncConnectionUI();
+    if (!connectionDirty)
+        syncConnectionUI();
 }
 /* One place owns the Connections page: ring, field values, placeholders and
    hints. Keeping it here stops the preset buttons and Saved settings from
    drifting apart. */
-function syncConnectionUI() {
-    const cfg = getAIConfig();
+let connectionDirty = false;
+function connectionStatus(text, dirty = true) {
+    connectionDirty = dirty;
+    $('aiStatus').textContent = text;
+    $('aiReset').hidden = !dirty;
+}
+function syncConnectionUI(cfg = getAIConfig()) {
+    if (!connectionDirty)
+        connectionStatus(cfg.enabled ? 'Custom connection enabled' : 'Using Puter', false);
     ringSeg('aiProvider', 'seg-btn', data => data.dataset.provider, cfg.provider);
     ringSeg('aiCors', 'seg-btn', data => data.dataset.proxy, cfg.corsProxy || 'direct');
     ringSw('swCustomAI', !!cfg.enabled);
@@ -2034,32 +2063,20 @@ function syncConnectionUI() {
         note.innerHTML = 'The connection uses <code>/chat/completions</code>. Chat requests include the API key and any context used in the reply, such as history, instructions, and memory. Musa saves the key in this browser.' + routing + media;
     }
 }
-/* Clicking a preset fills defaults but never overwrites the user's key. */
+/* Presets are drafts. Never transfer credentials to another provider. */
 function applyAIProviderPreset(provider) {
     const preset = AI_PROVIDERS[provider];
-    if (!preset)
+    const draft = readConnectionFromUI();
+    if (!preset || draft.provider === provider)
         return null;
-    const cfg = getAIConfig();
-    const next = { ...cfg, provider };
-    /* Preserve what the user has typed but not saved yet — especially the key. */
-    const keyEl = $('aiApiKey');
-    if (keyEl)
-        next.apiKey = keyEl.value.trim();
-    if (provider !== 'custom') {
-        next.baseUrl = preset.baseUrl;
-        const listed = aiProviderModels(provider).some(m => m.id === cfg.model);
-        if (cfg.provider !== provider || !cfg.model || !listed)
-            next.model = preset.model;
-        if (cfg.provider !== provider || !cfg.utilityModel)
-            next.utilityModel = preset.utilityModel;
-    }
-    /* A preset owns its relay default: NIM needs Corsfix, OpenAI does not. */
-    if (cfg.provider !== provider || !cfg.corsProxy)
-        next.corsProxy = preset.corsProxy || 'direct';
-    const saved = setAIConfig(next);
-    syncConnectionUI();
-    syncConnectivityModel();
-    return saved;
+    const saved = getAIConfig();
+    const next = saved.provider === provider ? saved : {
+        ...defaultAIConfig(), provider, baseUrl: preset.baseUrl, model: preset.model,
+        utilityModel: preset.utilityModel, corsProxy: preset.corsProxy, enabled: draft.enabled,
+    };
+    connectionStatus('Preview only. Save to apply this provider.');
+    syncConnectionUI(next);
+    return next;
 }
 /* Read the current form without changing the active connection. */
 function readConnectionFromUI() {
@@ -2076,12 +2093,31 @@ function readConnectionFromUI() {
     };
 }
 function saveConnectionFromUI() {
-    const cfg = setAIConfig(readConnectionFromUI());
+    const draft = readConnectionFromUI();
+    if (draft.enabled && (!draft.baseUrl || !draft.apiKey)) {
+        connectionStatus('Enter a base URL and API key to enable this connection.');
+        return;
+    }
+    try {
+        if (draft.baseUrl || draft.apiKey)
+            validateConnectionUrl(draft.baseUrl, draft.corsProxy);
+    }
+    catch (error) {
+        connectionStatus(error.message);
+        return;
+    }
+    try {
+        setAIConfig(draft);
+    }
+    catch {
+        connectionStatus('Could not save. Check browser storage and retry.');
+        return;
+    }
+    connectionDirty = false;
     syncConnectionUI();
     syncConnectivityModel();
-    return cfg;
+    toast('Connection saved on this device', 'ok');
 }
-/* Highlight the currently-active choice inside a segmented control. */
 function ringSeg(containerId, btnClass, getVal, activeVal) {
     const box = $(containerId);
     if (!box)
@@ -2557,43 +2593,34 @@ function initProfileModal() {
             const cfg = applyAIProviderPreset(b.dataset.provider);
             if (!cfg)
                 return;
-            toast(cfg.provider === 'nvidia'
-                ? 'NVIDIA NIM defaults loaded — add your NGC key'
-                : cfg.provider === 'openai'
-                    ? 'OpenAI defaults loaded — add your key'
-                    : 'Custom provider selected');
+            toast('Provider preview loaded. Save to apply.');
         });
+    const markConnectionDraft = () => connectionStatus('Unsaved changes. Test or save to continue.');
+    const resetKey = () => {
+        if (!$('aiApiKey').value) {
+            markConnectionDraft();
+            return;
+        }
+        $('aiApiKey').value = '';
+        connectionStatus('Destination changed. Re-enter the key for this connection.');
+    };
+    $('aiBaseUrl').addEventListener('input', resetKey);
+    for (const id of ['aiApiKey', 'aiModel', 'aiUtilityModel'])
+        $(id).addEventListener('input', markConnectionDraft);
     const corsBox = $('aiCors');
-    if (corsBox)
-        corsBox.addEventListener('click', e => {
-            const b = e.target.closest('.seg-btn');
-            if (!b)
-                return;
-            ringSeg('aiCors', 'seg-btn', d => d.dataset.proxy, b.dataset.proxy);
-            const cfg = saveConnectionFromUI();
-            toast(cfg.corsProxy === 'corsfix'
-                ? 'Corsfix relay on — needed for NVIDIA, forwards your key'
-                : 'Direct connection on — only works with CORS-enabled endpoints');
-        });
-    const swApi = $('swCustomAI');
-    if (swApi)
-        swApi.onclick = () => {
-            const v = !getAIConfig().enabled;
-            ringSw('swCustomAI', v);
-            const cfg = saveConnectionFromUI();
-            if (v && (!cfg.baseUrl || !cfg.apiKey)) {
-                toast('Add a base URL and API key below to use a custom provider', 'err');
-            }
-            else {
-                toast(v ? 'Custom API enabled' : 'Using Puter again');
-            }
-        };
-    const saveApi = $('aiSave');
-    if (saveApi)
-        saveApi.onclick = () => {
-            const cfg = saveConnectionFromUI();
-            toast(cfg.enabled && (!cfg.baseUrl || !cfg.apiKey) ? 'Add a base URL and key before enabling' : 'Connection saved on this device', cfg.enabled && (!cfg.baseUrl || !cfg.apiKey) ? 'err' : 'ok');
-        };
+    corsBox.addEventListener('click', e => {
+        const button = e.target.closest('.seg-btn');
+        if (!button || button.classList.contains('on'))
+            return;
+        resetKey();
+        syncConnectionUI({ ...readConnectionFromUI(), corsProxy: button.dataset.proxy });
+    });
+    $('swCustomAI').onclick = () => {
+        ringSw('swCustomAI', !readConnectionFromUI().enabled);
+        markConnectionDraft();
+    };
+    $('aiReset').onclick = () => { connectionDirty = false; syncConnectionUI(); };
+    $('aiSave').onclick = saveConnectionFromUI;
     const testApi = $('aiTest');
     if (testApi)
         testApi.onclick = async () => {
@@ -2602,8 +2629,9 @@ function initProfileModal() {
             b.disabled = true;
             b.textContent = 'Testing…';
             try {
-                const reply = await testAIConnection(draft);
-                toast('Connected: ' + reply + ' · Save connection to apply.', 'ok');
+                await testAIConnection(draft);
+                if (JSON.stringify(draft) === JSON.stringify(readConnectionFromUI()))
+                    toast(connectionDirty ? 'Connected. Save to apply changes.' : 'Connection verified.', 'ok');
             }
             catch (e) {
                 toast('Connection failed: ' + ((e && e.message) || e), 'err');
@@ -2833,7 +2861,11 @@ function maybeShowOnboarding() {
     }
     catch { }
     if (!seen)
-        setTimeout(openOnboarding, 700);
+        setTimeout(() => {
+            if (user && !busy && !chatId && !$('inp').value && !isOverlayOpen() &&
+                document.activeElement !== $('inp') && document.body.classList.contains('on-welcome'))
+                openOnboarding();
+        }, 700);
 }
 $('obNext').onclick = () => {
     if (_obIdx < OB_SLIDES.length - 1) {
@@ -3921,25 +3953,6 @@ function setSetting(base, value, sync = true) {
     if (sync)
         cloudPush(k, value); // mirror to cloud even if local storage is full
 }
-/* Migrate the old global memory / system-prompt keys into the new per-user cloud store */
-function migrateLegacySettings() {
-    try {
-        const legacyNotes = localStorage.getItem('musa_notes');
-        if (legacyNotes !== null) {
-            if (!localStorage.getItem(userKey('notes')))
-                setMemory(legacyNotes);
-            // Always remove: leaving it lets a different account import the same note.
-            localStorage.removeItem('musa_notes');
-        }
-        const legacySP = localStorage.getItem('musa_sysprompt');
-        if (legacySP !== null) {
-            if (!localStorage.getItem(userKey('sysprompt')))
-                setSysPrompt(legacySP);
-            localStorage.removeItem('musa_sysprompt');
-        }
-    }
-    catch { /* ignore */ }
-}
 /* Pull these settings down from the cloud on login so another device's
    edits surface here. */
 async function syncSettingsFromCloud() {
@@ -4006,19 +4019,28 @@ function setCapsules(v) { setSetting('capsules', { ts: Date.now(), items: Array.
 /* ════════════════════════════════════════
    AUTH
    ════════════════════════════════════════ */
-const AUTH_USED_KEY = 'musa_auth_used';
-function hasUsedMusaBefore() {
-    try {
-        return localStorage.getItem(AUTH_USED_KEY) === '1';
+function accountIdFor(profile) {
+    for (const field of [profile?.username, profile?.email, profile?.uuid]) {
+        if (typeof field === 'string' && field.trim() && field.trim() !== 'anon')
+            return field.trim();
     }
-    catch {
-        return false;
+    throw new Error('Could not verify the account identity.');
+}
+async function sessionCheck(task) {
+    let timer;
+    try {
+        return await Promise.race([task, new Promise((_, reject) => {
+                timer = setTimeout(() => reject(new Error('Session check timed out')), 12000);
+            })]);
+    }
+    finally {
+        clearTimeout(timer);
     }
 }
-function syncResumeLogin() {
-    const button = $('resumeLoginBtn');
-    if (button)
-        button.disabled = !hasUsedMusaBefore();
+function showAuthError(text) {
+    const box = $('authErrMsg');
+    box.textContent = text;
+    box.style.display = 'block';
 }
 async function boot() {
     // Keep the first-paint theme until we know which account to read.
@@ -4034,28 +4056,31 @@ async function boot() {
        Puter confirms who is actually signed in. This prevents one account's
        data from leaking into a different account's session. */
     try {
-        const isLoggedIn = await puter.auth.isSignedIn();
-        if (isLoggedIn) {
-            const u = await puter.auth.getUser();
-            const liveId = u.username || u.email || 'User';
-            /* If the cached ID doesn't match the live session, clear stale data */
-            const cached = localStorage.getItem('musa_user_id');
-            if (cached && cached !== liveId) {
-                localStorage.removeItem('musa_user_id');
-                devLog('Stale session cleared (was ' + cached + ', now ' + liveId + ')', 'warn');
+        const profile = await sessionCheck((async () => {
+            if (!window.puter?.auth) {
+                await new Promise((resolve, reject) => {
+                    const sdk = $('puterSdk');
+                    if (!sdk || sdk.dataset.failed)
+                        return reject(new Error('Sign-in unavailable'));
+                    sdk.addEventListener('load', () => resolve(), { once: true });
+                    sdk.addEventListener('error', reject, { once: true });
+                });
             }
-            await authOK(liveId, typeof u.email === 'string' ? u.email : '');
+            return await puter.auth.isSignedIn() ? puter.auth.getUser() : null;
+        })());
+        if (profile) {
+            await authOK(accountIdFor(profile), typeof profile.email === 'string' ? profile.email : '');
             return;
         }
+        try {
+            localStorage.removeItem('musa_user_id');
+        }
+        catch { }
     }
-    catch (e) {
-        devLog('Auth check: ' + e.message, 'err');
+    catch {
+        showAuthError('We couldn’t verify your session. Try signing in again or use on-device chat.');
     }
-    /* No active Puter session — clear the session cache, but preserve only the
-       non-sensitive fact that this device has used Musa before. */
-    localStorage.removeItem('musa_user_id');
     applyThemeAttribute(effectiveTheme(storedThemeChoice()));
-    syncResumeLogin();
     $('authScreen')?.classList.remove('auth-checking');
 }
 async function authOK(id, email = '') {
@@ -4065,10 +4090,9 @@ async function authOK(id, email = '') {
     profileEditorDirty = false;
     pendingProfileAvatar = null;
     try {
-        localStorage.setItem(AUTH_USED_KEY, '1');
+        localStorage.setItem('musa_user_id', id);
     }
     catch { }
-    localStorage.setItem('musa_user_id', id);
     undoPendingSend();
     clearComposerAttachments();
     /* Account switch (or sign-in without reload) must never carry the previous
@@ -4111,18 +4135,35 @@ async function authOK(id, email = '') {
     if (unameEl)
         unameEl.textContent = id.split('@')[0];
     applyProfileIdentity();
-    devLog('Signed in as ' + id, 'ok');
+    devLog('Signed in', 'ok');
     /* Fresh per-account push bookkeeping (accounts can be switched). */
     _chatPushSigs = new Map();
     _cloudSeedTried = false;
     syncMorePageCards();
     // Fill Home from this account's local mode before the sign-in screen lifts.
     restoreMode();
-    renderWelcomeSuggestions();
+    /* Restore the temporary-chat preference (the conversation itself never persists). */
+    try {
+        tempChat = localStorage.getItem('musa_temp_' + (user || 'anon')) === '1';
+    }
+    catch { }
+    $('tempChatBtn')?.setAttribute('aria-pressed', String(tempChat));
+    showWelcome();
+    wireScreenNav();
+    checkCapsules();
+    renderUsageMeter();
     const authScreen = $('authScreen');
     authScreen.classList.add('gone');
     authScreen.classList.remove('auth-checking');
-    /* Pull latest chats from cloud first so this device reflects other devices */
+    // A background sync failure must never be presented as a failed login.
+    void hydrateAccount().catch(() => {
+        if (user === id && !signingOut) {
+            startLiveSync();
+            toast('Some cloud data is unavailable. You can still use your local chats.', 'err');
+        }
+    });
+}
+async function hydrateAccount() {
     const history = $('histList');
     if (history && !store().chats.length) {
         history.setAttribute('aria-busy', 'true');
@@ -4133,6 +4174,9 @@ async function authOK(id, email = '') {
         renderHistory();
     try {
         await cloudSyncUser();
+    }
+    catch {
+        toast('Cloud sync unavailable. Showing chats saved in this browser.', 'err');
     }
     finally {
         history?.removeAttribute('aria-busy');
@@ -4152,34 +4196,21 @@ async function authOK(id, email = '') {
     await pushUsageCorrection();
     /* Pull this device's daily usage mirror so the counter reflects other devices too */
     await syncUsageFromCloud();
-    /* Migrate old global memory/system-prompt keys, then pull memory +
-       custom system prompt + time capsules from the cloud. */
-    migrateLegacySettings();
+    // Unscoped legacy notes have no verifiable owner. Leave them local.
     await syncSettingsFromCloud();
     await syncProfileFromCloud(true);
     /* Begin live cross-device sync: pull chats/modes/deletes every 15s
        so another device's changes appear here without a reload. */
+    if (signingOut)
+        return;
     startLiveSync();
     renderHistory();
-    restoreMode();
     initDevToggle();
     updateModeUI(currentMode);
     syncConnectivityModel();
-    /* Restore the temporary-chat preference (the conversation itself never persists). */
-    try {
-        tempChat = localStorage.getItem('musa_temp_' + (user || 'anon')) === '1';
-    }
-    catch { }
-    $('tempChatBtn')?.setAttribute('aria-pressed', String(tempChat));
-    showWelcome();
-    wireScreenNav();
-    checkCapsules();
-    renderUsageMeter();
     /* First-run onboarding tour for new accounts (once per user). */
-    try {
+    if (!chatId && !busy && !$('inp').value && document.body.classList.contains('on-welcome'))
         maybeShowOnboarding();
-    }
-    catch { }
     // Repair any stuck "Naming…" titles (including the older three-dot spelling)
     const stuckTitle = t => t === 'Naming…' || t === 'Naming...';
     const d = store();
@@ -4202,58 +4233,42 @@ async function authOK(id, email = '') {
     }
 }
 async function startPuterSignIn(button) {
-    const errDiv = $('authErrMsg');
-    if (errDiv)
-        errDiv.style.display = 'none';
-    if (!window.puter || !puter.auth) {
-        if (errDiv) {
-            errDiv.textContent = 'Could not reach the sign-in service. Check your connection and reload.';
-            errDiv.style.display = 'block';
-        }
+    if (button.disabled)
+        return;
+    $('authErrMsg').style.display = 'none';
+    if (!window.puter?.auth) {
+        showAuthError('Sign-in is unavailable. Check your connection and reload, or use on-device chat.');
         return;
     }
     button.disabled = true;
     button.classList.add('loading');
+    button.setAttribute('aria-busy', 'true');
     try {
         await puter.auth.signIn();
-        const u = await puter.auth.getUser();
-        await authOK(u.username || u.email || 'User', typeof u.email === 'string' ? u.email : '');
+        const profile = await sessionCheck(puter.auth.getUser());
+        await authOK(accountIdFor(profile), typeof profile.email === 'string' ? profile.email : '');
     }
     catch (e) {
-        devLog('Google auth failed: ' + (e && e.message), 'err');
-        const msg = (e?.message || '').toLowerCase();
-        const isPopupBlocked = msg.includes('popup') || msg.includes('blocked') || msg.includes('closed') || msg.includes('cancel') || msg.includes('open');
-        const isNetwork = msg.includes('network') || msg.includes('fetch') || msg.includes('offline') || msg.includes('timeout');
-        const text = isPopupBlocked
-            ? 'Sign-in was interrupted. Allow popups for this site, then try again.'
-            : isNetwork
-                ? 'Network problem during sign-in. Check your connection and try again.'
-                : 'Sign-in failed. Please try again in a moment.';
-        if (errDiv) {
-            errDiv.textContent = text;
-            errDiv.style.display = 'block';
-        }
-        else
-            toast(text, 'err');
+        const message = String(e?.message || '');
+        showAuthError(/popup|blocked|closed|cancel/i.test(message)
+            ? 'Sign-in was interrupted. Allow pop-ups for this site and try again.'
+            : 'We couldn’t sign you in. Check your connection and try again.');
     }
     finally {
-        button.classList.remove('loading');
         button.disabled = false;
-        syncResumeLogin();
+        button.classList.remove('loading');
+        button.removeAttribute('aria-busy');
     }
 }
 $('googleBtn').onclick = () => startPuterSignIn($('googleBtn'));
-$('resumeLoginBtn').onclick = () => startPuterSignIn($('resumeLoginBtn'));
-syncResumeLogin();
 $('authPrivacyBtn').addEventListener('click', () => {
     openModal('Privacy', `
     <div class="privacy-sheet">
-      <p><strong>Your conversations belong to you.</strong> Chats, memories, preferences, and profile details you add (including your birthday and photo) are stored in your own Puter account and mirrored between your signed-in devices. Photos are resized in your browser before syncing. Nothing is sent to a server we operate — there isn't one.</p>
-      <p><strong>Model calls</strong> go directly from your browser to the model provider through Puter. Like any AI service, prompts are processed to generate a reply; avoid sharing secrets you wouldn't share with any online assistant.</p>
-      <p><strong>Web access</strong> is optional and on by default. When Musa searches or opens a page, that query or URL goes to Puter or a free no-key search service — you can switch it off any time in Settings → Web access. Website results are read only; nothing on a page can change your settings.</p>
-      <p><strong>Temporary chat</strong> keeps a conversation out of local storage and cloud sync entirely.</p>
-      <p><strong>Data controls</strong> in Settings let you export everything, delete every conversation, or forget what the assistant has learned.</p>
-      <p class="privacy-note">Sign out at any time from Settings → Account.</p>
+      <p><strong>Account and storage</strong> Musa saves conversations, drafts and settings in this browser. Chats, memory, profile details and preferences can also sync through your Puter account. Signing out does not erase browser storage.</p>
+      <p><strong>AI providers</strong> Online requests send prompts and relevant context, which may include files, conversation history and memory, to Puter or your configured provider. Custom API keys are stored in this browser. If you select Corsfix, it also receives your key and request.</p>
+      <p><strong>Web access</strong> Searches and page requests can send queries and URLs to external services. You can turn this off in Settings.</p>
+      <p><strong>Temporary chats</strong> These stay out of chat history. Online providers still process your requests. Choose Unpersonalized to skip saved personalization.</p>
+      <p class="privacy-note">Use Settings to export conversations, manage memory or sign out. Avoid using saved keys on shared devices.</p>
     </div>`);
 });
 /* ════════════════════════════════════════
@@ -6547,7 +6562,8 @@ function welcomePromptSelection(date = new Date(), mode = currentMode, project =
     const previous = rotated.find(chip => chip.p === recent?.prompt);
     if (chips.length < 3 && previous)
         chips.push(previous);
-    return { context, chips };
+    const deck = [...chips, ...rotated.filter(chip => !chips.includes(chip))];
+    return { context, chips, deck };
 }
 function setGreeting(date = new Date()) {
     const profile = typeof getUserProfile === 'function' ? getUserProfile() : null;
@@ -6631,9 +6647,23 @@ function restoreDraftText(input) {
     discard.type = 'button';
     discard.textContent = 'Discard';
     discard.onclick = () => {
+        if (!key || draftKey() !== key || input.value !== value)
+            return;
         input.value = '';
         input.dispatchEvent(new Event('input', { bubbles: true }));
         input.focus();
+        toast('Draft discarded', '', 6000, 'toast', {
+            label: 'Undo',
+            handler: () => {
+                if (draftKey() !== key || input.value || busy) {
+                    toast('Return to the original empty composer to restore this draft.');
+                    return;
+                }
+                input.value = value;
+                input.dispatchEvent(new Event('input', { bubbles: true }));
+                input.focus();
+            },
+        });
     };
     hint.append(discard);
     input.parentElement.parentElement.after(hint);
@@ -7341,16 +7371,22 @@ function initHomeComposer() {
     renderAttachPreview();
     updateSendBtn();
 }
-function renderWelcomeSuggestions() {
+function renderWelcomeSuggestions(shuffle = false) {
     const container = $('welcomeSuggestions');
     if (!container)
         return;
     const recent = !tempChat && lastWelcomeStarter?.account === user ? lastWelcomeStarter : undefined;
     const selection = welcomePromptSelection(new Date(), currentMode, !!activeProjectId, recent);
-    const renderKey = currentMode + ':' + selection.context.key + ':' + selection.chips.map(chip => chip.title).join('|');
+    const scope = [currentMode, selection.context.key, !!activeProjectId, tempChat, recent?.prompt].join('|');
+    const offset = container.dataset.scope === scope ? Number(container.dataset.offset || 0) : 0;
+    const deck = selection.deck;
+    const next = shuffle ? (offset + Math.min(3, deck.length - 3)) % deck.length : offset;
+    const chips = [...deck.slice(next), ...deck.slice(0, next)].slice(0, 3);
+    const renderKey = scope + ':' + next;
+    container.dataset.scope = scope;
+    container.dataset.offset = String(next);
     if (container.dataset.renderKey === renderKey)
         return;
-    const chips = selection.chips;
     container.dataset.renderKey = renderKey;
     container.dataset.mode = currentMode;
     container.innerHTML = '';
@@ -7376,6 +7412,16 @@ function renderWelcomeSuggestions() {
         };
         container.appendChild(button);
     });
+    if (deck.length > chips.length) {
+        const more = document.createElement('button');
+        more.type = 'button';
+        more.className = 'starter-refresh';
+        more.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10a9 9 0 0 1 15-5l3 3m0-6v6h-6M21 14a9 9 0 0 1-15 5l-3-3m0 6v-6h6"/></svg>More ideas';
+        more.onclick = () => renderWelcomeSuggestions(true);
+        container.append(more);
+        if (shuffle)
+            more.focus();
+    }
 }
 function refreshWelcomeContext() {
     if (!document.body.classList.contains('on-welcome') || document.hidden)
@@ -7816,60 +7862,101 @@ function savedThreads(chat) {
         ...forks.filter(branch => branch?.id && Array.isArray(branch.msgs)).map(branch => ({ branch, messages: branch.msgs })),
     ];
 }
-function renderGlobalSearch(q, projectId = null) {
+function renderGlobalSearch(q, projectId = null, chats = store().chats) {
     const box = $('gsResults');
     if (!box)
         return;
-    if (!q) {
-        box.innerHTML = '<div class="gs-empty">Search the text of every message in every conversation.</div>';
-        return;
-    }
-    const results = [];
+    q = q.trim().toLowerCase().replace(/\s+/g, ' ');
     const role = $('gsRole')?.value;
     const after = $('gsAfter')?.value;
     const since = after ? new Date(after + 'T00:00:00').getTime() : 0;
-    store().chats.forEach(c => {
+    const recent = !q && !role && !after;
+    const matches = text => typeof text === 'string' && text.toLowerCase().replace(/\s+/g, ' ').includes(q);
+    const results = [];
+    for (const c of chats) {
         if (projectId && c.projectId !== projectId)
-            return;
-        savedThreads(c).forEach(({ branch, messages }) => messages.forEach((m, i) => {
-            if (role && m?.role !== role)
-                return;
-            if (since && !(new Date(m?.ts || c.ts).getTime() >= since))
-                return;
-            if (m?.text && m.text.toLowerCase().includes(q))
-                results.push({ c, m, i, branch });
-        }));
-    });
-    // @ts-ignore legacy classic-script port
-    results.sort((a, b) => new Date(b.c.ts || 0) - new Date(a.c.ts || 0) || a.i - b.i);
-    const top = results.slice(0, 100);
-    if (!top.length) {
-        box.innerHTML = '<div class="gs-empty">No matches found.</div>';
+            continue;
+        const time = new Date(c.updatedAt || c.ts || 0).getTime() || 0;
+        if (recent || (!role && q && matches(c.title) && time >= since)) {
+            results.push({ c, time, i: -1, branch: null, m: null });
+        }
+        if (recent)
+            continue;
+        for (const { branch, messages } of savedThreads(c)) {
+            messages.forEach((m, i) => {
+                if (!m?.text || (role && m.role !== role) || !matches(m.text))
+                    return;
+                const stamp = new Date(m.ts || time).getTime() || 0;
+                if (stamp >= since)
+                    results.push({ c, time: stamp, i, branch, m });
+            });
+        }
+    }
+    results.sort((a, b) => Number(!!a.m) - Number(!!b.m) || b.time - a.time);
+    const count = $('gsCount');
+    if (count)
+        count.textContent = recent ? 'Recent chats' : results.length + (results.length === 1 ? ' result' : ' results');
+    box.replaceChildren();
+    box.scrollTop = 0;
+    if (!results.length) {
+        box.innerHTML = recent
+            ? '<div class="gs-empty">Your saved conversations will appear here.</div>'
+            : '<div class="gs-empty"><strong>No matches found</strong><span>Try fewer words or change the filters.</span></div>';
         return;
     }
-    box.innerHTML = `<div class="gs-count">${results.length} match${results.length > 1 ? 'es' : ''}${results.length > top.length ? ' (showing first ' + top.length + ')' : ''}</div>` +
-        top.map(r => `
-      <button type="button" class="gs-item" data-cid="${esc(r.c.id)}" data-idx="${r.i}" data-branch="${esc(r.branch?.id || '')}">
-        <span class="gs-item-top">
-          <span class="gs-role ${r.m.role === 'user' ? 'user' : 'ai'}">${r.m.role === 'user' ? 'You' : 'Musa AI'}</span>
-          <span class="gs-chat">${esc(r.c.title || 'Untitled')}${r.branch ? ' · ' + esc(r.branch.name) : ''}</span>
-          <span class="gs-time">${relativeTime(r.m.ts || r.c.ts)}</span>
-        </span>
-        <span class="gs-snippet">${highlightSnippet(r.m.text, q)}</span>
-      </button>`).join('');
-    box.querySelectorAll('.gs-item').forEach(el => {
-        el.onclick = () => { closeModal(); openChatAtMessage(el.dataset.cid, +el.dataset.idx, el.dataset.branch || undefined); };
-    });
+    let cursor = 0;
+    const appendPage = () => {
+        const start = cursor;
+        const page = results.slice(cursor, cursor + (recent ? 8 : 25));
+        cursor += page.length;
+        for (const { c, m, i, branch, time } of page) {
+            const item = document.createElement('button');
+            item.type = 'button';
+            item.className = 'gs-item';
+            const title = (c.title || 'Untitled') + (branch ? ' · ' + branch.name : '');
+            const icon = c.pinned ? 'M9 3h6v6l3 4v2H6v-2l3-4zM12 15v6' : 'M5 4h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9l-6 3V6a2 2 0 0 1 2-2z';
+            item.innerHTML = `<span class="gs-item-top">
+        <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="${icon}"/></svg>
+        <span class="gs-chat">${m ? esc(title) : highlightSnippet(title, q)}</span>
+        <span class="gs-time">${time ? esc(relativeTime(time)) : ''}</span></span>`;
+            if (m)
+                item.insertAdjacentHTML('beforeend', `<span class="gs-snippet"><strong>${m.role === 'user' ? 'You' : 'Musa AI'}</strong> · ${highlightSnippet(m.text, q)}</span>`);
+            item.onclick = () => {
+                if (typeof busy !== 'undefined' && busy) {
+                    toast('Wait for the reply to finish before switching chats.');
+                    return;
+                }
+                closeModal();
+                if (m)
+                    openChatAtMessage(c.id, i, branch?.id);
+                else
+                    openSavedChat(c.id);
+            };
+            box.append(item);
+        }
+        if (start)
+            box.children[start]?.focus();
+        if (cursor < results.length) {
+            const more = document.createElement('button');
+            more.type = 'button';
+            more.className = 'gs-more';
+            more.textContent = 'Show more';
+            more.onclick = () => { more.remove(); appendPage(); };
+            box.append(more);
+        }
+    };
+    appendPage();
 }
 function openGlobalSearch(initial = '', projectId = null) {
     openModal(projectId ? 'Search project chats' : 'Search all chats', `
     <div class="gs-wrap">
       <div class="workspace-search gs-input-row" role="search" aria-label="Search all chats">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-        <input type="search" id="gsInput" aria-label="Search every message" placeholder="Search every message…" value="${esc(initial)}" autocomplete="off">
+        <input type="search" id="gsInput" aria-label="Search titles and messages" placeholder="Search titles and messages…" value="${esc(initial)}" autocomplete="off">
         <button type="button" class="search-clear" aria-label="Clear search" ${initial ? '' : 'hidden'}>×</button>
       </div>
       <div class="search-refine"><select id="gsRole" aria-label="Filter by speaker"><option value="">Everyone</option><option value="user">You</option><option value="ai">Musa AI</option></select><label>Since <input type="date" id="gsAfter"></label></div>
+      <div class="gs-summary"><span class="gs-count" id="gsCount" role="status"></span><button type="button" id="gsReset" hidden>Reset filters</button></div>
       <div class="gs-results" id="gsResults"></div>
     </div>`);
     const source = $('gsInput');
@@ -7884,35 +7971,58 @@ function openGlobalSearch(initial = '', projectId = null) {
     }
     const inp = group.querySelector('input');
     inp.autocomplete = 'off';
-    for (const id of ['gsRole', 'gsAfter'])
-        $(id).onchange = () => inp.dispatchEvent(new Event('input'));
+    // Read local storage once per search session, never once per keystroke.
+    const chats = store().chats.filter(chat => !projectId || chat.projectId === projectId);
     const clear = group.querySelector('.search-clear');
-    setTimeout(() => inp.focus(), 30);
-    let timer = null;
+    const reset = $('gsReset');
+    const results = $('gsResults');
+    let timer;
+    const render = () => {
+        clearTimeout(timer);
+        timer = undefined;
+        if (!inp.isConnected)
+            return;
+        reset.hidden = !$('gsRole').value && !$('gsAfter').value;
+        clear.hidden = !inp.value;
+        renderGlobalSearch(inp.value, projectId, chats);
+    };
+    for (const id of ['gsRole', 'gsAfter'])
+        $(id).onchange = render;
+    reset.onclick = () => {
+        $('gsRole').value = $('gsAfter').value = '';
+        render();
+        inp.focus();
+    };
     inp.oninput = () => {
         clear.hidden = !inp.value;
         clearTimeout(timer);
-        timer = setTimeout(() => {
-            if (inp.isConnected)
-                renderGlobalSearch(inp.value.trim().toLowerCase(), projectId);
-        }, 110);
+        timer = setTimeout(render, 100);
     };
-    clear.onclick = () => {
-        clearTimeout(timer);
-        inp.value = '';
-        clear.hidden = true;
-        renderGlobalSearch('');
-        inp.focus();
+    clear.onclick = () => { inp.value = ''; render(); inp.focus(); };
+    inp.onkeydown = event => {
+        if (event.isComposing || !['Enter', 'ArrowDown'].includes(event.key))
+            return;
+        event.preventDefault();
+        if (timer !== undefined)
+            render();
+        const first = results.querySelector('.gs-item');
+        if (event.key === 'Enter')
+            first?.click();
+        else
+            first?.focus();
     };
-    inp.onkeydown = e => {
-        if (e.key === 'Enter') {
-            e.preventDefault();
-            const first = $('gsResults') && $('gsResults').querySelector('.gs-item');
-            if (first)
-                first.click();
-        }
+    results.onkeydown = event => {
+        if (!['ArrowUp', 'ArrowDown'].includes(event.key))
+            return;
+        event.preventDefault();
+        const target = event.target;
+        if (event.key === 'ArrowUp')
+            (target.previousElementSibling || inp).focus();
+        else
+            target.nextElementSibling?.focus();
     };
-    renderGlobalSearch(initial.trim().toLowerCase(), projectId);
+    render();
+    inp.focus();
 }
 /* Open a specific chat and flash the matching message. */
 function openChatAtMessage(cid, idx, branchId) {
@@ -8507,36 +8617,48 @@ document.addEventListener('keydown', e => {
 });
 $('profSignOut').onclick = () => { if (closeProfile())
     signOutUser(); };
+let signingOut = false;
 async function signOutUser() {
-    stopLiveSync(); // halt the live-sync loop on sign-out
+    if (!user || signingOut)
+        return;
+    if ((attachments.length || (tempChat && $('inp').value.trim()) || busy) &&
+        !confirm('Sign out? Temporary drafts, attachments and unfinished replies may be lost.'))
+        return;
+    signingOut = true;
     undoPendingSend();
-    clearComposerAttachments();
-    draftAttachments.clear();
+    stopLiveSync();
     try {
-        await puter.auth.signOut();
+        await sessionCheck((async () => {
+            await puter.auth.signOut();
+            if (await puter.auth.isSignedIn())
+                throw new Error('Still signed in');
+        })());
+    }
+    catch {
+        signingOut = false;
+        startLiveSync();
+        toast('Sign-out could not be confirmed. Check your connection and retry.', 'err');
+        return;
+    }
+    try {
+        localStorage.removeItem('musa_user_id');
     }
     catch { }
-    localStorage.removeItem('musa_user_id');
-    _modeLocked = false;
-    user = null;
-    profileEmail = '';
-    profileEditorDirty = false;
-    pendingProfileAvatar = null;
-    applyProfileIdentity();
-    chatId = null;
-    chatMsgs = [];
-    checkCapsules();
-    if ($('chat'))
-        $('chat').innerHTML = '';
-    showWelcome();
-    const as = $('authScreen');
-    if (as)
-        as.classList.remove('gone');
-    closeSb();
-    const hl = $('histList');
-    if (hl)
-        hl.innerHTML = '<div class="sb-empty">No conversations yet.<br>Start a new chat above.</div>';
+    leaveAccount();
 }
+// Discard per-account in-memory state, including editor contents and open dialogs.
+function leaveAccount() {
+    stopLiveSync();
+    undoPendingSend();
+    signingOut = true;
+    document.body.inert = true;
+    document.body.style.visibility = 'hidden';
+    window.location.reload();
+}
+window.addEventListener('storage', event => {
+    if (user && event.key === 'musa_user_id' && event.newValue !== user)
+        leaveAccount();
+});
 $('profExportAll').onclick = () => {
     const d = store();
     if (!d.chats.length) {
@@ -13258,6 +13380,8 @@ function handleSendTrigger(e) {
 $('sendBtn').addEventListener('click', handleSendTrigger);
 /* Draft guard: warn before leaving the page with unsent composer text. */
 window.addEventListener('beforeunload', e => {
+    if (signingOut)
+        return;
     let has = false;
     try {
         if (!getSetting('draftwarn', true) || busy)

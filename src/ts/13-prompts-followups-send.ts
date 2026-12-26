@@ -303,6 +303,7 @@ function handleSendTrigger(e) {
 $('sendBtn').addEventListener('click', handleSendTrigger);
 /* Draft guard: warn before leaving the page with unsent composer text. */
 window.addEventListener('beforeunload', e => {
+  if (signingOut) return;
   let has = false;
   try {
     if (!getSetting('draftwarn', true) || busy) return;

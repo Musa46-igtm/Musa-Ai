@@ -16,7 +16,7 @@ function loadDispatch(extra = {}) {
   let cloudCalls = 0;
   const ctx = {
     console,
-    TextDecoder,
+    URL, TextDecoder,
     localStorage: {
       getItem: k => (store.has(k) ? store.get(k) : null),
       setItem: (k, v) => store.set(k, String(v)),
@@ -987,4 +987,45 @@ test('web tools are unavailable when web access is switched off', async () => {
   const r = await ctx.executeAgentTool({ name: 'web_search', args: { query: 'x' } }, {});
   assert.equal(r.ok, false);
   assert.match(r.error, /Unknown tool/);
+});
+
+test('Connection routing identifies exact official origins and validates requests before sending keys', async () => {
+  let count = 0;
+  const ctx = loadDispatch({ fetch: async () => { count++; return {ok:true}; } });
+  assert.equal(ctx.inferAIProvider('https://example.org/api.openai.com'), 'custom');
+  assert.equal(ctx.inferAIProvider('https://api.openai.com/v1'), 'openai');
+  for (const url of ['http://example.org/v1', 'https://user@example.org/v1', 'https://example.org/v1?key=test']) {
+    await assert.rejects(ctx.relayFetch(url, {}, 'direct'));
+  }
+  await assert.rejects(ctx.relayFetch('http://localhost:8080/v1', {}, 'corsfix'));
+  assert.equal(count, 0);
+  await ctx.relayFetch('http://localhost:8080/v1', {}, 'direct');
+  assert.equal(count, 1);
+});
+
+test('Missing identity cannot open a shared fallback account', () => {
+  const auth = read('src/js/05-auth-sidebar-mindmap.js');
+  const ctx = vm.createContext({});
+  vm.runInContext(auth.slice(auth.indexOf('function accountIdFor'), auth.indexOf('async function sessionCheck')), ctx);
+  for (const value of [null, {}, {username:'   '}, {username:'anon'}]) {
+    assert.throws(() => ctx.accountIdFor(value), /verify/);
+  }
+  assert.equal(ctx.accountIdFor({username:'alex', email:'alex@example.org'}), 'alex');
+  assert.equal(ctx.accountIdFor({email:'alex@example.org'}), 'alex@example.org');
+});
+
+test('Provider previews leave the saved connection and key untouched', () => {
+  const ctx = loadDispatch();
+  const stored = ctx.setAIConfig({provider:'openai', apiKey:'fake-key', enabled:true, baseUrl:'https://api.openai.com/v1'});
+  ctx.readConnectionFromUI = () => stored;
+  ctx.syncConnectionUI = () => {};
+  ctx.connectionStatus = () => {};
+  const settings = read('src/js/03-temp-chat-onboarding.js');
+  vm.runInContext(settings.slice(settings.indexOf('function applyAIProviderPreset'), settings.indexOf('function readConnectionFromUI')), ctx);
+  for (const provider of ['custom', 'nvidia']) {
+    const preview = ctx.applyAIProviderPreset(provider);
+    assert.equal(preview.apiKey, '');
+    assert.equal(ctx.getAIConfig().apiKey, 'fake-key');
+    assert.equal(ctx.getAIConfig().provider, 'openai');
+  }
 });
