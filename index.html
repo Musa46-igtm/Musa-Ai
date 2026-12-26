@@ -52,7 +52,7 @@
   <link rel="stylesheet" href="./src/css/16-features.css?v=7151c323">
   <link rel="stylesheet" href="./src/css/17-workspace.css?v=4bbded67">
   <link rel="stylesheet" href="./src/css/18-local.css?v=962eedd9">
-  <link rel="stylesheet" href="./src/css/19-product.css?v=75e17a2d">
+  <link rel="stylesheet" href="./src/css/19-product.css?v=811361d8">
   <link rel="stylesheet" href="./src/css/20-projects.css?v=71cd1d4d">
   <link rel="stylesheet" href="./src/css/20-render-output.css?v=33ee5dc3">
   <link rel="stylesheet" href="./src/css/21-home-reference-layout.css?v=8f6d9913">
@@ -63,6 +63,7 @@
   <link rel="stylesheet" href="./src/css/26-temporary-welcome.css?v=ffbf9601">
   <link rel="stylesheet" href="./src/css/27-surface-transitions.css?v=31609a30">
   <link rel="stylesheet" href="./src/css/28-more-navigation.css?v=f0ff2cbf">
+  <link rel="stylesheet" href="./src/css/29-chat-index.css?v=d89cee0b">
 <!-- /build:css -->
 </head>
 <!-- on-welcome controls which composer is available. -->
@@ -373,11 +374,13 @@
         <div class="chat-more-identity" id="moreChatIdentity" role="presentation" data-menu-view="chat" hidden>
           <span class="chat-more-title" id="threadTitle"></span>
         </div>
+        <div data-menu-view="chat" role="group" aria-label="Chat index" hidden>
+          <button type="button" class="hdr-menu-item" id="questionList" role="menuitem" tabindex="-1"><svg viewBox="0 0 24 24" width="17" height="17" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" fill="none" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h.2M3 12h.2M3 18h.2"/></svg><span>Find &amp; select</span></button>
+        </div>
         <div id="moreChatActions" role="group" aria-label="Chat actions" data-menu-view="chat" hidden>
           <button type="button" class="hdr-menu-item" id="moreShareBtn" role="menuitem" tabindex="-1"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="5" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="m8 11 7-4m-7 6 7 4"/></svg><span>Share</span></button>
           <button type="button" class="hdr-menu-item" id="morePinBtn" role="menuitem" tabindex="-1"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 9 9-4 1-4 4-1 4-9-9 4-1 4-4 1-4ZM3 21l5-5"/></svg><span>Pin</span></button>
           <button type="button" class="hdr-menu-item" id="moreProjectBtn" role="menuitem" tabindex="-1"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v3m-5 5h6m-3-3v6"/></svg><span>Add to project</span></button>
-          <button type="button" class="hdr-menu-item" id="questionList" role="menuitem" tabindex="-1"><svg viewBox="0 0 24 24" width="17" height="17" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" fill="none" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h.2M3 12h.2M3 18h.2"/></svg><span>Jump to question</span></button>
           <button type="button" class="hdr-menu-item" id="moreExportBtn" role="menuitem" tabindex="-1"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M4 16v4h16v-4"/></svg><span>Export chat</span></button>
           <button type="button" class="hdr-menu-item chat-more-danger" id="moreDeleteBtn" role="menuitem" tabindex="-1"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3m-9 0 1 13h10l1-13m-8 4v5m4-5v5"/></svg><span>Delete</span></button>
         </div>
@@ -1142,7 +1145,7 @@
 </dialog>
 
 <!-- build:js -->
-  <script src="./src/js/app.bundle.js?v=2fe4e1b4"></script>
+  <script src="./src/js/app.bundle.js?v=a5582742"></script>
 <!-- /build:js -->
 
 <script>

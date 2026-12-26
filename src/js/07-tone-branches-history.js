@@ -417,7 +417,7 @@ function deleteBranch(brId) {
 }
 function renderSavedMessages(msgs, shared = false) {
     msgs.forEach((m, i) => {
-        renderMsg(m.text, m.role, false, m.img || null, m.tone || null, i, shared, m.ts || null, m.model || null, m.image || null, m.sources, m.searchQueries, true);
+        renderMsg(m.text, m.role, false, m.img || null, m.tone || null, i, shared, m.ts || null, m.model || null, m.image || null, m.sources, m.searchQueries, true, !!m.pinned);
     });
 }
 /* Rebuild the chat area to show shared prefix + branch-specific messages */

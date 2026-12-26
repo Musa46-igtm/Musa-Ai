@@ -21,7 +21,7 @@ async function runOcr(imgDataUrl, sourceMessageText) {
     const ta = $('ocrText');
     if (ta) ta.value = txt.trim() || '(no readable text found)';
     const btn = $('ocrCopyBtn');
-    if (btn) btn.onclick = async () => { await navigator.clipboard.writeText(txt.trim()).catch(() => {}); toast('Copied!', 'ok'); };
+    if (btn) btn.onclick = () => copyChatText(txt.trim());
   } catch (e) {
     if (seq !== _ocrSeq) return;
     devLog('OCR failed: ' + e.message, 'err');

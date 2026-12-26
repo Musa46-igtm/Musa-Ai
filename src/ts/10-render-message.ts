@@ -61,7 +61,7 @@ function afterReplyReveal(target: HTMLElement, callback: () => void) {
   target.addEventListener('animationcancel', finish);
 }
 
-function renderMsg(text, role, animate=true, imgDataUrl=null, msgTone=null, msgIndex=null, isShared=false, msgTs=null, msgModel=null, msgImage=null, msgSources?: WebSource[], searchQueries?: string[], fromHistory = false) {
+function renderMsg(text, role, animate=true, imgDataUrl=null, msgTone=null, msgIndex=null, isShared=false, msgTs=null, msgModel=null, msgImage=null, msgSources?: WebSource[], searchQueries?: string[], fromHistory = false, savedPin?: boolean) {
   const activeTone = msgTone || (role === 'ai' ? currentTone : null);
   const chat = $('chat');
   const row = document.createElement('div');
@@ -69,7 +69,10 @@ function renderMsg(text, role, animate=true, imgDataUrl=null, msgTone=null, msgI
   if (fromHistory) row.classList.add('msg-restored');
   row.dataset.ts = msgTs || '';
   row.dataset.role = role;
-  const isPinned = msgIndex !== null && !!(chatMsgs[msgIndex] && chatMsgs[msgIndex].pinned);
+  // Keep visible Markdown on its row, separate from toolbar labels and hidden prompt context.
+  Object.assign(row, { indexText: String(text || '') });
+  if (!isShared && msgIndex !== null) row.dataset.messageIndex = String(msgIndex);
+  const isPinned = savedPin ?? (msgIndex !== null && !!chatMsgs[msgIndex]?.pinned);
   if (isPinned) row.classList.add('pinned');
   /* Use the message's STORED timestamp when available so reloaded/re-rendered
      messages keep the time they were actually sent (not "now" on every refresh).
@@ -105,6 +108,10 @@ function renderMsg(text, role, animate=true, imgDataUrl=null, msgTone=null, msgI
     /* Continue — only on the very latest text response, so it can append. */
     const canContinue = !isImage && !isDoc && !isShared && msgIndex !== null && msgIndex === chatMsgs.length - 1 && !isLikelyComplete(text);
     const component = !isDoc && !docLike && !isImage ? parseRenderReply(text) : null;
+    if (docData) Object.assign(row, { indexText: docData.title + '\n\n' + docData.content });
+    else if (component) Object.assign(row, { indexText: component.markdown });
+    else if (isImage) Object.assign(row, { indexText: '' });
+    else if (docLike) Object.assign(row, { indexText: cleanPartialDoc(text) });
     row.innerHTML = `
       <div class="msg-inner">
         <div class="ai-av"><svg viewBox="0 0 44 44"><path d="M22 2L38.17 11.5L38.17 30.5L22 40L5.83 30.5L5.83 11.5Z"/><path d="M14 29L14 17L22 25.5L30 17L30 29" stroke="var(--bg-0)" stroke-width="3" fill="none"/></svg></div>
@@ -301,14 +308,14 @@ function renderMsg(text, role, animate=true, imgDataUrl=null, msgTone=null, msgI
     let imgHtml = '';
     const safeImg = safeImgSrc(imgDataUrl);
     if (safeImg) imgHtml = `<img src="${safeImg}" style="max-width:240px;border-radius:10px;margin-bottom:8px;display:block;" alt="Attached image" />`;
-    const canEdit = msgIndex !== null && activeBranch === null;
+    const canEdit = !isShared && msgIndex !== null && activeBranch === null;
     const canOcr = !!safeImg;
-    const userActs = (canEdit || canOcr || msgIndex !== null)
+    const userActs = (canEdit || canOcr || (!isShared && msgIndex !== null))
       ? `<div class="msg-actions">
           ${canEdit ? `<button class="msg-act act-edit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>Edit</button>
           <button class="msg-act act-copy-u"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>Copy</button>` : ''}
           ${canOcr ? `<button class="msg-act act-ocr"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><line x1="7" y1="12" x2="17" y2="12"/></svg>Read text</button>` : ''}
-          ${msgIndex !== null ? `<button class="msg-act act-pin-u${isPinned ? ' active' : ''}">${ICON_PIN}${isPinned ? 'Unpin' : 'Pin'}</button>` : ''}
+          ${!isShared && msgIndex !== null ? `<button class="msg-act act-pin-u${isPinned ? ' active' : ''}">${ICON_PIN}${isPinned ? 'Unpin' : 'Pin'}</button>` : ''}
         </div>`
       : '';
     row.innerHTML = `
@@ -329,7 +336,7 @@ function renderMsg(text, role, animate=true, imgDataUrl=null, msgTone=null, msgI
     const editEl = row.querySelector('.act-edit');
     if (editEl) editEl.onclick = () => openEditMessage(msgIndex);
     const copyEl = row.querySelector('.act-copy-u');
-    if (copyEl) copyEl.onclick = async () => { await navigator.clipboard.writeText(text).catch(() => {}); toast('Copied!', 'ok'); };
+    if (copyEl) copyEl.onclick = () => copyChatText(text);
     const pinEl = row.querySelector('.act-pin-u');
     if (pinEl) pinEl.onclick = () => togglePin(msgIndex);
     if (row.querySelector('.msg-actions')) wireMessageSwipe(row);
@@ -397,7 +404,7 @@ function togglePin(index) {
   const m = chatMsgs[index];
   if (!m) return;
   m.pinned = !m.pinned;
-  document.querySelectorAll(`.msg[data-ts="${CSS.escape(m.ts || '')}"]`).forEach(r => {
+  document.querySelectorAll(`#chat > .msg[data-message-index="${index}"]`).forEach(r => {
     r.classList.toggle('pinned', !!m.pinned);
     const b = r.querySelector('.act-pin, .act-pin-u');
     if (b) { b.classList.toggle('active', !!m.pinned); b.lastChild.nodeValue = m.pinned ? 'Unpin' : 'Pin'; }
@@ -419,23 +426,20 @@ function openPinnedModal() {
   const pins = chatMsgs.map((m, i) => ({ m, i })).filter(x => x.m && x.m.pinned);
   if (!pins.length) { toast('No pinned messages'); return; }
   const rows = pins.map(({ m, i }) => `
-    <div class="pin-item" data-ts="${esc(m.ts || '')}" data-idx="${i}">
+    <div class="pin-item" data-idx="${i}">
       <span class="pin-role ${m.role}">${m.role === 'user' ? 'You' : 'Musa AI'}</span>
       <span class="pin-snippet">${esc(snippetOf(m.text))}</span>
     </div>`).join('');
   openModal('Pinned messages', `<div class="pin-list">${rows}</div>`);
   $('modalBody').querySelectorAll('.pin-item').forEach(el => {
-    el.onclick = () => { closeModal(); scrollToPinned(el.dataset.ts, +el.dataset.idx); };
+    el.onclick = () => { closeModal(); scrollToPinned(+el.dataset.idx); };
   });
 }
 
-function scrollToPinned(ts, idx) {
-  let row = ts ? $('chat').querySelector(`.msg[data-ts="${CSS.escape(ts)}"]`) : null;
-  if (!row) row = $('chat').querySelectorAll('.msg')[idx];
+function scrollToPinned(idx) {
+  const row = $('chat').querySelector(`.msg[data-message-index="${idx}"]`);
   if (!row) return;
-  row.scrollIntoView({ behavior: 'smooth', block: 'center' });
-  row.classList.add('pin-flash');
-  setTimeout(() => row.classList.remove('pin-flash'), 1600);
+  jumpToThreadMessage(row);
 }
 
 /* ════════════════════════════════════════
@@ -671,6 +675,8 @@ async function repairRenderReply(text: string, signal, report: ActivityReport) {
 
 function displayContinuedReply(prose, message, index) {
   const reply = parseRenderReply(message.text);
+  const row = prose.closest?.('.msg');
+  if (row) Object.assign(row, { indexText: reply ? reply.markdown : message.text });
   prose.innerHTML = renderMarkdown(reply ? reply.markdown : message.text);
   reply?.cards.forEach((card,i) => renderMusaComponent(prose, card, true, i ? JSON.stringify([message.ts || index,i]) : message.ts || index));
   applyCode(prose);
@@ -1403,16 +1409,18 @@ function addResponseOutline(prose: Element) {
   update(-Infinity);
 }
 
-let pendingReply: {row: Element; text: string; owner: string; whole: boolean} | null = null;
+let pendingReply: {rows: Element[]; text: string; owner: string; whole: boolean} | null = null;
 const replyOwner = () => JSON.stringify([user, chatId, activeBranch, tempChat]);
 function clearPendingReplyState() {
   pendingReply = null;
   $('replyingPill').hidden = true;
 }
-function appendQuote(excerpt: string, row: Element, whole = false) {
-  if (!excerpt.trim() || !$('chat').contains(row)) return;
+function appendQuote(excerpt: string, source: Element | Element[], whole = false) {
+  const rows = Array.isArray(source) ? source : [source];
+  if (!excerpt.trim() || !rows.every(item => $('chat').contains(item))) return;
   undoPendingSend();
-  pendingReply = {row, text: excerpt.trim(), owner: replyOwner(), whole};
+  $('replyingPill').querySelector('span').textContent = rows.length > 1 ? 'Replying · ' + rows.length : 'Replying';
+  pendingReply = {rows, text: excerpt.trim(), owner: replyOwner(), whole};
   $('replyingPill').hidden = false;
   window.getSelection()?.removeAllRanges();
   $('inp').focus({preventScroll:true});
@@ -1421,10 +1429,10 @@ function takeReply() {
   const reply = pendingReply;
   if (!reply) return '';
   clearPendingReplyState();
-  if (reply.owner !== replyOwner() || !$('chat').contains(reply.row)) return '';
+  if (reply.owner !== replyOwner() || !reply.rows.every(row => $('chat').contains(row))) return '';
   let excerpt = reply.text;
   if (reply.whole) {
-    const copy = reply.row.querySelector('.msg-prose')?.cloneNode(true) as HTMLElement;
+    const copy = reply.rows[0].querySelector('.msg-prose')?.cloneNode(true) as HTMLElement;
     copy?.querySelectorAll('button, nav, .code-hdr, .action-disclosure').forEach(el => el.remove());
     copy?.querySelectorAll('br,p,li,pre,h1,h2,h3,h4,tr').forEach(node => node.after('\n'));
     excerpt = copy?.textContent?.trim() || excerpt;
@@ -1437,7 +1445,7 @@ $('replyingPill').querySelector('button').onclick = () => {
   clearPendingReplyState();
 };
 new MutationObserver(() => {
-  if (pendingReply && (!$('chat').contains(pendingReply.row) || pendingReply.owner !== replyOwner())) clearPendingReplyState();
+  if (pendingReply && (!pendingReply.rows.every(row => $('chat').contains(row)) || pendingReply.owner !== replyOwner())) clearPendingReplyState();
 }).observe($('chat'), {childList: true});
 
 function wireMessageSwipe(row: HTMLElement) {

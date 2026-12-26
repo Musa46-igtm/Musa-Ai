@@ -283,6 +283,8 @@ function openCommandSearch() {
   const saved = Array.isArray(prompts) ? prompts.filter(p => typeof p === 'string') : [];
   const actions = [
     { label: 'New chat', keys: 'conversation', run: startNewChat },
+    ...($('main').dataset.page === 'welcome' && !document.body.classList.contains('on-welcome')
+      ? [{ label: 'Find & select', keys: 'chat index jump question reply copy export', run: openChatIndex }] : []),
     { label: 'Search chats', keys: 'history messages', run: () => openGlobalSearch() },
     { label: 'Settings', keys: 'appearance theme accent density', run: openProfile },
     { label: 'Personalization', keys: 'memory instructions', run: () => openCommandSettings('personal') },

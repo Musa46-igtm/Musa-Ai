@@ -1,5 +1,5 @@
 import { FlowDiagram } from "./flow-diagram";
-import { Search, X, Plus, Paperclip, Maximize2, Zap, ImagePlus } from "lucide-react";
+import { Search, ListFilter, X, Plus, Paperclip, Maximize2, Zap, ImagePlus } from "lucide-react";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Label } from "@/components/ui/label";
@@ -198,7 +198,7 @@ window.musaUiToast = (message, type, duration, action) => {
 };
 
 const menuIcons: Record<string, typeof EllipsisVertical> = {
-  moreNewBtn: SquarePen, moreShareBtn: Share2, morePinBtn: Pin, moreProjectBtn: FolderPlus,
+  questionList: ListFilter, moreNewBtn: SquarePen, moreShareBtn: Share2, morePinBtn: Pin, moreProjectBtn: FolderPlus,
   moreExportBtn: Download, moreDeleteBtn: Trash2, moreFocusBtn: Maximize, commandSearchBtn: Search,
   quickActionsBtn: LayoutGrid, shortcutsBtn: Keyboard, moreGalleryBtn: Image, moreCapsuleBtn: Clock,
   moreTempBtn: Hourglass, moreInstallBtn: Download,

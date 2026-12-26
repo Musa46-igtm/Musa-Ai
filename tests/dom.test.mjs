@@ -1222,3 +1222,92 @@ if (jsdom) test('Search scopes recent chats, titles, filters and paged messages 
   assert.ok(results.querySelector('.gs-empty'));
   page.close();
 });
+
+if (jsdom) test('Find & select preserves thread order, draft text and branch boundaries', async () => {
+  const dom = new jsdom.JSDOM(read('index.html'), { runScripts: 'outside-only' });
+  const page = dom.window;
+  const find = selector => page.document.querySelector(selector);
+  const click = selector => find(selector).click();
+  let clipboard, file, notice;
+  Object.assign(page, {
+    $: id => page.document.getElementById(id), user: 'tester', chatId: 'chat', activeBranch: 'fork', tempChat: false,
+    undoPendingSend() {}, openModal: (_, html) => { page.$('modalBody').innerHTML = html; },
+    closeModal: () => { page.$('modalBody').innerHTML = ''; },
+    toast: (_, kind) => { notice = kind; }, saveDocFile: blob => { file = blob; }, Blob
+  });
+  page.navigator.clipboard = { writeText: async text => { clipboard = text; } };
+  page.eval(read('src/js/00-pure.js'));
+  const search = read('src/js/08-search-menus.js');
+  page.eval(search.slice(search.indexOf('function highlightSnippet'), search.indexOf('function savedThreads')));
+  const render = read('src/js/10-render-message.js');
+  page.eval(render.slice(render.indexOf('let pendingReply'), render.indexOf('function wireMessageSwipe')) +
+    read('src/js/24-chat-index.js'));
+  const feed = page.$('chat');
+  const add = (role, text, cls = '') => {
+    const row = page.document.createElement('div');
+    row.className = 'msg ' + cls;
+    row.dataset.role = role;
+    row.indexText = text;
+    feed.append(row);
+    return row;
+  };
+  const first = add('user', '<b>question</b>', 'shared-root');
+  add('ai', 'do not include');
+  const last = add('ai', 'line one\nline two', 'pinned');
+  page.$('inp').value = 'My draft';
+  page.openChatIndex();
+  assert.equal(find('.ci-row b'), null);
+  click('[data-filter="Pinned"]');
+  click('.ci-row input');
+  click('[data-filter="Questions"]');
+  const query = page.$('ciQuery');
+  query.value = 'QUESTION';
+  query.oninput();
+  assert.equal(find('.ci-row mark').textContent, 'question');
+  click('.ci-row input');
+  query.value = '';
+  query.oninput();
+  click('[data-filter="Selected"]');
+  assert.equal(page.document.querySelectorAll('.ci-row').length, 2);
+  click('#ciCopy');
+  assert.equal(clipboard, 'You:\n<b>question</b>\n\nMusa AI:\nline one\nline two');
+  click('#ciExport');
+  assert.equal(await file.text(), '## You\n\n<b>question</b>\n\n## Musa AI\n\nline one\nline two\n');
+  click('#ciAsk');
+  assert.equal(page.$('inp').value, 'My draft');
+  assert.equal(page.document.activeElement, page.$('inp'));
+  assert.equal(page.takeReply(), '> You:\n> <b>question</b>\n> \n> Musa AI:\n> line one\n> line two\n\n');
+  page.appendQuote('private', [first, last]);
+  last.remove();
+  assert.equal(page.takeReply(), '');
+  page.openChatIndex();
+  click('.ci-row input');
+  page.activeBranch = 'another';
+  click('#ciAsk');
+  assert.equal(page.takeReply(), '');
+  assert.equal(notice, 'err');
+  page.navigator.clipboard = undefined;
+  notice = '';
+  await page.copyChatText('copy');
+  assert.equal(notice, 'err');
+  dom.window.close();
+});
+
+if (jsdom) test('Thread matches preserve rich text and pins distinguish equal timestamps', () => {
+  const dom = new jsdom.JSDOM('<div id="chat"><div class="msg shared-root" data-ts="same"></div><div class="msg" data-message-index="0" data-ts="same"></div><div class="msg" data-message-index="1" data-ts="same"></div></div>', { runScripts: 'outside-only' });
+  const page = dom.window;
+  Object.assign(page, { chatMsgs: [{ts:'same'}, {ts:'same'}], saveChat: async () => {}, updatePinnedBar() {}, toast() {} });
+  const render = read('src/js/10-render-message.js');
+  page.eval(render.slice(render.indexOf('function togglePin'), render.indexOf('function snippetOf')));
+  page.togglePin(1);
+  assert.equal(page.document.querySelectorAll('.msg.pinned').length, 1);
+  assert.equal(page.document.querySelector('.msg.pinned').dataset.messageIndex, '1');
+  page.eval(read('src/js/24-chat-index.js'));
+  const prose = page.document.createElement('div');
+  prose.innerHTML = '<button>Find a.b</button>Find <strong>a.b</strong>';
+  const match = page.findThreadRange(prose, 'find a.b');
+  assert.equal(match.toString(), 'Find a.b');
+  assert.equal(match.endContainer.parentElement.tagName, 'STRONG');
+  assert.equal(page.findThreadRange(prose, '.*'), null);
+  dom.window.close();
+});

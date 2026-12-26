@@ -1,0 +1,58 @@
+/* Compact thread search with a fixed selection bar and independently scrolling results. */
+#modalOverlay #modalBox:has(.chat-index) { width: min(550px, 100%); max-width: none; }
+#modalBox #modalBody:has(.chat-index) { padding: 8px clamp(12px, 3vw, 20px) 14px; min-height: 0; display: flex; }
+.chat-index {
+  width: 100%; min-width: 0; height: min(540px, calc(var(--app-h, 100dvh) - 135px));
+  min-height: 200px; max-height: 100%; display: flex; flex-direction: column;
+  color: var(--text-0); font-size: 14px; gap: 6px;
+}
+.chat-index button {
+  border: 0; background: transparent; color: inherit; font: inherit; font-weight: 600;
+  cursor: pointer; border-radius: 12px; padding: 0 10px; min-height: 36px;
+}
+.chat-index :is(button,input):focus-visible { outline: 2px solid var(--text-1); outline-offset: -2px; }
+.chat-index button:disabled { opacity: .35; cursor: default; }
+.ci-search, .ci-status, .ci-actions, .ci-filters { display: flex; align-items: center; flex: none; }
+.ci-search {
+  border: 1px solid var(--product-line); padding: 2px; border-radius: 16px;
+  background: color-mix(in srgb, var(--text-0) 4%, transparent);
+}
+.ci-search:focus-within { border-color: var(--text-2); }
+.ci-search button { display: grid; place-items: center; height: 40px; }
+.ci-search svg { width: 19px; height: 19px; stroke: currentColor; stroke-width: 2; fill: none; stroke-linecap: round; }
+.ci-search input {
+  flex: 1; min-width: 0; background: transparent; border: none; padding: 8px 10px; font: inherit;
+  color: inherit; font-size: 16px;
+}
+.chat-index .ci-search input:focus-visible { outline: none; }
+.ci-filters { gap: 3px; overflow-x: auto; scrollbar-width: none; font-size: 13px; color: var(--text-1); }
+.ci-filters button { border-radius: 20px; }
+.ci-filters [aria-pressed="true"], .ci-row:has(:checked) { background: var(--accent-soft); color: var(--text-0); }
+.ci-status { justify-content: space-between; padding-left: 10px; height: 30px; font-size: 13px; color: var(--text-1); }
+.ci-status button { color: var(--text-0); }
+#ciResults { flex: 1; overflow-y: auto; min-height: 74px; overscroll-behavior: contain; }
+#ciResults p { text-align: center; color: var(--text-1); padding: 18px 0; }
+.ci-row { display: flex; border-radius: 14px; margin-bottom: 3px; }
+.ci-row label { display: grid; place-items: center; flex: 0 0 44px; cursor: pointer; }
+.ci-row input { width: 18px; height: 18px; accent-color: var(--text-0); cursor: pointer; }
+.ci-row input:disabled { cursor: default; opacity: .4; }
+#ciResults .ci-row button { display: block; white-space: normal; flex: 1; text-align: start; min-width: 0; padding: 10px 10px 10px 0; font-weight: 400; }
+.ci-row strong { display: flex; justify-content: space-between; align-items: baseline; font-size: 13px; margin-bottom: 4px; }
+.ci-row small { font-size: 12px; color: var(--text-1); font-weight: 500; }
+.ci-row span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; line-height: 1.45; color: var(--text-1); }
+.ci-row mark { background: var(--accent-glow); color: var(--text-0); font-weight: 650; }
+#ciMore { width: 100%; }
+.ci-actions { border-top: 1px solid var(--product-line); padding-top: 10px; gap: 6px; }
+.ci-actions[hidden], #ciClear[hidden] { display: none; }
+.ci-actions button { flex: 1; min-height: 42px; padding: 0 5px; background: color-mix(in srgb, var(--text-0) 7%, transparent); }
+#ciAsk { flex: 1.35; color: var(--bg-0); background: var(--text-0); }
+@media (hover: hover) {
+  .ci-row:not(:has(:checked)):hover, .ci-filters button[aria-pressed="false"]:hover, .ci-search button:enabled:hover {
+    background: color-mix(in srgb, var(--text-0) 6%, transparent);
+  }
+}
+@media (max-height: 460px) {
+  .chat-index { gap: 2px; }
+  .ci-actions { padding-top: 4px; }
+}
+::highlight(musa-match) { background-color: var(--accent); color: var(--accent-on); }

@@ -2780,8 +2780,6 @@ body #sidebar {
 .fold-answer { background: transparent; border: none; font: inherit; font-size: .8rem; color: var(--text-2); cursor: pointer; padding: 8px 0; }
 .fold-answer::after { content: ' ↑'; }
 .fold-answer[aria-expanded=false]::after { content: ' ↓'; }
-.question-steps { display: flex; justify-content: space-between; gap: 8px; margin-block: 4px 12px; }
-.question-steps button:disabled { opacity: .4; cursor: default; }
 
 #modalOverlay #modalBox:has(.branch-review) { width: min(960px, 95vw); max-width: none; }
 .branch-options { display: flex; overflow-x: auto; gap: 6px; padding: 4px; }
